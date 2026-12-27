@@ -9,7 +9,7 @@ A finish is worked out as runs: [x, d, x, d, low, high], each a rectangle on a w
 import math
 import re
 from types import SimpleNamespace as NS
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import arches, photofinish
@@ -153,14 +153,18 @@ def rounds(f, u0, u1, b):
             for on, right, top in zip(f.corners, (False, True, False, True), (True, True, False, False)) if on]
 
 
-def resolve(m, finishes, bands, curved=(), bows=()):
+def resolve(m, finishes, bands, curved=(), bows=(), formed=()):
     """Give every finish its runs on the walls of this floor, and return what could not be placed. bands: the solid walls between each pair of heights.
     curved: openings with an arch, as (shape on the plan, arch, top). A finish runs on beside the curve, and the tour cuts it there.
+    formed: windows with a shape of their own, as (shape on the plan, window). A flat finish covers them here, and the tour cuts their outline out of it.
+    Slats, reeded wood, panels and boards stay out of the rectangle around one.
     bows: curved walls. A line between the two ends of one covers its curve, as far as the line goes."""
     notes = []
     for g, arch, top in curved:                            # solid from where its curve starts
         spring = top - arch['rise']
         bands = [q for z0, z1, s in bands for q in ([(z0, z1, s)] if z1 <= spring or z0 >= top else [(z0, spring, s)] * (z0 < spring) + [(max(z0, spring), z1, s.union(g.intersection(m.solid_walls)))])]
+    around = [(z0, z1, unary_union([s, *(g.intersection(m.solid_walls) for g, w in formed if w.sill <= z0 and w.head >= z1)])) for z0, z1, s in bands]
+    flat = lambda f: f.kind not in ('slats', 'fluted', 'panels') and not f.edge and not any(f.corners)
     placed = []                                            # (finish, face, rectangles), face = (n, how far the face is from the corner of the plan along n)
     for f in finishes:
         region = unary_union([Polygon(p).buffer(0) for p in f.room.polys])     # a shape drawn by hand may cross itself
@@ -205,7 +209,7 @@ def resolve(m, finishes, bands, curved=(), bows=()):
                 U = sorted(p[0] * t[0] + p[1] * t[1] for p in ends)
                 probe = LineString([(t[0] * u + n[0] * (c - INSIDE), t[1] * u + n[1] * (c - INSIDE)) for u in U])
                 cells = []
-                for z0, z1, shape in bands:
+                for z0, z1, shape in around if flat(f) else bands:
                     z0, z1 = max(z0, f.low), min(z1, f.high)
                     if z1 - z0 < 1: continue
                     cut = probe.intersection(shape)
@@ -239,6 +243,12 @@ def resolve(m, finishes, bands, curved=(), bows=()):
                 for j in range(64):
                     v = p + step * (j + .5) - a; in_ = r - math.sqrt(max(0, r * r - (v if right else r - v) ** 2))      # how far the curve is from the end of the board here
                     f.area -= max(0, min(z1, high) - max(z0, high - in_) if top else min(z1, low + in_) - max(z0, low)) * step / 1e6
+            for g, w in formed if flat(f) else ():         # less what is open in a window with a shape
+                x0, y0, x1, y1 = w.at; across, along, thick = ((x0 + x1) / 2, (y0, y1), x1 - x0) if w.v else ((y0 + y1) / 2, (x0, x1), y1 - y0)
+                ends = [w.pose.out(*q) if w.pose else q for q in [(across, v) if w.v else (v, across) for v in along]]
+                if any(abs(x * n[0] + y * n[1] - c) > thick / 2 + 30 for x, y in ends): continue      # on another wall
+                p, q = (x * t[0] + y * t[1] for x, y in ends)
+                f.area -= Polygon([(p + (q - p) * u / abs(q - p), w.sill + z) for u, z in w.form]).intersection(box(u0, z0, u1, z1)).area / 1e6
             for g, arch, top in curved:                    # less what is open below the curve
                 hit = LineString([(t[0] * u + n[0] * (c - INSIDE), t[1] * u + n[1] * (c - INSIDE)) for u in (u0, u1)]).intersection(g)
                 if z1 <= top - arch['rise'] or hit.is_empty or hit.length < 1: continue

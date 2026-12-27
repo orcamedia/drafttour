@@ -1,5 +1,5 @@
 {
- "schema": 28,
+ "schema": 29,
  "known": {
   "arches": [
    "corners",
@@ -457,6 +457,8 @@
    "double",
    "finish",
    "fold",
+   "frame",
+   "frame_width",
    "glass",
    "height",
    "hinge",
@@ -917,6 +919,7 @@
    "opens_in",
    "rise",
    "rows",
+   "shape",
    "sill",
    "thickness"
   ],

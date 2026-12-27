@@ -61,19 +61,26 @@ def split(size, parts, wide):
     return [round(q, 1) for q in out]
 
 
-def place(o, q, free):
-    """A window's design in the opening's own directions, as window() of web.py gives it to the tour, or what is wrong with it.
-    free(x, d): is that floor of a room. k: the side of the wall where the room is. As windowDesign in editor/openings.js."""
+def facing(o, inside, free):
+    """The side of the wall where the room is, 1 or -1, or what is wrong with inside."""
     a, b, x1, d1 = o.at
     put = o.pose.out if o.pose else lambda x, d: (x, d)
     mid, half, start, long = ((a + x1) / 2, (x1 - a) / 2, b, d1 - b) if o.v else ((b + d1) / 2, (d1 - b) / 2, a, x1 - a)
     spot = lambda k: put(mid + k * (half + 60), start + long / 2) if o.v else put(start + long / 2, mid + k * (half + 60))
-    if q.inside:
-        t = (-o.pose.s, o.pose.c) if o.pose else (1, 0) if o.v else (0, 1)
-        toward = SIDES[q.inside][0] * t[0] + SIDES[q.inside][1] * t[1]
-        if abs(toward) < .2: return f'inside cannot be {q.inside}, that is along the wall'
-        k = 1 if toward > 0 else -1
-    else: k = 1 if free(*spot(1)) or not free(*spot(-1)) else -1
+    if not inside: return 1 if free(*spot(1)) or not free(*spot(-1)) else -1
+    t = (-o.pose.s, o.pose.c) if o.pose else (1, 0) if o.v else (0, 1)
+    toward = SIDES[inside][0] * t[0] + SIDES[inside][1] * t[1]
+    if abs(toward) < .2: return f'inside cannot be {inside}, that is along the wall'
+    return 1 if toward > 0 else -1
+
+
+def place(o, q, free):
+    """A window's design in the opening's own directions, as window() of web.py gives it to the tour, or what is wrong with it.
+    free(x, d): is that floor of a room. k: the side of the wall where the room is. As windowDesign in editor/openings.js."""
+    k = facing(o, q.inside, free)
+    if isinstance(k, str): return k
+    a, b, x1, d1 = o.at
+    long = d1 - b if o.v else x1 - a
     same = (k == 1) != bool(o.v)                           # from inside, does left come first along the wall
     order = (lambda r: list(r)) if same else (lambda r: list(r)[::-1])
     turn = {} if same else dict(left='right', right='left', slide_left='slide_right', slide_right='slide_left')

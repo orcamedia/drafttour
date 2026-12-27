@@ -16,8 +16,7 @@ function splitPanes(size,parts,wide){
   for(const p of parts){at+=wide+free*p/all;out.push(at);}
   return out.map(n=>Math.round(n*10)/10);
 }
-function windowDesign(o,sill,head,free){ // as place() in openings.py: numbers for the tour, or what is wrong
-  if(!ownWindow(o)) return null;
+function windowFacing(o,free){ // the side of the wall where the room is, as facing() in openings.py, or what is wrong
   const q=flat(o)?{at:flat(o)}:upright(o), [a,b,x1,d1]=q.at, v=!q.pose&&vertical(q.at), turn=(q.pose?.[2]||0)*Math.PI/180;
   const put=(x,d)=>q.pose?[q.pose[0]+x*Math.cos(turn)-d*Math.sin(turn),q.pose[1]+x*Math.sin(turn)+d*Math.cos(turn)]:[x,d];
   const [mid,half,start,long]=v?[(a+x1)/2,(x1-a)/2,b,d1-b]:[(b+d1)/2,(d1-b)/2,a,x1-a], spot=k=>v?put(mid+k*(half+60),start+long/2):put(start+long/2,mid+k*(half+60));
@@ -27,12 +26,18 @@ function windowDesign(o,sill,head,free){ // as place() in openings.py: numbers f
     if(Math.abs(toward)<.2) return 'Inside cannot be '+o.inside+', that is along the wall';
     k=toward>0?1:-1;
   }else k=free(spot(1))||!free(spot(-1))?1:-1;
+  return {k,v,long,at:q.at};
+}
+function windowDesign(o,sill,head,free){ // as place() in openings.py: numbers for the tour, or what is wrong
+  if(!ownWindow(o)) return null;
+  const side=windowFacing(o,free);if(typeof side==='string') return side;
+  const {k,v,long,at}=side;
   const same=(k===1)!==v, order=r=>same?[...r]:[...r].reverse(), other=same?{}:{left:'right',right:'left',slide_left:'slide_right',slide_right:'slide_left'};
   const cols=paneShares(o.columns), rows=paneShares(o.rows), wide=o.frame_width??45, high=head-sill;
   if(long-wide*(cols.length+1)<100*cols.length||high-wide*(rows.length+1)<100*rows.length) return 'Its panes are less than 100 mm. Take fewer, or a thinner frame';
   const design={us:splitPanes(long,order(cols),wide),zs:splitPanes(high,rows,wide).map(z=>Math.round((high-z)*10)/10),opens:paneGrid(o).map(r=>order(r).map(w=>other[w]||w)),wide,k,
     ...(o.opens_in?{inward:1}:{}),...(o.frame?{frame:o.frame}:{}),...(o.glass&&o.glass!=='clear'?{glass:o.glass}:{})};
-  return {...design,...windowLines(q.at,v,design)};
+  return {...design,...windowLines(at,v,design)};
 }
 function windowLines([a,b,x1,d1],v,q){ // strokes on the glass, and where panes turn or slide to
   const [s0,s1,start]=v?[a,x1,b]:[b,d1,a], mid=(s0+s1)/2, out=-q.k*(q.inward?-1:1), P=(u,s)=>(v?[s,start+u]:[start+u,s]).map(n=>Math.round(n*10)/10), half=q.wide/2, us=q.us, glass=[], moves=[];
@@ -71,7 +76,7 @@ function openingProblem(o,key){
   if(key==='windows'){
     const [sill,head]=windowHeights(o);
     if(!(0<=sill&&sill<head&&head<=M.ceil)) return 'Sill and head must fit under the ceiling at '+M.ceil+' mm, with the sill lower';
-    const q=windowDesign(o,sill,head,curtainFree()); return typeof q==='string'?q:'';
+    const free=curtainFree(), q=windowDesign(o,sill,head,free); return typeof q==='string'?q:shapeProblem(o,q,free);
   }
   const at=(flat(o)?{at:flat(o)}:upright(o)).at, thick=!o.line&&['left','right'].includes(o.swing)?at[2]-at[0]:at[3]-at[1];
   if(o.height!==undefined&&onGlass(o)) return 'A door in a glass wall is as high as the doors of its floor';
@@ -98,14 +103,14 @@ function openingFields(o){
   }else{
     const [each,tracks]=doorPanels(a);
     out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':'<label>Made of<select id="doorGlass">'+doorChoices(doorMade(a),a.slide!=='panel')+'</select></label>')+
-      (a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(a))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':'')+(a.fold?'':pick('doorRelief','Carved',[['','Flat'],...Object.entries(DATA.doorReliefs)],a.relief||'')));
+      doorTrimFields(a)+(a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(a))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':'')+(a.fold?'':pick('doorRelief','Carved',[['','Flat'],...Object.entries(DATA.doorReliefs)],a.relief||'')));
     if(a.slide==='panel'){
       const halves=a.double?2:1;
       out+='<div class="numbers">'+pick('doorPanels','Panels',[2,3,4,5,6].map(n=>[n*halves,n*halves]),each*halves)+pick('doorTracks','Tracks',Array.from({length:Math.min(each,4)-1},(_,i)=>[i+2,i+2]),tracks)+'</div>'+
         `<p class="note">${(tracks-1)*halves} of ${each*halves} panels slide, ${Math.round((tracks-1)/each*100)}% of the width opens</p>`;
     }
   }
-  return out+(wrong?`<p class="note" role="alert" id="openingWrong">${escapeText(wrong)}</p>`:'');
+  return windowShapeFields(o)+out+(wrong?`<p class="note" role="alert" id="openingWrong">${escapeText(wrong)}</p>`:'');
 }
 // Why a window cannot have these heights, or nothing. key: the one that was changed.
 function heightProblem(o,key){
@@ -114,6 +119,8 @@ function heightProblem(o,key){
     sill>=head?(key==='sill'?'The sill has to be below the top at '+head:'The top has to be above the sill at '+sill)+' mm':'';
 }
 function wireOpenings(){
+  wireWindowShapes();
+  wireDoorTrim();
   const on=(id,fn)=>{if($(id)) $(id).onchange=()=>fn($(id));}, set=(k,v,usual)=>edit(()=>{const a=current().obj;if(v===usual)delete a[k];else a[k]=v;});
   const size=(id,k,usual)=>on(id,el=>{if(Number.isFinite(el.valueAsNumber)) set(k,el.valueAsNumber,usual?.());else refresh();});
   const within=(id,k,usual,wrong)=>on(id,el=>{ // a height that cannot be built is refused here, not when the plan is saved

@@ -546,6 +546,40 @@ Left and right are as you see the window from inside the room. With a room on bo
 In Studio, select a window for its sill and top height, and choose **My own design** under **Panes**.
 See [a room with several](examples/windows-and-doors.yaml).
 
+### Other shapes than a rectangle
+
+`shape` gives a window an outline of its own. `at`, `sill` and `head` are the rectangle around it, and the wall fills the rest:
+
+```yaml
+windows:
+  - {at: [500, 0, 1700, 150], sill: 1000, head: 2200, shape: oval, columns: 2, rows: 2, frame: '#6f4a37'}
+  - {at: [2200, 0, 4400, 150], sill: 300, head: 2700, shape: l_left, columns: 2, rows: 2}
+  - {at: [9100, 0, 10300, 150], sill: 900, head: 2100, shape: octagon, glass: none}
+  - {at: [0, 1000, 150, 2600], sill: 800, head: 2400, shape: [[0, 0], [1600, 0], [1600, 900], [800, 1600], [0, 900]]}
+```
+
+| Shape | What it is |
+| --- | --- |
+| `oval` | A circle, or an oval when it is not as wide as it is high |
+| `triangle`, `diamond`, `hexagon`, `octagon` | As they are called |
+| `slope_left`, `slope_right` | A sloped top that follows a roof, higher on that side |
+| `quarter_left`, `quarter_right` | A quarter of a circle, high on that side |
+| `l_left`, `l_right` | An L: low all the way, and high on that side |
+| `l_top_left`, `l_top_right` | An L upside down: along the top, and down on that side |
+| a list of points | Your own outline, with 3 to 40 corners `[across, up]`. It is stretched to fill the window |
+
+`columns` and `rows` divide the glass, and the frame follows the outline. A pane that opens has to be a whole rectangle inside it.
+With `glass: none` it is a hole in the wall. Paint, wallpaper and tiles run up to the outline. Slats, panelling and boards stop at the
+rectangle around it. A shape and an `arch` do not go together.
+
+In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
+of common windows in one step. See [a room with several](examples/window-shapes.yaml).
+
+### The frame of glass doors
+
+`frame` and `frame_width` also go on a door of glass, such as a sliding one: the colour of its frame and rails, and how wide the sides of
+each panel are, 45 mm unless you say otherwise. Without `frame` it has the palette colour `frame`.
+
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
 
 ### An opening with a sill
@@ -1179,7 +1213,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 windows with a shape of their own and frames for glass doors. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

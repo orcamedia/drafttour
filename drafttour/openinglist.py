@@ -9,7 +9,7 @@ import math
 from matplotlib.patches import Polygon as Patch, Rectangle
 from shapely.geometry import LineString, Point, Polygon, box
 
-from . import arches, doors, photofinish, roomnames, schedule
+from . import arches, doors, photofinish, roomnames, schedule, shapes
 from .model import ft_in, shape_of
 from .schedule import BAND, IMP, INK, MUTED, RULE, plain
 
@@ -62,11 +62,12 @@ def door(m, mark, d):
     side = sum(d.swing) > 0                                # it opens to the right or down
     start, end = (before, after) if side else (after, before)
     long, thick = (e - b, c - a) if d.v else (c - a, e - b)
-    row = dict(mark=mark, room=start, to=end, width=half_up(long + 2 * d.frame), height=half_up(d.high), sill=0, head=half_up(d.high), wall=half_up(thick), arch=d.arch, leaves='', glass='', colour='', hand='', made=made(d))
+    row = dict(mark=mark, room=start, to=end, width=half_up(long + 2 * d.frame), height=half_up(d.high), sill=0, head=half_up(d.high), wall=half_up(thick), arch=d.arch, shape=None, leaves='', glass='', colour='', hand='', made=made(d))
     if d.passage: return dict(row, kind='open', type='Opening', how='No door')
     count = len(d.leaves)
     clear = long / count                                   # the share of the opening that each leaf closes
     row.update(kind='door', leaves=f'{count} × {half_up(clear)}', glass=(d.look or 'clear').capitalize() if any(k['glass'] for k in d.leaves) else 'None', count=count)
+    if d.trim.get('c'): row['colour'] = d.trim['c']
     if d.slide == 'panel': return dict(row, type='Sliding glass doors', how=f'{count} panels, ' + ('opens in the middle' if len({tuple(q["open"]) for q in d.leaves}) > 1 else 'slides to one side'))
     if d.slide: return dict(row, type='Double sliding door' if d.double else 'Sliding door', how='Slides into the wall' if d.slide == 'pocket' else 'Slides along the wall')
     into = f'Opens into {end}' if end and end != 'Outside' else 'Opens outwards' if end else 'Swings open'
@@ -83,13 +84,13 @@ def window(m, mark, w):
     sides = [place(m, p) for p in faces(w)]
     names = sorted(sides, key=lambda n: (outdoors(m, n), not n))      # the room first, then what is behind it
     long, thick = (e - b, c - a) if w.v else (c - a, e - b)
-    row = dict(mark=mark, room=names[0], to=names[1], width=half_up(long), height=half_up(w.head - w.sill), sill=half_up(w.sill), head=half_up(w.head), wall=half_up(thick), arch=w.arch, leaves='', glass='', colour='', hand='', flip=(sides[0] == names[0]) == (not w.v))      # flip: does its wall run right to left from inside
+    row = dict(mark=mark, room=names[0], to=names[1], width=half_up(long), height=half_up(w.head - w.sill), sill=half_up(w.sill), head=half_up(w.head), wall=half_up(thick), arch=w.arch, shape=w.shape if w.form else None, leaves='', glass='', colour='', hand='', flip=(sides[0] == names[0]) == (not w.v))      # flip: does its wall run right to left from inside
     if w.hatch: return dict(row, kind='open', type='Opening', how='No glass')
     q = w.design
     if not q:
         n = len(w.joints) + 1
         return dict(row, kind='window', type='Glass wall' if w.glazed else 'Window', how='How it opens is not in the plan', leaves=f'{n} pane' + 's' * (n > 1), glass='Clear', count=n)
-    panes = [does for r in q['opens'] for does in r]
+    panes = shapes.panes(w.form, q)[0] if w.form else [does for r in q['opens'] for does in r]
     moves = {}
     for does in panes:
         if does != 'fixed': moves[MOVES[does]] = moves.get(MOVES[does], 0) + 1
@@ -125,6 +126,7 @@ def write(m, out, stem):
 
 
 def top(r):
+    if r['shape']: return 'oval' if r['shape'] == 'oval' and r['width'] != r['height'] else shapes.words(r['shape'])
     return {'round': 'round arch', 'shallow': 'shallow arch', 'pointed': 'pointed arch', 'corners': 'round corners'}[r['arch']['shape']] if r['arch'] else 'flat'
 
 
@@ -153,7 +155,7 @@ def sheet(m, page, lines, k, n, pages):
         picture(ax, r, 54, y - 5.8, k)
         text(schedule.clip(between(r), 44), 76, y + (2.6 if r['floor'] else 0), 8, weight='bold')
         if r['floor']: text(schedule.clip(r['floor'], 44), 76, y - 3.2, 7, MUTED)
-        text(schedule.clip(r['type'] + (f', {top(r)}' if r['arch'] else '') + (f" · {r['made']}" if r.get('made') else ''), 56), 158, y + 2.6, 8)
+        text(schedule.clip(r['type'] + (f', {top(r)}' if r['arch'] or r['shape'] else '') + (f" · {r['made']}" if r.get('made') else ''), 56), 158, y + 2.6, 8)
         text(schedule.clip(r['how'], 62), 158, y - 3.2, 7, MUTED)
         text(f"{r['width']}  ×  {r['height']}", 256, y + 2.6, 8)
         text(f"{ft_in(r['width'])}  ×  {ft_in(r['height'])}", 256, y - 3.2, 7, IMP)
@@ -180,6 +182,7 @@ def picture(ax, r, x, y, k):
     crown = lambda u: high - (r['arch']['rise'] - arches.height(r['arch'], W, u) if r['arch'] else 0)
     us = [W * i / 40 for i in range(41)] if r['arch'] else [0, W]
     ring = [(0, low), *((u, crown(u)) for u in us), (W, low)]
+    if r['shape']: ring = shapes.points(r['shape'], W, high - low); ring = [(u, low + z) for u, z in ring]
     shape = [(X(u), Y(z)) for u, z in ring]
     fill = 'white' if r['kind'] == 'open' else GLASS if r['glass'] != 'None' else SOLID
     body = Patch(shape, closed=True, facecolor=fill, edgecolor=INK, lw=.8, zorder=2); ax.add_patch(body)

@@ -39,6 +39,7 @@ VERSIONS = {
     26: 'bathtubs, tubs and bowls of clear coloured glass, a round platform at the steps of a pool, climbing plants, and carved doors',
     27: 'a gable that comes to a point, low walls with boards, and trees beyond the plot',
     28: 'posts in the garden, and a timber frame under a floor that reaches over the one below',
+    29: 'windows and openings with a shape of their own, and frames for glass doors',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

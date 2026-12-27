@@ -1235,6 +1235,60 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
         self.assertEqual(errors, [])
 
+    def test_window_shapes(self):
+        """Studio has the same outlines and areas as the build, ready-made styles, corners to drag and frames for glass doors."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/window-shapes.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start)
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            mine, his = page.evaluate('tourData().floors[0]'), web.data(m, m.floors)
+            for a, b in zip(mine['windows'], his['windows'], strict=True):
+                self.assertEqual(len(a['form']), len(b['form']))
+                for p, q in zip(a['form'], b['form'], strict=True): self.assertLess(max(abs(p[0] - q[0]), abs(p[1] - q[1])), .11)
+            self.assertEqual([d.get('trim') for d in mine['doors']], [d.get('trim') for d in his['doors']])
+            for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), m.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+            page.evaluate('makeModel(true)')
+            check = lambda: model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            window = lambda i=0: page.evaluate("i=>(({at,id,...o})=>o)(plan.windows[i])", i)
+            page.evaluate("selected='windows-3';refresh()")
+            page.select_option('#winShape', 'hexagon')
+            self.assertEqual(window(3), dict(sill=1200, head=2400, shape='hexagon')); check()
+            self.assertEqual(page.locator('#archShape').count(), 0)
+            page.click('#shapeOwn')
+            self.assertEqual(window(3)['shape'], [[300, 0], [900, 0], [1200, 600], [900, 1200], [300, 1200], [0, 600]])
+            spot = page.locator('[data-corner="2"]').bounding_box(); x, y = spot['x'] + spot['width'] / 2, spot['y'] + spot['height'] / 2
+            page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y - 20, steps=3); page.mouse.up()
+            self.assertGreater(window(3)['shape'][2][1], 640); check()
+            page.locator('[data-corner="0"]').focus(); page.keyboard.press('ArrowRight')
+            self.assertEqual(window(3)['shape'][0], [310, 0])
+            page.locator('[data-corner="0"]').focus(); page.keyboard.press('Delete')
+            self.assertEqual((len(window(3)['shape']), page.evaluate('plan.windows.length')), (5, 7)); check()
+            page.locator('[data-add="1"]').focus(); page.keyboard.press('Enter')
+            self.assertEqual(len(window(3)['shape']), 6); check()
+            page.select_option('#winShape', '')
+            self.assertEqual(window(3), dict(sill=1200, head=2400))
+            for style in page.evaluate('Object.keys(WINDOW_STYLES)'):
+                page.select_option('#winStyle', style)
+                with self.subTest(style=style): self.assertEqual(page.locator('#openingWrong').count(), 0); check()
+            page.select_option('#winStyle', 'porthole'); page.select_option('[data-pane="0,0"]', 'left')
+            expect(page.locator('#openingWrong')).to_contain_text('has to be a whole rectangle')
+            with self.assertRaisesRegex(model.PlanError, 'has to be a whole rectangle'): check()
+            page.select_option('[data-pane="0,0"]', 'fixed')
+            page.evaluate("selected='doors-0';refresh()")
+            page.click('#doorFrameOff'); page.fill('#doorFrameWide', '45'); page.keyboard.press('Tab')
+            self.assertEqual(page.evaluate("[plan.doors[0].frame??0,plan.doors[0].frame_width??0]"), [0, 0])
+            page.locator('#doorFrame').evaluate("e=>{e.value='#223344';e.dispatchEvent(new Event('change'));}")
+            self.assertEqual(page.evaluate('doorTrim(plan.doors[0])'), dict(trim=dict(c='#223344'))); check()
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_curtains(self):
         """Studio hangs curtains where the build does, shows them on the plan and in the walk, and says what is wrong."""
         errors = []

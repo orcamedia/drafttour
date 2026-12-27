@@ -109,6 +109,12 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 .hold button{min-height:32px;padding:5px 10px;font-size:13px}.hold button[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-15)}
 #holds small{display:block;margin-top:8px}
 .numbers label{min-width:0}
+.shape-draw{display:block;width:100%;max-height:240px;margin:6px 0;touch-action:none}
+.shape-draw rect{fill:none;stroke:var(--faint);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.shape-draw path{fill:var(--tint);stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke}
+.shape-draw [data-corner]{fill:var(--accent);cursor:grab}
+.shape-draw [data-add]{fill:var(--faint);cursor:copy}
+.shape-draw circle:focus-visible{outline:none;stroke:var(--accent);stroke-width:4;vector-effect:non-scaling-stroke}
 #stage.split #drawing{left:0;top:0;width:46%}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
 #stage.split #model{background:linear-gradient(var(--hue-a6cadd),var(--hue-fffaf1));border-left:2px solid var(--sand-100)}
