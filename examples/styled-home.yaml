@@ -39,7 +39,7 @@ items:
   - {type: box, model: birch_floor_lamp, at: [560, 560]}
   - {type: cabinet, model: birch_sideboard, at: [6230, 1500], face: left}
   - {type: decor, model: birch_wall_relief, at: [6460, 1700], face: left, above_floor: 1250}
-  - {type: plant, model: birch_potted_palm, at: [5750, 700]}
+  - {type: plant, model: birch_potted_palm, at: [5350, 800]}
   - {type: coffee_table, model: birch_dining_table, at: [2200, 4900]}
   - {type: chair, model: birch_dining_chair, at: [1750, 4200], face: down}
   - {type: chair, model: birch_dining_chair, at: [2650, 4200], face: down}
@@ -64,8 +64,8 @@ items:
   - {type: cupboard, model: birch_library_shelves, at: [7850, 4210]}
   - {type: decor, model: birch_woven_pendant, at: [7650, 6000]}
   # bathroom
-  - {type: box, model: birch_soaking_tub, at: [9825, 7340], face: up}
-  - {type: basin, model: birch_wash_stand, at: [10550, 5600], face: left}
-  - {type: decor, model: birch_vanity_light, at: [10780, 5600], face: left}
-  - {type: wc, at: [8800, 5700, 9500, 6100], face: right}
+  - {type: box, model: birch_soaking_tub, at: [9825, 7140], face: up}
+  - {type: basin, model: birch_wash_stand, at: [10550, 5350], face: left}
+  - {type: decor, model: birch_vanity_light, at: [10780, 5350], face: left}
+  - {type: wc, at: [8800, 5450, 9500, 5850], face: right}
   - {type: decor, model: birch_flush_ceiling_light, at: [9825, 5700]}
