@@ -2227,6 +2227,8 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
 The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG, PDF or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
 
+Each of your projects there has **Make a copy** and **Save as file**. See [Copies, files and other folders](#copies-files-and-other-folders).
+
 Studio saves by itself, two seconds after your last change, and at once when you go to another tab or back to the projects.
 The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and the line under the plan says why;
 choose the button to try again or to decide. To save only when you choose, turn off **Save automatically** under
@@ -2900,6 +2902,26 @@ settings that start with `PLAN2TOUR_` still count.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
+
+## Copies, files and other folders
+
+**A copy under another name.** In the editor, choose the arrow beside **Save** (or **Save as…** in a wide window, Shift+Cmd+S or
+Shift+Ctrl+S). The copy gets what is on screen and opens at once, and the project you had open stays as it was saved last. **Make a copy** on the
+start screen does the same with the saved plan. The pictures, 3D models, room photos and realistic light that the plan uses come along. The
+earlier versions, the built files and other files in the folder stay behind.
+
+**A whole project as one file.** **Save as one file**, in the same window, or **Save as file** on the start screen, keeps the same things in one
+file that ends in `.drafttour`. To open it on another computer, choose **Open a file…** on the start screen or drop it there. It
+becomes a new project, and nothing you have is replaced. A plan from **Export YAML** opens the same way. It is only the plan, so room
+photos are missing, and one with a logo or a 3D model of its own cannot be opened without them: use the project file for those. Models of a downloaded
+[collection](#models-that-are-kept-once) are named in the plan and are not in the file.
+The file is a zip: `plan.yaml` is in it, and `unzip` opens it.
+
+**A project in another folder.** **Open a folder…** on the start screen asks for the folder that has the `plan.yaml`, for example on an external
+disk or in a client's folder. The project stays there and is saved there, and the start screen lists it with its address from then on. If
+it is not found, because the disk is not connected, it stays in the list until you choose **Take off this list**, which deletes
+nothing. The list is `.opened.json` in your projects folder. A team's server does not offer this, so that nobody reaches its
+other folders; projects go there as a file.
 
 ## Models that are kept once
 

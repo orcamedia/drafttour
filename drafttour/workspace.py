@@ -8,6 +8,8 @@ import os
 import re
 import shutil
 import tempfile
+import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -326,7 +328,7 @@ def belongings(doc, home):
 
 
 def create(root, name, draft=EMPTY, source=None, taken=lambda folder: False):
-    """Start a project folder. source is the project it is a copy of. Returns its name."""
+    """Start a project folder. source is the project it is a copy of: its pictures, models and realistic light come along. Returns its name."""
     name = re.sub(r'[\x00-\x1f\x7f]', ' ', str(name)).strip()
     if not name or len(name) > 80:
         raise ValueError('Give the project a name of up to 80 characters.')
@@ -338,6 +340,7 @@ def create(root, name, draft=EMPTY, source=None, taken=lambda folder: False):
     files.update(borrowed(text, source))
     if source:
         files.update({k: file.read_bytes() for k, file in belongings(model.read_yaml(text), source).items()})
+        files.update({f'light/{file.name}': file.read_bytes() for file in (source / 'light').glob('light*.js')})      # not used when the plan differs from the one it was made for
     root.mkdir(parents=True, exist_ok=True)
     n = 1
     while True:
@@ -357,6 +360,75 @@ def create(root, name, draft=EMPTY, source=None, taken=lambda folder: False):
     return folder.name
 
 
+# ---------- a project as one file, to send or to keep: a zip with its plan and what the plan uses
+ENDING = '.drafttour'
+PACKED = 1024 ** 3, 3000                                   # the most bytes in such a file once it is unpacked, and the most files
+
+
+class Unusable(ValueError):
+    """A file that is no project, and why."""
+
+
+def pack(project, draft=None):
+    """The project as one file. draft: the plan as it is on screen. Backups and the files of a build stay behind."""
+    text = draft if draft is not None else (project / 'plan.yaml').read_text(encoding='utf-8')
+    out = io.BytesIO()
+    with tempfile.TemporaryDirectory() as folder:
+        made = Path(folder) / create(Path(folder), str(model.read_yaml(text).get('name') or project.name)[:80], text, project)
+        with zipfile.ZipFile(out, 'w') as z:
+            z.writestr('drafttour.json', json.dumps(dict(format=1)))
+            for file in sorted(made.rglob('*')):
+                if file.is_file():
+                    z.write(file, file.relative_to(made).as_posix(), zipfile.ZIP_DEFLATED if file.suffix in ('.yaml', '.js') else zipfile.ZIP_STORED)
+    return out.getvalue()
+
+
+def unpack(content, folder):
+    """Write the files of such a file into an empty folder. They come from somebody else, so nothing in it is trusted."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            rows = [r for r in z.infolist() if not r.is_dir()]
+            if len(rows) > PACKED[1] or sum(r.file_size for r in rows) > PACKED[0]:
+                raise Unusable('It is too large to be a project.')
+            if 'plan.yaml' not in {r.filename for r in rows}:
+                raise Unusable('There is no plan in it.')
+            for row in rows:
+                parts = row.filename.split('/')
+                if not re.fullmatch(r'[^\\:*?"<>|\x00-\x1f]{1,300}', row.filename) or any(not p or p.startswith('.') for p in parts) or not re.search(r'\.(ya?ml|json|js|glb|png|jpe?g|webp)$', row.filename, re.I):
+                    continue                               # nothing that a plan can use
+                to = folder.joinpath(*parts)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                to.write_bytes(z.read(row))
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, UnicodeError) as error:      # damaged, or locked with a password
+        raise Unusable('It is damaged, or no DraftTour project.') from error
+
+
+def receive(name, content, make):
+    """Start a project from a project file, or from a plan that was exported as YAML. make(name, text, source) starts it."""
+    stem, source = Path(name).stem[:80] or 'Project', None
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            if name.lower().endswith(ENDING):
+                source = Path(folder)
+                unpack(content, source)
+                content = (source / 'plan.yaml').read_bytes()
+            elif not name.lower().endswith(('.yaml', '.yml')):
+                raise Unusable(f'Choose a project file ({ENDING}) or a plan (.yaml).')
+            raw = model.read_yaml(content.decode('utf-8-sig'))
+            if not isinstance(raw, dict):
+                raise Unusable('There is no plan in it.')
+            return make(str(raw.get('name') or stem)[:80], content.decode('utf-8-sig'), source)
+    except Unusable as error:
+        raise Unusable(f'{name}: {error}') from error
+    except model.PlanError as error:
+        first, _, rest = str(error).partition('\n')         # the first line and some others name a folder that was only there for a moment
+        rest = re.sub(r' in \S*' + re.escape(tempfile.gettempdir()) + r'.*', '', rest or first)
+        lost = '\nA plan alone has no pictures and models with it. Ask for the project as one file, which has them.' if 'was not found' in rest and not source else ''
+        raise Unusable(f'{name}: this plan cannot be opened.\n{rest}{lost}') from error
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        raise Unusable(f'{name}: it could not be read as a plan.') from error
+
+
 def sketch(raw):
     """Walls of the lowest floor, as numbers for a small picture."""
     part = raw['floors'][0] if raw.get('floors') else raw
@@ -370,17 +442,20 @@ def sketch(raw):
     return dict(outline=[point(p) for p in part['outline']], walls=walls)
 
 
+def row(home):
+    """What the start screen shows of one project."""
+    file = home / 'plan.yaml'
+    out = dict(folder=home.name, name=home.name, example=is_example(home), changed=0, floors=1, sketch=None)
+    try:
+        out['changed'] = file.stat().st_mtime
+        raw = model.read_yaml(file.read_text(encoding='utf-8'))
+        out.update(name=str(raw.get('name') or out['name']), floors=len(raw.get('floors') or [1]))
+        out['sketch'] = sketch(raw)
+    except UNREADABLE:
+        pass                                               # still listed: opening it says what is wrong
+    return out
+
+
 def projects(root):
     """What the start screen shows, the last changed first."""
-    out = []
-    for file in root.glob('*/plan.yaml'):
-        row = dict(folder=file.parent.name, name=file.parent.name, example=is_example(file.parent), changed=0, floors=1, sketch=None)
-        try:
-            row['changed'] = file.stat().st_mtime
-            raw = model.read_yaml(file.read_text(encoding='utf-8'))
-            row.update(name=str(raw.get('name') or row['name']), floors=len(raw.get('floors') or [1]))
-            row['sketch'] = sketch(raw)
-        except UNREADABLE:
-            pass                                           # still listed: opening it says what is wrong
-        out.append(row)
-    return sorted(out, key=lambda r: -r['changed'])
+    return sorted((row(file.parent) for file in root.glob('*/plan.yaml')), key=lambda r: -r['changed'])

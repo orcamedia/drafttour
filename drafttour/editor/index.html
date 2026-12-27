@@ -143,10 +143,12 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 }
 #home{color:var(--sand-85);font-size:13px;flex:none}
 #save{background:var(--walnut-67);color:var(--sand-11);border:none;flex:none}#save:hover:not(:disabled){background:var(--sand-85)}
-#save:not([hidden])+#export{background:var(--sand-15);color:var(--sand-100);border:1px solid var(--sand-55)}
+#save:not([hidden])~#export{background:var(--sand-15);color:var(--sand-100);border:1px solid var(--sand-55)}
 #saveGo{background:var(--sand-11);color:var(--sand-100)}#saveText{overflow-wrap:anywhere}
-#importFile,#exportModel{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-55);flex:none;white-space:nowrap}#importFile{margin-left:auto}
+#importFile,#exportModel,#saveAs{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-55);flex:none;white-space:nowrap}#importFile{margin-left:auto}
 #export{margin-left:0}
+#saveAs{margin-left:-12px}@media(max-width:700px){#saveAs{margin-left:0}}
+@media(max-width:1560px){#saveAs{padding:8px}#saveAs span{display:none}#saveAs::after{content:'▾'}}
 #dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:var(--sand-95-aef);display:grid;place-items:center;border:3px dashed var(--sand-15);color:var(--sand-11);font-size:20px}
 dialog{--pad:22px;width:min(560px,96vw);max-height:92dvh;overflow:auto;background:var(--sand-100);color:var(--sand-11);border:0;padding:var(--pad);border-radius:14px;box-shadow:0 20px 90px var(--sand-11-s70)}
 dialog::backdrop{background:var(--sand-11-a99)}
@@ -706,7 +708,7 @@ main #rail button{width:100%}
 #roomFinder #useRooms{background:var(--ink);color:var(--sand-100)}
 @media(max-width:700px){#roomFinder .roomReview{grid-template-columns:1fr;gap:8px}#roomMap{height:24dvh}#roomChoices{max-height:30dvh}#roomCount{width:100%}}
 </style>
-<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
+<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="modelDialog" aria-labelledby="modelTitle">
 <form id="modelForm" novalidate>
@@ -839,7 +841,8 @@ main #rail button{width:100%}
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
 <h2 id="saveHeading">Save</h2><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
-<div class="row"><button id="saveGo">Save</button><button type="button" id="closeSave">Close</button></div></form></dialog>
+<p id="saveFileNote" hidden>Or keep the whole project in one file, with its pictures, models and light. Send it to someone, or open it on another computer from the Projects screen.</p>
+<div class="row"><button id="saveGo">Save</button><button type="button" id="saveFile" hidden>Save as one file ↓</button><button type="button" id="closeSave">Close</button></div></form></dialog>
 <dialog id="detailsDialog" aria-labelledby="detailsHeading"><form id="detailsForm">
 <h2 id="detailsHeading">Project details</h2>
 <label>Project name<input id="detailName" maxlength="80"></label>
