@@ -714,6 +714,22 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_a_floor_with_stairs_and_levels(self):
+        """Tiles upstairs lie by their height and leave the stairs open, in Studio as in the build."""
+        errors, walls = [], [[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]]
+        floor = lambda n, **more: dict(outline=[[0, 0], [8000, 0], [8000, 6000], [0, 6000]], walls=walls, rooms=[dict(name=n, rects=[[200, 200, 7800, 5800]], floor='tile')], **more)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'; browser = launch(runtime)
+            for levels in [], [dict(at=[200, 3800, 2200, 5800], level=150)]:
+                plan.write_text(yaml.safe_dump(dict(name='Two', ceiling=2600, floors=[floor('Hall', stairs=[dict(at=[2000, 2000, 6000, 3000], up='right')]), floor('Landing', **(dict(levels=levels) if levels else {}))])), encoding='utf-8')
+                m = model.load(plan); editor.write(m, html); page = browser.new_page(); page.on('pageerror', lambda error: errors.append(str(error)))
+                page.set_content(html.read_text(encoding='utf-8')); mine = page.evaluate('tourData().floors.map(f=>f.rooms[0].laid||null)'); page.close()
+                ring = lambda q: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))) / 2; size = lambda laid: {q['h']: sum(ring(p[0]) - sum(map(ring, p[1:])) for p in q['polys']) for q in laid}
+                self.assertIsNone(mine[0]); his = size(web.data(m.floors[1], m.floors)['rooms'][0]['laid']); got = size(mine[1]); self.assertEqual(sorted(got), sorted(his)); self.assertEqual(len(his), 1 + len(levels))
+                for h in his: self.assertAlmostEqual(got[h], his[h], delta=50)
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_floor_levels(self):
         """A sunken part and its steps are drawn, changed and taken back, a room gets a level of its own, and one stands on each in Walk and in the tour."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -1285,6 +1301,106 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
         self.assertEqual(errors, [])
 
+    def test_ceiling_openings(self):
+        """Studio cuts ceilings and the roof as the build does, and has openings in the ceiling to draw, change, mirror and take away."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/roof-windows.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start); editor.write(m, html)
+            page = launch(runtime).new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            area = lambda polys: unary_union([Polygon(p[0], p[1:]) for p in polys])
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), start); mine, his = page.evaluate('tourData()'), json.loads(json.dumps(web.data(m.floors[0], m.floors))); a = mine['floors'][0]
+                self.assertEqual(len(a.get('skyholes') or []), len(his.get('skyholes') or []))
+                for p, q in zip(a.get('skyholes') or [], his.get('skyholes') or [], strict=True):
+                    self.assertLess(Polygon(p['ring']).symmetric_difference(Polygon(q['ring'])).area, 50); self.assertLess(max(abs(u - v) for u, v in zip(p['plane'], q['plane'])), .02)
+                    for k in ('rim', 'frame'): self.assertLess(area(p.get(k, [])).symmetric_difference(area(q.get(k, []))).area, 200)
+                    self.assertEqual([p.get(k) for k in ('high', 'hatch', 'color', 'glass')], [q.get(k) for k in ('high', 'hatch', 'color', 'glass')])
+                strip = lambda rises: round(sum(math.dist(r[:2], r[2:4]) for r in rises if r[1] == r[3] == 5800), 1); self.assertEqual(strip(a['rises']), strip(his['rises']))
+                self.assertLess(area(a['roof']).symmetric_difference(area(his['roof'])).area, 200)
+                self.assertEqual([(w.get('wall'), w.get('design', {}).get('ends'), w.get('design', {}).get('us')) for w in a['windows']], [(w.get('wall'), w.get('design', {}).get('ends'), w.get('design', {}).get('us')) for w in his['windows']])
+                self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), mine['outside']), []); self.assertEqual(len(a['fittings']), len(his['fittings']))
+                page.evaluate('makeModel(true)'); return page.evaluate('plan.ceiling_openings||[]')
+            same()
+            page.evaluate("layer='structure';selected='st-sky-1';refresh()")
+            page.select_option('#skyShape', 'hexagon'); page.select_option('#skyGlass', 'tinted'); page.fill('#skyUp', '200'); page.press('#skyUp', 'Tab')
+            got = same()[1]; self.assertEqual((got['shape'], got['glass'], got['up'], got['columns']), ('hexagon', 'tinted', 200, 3))
+            page.select_option('#skyShape', 'own'); self.assertEqual(len(same()[1]['shape']), 6)
+            page.select_option('#skyGlass', 'none'); self.assertNotIn('columns', same()[1])
+            page.fill('#st-width', '100'); page.press('#st-width', 'Tab'); self.assertEqual(page.evaluate('plan.ceiling_openings[1].at'), [3400, 1000, 5200, 2000])          # too small, so it stays
+            page.fill('#st-top', '2500'); page.press('#st-top', 'Tab'); self.assertIn('one slope', page.locator('#skyWrong').inner_text()); page.click('#undo'); same()
+            page.evaluate("selected='st-sky-1';refresh()"); page.click('#remove'); self.assertEqual(len(same()), 2)
+            page.click('#st-tool-sky'); draw = lambda a, b: page.evaluate("([a,b])=>{structTool.points=[a];addDrawn({at:[...a,...b]});}", [a, b])
+            draw([5500, 900], [6700, 2000]); self.assertIn('one room', page.locator('#stPrompt').inner_text()); self.assertEqual(len(same()), 2)
+            page.evaluate("structTool={type:'sky',points:[]}"); draw([3400, 1000], [4400, 2000]); self.assertEqual(same()[2]['at'], [3400, 1000, 4400, 2000])
+            page.evaluate("layer='objects';selected='windows-0';refresh()"); page.fill('#winOver', '5000'); page.press('#winOver', 'Tab'); self.assertEqual(page.evaluate('plan.windows[0].over'), 1800)
+            page.fill('#winOver', '1200'); page.press('#winOver', 'Tab'); same(); self.assertEqual(page.evaluate('plan.windows[0].over'), 1200)
+            page.fill('#winOver', '0'); page.press('#winOver', 'Tab'); same(); self.assertFalse(page.evaluate("'over' in plan.windows[0]"))
+            self.assertEqual(errors, [])
+
+    def test_window_shapes(self):
+        """Studio has the same outlines and areas as the build, ready-made styles, corners to drag and frames for glass doors."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/window-shapes.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start)
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            mine, his = page.evaluate('tourData().floors[0]'), web.data(m, m.floors)
+            for a, b in zip(mine['windows'], his['windows'], strict=True):
+                self.assertEqual(len(a['form']), len(b['form']))
+                for p, q in zip(a['form'], b['form'], strict=True): self.assertLess(max(abs(p[0] - q[0]), abs(p[1] - q[1])), .11)
+            self.assertEqual([d.get('trim') for d in mine['doors']], [d.get('trim') for d in his['doors']])
+            for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), m.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+            page.evaluate('makeModel(true)')
+            check = lambda: model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            for more in (dict(kind='slats'), dict(kind='fluted'), dict(kind='panels'), dict(kind='slats', edge='brass', corners=['top_left', 'top_right'], radius=500, to=2850)):      # they cover the wall around a shape in both, and follow its outline
+                page.evaluate("o=>{plan.wall_finishes=['0','1'].map(k=>({...o,room:'Living room',line:k==='0'?[150,150,10850,150]:[150,150,150,5850]}));}", more)
+                n = check(); drawn = page.evaluate('tourData().floors[0].wallFinishes')
+                with self.subTest(**more):
+                    self.assertEqual([f['runs'] for f in drawn], json.loads(json.dumps([f['runs'] for f in web.data(n, n.floors)['wallFinishes']]))); self.assertEqual([len(f['runs']) for f in drawn], [1, 1])
+                    for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), n.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+                    page.evaluate('makeModel(true)')
+            window = lambda i=0: page.evaluate("i=>(({at,id,...o})=>o)(plan.windows[i])", i)
+            page.evaluate("selected='windows-3';refresh()")
+            page.select_option('#winShape', 'hexagon')
+            self.assertEqual(window(3), dict(sill=1200, head=2400, shape='hexagon')); check()
+            self.assertEqual(page.locator('#archShape').count(), 0)
+            page.click('#shapeOwn')
+            self.assertEqual(window(3)['shape'], [[300, 0], [900, 0], [1200, 600], [900, 1200], [300, 1200], [0, 600]])
+            spot = page.locator('[data-corner="2"]').bounding_box(); x, y = spot['x'] + spot['width'] / 2, spot['y'] + spot['height'] / 2
+            page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y - 20, steps=3); page.mouse.up()
+            self.assertGreater(window(3)['shape'][2][1], 640); check()
+            page.locator('[data-corner="0"]').focus(); page.keyboard.press('ArrowRight')
+            self.assertEqual(window(3)['shape'][0], [310, 0])
+            page.locator('[data-corner="0"]').focus(); page.keyboard.press('Delete')
+            self.assertEqual((len(window(3)['shape']), page.evaluate('plan.windows.length')), (5, 7)); check()
+            page.locator('[data-add="1"]').focus(); page.keyboard.press('Enter')
+            self.assertEqual(len(window(3)['shape']), 6); check()
+            page.select_option('#winShape', '')
+            self.assertEqual(window(3), dict(sill=1200, head=2400))
+            for style in page.evaluate('Object.keys(WINDOW_STYLES)'):
+                page.select_option('#winStyle', style)
+                with self.subTest(style=style): self.assertEqual(page.locator('#openingWrong').count(), 0); check()
+            page.select_option('#winStyle', 'porthole'); page.select_option('[data-pane="0,0"]', 'left')
+            expect(page.locator('#openingWrong')).to_contain_text('has to be a whole rectangle')
+            with self.assertRaisesRegex(model.PlanError, 'has to be a whole rectangle'): check()
+            page.select_option('[data-pane="0,0"]', 'fixed')
+            page.evaluate("selected='doors-0';refresh()")
+            page.click('#doorFrameOff'); page.fill('#doorFrameWide', '45'); page.keyboard.press('Tab')
+            self.assertEqual(page.evaluate("[plan.doors[0].frame??0,plan.doors[0].frame_width??0]"), [0, 0])
+            page.locator('#doorFrame').evaluate("e=>{e.value='#223344';e.dispatchEvent(new Event('change'));}")
+            self.assertEqual(page.evaluate('doorTrim(plan.doors[0])'), dict(trim=dict(c='#223344'))); check()
+            browser.close()
+        self.assertEqual(errors, [])
+
     def test_curtains(self):
         """Studio hangs curtains where the build does, shows them on the plan and in the walk, and says what is wrong."""
         errors = []
@@ -1574,6 +1690,29 @@ class EditorBrowser(unittest.TestCase):
             page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)      # a computer without a graphics card draws the first picture slowly
             yield page
             self.assertEqual(errors, [])
+            browser.close()
+
+    def test_walls_hide_what_stands_behind_them(self):
+        """What a tour leaves out of a picture does not show, with doors shut and open: the picture is the same as when all is drawn, and so are its shadows."""
+        inner = """rooms: ROOMS, rend, draw: () => draw(), sight, scene, nodes: () => nodes ? daylight.sun.shadow.autoUpdate : null, doorsTo: o => { for (const q of DOORS.doors) if (q.d.lift === undefined) { q.t = o ? .999 : .001; q.to = o; } DOORS.step(.1, F, null); redraw(true); draw(); },"""
+        look = """async () => { const v = __view, f = () => new Promise(requestAnimationFrame), cv = v.canvas(), size = [cv.width >> 1, cv.height >> 1], c = Object.assign(document.createElement('canvas'), { width: size[0], height: size[1] }), g = c.getContext('2d', { willReadFrequently: true }), without = v.sight.without;
+          const shot = async () => { v.draw(); g.drawImage(cv, 0, 0, ...size); return g.getImageData(0, 0, ...size).data; }; let left = 0, saved = 0, most = 0, views = 0, where = '';
+          for (const [n, r] of v.rooms.entries()) { const open = n % 2; if (!r.spot || n > 7) continue; if (v.floor().i !== r.f.i) v.setFloor(r.f.i); v.doorsTo(open); v.stand(...r.spot);
+            for (let i = 0; i < 2; i++) { v.face(r.spot[0] + 3000 * Math.cos(i * 2.1 + open), r.spot[1] + 3000 * Math.sin(i * 2.1 + open)); await f(); await f(); await shot(); const calls = () => v.rend.info.render.triangles, a = await shot(), few = calls(); left += v.behind().length;
+              v.sight.without = (list, show) => show(); const b = await shot(); saved += calls() - few; v.sight.without = without; views++;
+              let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 24) n++; if (n > most) { most = n; where = [r.name, open, i].join(' '); } } }
+          return { saved: saved / views, left: left / views, most: most / size[0] / size[1], where, views, again: v.nodes() }; }"""
+        with sync_playwright() as runtime, tempfile.TemporaryDirectory() as folder:
+            browser = launch(runtime, drawn=True)
+            for plan, query in (('examples/garden-house.yaml', ''), ('projects/reef-house/plan.yaml', '?renderer=webgl')):
+                with self.subTest(plan=plan, query=query):
+                    html, errors = Path(folder) / 'tour.html', []; web.write(model.load(Path(__file__).resolve().parents[1] / plan), html)
+                    text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
+                    page = browser.new_page(viewport=dict(width=480, height=320)); page.set_default_timeout(60000); page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(html.as_uri() + query); page.wait_for_function("window.__kit && document.getElementById('say').hidden"); page.click('[data-m=walk]'); page.evaluate("const q = document.getElementById('quality'); q.value = 'high'; q.dispatchEvent(new Event('change'))")        # auto may change how sharp it is between two pictures
+                    got = page.evaluate(look); page.close()
+                    self.assertEqual(errors, []); self.assertGreater(got['left'], 5); self.assertGreater(got['saved'], 1000, got); self.assertLess(got['most'], .0005, got)            # a hair of light beside a shut door is all that may differ
+                    self.assertIsNot(got['again'], True)            # shadows are drawn when something moved, not for every picture
             browser.close()
 
     def test_the_tour_in_other_languages(self):
@@ -4277,6 +4416,13 @@ class EditorBrowser(unittest.TestCase):
             text = {line.strip() for line in after.splitlines()}
             kept = before.split('\ntour:')[0]                                 # the new room joins the tour
             self.assertEqual([line for line in kept.splitlines() if line.strip() and line.strip() not in text], [])
+            page.check('#stairTimber'); page.fill('#stairColor', '#704020'); page.click('#saveStair')         # of timber, in a colour of its own
+            m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml'); self.assertEqual(m.floors[0].stairs[0].color, '#704020')
+            mine, his = page.evaluate('tourData()')['floors'], [web.data(f, m.floors) for f in m.floors]
+            for key, i in (('stairs', 0), ('voids', 1)): self.assertEqual((mine[i][key][0]['color'], his[i][key][0]['color']), ('#704020', '#704020'))
+            page.evaluate('makeModel(true)')
+            page.select_option('#stairShape', 'spiral'); expect(page.locator('#stairWoodRow')).to_be_hidden(); page.select_option('#stairShape', 'straight')
+            page.uncheck('#stairTimber'); page.click('#saveStair'); self.assertNotIn('color', page.evaluate('plan.stairs[0]'))
             browser.close()
 
     def test_stairs_from_a_scan(self):

@@ -413,7 +413,7 @@ function movedPlan(level,dx,dy){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[x+dx,y+dy,...size]);});
-  for(const key of ['doors','windows','hoods','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
+  for(const key of ['doors','windows','hoods','ceiling_openings','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>keepWallId(points,points.map(by)));
@@ -475,7 +475,7 @@ function combineRings(add,cutters){
 }
 function slabBetween(outline,below,voids,drop){
   const rings=voids.map(v=>v.ring);
-  return JSON.stringify(outline)===JSON.stringify(below)?{drop,over:[],polys:[[outline,...rings]]}:{drop,over:combineRings([outline],[below]),polys:combineRings([outline,below],rings)};
+  return JSON.stringify(outline)===JSON.stringify(below)?{drop,over:[],polys:[[outline,...rings]]}:{drop,over:combineRings([outline],[below,...rings]),polys:combineRings([outline,below],rings)};
 }
 // Bring what the model derives from outlines and partitions up to date with the plan, also after undo.
 // Where the tour starts on a floor. What the plan says for the first floor goes before what the build chose.

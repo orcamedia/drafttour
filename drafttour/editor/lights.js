@@ -39,7 +39,8 @@ function lightStrips(room){ // a line along every wall that runs straight across
   });
 }
 const ceilingStyle=()=>all.lighting?.ceiling||'downlights';
-function automaticLights(style=ceilingStyle()){
+const automaticLights=(style)=>{const out=lightsPlaced(style);return out.length&&skyHoles(floor).length?out.filter(f=>!inSky(f)):out;};     // none hangs in an opening of the ceiling
+function lightsPlaced(style=ceilingStyle()){
   if(style==='none') return [];
   const lamps=records().filter(o=>o.key==='items').filter(({obj})=>{const q=DATA.catalog[obj.model];return q?.lampWatts&&q.hangs==='ceiling';}).map(({x,y,w,h})=>[x,y,x+w,y+h]);
   const out=[];

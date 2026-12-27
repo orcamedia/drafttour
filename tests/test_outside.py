@@ -460,6 +460,24 @@ class Outside(unittest.TestCase):
         self.assertEqual(said(), [])
         self.assertRegex(' '.join(said(low_walls=[dict(at=[17500, 500, 18600, 2500], height=2000)])), 'is blocked')
 
+    def test_nobody_walks_through_the_parked_glass_of_a_sliding_door(self):
+        """Seen from the garden too, only the open part of the doorway is free."""
+        raw = dict(name='Glass', ceiling=2700, outline=[[0, 0], [8000, 0], [8000, 6000], [0, 6000]], walls=[[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]], rooms=[dict(name='Living', rects=[[200, 200, 7800, 5800]])],
+                   doors=[dict(at=[7800, 1000, 8000, 5000], swing='right', hinge='top', slide='panel', double=True, panels=4, outside=True)], outside=dict(plot=[-4000, -4000, 14000, 10000]))
+        m = model.parse(raw, SAMPLE); g = m.outside.data['grid']; free = outside_shapes.cells(g)
+        at = lambda x, d: bool(free[int((d - g['y0']) // g['cell']) * g['nx'] + int((x - g['x0']) // g['cell'])])
+        self.assertTrue(m.doors[0].block); self.assertTrue(at(7900, 3000))
+        for a, b, c, e in m.doors[0].block: self.assertFalse(at((a + c) / 2, (b + e) / 2))
+
+    def test_low_walls_around_a_yard_carry_no_roof(self):
+        """The roof stops at the house. A wall up to the ceiling, or one beside a room, still lies under it."""
+        def roof(height, sky=True):
+            raw = dict(name='Yard', ceiling=2700, outline=[[0, 0], [12000, 0], [12000, 6000], [0, 6000]], walls=[[4000, 0, 12000, 200], [4000, 5800, 12000, 6000], [4000, 0, 4200, 6000], [11800, 0, 12000, 6000], dict(path=[[4000, 100], [100, 100], [100, 5900], [4000, 5900]], thickness=200, height=height)],
+                       rooms=[dict(name='Living', rects=[[4200, 200, 11800, 5800]]), dict(name='Yard', rects=[[200, 200, 4000, 5800]], **(dict(ceiling='sky') if sky else {}))], outside=dict(plot=[-4000, -4000, 16000, 10000], roof=dict(type='gable', ridge='across', overhang=0)))
+            return unary_union([Polygon(q[0], q[1:]) for f in model.parse(raw, SAMPLE).outside.data['roof']['faces'] for q in f['polys']])
+        self.assertAlmostEqual(roof(2000).bounds[0], 4000, delta=1); self.assertAlmostEqual(roof(2000).area / 1e6, 48, delta=.1)
+        self.assertLess(roof(2700).bounds[0], 1); self.assertLess(roof(2000, sky=False).bounds[0], 1)
+
     def test_plants_beyond_the_plot(self):
         """They stand around the plot and never on it, and leave the side of the sea and its beach free."""
         for raw in (sample(beyond='tree', planting='realistic'), outside_shapes.shore('right', beyond='palm', planting='realistic')):

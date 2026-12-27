@@ -86,7 +86,7 @@ function scaledPlan(level,f){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,by(w)):{...w,path:w.path.map(by),...(w.bow?{bow:tenth(w.bow*f)}:{})});
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[tenth(x*f),tenth(y*f),...size]);});
-  for(const key of ['doors','windows','hoods','stairs','lifts']) each(key,o=>({...o,...(o.at?{at:by(o.at)}:{}),...(o.line?{line:by(o.line)}:{})}));
+  for(const key of ['doors','windows','hoods','ceiling_openings','stairs','lifts']) each(key,o=>({...o,...(o.at?{at:by(o.at)}:{}),...(o.line?{line:by(o.line)}:{})}));
   for(const key of ['items','labels','fittings','services']) each(key,o=>({...o,...(o.at?{at:centre(o.at)}:{}),...(o.line?{line:by(o.line)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:by(o.line)}:o);
   each('partitions',o=>({...o,line:by(o.line),...(o.gaps?{gaps:o.gaps.map(by)}:{})}));
