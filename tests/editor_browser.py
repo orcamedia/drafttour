@@ -25,7 +25,7 @@ from shapely.ops import unary_union
 import yaml
 
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -1680,7 +1680,7 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             if script: page.add_init_script(script)
             page.goto(html.as_uri() + query)
-            page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)      # a computer without a graphics card draws the first picture slowly
             yield page
             self.assertEqual(errors, [])
             browser.close()
@@ -1706,6 +1706,71 @@ class EditorBrowser(unittest.TestCase):
                     got = page.evaluate(look); page.close()
                     self.assertEqual(errors, []); self.assertGreater(got['left'], 5); self.assertGreater(got['saved'], 1000, got); self.assertLess(got['most'], .0005, got)            # a hair of light beside a shut door is all that may differ
                     self.assertIsNot(got['again'], True)            # shadows are drawn when something moved, not for every picture
+            browser.close()
+
+    def test_the_tour_in_other_languages(self):
+        """The visitor chooses, the page turns round for Arabic and Dhivehi, and English comes back as it was."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        read = "()=>[document.documentElement.dir,document.getElementById('mWalk').textContent,document.querySelector('.pin').textContent,document.getElementById('bMeas').getAttribute('aria-label'),document.querySelector('details li').textContent,document.title,document.querySelector('h1').textContent,document.querySelector('hgroup p').textContent]"
+        with self.tour_of(plan) as page:
+            english = page.evaluate(read)
+            self.assertEqual(english[1:4], ['Walk inside', page.evaluate('PLAN.floors[0].rooms[0].name'), 'Measure'])
+            self.assertEqual(english[5:7], [f'{plan.name} interactive plan', plan.name])
+            for code, way in (('ar', 'rtl'), ('dv', 'rtl'), ('de', 'ltr'), ('zh', 'ltr')):
+                page.select_option('#language', code)
+                now, names = page.evaluate(read), languages.read(code)
+                self.assertEqual(now[:4], [way, names['tour']['Walk inside'], names['names'][english[2]], names['tour']['Measure']])
+                self.assertEqual(now[4], names['tour'][english[4]])
+                self.assertEqual(now[6], plan.name)                     # nobody translates the name of a project
+                self.assertIn(plan.name, now[5])
+            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)
+            self.assertEqual(page.evaluate('document.documentElement.lang'), 'zh')      # remembered
+            page.select_option('#language', 'en')
+            self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
+            self.assertEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+
+    def test_the_names_of_rooms_stay_on_a_phone_in_every_language(self):
+        """A name is as wide as its script makes it. It is neither cut off at the edge nor on top of another one."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        with self.tour_of(plan) as page:
+            page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
+            for code in ('en', *languages.CODES):
+                page.select_option('#language', code); page.evaluate('new Promise(done => { let n = 4; const next = () => n-- ? requestAnimationFrame(next) : done(); next(); })')     # the names are placed when the picture is drawn, however slow the computer
+                boxes = page.evaluate("[...document.querySelectorAll('.pin')].filter(e=>!e.hidden).map(e=>{const q=e.getBoundingClientRect();return [e.textContent,q.left,q.right,q.top,q.bottom]})")
+                self.assertGreater(len(boxes), 5, code)
+                for i, (name, left, right, top, bottom) in enumerate(boxes):
+                    self.assertGreaterEqual(left, 0, (code, name)); self.assertLessEqual(right, 390, (code, name))
+                    for other, a, b, c, d in boxes[:i]:
+                        self.assertFalse(left < b - 1 and right > a + 1 and top < d - 1 and bottom > c + 1, (code, name, other))
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, code)
+
+    def test_the_packet_in_other_languages(self):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            file = Path(folder) / 'packet.html'
+            file.write_bytes(packet.studio_page(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')))
+            browser = launch(runtime, drawn=True)
+            page, errors = browser.new_page(viewport=dict(width=390, height=800)), []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(file.as_uri()); page.click('[data-page=furniture]')
+            sizes = page.locator('#inventory .line').all_text_contents()
+            page.select_option('#language', 'ar')
+            self.assertEqual(page.locator('#furniture h2').text_content(), languages.read('ar')['packet']['Furniture'])
+            now = page.locator('#inventory .line').all_text_contents()
+            self.assertEqual(len(now), len(sizes))
+            self.assertTrue(all('\u2068' in q for q in now))            # a size keeps its order in a text from right to left
+            page.click('[data-page=live]')                               # the tour inside follows, also when the language changes later
+            inside = "document.querySelector('iframe').contentWindow"
+            page.wait_for_function(f"{inside}.__kit&&{inside}.document.documentElement.lang==='ar'", timeout=60000)
+            page.click('#back'); page.select_option('#language', 'fr')
+            page.wait_for_function(f"{inside}.document.documentElement.lang==='fr'&&{inside}.document.getElementById('language').value==='fr'", timeout=30000)
+            page.select_option('#language', 'ar')
+            page.click('[data-page=review]'); page.fill('#message', 'a wider door'); page.click('#add'); page.fill('#name', 'Sam'); page.click('#changes')
+            self.assertIn('Sam', page.locator('#status').text_content())
+            with page.expect_download() as got: page.click('#download')
+            back = got.value.path().read_text(encoding='utf-8')
+            self.assertIn('<html lang="en">', back)                      # the one who gets it reads it in their own language
+            self.assertIn('a wider door', back)
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_a_turned_phone_shows_the_whole_plan(self):
@@ -1837,6 +1902,88 @@ class EditorBrowser(unittest.TestCase):
                     self.assertEqual(page.evaluate('__kit.lowered()'), whole)
                     self.assertEqual(errors, [])
                     page.close()
+            browser.close()
+
+    def test_save_as_and_other_places(self):
+        """A copy under another name, a project as one file and back, and a project that stays in another folder."""
+        import test_project_files
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve()
+            projects, other = base / 'projects', base / 'client' / 'villa'
+            for home in (projects / 'flat', other):
+                home.mkdir(parents=True)
+                (home / 'plan.yaml').write_text(test_project_files.PLAN.replace('Beach flat', 'Beach flat' if home.name == 'flat' else 'Villa'), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page, errors = browser.new_page(), []
+            page.set_default_timeout(30000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            home = f'http://{server.host}/'
+            sun = lambda name: yaml.safe_load((projects / name / 'plan.yaml').read_text(encoding='utf-8')).get('sun')
+
+            page.goto(home + 'p/flat/')                                    # the change goes into the copy, not into the project
+            page.evaluate("$('autosave').checked=false;$('autosave').onchange()")
+            page.evaluate("edit(()=>{all.sun=[1,2,3];})")
+            page.keyboard.press('ControlOrMeta+Shift+S')
+            expect(page.locator('#saveHeading')).to_have_text('Save as')
+            expect(page.locator('#saveName')).to_have_value('Beach flat copy')
+            with page.expect_download() as download:
+                page.click('#saveFile')
+            self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
+            kept = base / 'Beach flat.drafttour'
+            download.value.save_as(kept)
+            expect(page.locator('#saveDialog')).to_be_hidden()
+            page.click('#saveAs')
+            page.fill('#saveName', 'Beach flat B')
+            page.click('#saveGo')
+            page.wait_for_url('**/p/beach-flat-b/')                        # and it does not ask about unsaved changes
+            self.assertEqual((sun('flat'), sun('beach-flat-b')), (None, [1, 2, 3]))
+            page.click('#buildFiles'); expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            expect(page.locator('#saveFile')).to_be_hidden()               # only where it is offered
+
+            page.goto(home)
+            card = lambda name: page.locator(f'[data-project="{name}"]')
+            card('flat').get_by_role('button', name='Make a copy').click()
+            page.fill('#copyName', 'Third'); page.click('#copyGo')
+            page.wait_for_url('**/p/third/')
+            page.goto(home)
+            with page.expect_download() as download:
+                card('flat').get_by_role('button', name='Save as file').click()
+            self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
+            page.set_input_files('#projectFile', kept)
+            page.wait_for_url('**/p/beach-flat/')
+            self.assertEqual(sun('beach-flat'), [1, 2, 3])
+            page.goto(home)
+            page.set_input_files('#projectFile', files=[dict(name='bad.drafttour', mimeType='application/zip', buffer=b'no')])
+            expect(page.locator('#openStatus')).to_contain_text('It is damaged')
+
+            with patch('drafttour.chooser.folder', return_value=''):       # closed with Cancel
+                page.click('#openFolder')
+                expect(page.locator('#openStatus')).to_be_empty()
+                expect(page.locator('#openPath')).to_be_hidden()
+            with patch('drafttour.chooser.folder', return_value=str(other)):
+                page.click('#openFolder')
+                page.wait_for_url('**/p/villa/')
+            page.evaluate("edit(()=>{all.sun=[3,2,1];})")
+            page.click('#save') if page.locator('#save').is_enabled() else None
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertEqual(yaml.safe_load((other / 'plan.yaml').read_text(encoding='utf-8'))['sun'], [3, 2, 1])
+            page.goto(home)
+            expect(card('villa')).to_contain_text('client')
+            card('villa').get_by_role('button', name='Take off this list').click()
+            expect(card('villa')).to_have_count(0)
+            self.assertTrue((other / 'plan.yaml').is_file())
+            with patch('drafttour.chooser.folder', side_effect=studio.chooser.NoWindow('No window here.')):
+                page.click('#openFolder')
+                page.fill('#path', f'"{other}"')
+            page.click('#openPath button')
+            page.wait_for_url('**/p/villa/')
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_materials(self):
@@ -2719,7 +2866,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_studio_library_takes_other_formats(self):
-        """A .gltf comes with the files it names, an OBJ is converted when Blender is there, and a model can be made as wide as it really is."""
+        """A .gltf comes with the files it names, an OBJ with its material, and a model can be made as wide as it really is."""
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
@@ -2739,7 +2886,6 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             card = lambda key: page.locator(f'#catalogList [data-model="models/{key}.glb"]')
             chosen = lambda files: [dict(name=name, mimeType='application/octet-stream', buffer=content) for name, content in files.items()]
-            converts = bool(collection.blender())
 
             page.goto(f'http://{server.host}/p/first/')
             page.click('#browseFurniture')
@@ -2750,13 +2896,24 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#modelStatus')).to_contain_text('house.skp: Export it as GLB, glTF, FBX or OBJ first.', timeout=60000)
             expect(card('arm_chair').locator('img')).to_be_visible()
             self.assertEqual(collection.catalog(shelf.library)['arm_chair']['size'], models.unpack(chair)['size'])
-            if converts:
-                expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
-                expect(card('crate')).to_contain_text('600 × 400 mm')
-                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
-            else:
-                expect(page.locator('#modelStatus')).to_contain_text('crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free.')
-                expect(card('crate')).to_have_count(0)
+            expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
+            expect(card('crate')).to_contain_text('600 × 400 mm')
+            self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+
+            # a stool in millimetres may be 600 mm or 6 m: asked, and the list and the piece to place follow the answer, either way
+            page.set_input_files('#modelFiles', chosen({'stool.obj': crate(1000)['crate.obj']}))
+            ask = page.locator('#modelStatus .unitQuestion')
+            expect(ask).to_contain_text('How long is the longest side of Stool?')
+            expect(card('stool')).to_have_attribute('aria-pressed', 'true')
+            expect(ask.get_by_role('button', name='600 mm (millimetres)')).to_have_attribute('aria-pressed', 'true')
+            for button, size, width in (('6000 mm (centimetres)', '6000 × 4000 mm', 6000), ('600 mm (millimetres)', '600 × 400 mm', 600)):
+                ask.get_by_role('button', name=button).click()
+                expect(ask.get_by_role('button', name=button)).to_have_attribute('aria-pressed', 'true')
+                expect(ask).to_contain_text('Saved.')
+                expect(card('stool')).to_contain_text(size)
+                expect(page.locator('#studioWidth')).to_have_value(str(width))
+                self.assertEqual(page.evaluate("Math.round(library['models/stool.glb'].size[0])"), width)
+                self.assertEqual(round(collection.catalog(shelf.library)['stool']['size'][0]), width)
 
             # only pictures: nothing to add
             page.set_input_files('#modelFiles', chosen({'Crate Wood.png': crate()['Crate Wood.png']}))
@@ -2950,22 +3107,27 @@ class EditorBrowser(unittest.TestCase):
             expect(card('reading_pouf')).to_contain_text('In 1 project')
             expect(card('reading_pouf').locator('img')).to_be_visible()                # drawn here, and kept by the library
             until(lambda: kept() == ['reading_pouf.webp'], 'the picture was not kept')
-            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'converted with Blender, which is free')
+            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'FBX and USD are converted with Blender, which is free')
 
             page.set_input_files('#folder', str(given))
             expect(page.locator('#choose')).to_be_enabled(timeout=120000)
-            expect(page.locator('#status')).to_have_text(f'{1 + converts} model{" is" if not converts else "s are"} now in your library. {3 - converts} files were not added.')
+            expect(page.locator('#status')).to_have_text('2 models are now in your library. 2 files were not added.')
             expect(page.locator('#said')).to_contain_text('broken.glb: this is not a glTF 2 binary file')
             expect(page.locator('#said')).to_contain_text('Villa.skp: Export it as GLB, glTF, FBX or OBJ first.')
-            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.' if converts else 'crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender')
-            expect(page.locator('#count')).to_have_text(f'{2 + converts} models')
+            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.')
+            ask = page.locator('#said .unitQuestion')                                  # 60 may also be inches
+            for button, width in (('1524 mm (inches)', 1524), ('600 mm (centimetres)', 600)):
+                ask.get_by_role('button', name=button).click()
+                expect(ask.get_by_role('button', name=button)).to_have_attribute('aria-pressed', 'true')
+                expect(card('crate')).to_contain_text(str(width))
+                self.assertEqual(round(listed('crate')['size'][0]), width)
+            expect(page.locator('#count')).to_have_text('3 models')
             adds = {job['name']: sorted(f['name'] for f in job['files']) for job in sent if job['do'] == 'add'}
             self.assertEqual(adds['cactus.gltf'], sorted(n for n in apart(cactus, 'cactus') if n != 'cactus.gltf'))    # each model goes with its own files only
             self.assertEqual(adds['broken.glb'], [])
-            if converts:
-                self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
-                self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
-                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+            self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
+            self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
+            self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
             self.assertEqual(listed('cactus')['size'], models.read(root / 'drafttour/library/arc_cactus.glb')['size'])
             expect(card('cactus').locator('img')).to_be_visible()
             until(lambda: 'cactus.webp' in kept(), 'the picture of an added model was not kept')
@@ -3001,13 +3163,13 @@ class EditorBrowser(unittest.TestCase):
             expect(card('cactus')).to_contain_text('Plants')
             expect(card('cactus')).to_contain_text('Tall cactus')
             page.fill('#find', 'island desert')
-            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(page.locator('#count')).to_have_text('1 of 3 models')
             expect(card('reading_pouf')).to_be_hidden()
             page.fill('#find', 'nothing like it')
             expect(page.locator('#none')).to_have_text('No model fits this search.')
             page.fill('#find', '')
             page.select_option('#group', 'Plants')
-            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(page.locator('#count')).to_have_text('1 of 3 models')
             page.select_option('#group', '')
 
             # its real size: the project that saved it keeps what it has, until it is told to take the library's
@@ -3036,6 +3198,11 @@ class EditorBrowser(unittest.TestCase):
             before = (shelf.library / 'pictures/reading_pouf.webp').read_bytes()
             page.set_input_files('#other', [dict(name='a.glb', mimeType='model/gltf-binary', buffer=pouf), dict(name='b.glb', mimeType='model/gltf-binary', buffer=cactus)])
             expect(page.locator('#note')).to_have_text('Choose one model, together with the pictures it uses.')
+            page.set_input_files('#other', [dict(name='stool.obj', mimeType='text/plain', buffer=crate(1000)['crate.obj'])])
+            ask = page.locator('#note .unitQuestion')                                  # a file without units is asked about here too
+            ask.get_by_role('button', name='6000 mm (centimetres)').click()
+            expect(ask).to_contain_text('Saved.')
+            expect(page.locator('#width')).to_have_value('6000')
             page.set_input_files('#other', [dict(name='better pouf.glb', mimeType='model/gltf-binary', buffer=cactus)])
             expect(page.locator('#note')).to_contain_text('Replaced. It is now 394 wide')
             expect(page.locator('#note')).to_contain_text('1 project keeps the version saved before')
@@ -3053,7 +3220,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#one')).to_be_hidden()
             expect(page.locator('#status')).to_have_text('Removed from your library.')
             expect(card('reading_pouf')).to_have_count(0)
-            expect(page.locator('#count')).to_have_text(f'{1 + converts} model{"s" * converts}')
+            expect(page.locator('#count')).to_have_text('2 models')
             self.assertFalse((shelf.library / 'models/reading_pouf.glb').exists())
             self.assertEqual(models.read(mine)['size'][0], 700)
 

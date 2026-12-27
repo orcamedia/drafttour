@@ -140,3 +140,28 @@ function watchLengths(){
     for(const kind of ['input','change'])field.dispatchEvent(new Event(kind,{bubbles:true}));
   },true);
 }
+// A model file that does not say its units: which size is right? ways: as Studio gives them. choose(way) saves the answer.
+function unitQuestion(name,ways,choose){
+  const box=document.createElement('span'),told=document.createElement('span');
+  box.className='unitQuestion';box.setAttribute('role','group');box.setAttribute('aria-label','Size of '+name);
+  told.setAttribute('role','status');
+  const buttons=ways.map(way=>{
+    const button=document.createElement('button');
+    button.type='button';button.textContent=lengthText(Math.round(way.longest))+' ('+way.unit+')';
+    button.setAttribute('aria-pressed',String(way.now));
+    button.onclick=async()=>{
+      if(button.getAttribute('aria-pressed')==='true') return;
+      for(const b of buttons) b.disabled=true;
+      try{
+        await choose(way);
+        for(const b of buttons) b.setAttribute('aria-pressed',String(b===button));
+        told.textContent='Saved.';
+      }catch(error){told.textContent=error.message;}
+      for(const b of buttons) b.disabled=false;
+      button.focus();
+    };
+    return button;
+  });
+  box.append('The file does not say its units. How long is the longest side of '+name+'? ',...buttons,' ',told);
+  return box;
+}

@@ -116,12 +116,12 @@ def header(m):
         return ''
     img = f'<img src="{logo}" alt="">' if logo else ''
     name = f'<span>{html.escape(firm)}</span>' if firm else ''
-    return f'<p class="brand">{img}{name}</p>'
+    return f'<p class="brand" translate="no">{img}{name}</p>'
 
 
 def note(m):
     text = (getattr(m, 'brand', None) or {}).get('disclaimer', '')
-    return f'<p class="disclaimer">{html.escape(text)}</p>' if text else ''
+    return f'<p class="disclaimer" translate="no">{html.escape(text)}</p>' if text else ''
 
 
 def wrap(text, width):

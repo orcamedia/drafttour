@@ -316,24 +316,35 @@ async function saveStudioPiece(){
   try{
     const job={do:'edit',id:meta.studio,name:$('studioName').value,group:$('studioGroup').value},width=Number($('studioWidth').value);
     if(width&&width!==Math.round(meta.size[0])) job.width=width; // the real width, for a model that was drawn in other units
-    const {entry}=await studioLibrary(job);
-    const card=piece?.name===name&&piece.card;
-    Object.assign(meta,{name:entry.name,group:entry.group,size:entry.size});
-    if(job.width&&library[name]) library[name]=await fetch(meta.at+'.json').then(r=>r.ok?r.json():library[name]);
-    const [w,h,d]=entry.size.map(Math.round);
-    if(card){
-      card.dataset.search=[entry.name,entry.group].join(' ').toLowerCase();
-      card.querySelector('.pieceStyle').textContent=entry.group;
-      card.querySelector('.pieceName').textContent=entry.name;
-      card.querySelector('small').textContent=w+' × '+d+' mm';
-      card.title=entry.name+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
-    }
-    if(![...$('catalogFilters').children].some(o=>o.value===entry.group)) $('catalogFilters').append(new Option(entry.group,entry.group));
+    const [w,h,d]=await changeStudioPiece(name,job);
+    $('studioNote').textContent=job.width?'Saved. It is now '+w+' wide, '+d+' deep and '+h+' high (mm). Other projects that already use it keep their size.':'Saved for every project.';
+  }catch(e){$('studioNote').textContent=e.message;}
+}
+async function changeStudioPiece(name,job){ // saves it for the whole library, and shows it here. Returns its size
+  const meta=DATA.catalog[name],{entry}=await studioLibrary(job);
+  const card=[...$('catalogList').children].map(tile=>tile.children[0]).find(c=>c.dataset.model===name),chosen=piece?.name===name;
+  Object.assign(meta,{name:entry.name,group:entry.group,size:entry.size});
+  if(job.width&&library[name]) library[name]=await fetch(meta.at+'.json').then(r=>r.ok?r.json():library[name]);
+  const [w,h,d]=entry.size.map(Math.round);
+  if(card){
+    card.dataset.search=[entry.name,entry.group].join(' ').toLowerCase();
+    card.querySelector('.pieceStyle').textContent=entry.group;
+    card.querySelector('.pieceName').textContent=entry.name;
+    card.querySelector('small').textContent=w+' × '+d+' mm';
+    card.title=entry.name+' · '+w+' wide × '+d+' deep × '+h+' high (mm)';
+  }
+  if(![...$('catalogFilters').children].some(o=>o.value===entry.group)) $('catalogFilters').append(new Option(entry.group,entry.group));
+  if(chosen){
     if(job.width&&card&&library[name]) choosePiece(name,card); // the piece that follows the pointer has the new size
     else studioPiece(name);
-    $('studioNote').textContent=job.width?'Saved. It is now '+w+' wide, '+d+' deep and '+h+' high (mm). Other projects that already use it keep their size.':'Saved for every project.';
-    refresh();
-  }catch(e){$('studioNote').textContent=e.message;}
+  }
+  refresh();
+  return [w,h,d];
+}
+function resizeStudioPiece(name,width){ // the answer to in which units it was drawn
+  const meta=DATA.catalog[name];
+  if(!meta) throw Error('This model is not in the studio library any more.');
+  return changeStudioPiece(name,{do:'edit',id:meta.studio,name:meta.name,group:meta.group,width});
 }
 async function removeStudioPiece(){
   const name=piece?.name,meta=name&&DATA.catalog[name],button=$('studioRemove');
