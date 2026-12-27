@@ -836,8 +836,9 @@ def read(o, m):
     x0, y0 = math.floor(a / CELL) * CELL, math.floor(b / CELL) * CELL
     nx, ny = math.ceil((c - x0) / CELL), math.ceil((d - y0) / CELL)
     ways = unary_union([k.pose.poly(k.at) if k.pose else box(*k.at) for k in ground.doors if k.outside or (k.pose.poly(k.at) if k.pose else box(*k.at)).buffer(100).intersects(building.exterior)])
+    parked = unary_union([k.pose.poly(q) if k.pose else box(*q) for k in ground.doors for q in k.block])      # the glass of sliding doors that stands still while they are open
     floor_ = unary_union([decks, building, *(g for q in flights for h, g in q['treads'] if h > -below)]).buffer(1) if sea else plot      # nobody walks into the sea
-    free = floor_.union(ground.shell).buffer(-BODY).difference(unary_union([ground.blocks.difference(ways.buffer(1, join_style='mitre')), *wet, *stuck]).buffer(BODY))
+    free = floor_.union(ground.shell).buffer(-BODY).difference(unary_union([ground.blocks.difference(ways.buffer(1, join_style='mitre').difference(parked)), *wet, *stuck]).buffer(BODY))
     prepare(free)
     X, D = np.tile(x0 + (np.arange(nx) + .5) * CELL, ny), np.repeat(y0 + (np.arange(ny) + .5) * CELL, nx)
     cells = contains_xy(free, X, D)
