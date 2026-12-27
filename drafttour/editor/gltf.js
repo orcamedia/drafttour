@@ -188,7 +188,7 @@ function placedModels(docs=[all]){
   return Object.keys(used).length?'custom_models: '+JSON.stringify(used)+'\n':'';
 }
 // In Studio a model goes into the studio's library, where every project finds it again: a .glb as it is, a .gltf
-// packed with its files, and FBX, OBJ, STL, PLY and USD converted by Blender. The editor as a file without Studio
+// packed with its files, OBJ, STL and PLY read by Studio, and FBX and USD converted by Blender. The editor as a file without Studio
 // keeps a .glb or .gltf inside this plan.
 const MODEL_KINDS=['glb','gltf','fbx','obj','stl','ply','usd','usda','usdc','usdz'];
 const FOREIGN_KINDS=['dae','3ds','blend','skp','max','c4d','3dm']; // known, and not read: they are exported first
@@ -196,7 +196,7 @@ const fileKind=name=>(/\.([a-z0-9]+)$/i.exec(name)||[])[1]?.toLowerCase()||'';
 const isModelFile=name=>[...MODEL_KINDS,...FOREIGN_KINDS].includes(fileKind(name));
 const MODEL_ROOM=32*1024*1024; // one model with the files it names, so that the request stays below Studio's limit
 async function keepModels(files){
-  const button=$('importModel'),status=$('modelStatus'),added=[],said=[],failed=[];
+  const button=$('importModel'),status=$('modelStatus'),added=[],said=[],failed=[],asked=[];
   const takes=DATA.studio.libraryTakes||['glb'],chosen=files.filter(f=>isModelFile(f.name)),others=files.filter(f=>!isModelFile(f.name));
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
@@ -212,12 +212,12 @@ async function keepModels(files){
     status.textContent=(['glb','gltf'].includes(kind)?'Adding ':'Converting ')+count+file.name+'…';
     try{
       if(FOREIGN_KINDS.includes(kind)) throw Error('Export it as GLB, glTF, FBX or OBJ first.');
-      if(!takes.includes(kind)) throw Error('FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
+      if(!takes.includes(kind)) throw Error('FBX and USD files are converted with Blender, which is free. Install it from blender.org, start Studio again, then add the file.');
       const own=kind==='glb'?[]:others;
       if(kind==='glb'?file.size>24*1024*1024:file.size+own.reduce((n,f)=>n+f.size,0)>MODEL_ROOM)
         throw Error(kind==='glb'?'Choose a smaller model (24 MB maximum).':'With the files chosen beside it, it is larger than 32 MB. Choose fewer files at a time, or make the pictures smaller.');
       if(own.length) extra??=await Promise.all(own.map(async f=>({name:f.name,data:await read(f)})));
-      const {id,entry,notes}=await studioLibrary({do:'add',name:file.name,data:await read(file),files:own.length?extra:[]});
+      const {id,entry,notes,units:ways}=await studioLibrary({do:'add',name:file.name,data:await read(file),files:own.length?extra:[]});
       const name=studioModel(id);
       if(!DATA.catalog[name]){
         studioEntry(id,entry);
@@ -227,6 +227,7 @@ async function keepModels(files){
       added.push(name);
       const about=[...notes||[],...(entry.triangles>20000?[entry.triangles.toLocaleString()+' triangles, which may be slow on phones']:[])];
       if(about.length) said.push(entry.name+': '+about.join('; ')+'.');
+      if(ways?.length) asked.push(unitQuestion(entry.name,ways,way=>resizeStudioPiece(name,way.width)));
     }catch(e){failed.push(e.message.includes(file.name)?e.message:file.name+': '+e.message);} // Studio names the file itself
   }
   button.disabled=false;
@@ -237,6 +238,7 @@ async function keepModels(files){
   }
   status.textContent=[added.length===1?pieceLabel(added[0])+' is in your studio library. Choose a place for it.':
     added.length?added.length+' models are in your studio library.':'',...said,...failed].filter(Boolean).join(' ');
+  status.append(...asked);
   const card=added.length===1&&[...$('catalogList').children].map(tile=>tile.children[0]).find(c=>c.dataset.model===added[0]);
   if(card) library[added[0]]?choosePiece(added[0],card):loadPiece(added[0],card);
 }

@@ -2,9 +2,9 @@
 
   blender -b --factory-startup --disable-autoexec -P drafttour/library/convert.py -- in.fbx out.glb [most triangles] [texture pixels]
 
-Reads FBX, OBJ, STL, PLY and USD. What it found and did is printed in lines that start with CONVERT, for collection.py.
-A file that says nothing about its units (OBJ, STL, PLY) is read as metres, centimetres or millimetres, whichever
-gives a size that fits into a building.
+Reads FBX and USD. OBJ, STL and PLY need no Blender, see meshes.py. What it found and did is printed
+in lines that start with CONVERT, for collection.py.
+A file whose size does not fit into a building is read as centimetres or millimetres.
 """
 import sys
 from pathlib import Path
@@ -24,9 +24,6 @@ def stop(text):
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 READ = {'.fbx': lambda: bpy.ops.wm.fbx_import(filepath=src, use_anim=False) if hasattr(bpy.ops.wm, 'fbx_import') else bpy.ops.import_scene.fbx(filepath=src, use_anim=False),
-        '.obj': lambda: bpy.ops.wm.obj_import(filepath=src),
-        '.stl': lambda: bpy.ops.wm.stl_import(filepath=src),
-        '.ply': lambda: bpy.ops.wm.ply_import(filepath=src),
         **{k: lambda: bpy.ops.wm.usd_import(filepath=src, import_cameras=False, import_lights=False) for k in ('.usd', '.usda', '.usdc', '.usdz')}}
 if kind not in READ:
     stop(f'{kind} files are not read')
@@ -47,9 +44,9 @@ corners = [o.matrix_world @ Vector(c) for o in shapes for c in o.bound_box]
 longest = max(max(c[i] for c in corners) - min(c[i] for c in corners) for i in range(3))
 if not longest > 0:
     stop('it has no size')
-# 10 m is longer than nearly anything that stands in a room. A file with units is believed up to 50 m.
+# These files say their units, and are believed up to 50 m
 unit, k = 'm', 1
-if longest > (10 if kind in ('.obj', '.stl', '.ply') else 50):
+if longest > 50:
     unit, k = ('cm', .01) if longest <= 1000 else ('mm', .001)
     for o in bpy.context.scene.objects:
         if not o.parent:
