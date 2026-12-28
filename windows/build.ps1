@@ -1,4 +1,4 @@
-# Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
+# Make the Windows app, its installer and, where the Windows SDK is, its package for the Microsoft Store in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
 # The app gets Cycles as well, which draws the room pictures. windows/cycles.ps1 makes it the first time, in dist\cycles, and needs more: see there.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 # -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed DraftTour.exe.
@@ -72,4 +72,6 @@ $inno = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $inno) { $inno = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
 & $inno /Q "/DVersion=$version" "/DSource=$app" "/DWork=$work" "/DOutput=$dist" windows\DraftTour.iss
 Get-ChildItem $dist -Filter '*.exe' | ForEach-Object { '{0}  {1:N0} MB' -f $_.FullName, ($_.Length / 1MB) }
+Write-Host 'Package for the Microsoft Store'
+& "$PSScriptRoot\store.ps1" -App $app -Version $version -Work $work
 Write-Host "The working files are in $work. You can delete that folder."

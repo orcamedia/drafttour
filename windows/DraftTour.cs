@@ -38,8 +38,17 @@ partial class App : Form {
         var trial = Environment.GetEnvironmentVariable("DRAFTTOUR_CHECK");     // a trial leaves the person's own files alone
         if (trial != null) return Path.Combine(trial, "data");
 #endif
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DraftTour");
+        var mine = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        uint length = 256;
+        var package = new StringBuilder((int)length);
+        // From the Microsoft Store: Windows keeps a Store app's files here whatever it asks for, and takes them away with the app.
+        // Naming the place itself means that the log is where the window says it is.
+        if (GetCurrentPackageFamilyName(ref length, package) == 0) mine = Path.Combine(mine, "Packages", package.ToString(), "LocalCache", "Local");
+        return Path.Combine(mine, "DraftTour");
     }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder name);
 
     App() {
         Text = "DraftTour";
