@@ -285,7 +285,7 @@ function wallInk(w,high,things){
     const more=point?Math.max(0,16*px-(t.z1-t.z0))/2:0;                                                               // and an eye has to read it
     out.push(`<g data-id="${t.id}"${held?' pointer-events="none"':''} style="cursor:${held?'default':'grab'}"><title>${escapeText(t.name+(t.open?' · height not set':''))}</title>`+
       `<rect x="${t.u0-grow}" y="${Y(t.z1)-rise}" width="${t.u1-t.u0+2*grow}" height="${t.z1-t.z0+2*rise}" fill="transparent"/>`+
-      `<rect class="wallThing" x="${t.u0-more}" y="${Y(t.z1)-more}" width="${t.u1-t.u0+2*more}" height="${t.z1-t.z0+2*more}" fill="${on?'#b98a6c33':point?'#ffffffd9':'transparent'}" stroke="${color}" stroke-width="${(on?2.5:point?1.5:1)*px}"${t.open?` stroke-dasharray="${4*px} ${3*px}"`:''}${on||point?'':' stroke-opacity=".35"'}/>`+
+      `<rect class="wallThing" x="${t.u0-more}" y="${Y(t.z1)-more}" width="${t.u1-t.u0+2*more}" height="${t.z1-t.z0+2*more}" fill="${on?'#c97f4e33':point?'#ffffffd9':'transparent'}" stroke="${color}" stroke-width="${(on?2.5:point?1.5:1)*px}"${t.open?` stroke-dasharray="${4*px} ${3*px}"`:''}${on||point?'':' stroke-opacity=".35"'}/>`+
       (point?`<text x="${(t.u0+t.u1)/2}" y="${Y((t.z0+t.z1)/2)}" text-anchor="middle" dominant-baseline="central" font-family="Menlo,monospace" font-weight="700" font-size="${(t.z1-t.z0+2*more)*.55}" fill="${color}" pointer-events="none">${escapeText(serviceTypes[t.obj.type][3])}</text>`:'')+'</g>');
   }
   for(const [k,at] of wallDrag?.guides||[]) out.push(`<path pointer-events="none" stroke="#ac4c08" stroke-width="${1.5*px}" stroke-dasharray="${6*px} ${4*px}" d="${k==='u'?`M${at} ${Y(z)}v${tall}`:`M${u} ${Y(at)}h${wide}`}"/>`);

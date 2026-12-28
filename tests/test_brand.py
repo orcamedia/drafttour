@@ -1,10 +1,13 @@
 """Firm name, logo and disclaimer on the sheets and the tour."""
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import unquote
+from xml.etree import ElementTree
 from PIL import Image
 import ezdxf
 import yaml
@@ -96,6 +99,25 @@ class Brand(unittest.TestCase):
     def test_unknown_brand_setting(self):
         with self.assertRaisesRegex(model.PlanError, 'unknown setting'):
             self.load(firm='Acme', colour='red')
+
+    def test_studio_has_one_logo_and_one_walnut(self):
+        sys.path.insert(0, str(ROOT / 'tools'))
+        self.addCleanup(sys.path.remove, str(ROOT / 'tools'))
+        import retone
+        icons = set()
+        for name in ('index', 'home', 'library', 'login'):
+            page = (ROOT / f'drafttour/editor/{name}.html').read_text(encoding='utf-8')
+            icons.add(re.search(r'<link rel="icon" href="([^"]+)">', page)[1])
+            for step, light, dark in re.findall(r'--walnut-(\d+):light-dark\((#\w+),(#\w+)\)', page):
+                self.assertEqual((light, dark), retone.pair('walnut', int(step)), f'{name}: walnut {step}')
+            self.assertIn('aria-label="DraftTour"', brand.studio(page))
+        self.assertEqual(len(icons), 1)
+        ElementTree.fromstring(unquote(icons.pop().split(',', 1)[1]))
+        # the app icon has the walnut of the page's icon, and a drawing of its own for the small sizes
+        for name in ('icon', 'icon-small'):
+            with Image.open(ROOT / f'mac/{name}.png') as picture:
+                self.assertEqual(picture.size, (1024, 1024))
+                self.assertIn((0xc9, 0x7f, 0x4e, 255), [c for _, c in picture.convert('RGBA').getcolors(1 << 20)])
 
     def test_plain_plan_has_no_brand_mark(self):
         m = model.load(STARTER)

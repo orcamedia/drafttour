@@ -5110,7 +5110,7 @@ class EditorBrowser(unittest.TestCase):
             press(4100, 5200, shift=True)
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 0])
             expect(page.locator('#selection')).to_have_text('2 objects selected')
-            expect(page.locator('#drawing rect[fill="#b98a6c33"]')).to_have_count(2)
+            expect(page.locator('#drawing rect[fill="#c97f4e33"]')).to_have_count(2)
             pull((4100, 5200), (4300, 4900))                # drag one: both move, in one step to undo
             self.assertEqual([at(0), at(2)], [[500, 300, 1400, 2300], [3700, 4600, 4950, 5230]])
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 1])
@@ -8203,7 +8203,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
 
             page.uncheck('#magnet')
             page.evaluate("pick(['items-0','items-2'],'items-2');refresh()")
-            expect(page.locator('#modelInk path[fill="#b98a6c"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
+            expect(page.locator('#modelInk path[fill="#c97f4e"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
             middle = lambda i: page.evaluate("i=>{const o=records().find(o=>o.id==='items-'+i);return [o.x+o.w/2,o.y+o.h/2,thingBox(o).z1];}", i)
             sofa, was = middle(0), at(0, 2)
             drag(spot(sofa), spot([sofa[0] + 200, sofa[1] + 100, sofa[2]]))

@@ -54,7 +54,7 @@ Push-Location "$app\program"
 Pop-Location
 
 Write-Host 'App'
-& "$app\python\python.exe" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])" mac/icon.png "$work\DraftTour.ico"
+& "$app\python\python.exe" -c "import sys; from PIL import Image; big, small = map(Image.open, sys.argv[1:3]); sizes = (16, 24, 32, 48, 64, 128, 256); big.save(sys.argv[3], sizes=[(s, s) for s in sizes], append_images=[small.resize((s, s), Image.LANCZOS) for s in sizes if s <= 32])" mac/icon.png mac/icon-small.png "$work\DraftTour.ico"
 # WebView2 shows Studio's pages in the window. Windows has the browser part of it; this is Microsoft's small library that talks to it.
 $webview = '1.0.4402.50'
 Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$webview/microsoft.web.webview2.$webview.nupkg" -OutFile "$work\webview2.zip"

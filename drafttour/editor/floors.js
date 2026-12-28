@@ -150,10 +150,10 @@ function stairOverlay(){
   try{
     if($('stairShape').value==='lift'){
       const l=liftShaft(stairInput(),floor,models.length),[x,y,b,d]=l.at;
-      return `<g pointer-events="none" stroke="#8a5236" stroke-width="24"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#b98a6c44"/><path fill="none" d="${liftCross(l.inner)}"/><path stroke="white" stroke-width="60" d="M${l.hole[0]} ${l.hole[1]}L${l.hole[2]} ${l.hole[3]}"/><circle fill="white" r="95" cx="${l.front[0]}" cy="${l.front[1]}"/></g>`+handles;
+      return `<g pointer-events="none" stroke="#8a5236" stroke-width="24"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#c97f4e44"/><path fill="none" d="${liftCross(l.inner)}"/><path stroke="white" stroke-width="60" d="M${l.hole[0]} ${l.hole[1]}L${l.hole[2]} ${l.hole[3]}"/><circle fill="white" r="95" cx="${l.front[0]}" cy="${l.front[1]}"/></g>`+handles;
     }
     const s=staircase(stairInput(),levelRise(floor));
-    return '<g pointer-events="none" stroke="#8a5236" stroke-width="24"><polygon fill="#b98a6c44" points="'+s.hole.join(' ')+'"/><path fill="none" d="'+
+    return '<g pointer-events="none" stroke="#8a5236" stroke-width="24"><polygon fill="#c97f4e44" points="'+s.hole.join(' ')+'"/><path fill="none" d="'+
       s.symbol.map(([x,y,b,d])=>'M'+x+' '+y+'L'+b+' '+d).join('')+'"/>'+
       [s.foot,s.head].map(p=>'<circle fill="white" r="95" cx="'+p[0]+'" cy="'+p[1]+'"/>').join('')+'</g>'+handles;
   }catch{return handles;}
