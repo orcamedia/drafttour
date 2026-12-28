@@ -80,7 +80,7 @@ class TheDoor(unittest.TestCase):
     def test_the_log_does_not_tell_the_key(self):
         self.enter(self.printed); self.enter(self.opened[0])
         for link in (self.printed, self.opened[0]): self.assertNotIn(link.split('key=')[1], self.log.getvalue())
-        self.assertIn('/?key=… HTTP', self.log.getvalue())
+        self.assertIn('/?key=*** HTTP', self.log.getvalue())
 
     def test_the_next_studio_has_other_keys(self):
         one, other = studio.Door(), studio.Door()

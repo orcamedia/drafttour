@@ -828,7 +828,7 @@ class Handler(BaseHTTPRequestHandler):
     timeout = 120                                          # seconds without a byte from the browser
 
     def log_message(self, form, *args):
-        super().log_message('%s', re.sub(r'([?&]key=)[\w-]+', r'\1…', form % args))       # a log can be shown to others
+        super().log_message('%s', re.sub(r'([?&]key=)[\w-]+', r'\1***', form % args))     # a log can be shown to others
 
     def respond(self, status, body, mime='text/plain; charset=utf-8', key=None, more=()):
         self.send_response(status)
@@ -953,6 +953,8 @@ class Handler(BaseHTTPRequestHandler):
             if not name:
                 return self.respond(403, b'You were signed out. Open this address in another tab and sign in, then try again here.')
         elif not self.server.desk.door.knows(self.server.host, self.headers.get('Cookie')):
+            length = self.headers.get('Content-Length') or ''
+            if length.isdecimal(): self.rfile.read(min(int(length), 1 << 20))      # Windows drops an answer to a request that was not read
             return self.respond(403, b'Reopen the editor from your local Studio session.')
         desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
         start = secrets.compare_digest(token, desk.token)   # the start screen and the Library screen: they start projects and keep the library
