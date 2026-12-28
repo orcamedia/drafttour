@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import plans
+
 from drafttour import model, output, studio
 
 PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
@@ -17,7 +19,7 @@ class OutputTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.project = Path(folder.name) / 'house'
-        shutil.copytree(PROJECTS / 'reef-house', self.project, ignore=shutil.ignore_patterns('output'))
+        shutil.copytree(plans.of('reef-house').parent, self.project, ignore=shutil.ignore_patterns('output'))
         self.out = self.project / 'output'
         self.desk = studio.Desk(self.project.parent, None)
         self.session = self.desk.studio('house')

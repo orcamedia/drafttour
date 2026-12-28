@@ -8,6 +8,8 @@ import unittest
 
 import yaml
 
+import plans
+
 from drafttour import editor, model, packet
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +28,7 @@ class Pricing(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'requires Node')
     def test_editor(self):
         for name in ['_starter', 'reef-house']:
-            path = ROOT / 'projects' / name / 'plan.yaml'
+            path = plans.of(name)
             with self.subTest(project=name), tempfile.TemporaryDirectory() as folder:
                 page = Path(folder) / 'editor.html'
                 editor.write(model.load(path), page)

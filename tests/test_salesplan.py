@@ -39,7 +39,7 @@ class SalesPlan(unittest.TestCase):
         return fig, [t.get_text() for ax in fig.axes for t in ax.texts]
 
     def test_a_sheet_for_each_floor(self):
-        m = model.load(ROOT / 'projects/reef-house/plan.yaml')
+        m = model.load(ROOT / 'tests/projects/reef-house/plan.yaml')
         with tempfile.TemporaryDirectory() as tmp:
             made = salesplan.write(m, Path(tmp), 'house')
             self.assertEqual(made, ['house-sales-plan-ground-floor', 'house-sales-plan-first-floor'])
@@ -57,7 +57,7 @@ class SalesPlan(unittest.TestCase):
         self.assertEqual(salesplan.names(self.load(), 'flat'), ['flat-sales-plan'])
 
     def test_one_scale_for_all_floors(self):
-        m = model.load(ROOT / 'projects/reef-house/plan.yaml')
+        m = model.load(ROOT / 'tests/projects/reef-house/plan.yaml')
         scale, middle = salesplan.fit(m.floors)
         self.assertIn(scale, salesplan.SCALES)
         views = [self.sheet(m, n)[0].axes[1] for n in (0, 1)]

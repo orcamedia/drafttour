@@ -3,6 +3,8 @@ import tempfile
 import unittest
 import ezdxf
 import yaml
+import plans
+
 from drafttour import cad, model, web
 
 
@@ -135,7 +137,7 @@ class PlanTests(unittest.TestCase):
             self.load()
 
     def test_floor_height(self):
-        house = yaml.safe_load((self.path.parents[1] / 'reef-house/plan.yaml').read_text(encoding='utf-8'))
+        house = yaml.safe_load(plans.of('reef-house').read_text(encoding='utf-8'))
         house['floors'][0]['height'] = 3100
         self.assertEqual([f.elevation for f in model.parse(house, self.path).floors], [0, 3100])
         house['floors'][0]['height'] = 'tall'

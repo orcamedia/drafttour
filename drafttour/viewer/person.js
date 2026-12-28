@@ -1,11 +1,11 @@
 // Someone to compare the rooms with: 1.70 m tall, drawn here without any model file. The person stands where the visitor
 // stands and walks when the visitor walks, and the picture is taken from behind them. Metres, y up. The figure looks to +z.
-function setupPerson({ T, parent, baked, strong }) {
+function setupPerson({ T, parent, baked }) {
   const TALL = 1.7, HIP = .88, THIGH = .43, SHIN = .45, BACK = 2.3, SIDE = .32, CLOSE = .75;
   const root = new T.Group(), body = new T.Bone(), light = { value: new T.Vector3(1, 1, 1) }; root.visible = false; parent.add(root); root.add(body);
   const paint = (color, roughness) => {
     const m = new T.MeshStandardMaterial({ color, roughness });
-    if (baked) { // baked rooms have no lamps for things that move: the light of the floor there, softer from below
+    if (baked) { // baked rooms have no lamps for things that move: the light of the floor there, or of the garden, softer from below
       m.defines = { ...m.defines, USE_VLIGHT: '' };
       m.onBeforeCompile = s => { s.uniforms.here = light; s.vertexShader = 'uniform vec3 here;varying vec3 vLight;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 way=normalize(mat3(modelMatrix)*objectNormal);vLight=here*(.62+.3*way.y+.12*dot(way,vec3(.64,0.,.77)));'); s.fragmentShader = 'varying vec3 vLight;\n' + s.fragmentShader; };
     }
@@ -103,5 +103,5 @@ function setupPerson({ T, parent, baked, strong }) {
     return back !== old || back !== free;
   };
   return { step, camera, turnTo, tall: TALL, on: () => on, use: v => { if (v && !made) make(); on = v; was = null; root.visible = v; },
-    near: () => on && back < CLOSE, show: v => { root.visible = on && v; }, shine: (r, g, b) => light.value.set(r, g, b).multiplyScalar(strong), state: () => ({ on, shown: root.visible, at: root.position.toArray(), heading, pace, back }) };
+    near: () => on && back < CLOSE, show: v => { root.visible = on && v; }, shine: (r, g, b) => light.value.set(r, g, b), state: () => ({ on, light: light.value.toArray(), shown: root.visible, at: root.position.toArray(), heading, pace, back }) };
 }

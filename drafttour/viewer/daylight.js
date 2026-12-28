@@ -136,11 +136,12 @@ diffuseColor.rgb*=1.+(.3+.5*lit)*shadeOn*texture2D(netMap,vNet+netAt).r;
     rend.xr.enabled=false;rend.setRenderTarget(target);rend.clear();rend.render(scene,eye);rend.setRenderTarget(was);rend.xr.enabled=xr;
     for(const m of made.values()) m.dispose();
   }
-  // How much of its light a level surface keeps at a place, in metres: 1 in the sun. For tests
-  function at(x,y,z){
-    const one=new T.WebGLRenderTarget(1,1), m=tell(new T.MeshBasicMaterial()), geo=new T.PlaneGeometry(.02,.02).rotateX(-Math.PI/2).translate(x,y,z), scene=new T.Scene(), look=new T.OrthographicCamera(-.01,.01,.01,-.01,.1,2), q=new Uint8Array(4), was=rend.getRenderTarget(), on=uniforms.shadeOn.value;
-    look.position.set(x,y+1,z);look.up.set(0,0,-1);look.lookAt(x,y,z);scene.add(new T.Mesh(geo,m));uniforms.shadeOn.value=1;
-    rend.setRenderTarget(one);rend.render(scene,look);rend.readRenderTargetPixels(one,0,0,1,1,q);rend.setRenderTarget(was);uniforms.shadeOn.value=on;one.dispose();m.dispose();geo.dispose();
+  // How much of its light a level surface keeps at a place, in metres: 1 in the sun
+  let spot=null;function at(x,y,z){
+    if(!spot){const mesh=new T.Mesh(new T.PlaneGeometry(.02,.02).rotateX(-Math.PI/2),tell(new T.MeshBasicMaterial())), scene=new T.Scene();scene.add(mesh);spot={one:new T.WebGLRenderTarget(1,1),mesh,scene,look:new T.OrthographicCamera(-.01,.01,.01,-.01,.1,2),q:new Uint8Array(4)};}
+    const {one,mesh,scene,look,q}=spot, was=rend.getRenderTarget(), on=uniforms.shadeOn.value;
+    mesh.position.set(x,y,z);look.position.set(x,y+1,z);look.up.set(0,0,-1);look.lookAt(x,y,z);uniforms.shadeOn.value=1;
+    rend.setRenderTarget(one);rend.render(scene,look);rend.readRenderTargetPixels(one,0,0,1,1,q);rend.setRenderTarget(was);uniforms.shadeOn.value=on;
     return q[0]/255;
   }
   return {tell,draw,at,simple:on=>{uniforms.shadeFast.value=on?1:0;},show:on=>{uniforms.shadeOn.value=on?1:0;}};

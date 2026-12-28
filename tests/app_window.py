@@ -12,12 +12,15 @@ It is not part of the normal tests.
 """
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+import plans
 
 ROOT = Path(__file__).resolve().parents[1]
 MAC = sys.platform == 'darwin'
@@ -211,7 +214,8 @@ def run(w, pictures):
     keep('2-projects.png')
     said(f'Studio shows its projects in the window after {time.monotonic() - started:.1f} s')
 
-    w.js('setTimeout(()=>{location.href="/p/reef-house/"},50)')    # a page that leaves at once may not answer
+    shutil.copytree(plans.of('reef-house').parent, Path(state['projects']) / '_house')     # a small house that stays as it is. Its name makes it an example
+    w.js('setTimeout(()=>{location.href="/p/_house/"},50)')    # a page that leaves at once may not answer
     w.click('save')
     w.until('the question for a name', lambda: w.js('return el("saveDialog").open'))
     w.js('el("saveName").value="Villa"')

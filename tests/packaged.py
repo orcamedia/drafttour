@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,8 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+
+import plans
 
 
 def carried(inside):
@@ -39,9 +42,9 @@ def reaches(python, inside, env):
 
 def small(python, inside, env, out):
     """The small renderer, which Studio does not use where Cycles is."""
-    ask = ('import sys\nfrom pathlib import Path\nfrom drafttour import model, render\nhome = Path("projects/reef-house")\n'
+    ask = ('import sys\nfrom pathlib import Path\nfrom drafttour import model, render\nhome = Path(sys.argv[2])\n'
            'print(len(render.run(model.load(home / "plan.yaml", home), Path(sys.argv[1]), [], True, True, 640, 4, engine=render.QUICK)), "pictures by the small renderer")')
-    done = subprocess.run([python, '-s', '-E', '-B', '-X', 'utf8', '-c', ask, str(out)], cwd=inside / 'program', env=env, capture_output=True, text=True, encoding='utf-8', timeout=900)
+    done = subprocess.run([python, '-s', '-E', '-B', '-X', 'utf8', '-c', ask, str(out), str(plans.of('reef-house').parent)], cwd=inside / 'program', env=env, capture_output=True, text=True, encoding='utf-8', timeout=900)
     assert done.stdout.strip().endswith('20 pictures by the small renderer'), done.stdout + done.stderr[-2000:]
     print(done.stdout.strip())
 
@@ -60,6 +63,7 @@ def main(inside):
                    DRAFTTOUR_CYCLES=str(inside / ('cycles/cycles.exe' if windows else 'cycles/cycles')), XDG_CACHE_HOME=str(Path(folder) / 'cache'),       # the app for Intel Macs has none
                    **(dict(BLENDER='/not/there') if (inside / 'cycles').is_dir() else {}),        # its own renderer is what has to be tried
                    DRAFTTOUR_OFF='download')               # an app never has to download a model
+        shutil.copytree(plans.of('reef-house').parent, home / 'projects/_house')     # its name makes it an example
         reaches(python, inside, {k: v for k, v in env.items() if k != 'DRAFTTOUR_OFF'})
         if windows: small(python, inside, env, Path(folder) / 'small')
         with open(Path(folder) / 'log.txt', 'w+', encoding='utf-8') as log, \
@@ -93,7 +97,7 @@ def use(url, photo):
         page = runtime.chromium.launch().new_page()
         page.set_default_timeout(180000)
         page.on('dialog', lambda dialog: dialog.accept())
-        page.goto(url + 'p/reef-house/')
+        page.goto(url + 'p/_house/')
         page.click('#save')
         page.fill('#saveName', 'Villa “Büro”')
         page.click('#saveGo')

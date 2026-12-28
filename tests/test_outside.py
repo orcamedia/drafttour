@@ -349,8 +349,10 @@ class Outside(unittest.TestCase):
         self.assertEqual([(q['height'], q['garden']) for q in d['steps']], [(150, True), (300, True), (450, True), (150, True), (300, True)])      # no more at the door, which leads out on a level
         self.assertEqual([(q['foot'], q['top']) for q in d['low_walls']], [(600, 1050), (600, 1200), (0, 500)])
         self.assertEqual(sum(h == 450 for h in d['fence']['ups']), 1)
-        shut = load(steps=[]); self.assertEqual([p['name'] for p in shut.outside.places if p['reached']], ['Terrace'])
-        self.assertIn('no steps lead to the rest of the garden', ' '.join(shut.outside.warnings))
+        low = load(steps=[]).outside; self.assertTrue(all(p['reached'] for p in low.places)); self.assertEqual(low.warnings, [])      # 600 mm is not too high to get down without steps
+        high = [dict(q, level=800) if q.get('name') == 'Terrace' else q for q in outside_shapes.LEVELS['outside']['areas']]
+        shut = load(steps=[], drop=800, areas=high).outside; self.assertEqual([p['name'] for p in shut.places if p['reached']], ['Terrace'])
+        self.assertIn('no steps lead to the rest of the garden', ' '.join(shut.warnings))
         for key in ('levels', 'low_walls'): self.assertNotIn(key, load(areas=[], steps=[], low_walls=[]).outside.data)
         for words, change in {'need a length of 750 mm': dict(steps=[dict(at=[4000, 10500, 6000, 11000], up='up')]), 'lies 600 mm lower than': dict(steps=[dict(at=[4000, 10500, 6000, 11700], up='down')]), 'as high as': dict(steps=[dict(at=[12000, 8000, 14000, 9000], up='up')]),
                               '600 mm wide or more': dict(steps=[dict(at=[4000, 10500, 4500, 11700], up='up')]), '"up" is missing': dict(steps=[dict(at=[4000, 10500, 6000, 11700])]), 'lie partly in the building': dict(steps=[dict(at=[4000, 6000, 6000, 7600], up='up')]),
@@ -378,7 +380,8 @@ class Outside(unittest.TestCase):
         self.assertEqual([(q['lo'], q['hi'], round(shapes(q['polys']).area / 1e6, 1)) for q in d['pits']], [(-600, -300, 15.0), (-300, 0, 30.0)])      # the deeper wall stands around the deeper part, the other one around both
         self.assertEqual([q['height'] for q in d['steps'] if q.get('garden')], [-150, -450]); self.assertEqual([(q['foot'], q['top']) for q in d['low_walls']], [(0, 450), (-300, 150)])
         self.assertAlmostEqual(m.outside.lists['held'][300, '#b5aa9a'], 22000 + 16000, delta=5)
-        shut = load(steps=[]).outside; self.assertFalse({p['name']: p['reached'] for p in shut.places}['Fire pit']); self.assertIn('no steps lead to the ground sunken by 300 mm', ' '.join(shut.warnings))      # one cannot climb out
+        self.assertTrue({p['name']: p['reached'] for p in load(steps=[]).outside.places}['Fire pit'])      # low enough to get in and out
+        shut = load(steps=[], areas=[dict(low[0], level=-700)]).outside; self.assertFalse({p['name']: p['reached'] for p in shut.places}['Fire pit']); self.assertIn('no steps lead to the ground sunken by 700 mm', ' '.join(shut.warnings))      # one cannot climb out
         for words, change in {'300 mm away': dict(areas=[dict(type='paving', at=[-3000, 7200, 3000, 9000], level=-300)], steps=[]), 'must stand in it': dict(steps=[dict(at=[14000, 11850, 15500, 12150], up='up')])}.items():
             with self.subTest(words=words), self.assertRaisesRegex(model.PlanError, words): load(**change)
 
@@ -412,6 +415,35 @@ class Outside(unittest.TestCase):
                              ('falls to the sea', dict(low_walls=[dict(at=[0, 14000, 3000, 16000])]))):
             raw = outside_shapes.shore(**change); raw['outside'] = {k: v for k, v in raw['outside'].items() if v is not None}
             with self.subTest(said, change=change), self.assertRaisesRegex(Exception, said): model.parse(raw, SAMPLE)
+
+    def test_the_sea_faces_up_on_every_side(self):
+        """The water of a tour lies outside the plot, on the side of the sea, and is seen from above."""
+        js = """const T=require('./drafttour/vendor/three.min.js'),{seaWater,seaward}=require('./drafttour/viewer/outside.js');global.document={createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})})};
+          console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map(O=>{const g=seaWater(T,{},O,1,null,[1,1,1]).geometry,p=g.attributes.position,i=g.index.array,[k,s]=seaward(O.shore.side);let down=0,far=-1e9,near=1e9;
+            for(let n=0;n<i.length;n+=3){const [a,b,c]=[0,1,2].map(m=>new T.Vector3().fromBufferAttribute(p,i[n+m]));if(b.sub(a).cross(c.sub(a)).y<=0)down++;}
+            for(let n=0;n<p.count;n++){const u=((k?p.getZ(n):p.getX(n))*1000-O.shore.edge)*s;far=Math.max(far,u);near=Math.min(near,u);}return [down,Math.round(near),far>5e6];})));"""
+        data = [model.parse(outside_shapes.shore(side), SAMPLE).outside.data for side in outside.SIDES]
+        self.assertEqual(outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), json.dumps(data)), [[0, -6000, True]] * 4)
+
+    def test_the_wall_of_a_pool_ends_under_its_stone_edge(self):
+        """Two faces in one place would show through each other: the tiles stop where the side of the stone edge starts."""
+        js = """const T=require('./drafttour/vendor/three.min.js');Object.assign(global,require('./drafttour/viewer/plants.js'));const {buildOutside}=require('./drafttour/viewer/outside.js'),O=JSON.parse(require('fs').readFileSync(0)),{parts}=buildOutside(T,O);
+          const ends=n=>{const g=parts.find(p=>p.mat===n).geo.attributes,y=[];for(let i=0;i<g.position.count;i++)if(Math.abs(g.normal.getY(i))<.01)y.push(g.position.getY(i)+(O.drop||0)/1000);return [Math.min(...y),Math.max(...y)].map(v=>+v.toFixed(3));};console.log(JSON.stringify([ends('pool0'),ends('coping')]));"""
+        for pool in (dict(at=[8000, 12000, 12000, 15000], depth=1400), dict(at=[8000, 12000, 12000, 15000], depth=1400, form='oval')):
+            with self.subTest(pool=pool):
+                tiles, stone = outside_shapes.node(js.replace("'./drafttour", f"'{ROOT.as_posix()}/drafttour"), json.dumps(load(pools=[pool]).outside.data)); self.assertEqual(tiles[1], stone[0])
+
+    def test_a_fence_along_the_beach(self):
+        load = lambda side='down', gates=(), **more: model.parse(outside_shapes.shore(side, fence=dict(type='hedge', beach=900, gates=list(gates), **more)), SAMPLE)
+        gate = dict(at=[9000, 15000], width=1600, leaf='boards'); m = load(gates=[gate]); f = m.outside.data['fence']; g = f['gates'][0]
+        low = [p for p, h in zip(f['paths'], f['highs']) if h == 900]; self.assertEqual([sorted(p) for p in low], [[[-11000, 15000], [7830, 15000]], [[10170, 15000], [21000, 15000]]]); self.assertEqual(set(f['highs']), {900, 1500})
+        self.assertEqual((g['height'], len(g['posts']), len(g['leaves'])), (900, 2, 2)); self.assertTrue(all(y < 15000 for r in g['leaves'] for _, y in r))      # open towards the garden, not to the sea
+        self.assertEqual(box(8200, 14000, 9800, 16000).intersection(unary_union([Polygon(r) for r in g['posts'] + g['leaves']])).area, 0)       # the whole width is free
+        free = lambda m, x, d: (lambda q: bool(np.repeat(np.arange(len(q['runs'])) % 2, q['runs'])[int((d - q['y0']) // q['cell']) * q['nx'] + int((x - q['x0']) // q['cell'])]))(m.outside.data['grid'])
+        self.assertTrue(all(free(m, 9000, d) for d in range(13500, 17000, 100))); self.assertFalse(free(m, 5000, 15000)); self.assertTrue(free(load(gates=[dict(gate, at=[5000, 15000])]), 5000, 15000))
+        self.assertNotIn('highs', model.parse(outside_shapes.shore('down', fence='hedge'), SAMPLE).outside.data['fence'])
+        for said, raw in (('no shore', sample(fence=dict(type='hedge', beach=900))), ('leaf needs a fence', outside_shapes.shore(fence=dict(type='hedge', gates=[dict(at=[9000, 19000], leaf='boards')]))), ('leaf must be one of', sample(fence=dict(type='hedge', gates=[dict(at=[8500, -7000], leaf='gold')])))):
+            with self.subTest(said), self.assertRaisesRegex(model.PlanError, said): model.parse(raw, SAMPLE)
 
     def test_a_roof_over_a_lower_floor(self):
         m = model.parse(outside_shapes.tucked(), SAMPLE); r = m.outside.data['roof']; b = unary_union([Polygon(q[0]) for f in r['faces'] for q in f['polys']]).bounds
@@ -524,6 +556,10 @@ class Outside(unittest.TestCase):
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
         made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'stairs through a deck': outside_shapes.climbed(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'a deck on posts': outside_shapes.timbered(), 'its beams the long way': outside_shapes.timbered(False, along='down', spacing=900, height=240), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
         made['trees around'] = sample(beyond='tree', planting='realistic')
+        for side, at in dict(right=[17000, 9000], left=[-7000, 9000], down=[9000, 15000], up=[9000, -8000]).items():      # the fence goes on along the top of the beach
+            made[f'a gate to the beach {side}'] = outside_shapes.shore(side, fence=dict(type='hedge', beach=900, gates=[dict(at=at, width=1600, leaf='boards'), dict(at=[at[0] + 3000 * (side in ('up', 'down')), at[1] - 4000 * (side in ('left', 'right'))], width=1000)]))
+        made['gates with leaves'] = sample(fence=dict(type='bars', height=1300, gates=[dict(at=[8500, -7000], width=1000, leaf='bars'), dict(at=[-6000, 4000], width=3000, leaf='boards')]))
+        made['a gate on raised ground'] = levels(fence=dict(type='wall', gates=[dict(at=[-5000, 15000], width=1400, leaf='boards')]))
         made['climbers'] = sample(low_walls=[dict(at=[-3000, 1000, -2800, 5000], height=2200, finish='boards')], plants=[dict(type='climber', at=[-2600, 3000]), dict(type='climber', at=[-3300, 3000], color='#e6762f', height=2000), dict(type='climber', at=[-200, 3000]), dict(type='climber', at=[-1500, 5500])])
         built = [model.parse(raw, SAMPLE) for raw in made.values()]
         got = outside_shapes.javascript([[raw['outside'], *outside_shapes.given(m)] for raw, m in zip(made.values(), built)])

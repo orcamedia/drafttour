@@ -13,7 +13,7 @@ from drafttour.bake.blender_lighting import set_daylight
 
 class LightingTests(unittest.TestCase):
     def test_lighting_reaches_every_level_and_viewer(self):
-        path = Path(__file__).resolve().parents[1] / 'projects/reef-house/plan.yaml'
+        path = Path(__file__).resolve().parents[1] / 'tests/projects/reef-house/plan.yaml'
         raw = yaml.safe_load(path.read_text(encoding='utf-8'))
         raw.update(sun=[1, 2, -3], lighting=dict(direct=.85, softness=.6, exposure=1.2, lamps=.9))     # the house has lamps, which start off unless the plan says otherwise
         building = model.parse(raw, path)

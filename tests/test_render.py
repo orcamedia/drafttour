@@ -86,7 +86,7 @@ def told(m, shots=None):
 class RoomViews(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.house = model.load(ROOT/'projects/reef-house/plan.yaml')
+        cls.house = model.load(ROOT/'tests/projects/reef-house/plan.yaml')
 
     def test_camera_choices(self):
         still, pano = render.cameras(self.house, ['Main bedroom'], True, True, 640, 4)

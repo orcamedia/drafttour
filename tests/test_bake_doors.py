@@ -1,5 +1,6 @@
-"""What the bake gets: a parked sliding door must not keep the light off the wall behind it, nor the ground off what stands in a garden."""
+"""What the bake gets: an open door must not keep the light off the wall beside it, nor the ground off what stands in a garden."""
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -33,10 +34,18 @@ class BakeDoors(unittest.TestCase):
         leaves = sum(bool(p.get('leaf')) for p in scene['panels'])
         return [sum(bool(p.get('free')) for p in scene[k]) for k in ('panels', 'parts')], leaves
 
-    def test_only_doors_on_a_rail_let_light_pass(self):
-        (panels, parts), leaves = self.free(slide='wall')
-        self.assertTrue(0 < panels < leaves and parts > 0)
-        self.assertEqual(self.free()[0], [0, 0])
+    def test_doors_let_light_pass(self):
+        """They can be closed in the tour, where the shadow of an open leaf would stay behind."""
+        for door in ({}, dict(slide='wall')):
+            (panels, parts), leaves = self.free(**door)
+            self.assertTrue(0 < panels == leaves and parts > 0, door)
+
+    def test_someone_on_a_rug_has_light(self):
+        """The floor under a rug is black in the picture of its light. The light for a person there comes from the floor around it."""
+        code = re.search(r'const uncovered = .*?return p; };\n', (ROOT / 'drafttour/viewer/app.js').read_text(encoding='utf-8'), re.S)[0]
+        js = code + '''const n=20,p=new Uint8ClampedArray(n*n*4).fill(120),at=(x,y)=>p[(y*n+x)*4];for(let y=5;y<14;y++)for(let x=6;x<16;x++)p.fill(0,(y*n+x)*4,(y*n+x)*4+3);p.fill(200,0,3);
+          uncovered(p,n);const none=uncovered(new Uint8ClampedArray(n*n*4),n);console.log(JSON.stringify([at(10,9),at(6,5),at(0,0),Math.max(...none)]))'''
+        self.assertEqual(json.loads(subprocess.run([NODE, '-e', js], check=True, capture_output=True, text=True, timeout=60).stdout), [120, 120, 200, 0])
 
     def test_the_ground_lies_under_what_stands_in_the_garden(self):
         starter = model.load(ROOT / 'projects/_starter/plan.yaml'); self.assertAlmostEqual(self.scene(starter)[0]['ground'], -.05)

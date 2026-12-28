@@ -129,6 +129,8 @@ def garden(ax, m, p):
     if o['fence']:
         f = o['fence']
         for path in o['fence']['paths']: add(LineString(path).buffer(max(f['thick'], 60) / 2, cap_style='flat', join_style='mitre'), .7, fc=tint(f['color'], .15), ec='none')
+        for g in f.get('gates', []):
+            for r in g['posts'] + g['leaves']: add(Polygon(r), .71, fc=tint('#8a6746', .1), ec='none')
     for i in m.floors[0].items:                            # pieces of the library have no symbol: out here they show as large as they are
         if i.type == 'decor' and not i.hang and not p['building'].contains(Point(i.x, i.d)):
             add(affinity.translate(i.area, 40, 40), 3, fc='#000000', ec='none', alpha=.1); add(i.area, 4, fc=SOFT, ec=tint(WALL, .32), lw=.4)
