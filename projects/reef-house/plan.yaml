@@ -1,137 +1,424 @@
-# A made-up two-storey house that shows angled walls, stairs and several floors. Nothing here comes from a real building.
-# New to the format? Read projects/_starter/plan.yaml first, where every setting is explained.
-
+# A made-up family house that shows what DraftTour can do. Nothing here comes from a real building. All sizes in mm.
+# Four bedrooms, each with a bathroom of its own, around one large room for cooking, eating and living that opens to a garden with a pool.
 name: Reef House
-accent: "#2c6075"
-accent_dark: "#8cc4d8"
-ceiling: 2700
-lighting: {lamps: 1}             # the lamps are on. Without this line a plan with a lamp from the library starts with them off
-palette: {floor: "#c7a77d", char: "#2f4350", fabric: "#8794a0", leather: "#a8643f", rug: "#d3c8b6"}
-start: {at: [9900, 4300], look: [6500, 5600]}
-tour: [Hall, Living room, Study, Kitchen and dining, Landing, Bathroom, Guest bedroom, Children's room, Main bedroom]
+accent: "#5b6b4f"
+accent_dark: "#b9c9a8"
+lighting: {lamps: 1, night: true}
+palette: {floor: "#c4a47c", wall: "#f3eee5", ceil: "#fbf9f5", oak: "#8a6243", oakD: "#5d4030", char: "#34332f", fabric: "#cfc6b6", linen: "#efe8db", leather: "#9a623f", rug: "#cbbda4"}
+start: {at: [8700, 6300], look: [2600, 8200]}
+door_height: 2300
+doors_open: true
 
 floors:
   - name: Ground floor
-    outline: [[0, 0], [11000, 0], [11000, 5000], [7500, 8500], [0, 8500]]
+    ceiling: 2900
+    finishes: {floor: {kind: oak_planks, color: "#c9a57c", scale: 1.6, rotation: 0}}
+    outline: [[0, 0], [17400, 0], [17400, 10600], [0, 10600]]
     walls:
-      - [0, 0, 11000, 200]
-      - [0, 0, 200, 8500]
-      - [0, 8300, 7500, 8500]
-      - [10800, 0, 11000, 5000]
-      - {path: [[11029, 4829], [7329, 8529]], thickness: 200}      # the angled corner
-      - [8500, 200, 8600, 3400]          # beside the stairs
-      - [6500, 200, 6600, 2300]          # guest toilet
-      - [6500, 2200, 8500, 2300]
-      - {path: [[200, 5550], [2700, 5550], [3750, 6600], [3750, 8300]], thickness: 100}      # study, with its door in the angled part
+      - [0, 0, 17400, 200]
+      - [0, 0, 200, 10600]
+      - [17200, 0, 17400, 10600]
+      - [0, 10400, 17400, 10600]
+      - [200, 4200, 6600, 4300]          # guest suite
+      - [2700, 200, 2800, 4200]          # its bathroom
+      - [6500, 200, 6600, 4300]
+      - [8200, 200, 8300, 2300]          # guest toilet
+      - [6600, 2200, 8300, 2300]
+      - [9400, 200, 9500, 3500]          # stairs
+      - [11700, 200, 11800, 3800]
     doors:
-      - {at: [10800, 3750, 11000, 4750], swing: left, hinge: bottom, outside: true}    # front door
-      - {at: [7100, 2200, 7900, 2300], swing: up, hinge: right}
-      - {line: [2925, 5775, 3525, 6375], swing: down, hinge: left}
-      - {at: [4300, 8300, 6900, 8500], swing: up, hinge: left, slide: panel, outside: true}    # glass doors to the garden
+      - {at: [8350, 0, 9350, 200], swing: down, hinge: left, glass: frosted, outside: true}                      # front door
+      - {at: [6500, 2900, 6600, 3800], swing: left, hinge: bottom}
+      - {at: [2700, 3000, 2800, 3850], swing: left, hinge: top, slide: wall}
+      - {at: [6900, 2200, 7700, 2300], swing: down, hinge: left}
+      - {at: [900, 10400, 6700, 10600], swing: down, hinge: left, slide: panel, double: true, panels: 4, height: 2600, outside: true, curtains: {kind: drapes, color: "#e4dccd"}}
+      - {at: [10700, 10400, 16100, 10600], swing: down, hinge: left, slide: panel, double: true, panels: 4, height: 2600, outside: true}
     windows:
-      - {line: [10400, 5458, 8000, 7858], glazed: true}
-      - {at: [0, 900, 200, 3000]}
-      - {at: [0, 6000, 200, 7800]}
-      - {at: [1200, 8300, 2800, 8500]}
-      - {at: [3300, 0, 5200, 200], sill: 1100, head: 2100}
-      - {at: [7200, 0, 7900, 200], sill: 1500}
+      - {at: [7600, 10400, 9800, 10600], sill: 0, head: 2600, glazed: true}
+      - {at: [3400, 0, 5900, 200], sill: 600, head: 2400}
+      - {at: [600, 0, 1800, 200], sill: 1500, head: 2300}
+      - {at: [6700, 0, 7250, 200], sill: 1500, head: 2300}
+      - {at: [17200, 1300, 17400, 3700], sill: 1050, head: 2300, glazed: true}
+      - {at: [17200, 6600, 17400, 9600], sill: 300, head: 2600, glazed: true}
     stairs:
-      - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
-    items:
-      - {type: rug, at: [6200, 5000, 9000, 7000], angle: -45}
-      - {type: sofa, at: [7000, 5675], face: down, angle: -45, model: sofa_3}
-      - {type: coffee_table, at: [7150, 6150, 8250, 6650], angle: -45}
-      - {type: plant, at: [600, 8000], model: leafy_plant}
-      - {type: cabinet, at: [4200, 7840, 4600, 8300], face: up, added: true}
-      - {type: shelf, at: [300, 4950, 2300, 5300], face: up}
-      - type: kitchen             # units side by side, from left to right. A number is a gap in mm
-        at: [2900, 200, 6500, 800]
-        face: down
-        model: [drawer_unit, dishwasher, sink_unit, drawer_unit, oven_unit, tall_unit]
-        above: [2400, cooker_hood]
-      - {type: table, at: [1100, 1400, 2000, 3400], face: right, chairs: dining}
-      - {type: bar, at: [3600, 2100, 5200, 2600], face: down, seats: 0}
-      - {type: chair, at: [4000, 2740], face: up, model: bar_stool}
-      - {type: chair, at: [4800, 2740], face: up, model: bar_stool}
-      - {type: basin, at: [6600, 1300, 7000, 1800], face: right}
-      - {type: wc, at: [8050, 250, 8450, 950], face: down}
-      - {type: desk, at: [200, 6100, 900, 7700], face: right}
-      - {type: decor, at: [4000, 2350], model: globe_pendant}
-      - {type: decor, at: [4800, 2350], model: globe_pendant}
-      - {type: decor, at: [1550, 2100], above_floor: 750, model: slim_vase}
-      - {type: decor, at: [1550, 2700], above_floor: 750, model: wooden_bowl}
-      - {type: shelf, at: [1650, 5860], face: down, added: true, model: slim_shelf}
+      - {at: [9500, 200, 11700, 3700], up: up, shape: u, turn: right}
     rooms:
-      - {name: Living room, shape: [[200, 3900], [8550, 3900], [8550, 4900], [10800, 4917], [7417, 8300], [3800, 8300], [3800, 6550], [2750, 5500], [200, 5500]], pin: [5000, 6700], stand: [4700, 4700], look: [9200, 6700]}
-      - {name: Kitchen and dining, short: Kitchen, rects: [[200, 200, 6500, 3900]], size: [6300, 3700], stand: [5600, 3400], look: [1500, 1200]}
-      - {name: Hall, rects: [[8600, 3400, 10800, 4900], [6500, 2300, 8500, 3900], [8500, 3400, 8600, 3900]], pin: [9050, 4250], stand: [9900, 4300], look: [7000, 5600]}
-      - {name: Guest toilet, rects: [[6600, 200, 8500, 2200]], size: [1900, 2000], floor: tile, stand: [7300, 1900], look: [8300, 500]}
-      - {name: Study, shape: [[200, 5600], [2680, 5600], [3700, 6620], [3700, 8300], [200, 8300]], pin: [2000, 7100], stand: [2900, 7600], look: [500, 6300]}
-    dimensions:
-      - {across: [0, 11000], line: -900, mm: 11000}
-      - {down: [0, 8500], line: -900, mm: 8500}
-      - {down: [0, 5000], line: 11900, mm: 5000, from: 11000}
-      - {across: [0, 7500], line: 9400, mm: 7500, from: 8500}
-      - {between: [11000, 5000, 7500, 8500], mm: 4950, offset: -900}
+      - {name: Living room, rects: [[200, 4300, 9900, 10400]], pin: [4300, 5200], stand: [7900, 5600], look: [1200, 8000]}
+      - {name: Dining area, rects: [[9900, 5400, 17200, 10400]], pin: [15600, 6300], stand: [10500, 6300], look: [14500, 9300]}
+      - {name: Kitchen, rects: [[11800, 200, 17200, 5400]], pin: [12700, 4800], stand: [12500, 5000], look: [15200, 1200]}
+      - {name: Hall, rects: [[8300, 200, 9400, 2300], [6600, 2300, 9400, 4300], [9400, 3700, 11800, 4300], [9900, 4300, 11800, 5400]], pin: [8200, 3500], stand: [8850, 1000], look: [8600, 8000]}
+      - {name: Guest bedroom, rects: [[2800, 200, 6500, 4200]], stand: [6000, 3700], look: [3600, 1500]}
+      - {name: Guest bathroom, rects: [[200, 200, 2700, 4200]], floor: {kind: terrazzo, color: "#e8e2d6"}, stand: [2300, 3500], look: [800, 900]}
+      - {name: Guest toilet, short: WC, rects: [[6600, 200, 8200, 2200]], floor: {kind: terrazzo, color: "#e8e2d6"}, stand: [7400, 1950], look: [7400, 300]}
+    items:
+      # living: a television wall, seats around a marble table, and the garden beside them
+      - {type: cabinet, at: [200, 5000, 650, 9700], face: right, height: 420, above_floor: 180, parametric: {fronts: 6, radius: 180, top: 40, light: true}}
+      - {type: box, at: [200, 6420, 255, 8280], height: 1050, above_floor: 800, material: screen, walk_through: true}
+      - {type: rug, at: [1500, 5500, 5300, 9200]}
+      - {type: sofa, at: [4650, 7350], face: left, model: contemporary/onyx_low_sectional}
+      - {type: coffee_table, at: [2850, 7200], model: contemporary/onyx_marble_coffee_table}
+      - {type: chair, at: [2300, 9250], face: up, model: contemporary/onyx_curve_armchair}
+      - {type: decor, at: [600, 4650], model: contemporary/onyx_pot_group}
+      - {type: decor, at: [420, 5400], above_floor: 600, model: contemporary/onyx_figure_sculpture}
+      - {type: decor, at: [6300, 4650], model: contemporary/onyx_floor_lamp}
+      - {type: decor, at: [3400, 4322], face: down, model: contemporary/onyx_abstract_painting}
+      # dining
+      - {type: plant, at: [16750, 9950], model: mid-century/orbit_rubber_plant}
+      - {type: coffee_table, at: [13400, 8000], model: contemporary/onyx_dining_table}
+      - {type: chair, at: [12650, 7300], face: down, model: mid-century/orbit_dining_chair}
+      - {type: chair, at: [13400, 7300], face: down, model: mid-century/orbit_dining_chair}
+      - {type: chair, at: [14150, 7300], face: down, model: mid-century/orbit_dining_chair}
+      - {type: chair, at: [12650, 8700], face: up, model: mid-century/orbit_dining_chair}
+      - {type: chair, at: [13400, 8700], face: up, model: mid-century/orbit_dining_chair}
+      - {type: chair, at: [14150, 8700], face: up, model: mid-century/orbit_dining_chair}
+      - {type: decor, at: [13400, 8000], above_floor: 1600, model: contemporary/onyx_linear_pendant}
+      - {type: decor, at: [13400, 8000], above_floor: 750, model: contemporary/onyx_branch_vase}
+      # kitchen: tall cabinets and the hob along the wall, a long worktop under the window, and an island with the sink and four seats
+      - type: kitchen
+        at: [11800, 200, 17200, 4600]
+        face: down
+        model:
+          - {unit: tall_unit, width: 600, height: 2500}
+          - {unit: tall_oven, height: 2500, with: black_oven}
+          - {unit: fridge, height: 2500, with: black_bottom_freezer}
+          - {unit: base_unit, width: 750}
+          - {unit: drawer_unit, width: 1000, with: induction_hob, drawers: 3}
+          - {unit: base_unit, width: 900}
+        above: [2100, {unit: wall_unit, width: 750, height: 1000, with: glass_doors}, {unit: wall_unit, width: 1000, height: 1000, with: hood}, {unit: wall_unit, width: 900, height: 1000, with: glass_doors}]
+        right:
+          model:
+            - {unit: base_unit, width: 750}
+            - {unit: drawer_unit, width: 900, drawers: 3}
+            - {unit: base_unit, width: 600}
+            - {unit: drawer_unit, width: 900, drawers: 3}
+            - {unit: base_unit, width: 600}
+        handles: channel
+        plinth: 120
+        splashback: 600
+        under_lights: true
+        wood: true
+        fronts: &fronts {base: "#6f7a62", tall: "#8a6243", wall: "#8a6243", worktop: "#efe9df", splashback: "#efe9df", plinth: "#34332f"}
+      - type: kitchen
+        at: [12800, 2150, 15400, 3400]
+        face: up
+        model: [{unit: drawer_unit, width: 900, drawers: 3}, {unit: sink_unit, width: 800}, {unit: drawer_unit, width: 840, drawers: 3}]
+        island: {overhang: 350, ends: waterfall}
+        handles: channel
+        plinth: 120
+        wood: true
+        fronts: *fronts
+      - {type: chair, at: [13300, 3560], face: up, model: contemporary/onyx_bar_stool}
+      - {type: chair, at: [13840, 3560], face: up, model: contemporary/onyx_bar_stool}
+      - {type: chair, at: [14380, 3560], face: up, model: contemporary/onyx_bar_stool}
+      - {type: chair, at: [14920, 3560], face: up, model: contemporary/onyx_bar_stool}
+      - {type: decor, at: [13500, 2750], model: globe_pendant}
+      - {type: decor, at: [14100, 2750], model: globe_pendant}
+      - {type: decor, at: [14700, 2750], model: globe_pendant}
+      - {type: decor, at: [13300, 2700], above_floor: 900, model: wooden_bowl}
+      - {type: decor, at: [16900, 4100], above_floor: 900, face: left, model: coffee_machine}
+      # guest suite
+      - {type: bed, at: [4650, 1420], face: down, model: contemporary/onyx_queen_bed}
+      - {type: box, at: [6180, 500], face: down, model: contemporary/onyx_nightstand}
+      - {type: box, at: [3180, 500], face: down, model: contemporary/onyx_nightstand}
+      - {type: decor, at: [3180, 500], above_floor: 480, model: contemporary/onyx_table_lamp}
+      - {type: decor, at: [6180, 500], above_floor: 480, model: contemporary/onyx_table_lamp}
+      - {type: cabinet, at: [2800, 3600, 5200, 4200], face: up, model: [{unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}], handles: channel, wood: true, fronts: {tall: "#8a6243"}}
+      - {type: basin, at: [200, 2300, 700, 3700], face: right, design: vanity}
+      - {type: wc, at: [200, 1500, 880, 1870], face: right}
+      - {type: shower, at: [200, 200, 2700, 1200], face: down, glass: [front], metal: brass}
+      - {type: basin, at: [7480, 200, 8080, 600], face: down, design: vanity}
+      - {type: wc, at: [6800, 200, 7170, 880], face: down}
+      # terrace and garden. Furniture stands on the ground there
+      - {type: sofa, at: [3300, 11500], face: down, model: contemporary/onyx_outdoor_sofa}
+      - {type: chair, at: [1600, 12800], face: right, model: contemporary/onyx_woven_chair}
+      - {type: chair, at: [5000, 12800], face: left, model: contemporary/onyx_woven_chair}
+      - {type: coffee_table, at: [3300, 12800], model: contemporary/onyx_drum_table}
+      - {type: coffee_table, at: [20200, 11400], model: garden/teak_dining_table}
+      - {type: chair, at: [19500, 10700], face: down, model: garden/rope_dining_chair}
+      - {type: chair, at: [20200, 10700], face: down, model: garden/rope_dining_chair}
+      - {type: chair, at: [20900, 10700], face: down, model: garden/rope_dining_chair}
+      - {type: chair, at: [19500, 12100], face: up, model: garden/rope_dining_chair}
+      - {type: chair, at: [20200, 12100], face: up, model: garden/rope_dining_chair}
+      - {type: chair, at: [20900, 12100], face: up, model: garden/rope_dining_chair}
+      - {type: decor, at: [20200, 11400], model: garden/teak_pergola}
+      - {type: box, at: [20200, 8600], face: down, model: garden/outdoor_kitchen}
+      - {type: bench, at: [4300, 17500], face: right, model: mid-century/orbit_sun_lounger}
+      - {type: bench, at: [4300, 18900], face: right, model: mid-century/orbit_sun_lounger}
+      - {type: bench, at: [15300, 21400], face: up, model: garden/teak_sun_lounger}
+      - {type: bench, at: [17300, 21400], face: up, model: garden/teak_sun_lounger}
+      - {type: coffee_table, at: [16300, 21700], model: garden/teak_side_table}
+      - {type: decor, at: [-3000, 14000], model: garden/fire_pit}
+      - {type: chair, at: [-300, 20200], face: right, model: garden/hanging_chair}
+      - {type: box, at: [400, 11000], face: down, model: garden/round_planter}
+      - {type: box, at: [16900, 11050], face: down, model: garden/round_planter}
+    fittings:
+      - {type: led_ceiling, at: [200, 4300, 7400, 10400], width: 600, drop: 200}
+      - {type: led_ceiling, at: [11300, 6300, 15500, 9700], form: panel, drop: 150}
+      - {type: downlight, at: [500, 5300]}
+      - {type: downlight, at: [500, 7350]}
+      - {type: downlight, at: [500, 9400]}
+      - {type: downlight, at: [2300, 4600]}
+      - {type: downlight, at: [5200, 4600]}
+      - {type: downlight, at: [8600, 5500]}
+      - {type: downlight, at: [8600, 7500]}
+      - {type: downlight, at: [8600, 9500]}
+      - {type: downlight, at: [10700, 4600]}
+      - {type: downlight, at: [8750, 1200]}
+      - {type: downlight, at: [7300, 3300]}
+      - {type: downlight, at: [8900, 3300]}
+      - {type: downlight, at: [12700, 1500]}
+      - {type: downlight, at: [14300, 1500]}
+      - {type: downlight, at: [15900, 1500]}
+      - {type: downlight, at: [16000, 3900]}
+      - {type: downlight, at: [12500, 4700]}
+      - {type: downlight, at: [16500, 6200]}
+      - {type: downlight, at: [3500, 2700]}
+      - {type: downlight, at: [5700, 2700]}
+      - {type: downlight, at: [1500, 700]}
+      - {type: downlight, at: [1500, 2000]}
+      - {type: downlight, at: [1000, 3200]}
+      - {type: downlight, at: [7400, 1200]}
+    wall_finishes:
+      - {room: Living room, line: [200, 4300, 200, 10400], kind: limewash, color: "#d9cfbd"}
+      - {room: Living room, line: [200, 5000, 200, 6150], kind: fluted, color: "#8a6243", corners: [top_left, top_right], radius: 575, edge: brass, to: 2600}
+      - {room: Living room, line: [200, 8550, 200, 9700], kind: fluted, color: "#8a6243", corners: [top_left, top_right], radius: 575, edge: brass, to: 2600}
+      - {room: Hall, line: [9400, 200, 9400, 3500], kind: slats, color: "#8a6243"}
+      - {room: Guest bedroom, line: [2800, 200, 6500, 200], color: "#a9b299"}
+      - {room: Guest bathroom, line: [200, 200, 2700, 200], kind: tile, pattern: handmade, color: "#93a184"}
+      - {room: Guest toilet, line: [6600, 200, 8200, 200], kind: wallpaper, pattern: leaves, color: "#a9b299"}
 
   - name: First floor
-    outline: [[2500, 0], [11000, 0], [11000, 5000], [7500, 8500], [2500, 8500]]
+    ceiling: 2800
+    finishes: {floor: {kind: oak_planks, color: "#c9a57c", scale: 1.6, rotation: 0}}
+    outline: [[0, 0], [17400, 0], [17400, 12600], [2500, 12600], [2500, 10600], [0, 10600]]
     walls:
-      - [2500, 0, 11000, 200]
-      - [2500, 0, 2700, 8500]
-      - [2500, 8300, 7500, 8500]
-      - [10800, 0, 11000, 5000]
-      - {path: [[11029, 4829], [7329, 8529]], thickness: 200}
-      - [8500, 200, 8600, 3400]
-      - [6500, 200, 6600, 3400]
-      - [2700, 3400, 8600, 3500]
-      - [2700, 4700, 10800, 4800]
-      - [5900, 4800, 6000, 8300]
+      - [0, 0, 17400, 200]
+      - [0, 0, 200, 10600]
+      - [17200, 0, 17400, 10600]
+      - [0, 10400, 17400, 10600]
+      - [4100, 200, 4200, 5100]          # bedroom two and its bathroom
+      - [4200, 3700, 6600, 3800]
+      - [6500, 200, 6600, 3800]
+      - [200, 5100, 17200, 5200]
+      - [2300, 5200, 2400, 10400]        # bathroom of bedroom three
+      - [6500, 5200, 6600, 10400]
+      - [10400, 5200, 10500, 10400]      # main suite
+      - [11700, 200, 11800, 5100]
+      - [14400, 200, 14500, 5100]
     doors:
-      - {at: [5400, 3400, 6250, 3500], swing: up, hinge: right}
-      - {at: [7100, 3400, 7900, 3500], swing: up, hinge: left, slide: pocket}     # slides left, into the wall
-      - {at: [4800, 4700, 5650, 4800], swing: down, hinge: right}
-      - {at: [6250, 4700, 7100, 4800], swing: up, hinge: right, slide: wall}      # hangs on the landing side, slides right
+      - {at: [4100, 4000, 4200, 4900], swing: left, hinge: bottom}
+      - {at: [4100, 1500, 4200, 2350], swing: left, hinge: top, slide: wall}
+      - {at: [4500, 5100, 5400, 5200], swing: down, hinge: right}
+      - {at: [2300, 5450, 2400, 6300], swing: right, hinge: bottom, slide: wall}
+      - {at: [7600, 5100, 9400, 5200], swing: down, hinge: left, double: true, glass: true}
+      - {at: [10700, 5100, 11600, 5200], swing: down, hinge: left}
+      - {at: [12600, 5100, 13600, 5200], swing: up, hinge: left, passage: true, height: 2400, arch: round}
+      - {at: [14400, 3950, 14500, 4850], swing: left, hinge: top, slide: wall}
+      - {at: [3400, 10400, 5900, 10600], swing: down, hinge: left, slide: panel, height: 2400, curtains: {kind: drapes, color: "#e4dccd"}}
+      - {at: [7200, 10400, 9800, 10600], swing: down, hinge: left, slide: panel, height: 2400}
+      - {at: [11300, 10400, 16400, 10600], swing: down, hinge: left, slide: panel, double: true, panels: 4, height: 2400, curtains: {kind: drapes, color: "#e4dccd"}}
     windows:
-      - {line: [10200, 5658, 8200, 7658], glazed: true}
-      - {at: [3200, 8300, 5200, 8500]}
-      - {at: [2500, 900, 2700, 2700]}
-      - {at: [2500, 5600, 2700, 7400]}
-      - {at: [2500, 3750, 2700, 4450]}
-      - {at: [7200, 0, 7900, 200], sill: 1500}
-      - {at: [9000, 0, 10500, 200]}
-    partitions:
-      - {line: [6600, 1250, 8500, 1250], gaps: [[6600, 7400]]}      # shower
-    items:
-      - {type: bed, at: [3825, 1450], face: right, model: double_bed}
-      - {type: box, at: [2900, 2700], face: right, model: nightstand}
-      - {type: cupboard, at: [6040, 520], face: down, model: wardrobe}
-      - {type: basin, at: [8050, 2400, 8500, 3100], face: left}
-      - {type: wc, at: [7750, 1450, 8450, 1850], face: left}
-      - {type: bed, at: [3825, 7670], face: right, model: single_bed}
-      - {type: desk, at: [2700, 5000, 3300, 6400], face: right}
-      - {type: decor, at: [3825, 1450], model: ceiling_fan}
-      - {type: decor, at: [7300, 6480], model: ceiling_fan}
-      - {type: decor, at: [6200, 5270], above_floor: 501, face: right, model: desk_lamp}
-      - {type: decor, at: [2900, 2700], above_floor: 501, face: right, model: photo_frame}
-      - {type: decor, at: [6017, 6480], face: right, model: wall_picture}
-      - {type: shelf, at: [5550, 5800, 5900, 7000], face: left, added: true}
-      - {type: rug, at: [6300, 5580, 8400, 7380]}
-      - {type: bed, at: [7125, 6480], face: right, model: double_bed}
-      - {type: box, at: [6200, 5270], face: right, model: nightstand}
-      - {type: box, at: [6200, 7690], face: right, model: nightstand}
-      - {type: cupboard, at: [8950, 4800, 10350, 5300], face: down, height: 2200, parametric: {panel: 18, columns: 3, feet: 70}}
-      - {type: plant, at: [3000, 3800], size: 0.6, added: true}
+      - {at: [900, 0, 3400, 200], sill: 600, head: 2400}
+      - {at: [4800, 0, 5900, 200], sill: 1500, head: 2300}
+      - {at: [7000, 0, 9000, 200], sill: 300, head: 2400, glazed: true}
+      - {at: [10000, 0, 11200, 200], sill: 300, head: 2400, glazed: true}
+      - {at: [15000, 0, 16700, 200], sill: 1500, head: 2300}
+      - {at: [17200, 2050, 17400, 3850], sill: 700, head: 2300, glazed: true}
+      - {at: [17200, 6900, 17400, 8700], sill: 600, head: 2400}
+      - {at: [0, 7600, 200, 9400], sill: 1200, head: 2300}
     rooms:
-      - {name: Landing, rects: [[2700, 3500, 10800, 4700]], pin: [5000, 4100], stand: [10200, 4200], look: [3000, 4100]}
-      - {name: Guest bedroom, rects: [[2700, 200, 6500, 3400]], size: [3800, 3200], stand: [5600, 2700], look: [3000, 600]}
-      - {name: Bathroom, rects: [[6600, 200, 8500, 3400]], size: [1900, 3200], floor: tile, stand: [7300, 2900], look: [8300, 1200]}
-      - {name: Children's room, short: Children, rects: [[2700, 4800, 5900, 8300]], size: [3200, 3500], stand: [5000, 5600], look: [2900, 7900]}
-      - {name: Main bedroom, shape: [[6000, 4800], [10800, 4800], [10800, 4917], [7417, 8300], [6000, 8300]], pin: [9200, 5570], stand: [8900, 5900], look: [6400, 6900]}
-    dimensions:
-      - {across: [2500, 11000], line: -900, mm: 8500}
-      - {down: [0, 8500], line: 1600, mm: 8500}
-      - {between: [11000, 5000, 7500, 8500], mm: 4950, offset: -900}
+      - {name: Landing, rects: [[4200, 3800, 11700, 5100], [6600, 200, 9500, 3800]], pin: [8000, 4450], stand: [10900, 4500], look: [7300, 2200]}
+      - {name: Main bedroom, rects: [[10500, 5200, 17200, 10400]], pin: [11900, 9300], stand: [11200, 6000], look: [15800, 8600]}
+      - {name: Dressing room, rects: [[11800, 200, 14400, 5100]], stand: [13100, 4700], look: [13100, 400]}
+      - {name: Main bathroom, rects: [[14500, 200, 17200, 5100]], floor: {kind: terrazzo, color: "#e8e2d6"}, stand: [14900, 4600], look: [16300, 1500]}
+      - {name: Lounge, rects: [[6600, 5200, 10400, 10400]], stand: [8500, 5700], look: [8500, 9800]}
+      - {name: Bedroom two, rects: [[200, 200, 4100, 5100]], stand: [3600, 4500], look: [1400, 1200]}
+      - {name: Bathroom two, rects: [[4200, 200, 6500, 3700]], floor: {kind: terrazzo, color: "#e8e2d6"}, stand: [4600, 3200], look: [6000, 900]}
+      - {name: Bedroom three, rects: [[2400, 5200, 6500, 10400]], stand: [4700, 6300], look: [3500, 9300]}
+      - {name: Bathroom three, rects: [[200, 5200, 2300, 10400]], floor: {kind: terrazzo, color: "#e8e2d6"}, stand: [1900, 5700], look: [900, 9400]}
+      - {name: Balcony, rects: [[2500, 10600, 17400, 12600]], balcony: glass, floor: {kind: oak_planks, color: "#a98663"}, stand: [15800, 11600], look: [8000, 12800]}
+    items:
+      # main suite
+      - {type: bed, at: [15900, 7800], face: left, model: contemporary/onyx_king_bed}
+      - {type: rug, at: [13000, 6300, 16000, 9300]}
+      - {type: wall_light, at: [17090, 6420, 17200, 6480], face: left, above_floor: 1050, height: 600}
+      - {type: wall_light, at: [17090, 9120, 17200, 9180], face: left, above_floor: 1050, height: 600}
+      - {type: bench, at: [14450, 7800], face: left, model: contemporary/onyx_bed_bench}
+      - {type: cabinet, at: [10760, 7900], face: right, model: contemporary/onyx_dresser}
+      - {type: chair, at: [11600, 9700], face: right, model: contemporary/onyx_curve_armchair}
+      - type: cabinet
+        at: [11800, 200, 12400, 4600]
+        face: right
+        model: [{unit: tall_unit, width: 1100, height: 2500, with: hanging, doors: 2}, {unit: tall_unit, width: 1100, height: 2500, with: shelves}, {unit: tall_unit, width: 1100, height: 2500, with: double_hanging, doors: 2}, {unit: tall_unit, width: 1100, height: 2500, with: hanging_drawers, doors: 2}]
+        under_lights: true
+        wood: true
+        fronts: {tall: "#8a6243"}
+      - type: cabinet
+        at: [13800, 200, 14400, 2900]
+        face: left
+        model: [{unit: tall_unit, width: 900, height: 2500, with: double_hanging}, {unit: tall_unit, width: 900, height: 2500, with: shelves}, {unit: tall_unit, width: 900, height: 2500, with: hanging}]
+        under_lights: true
+        wood: true
+        fronts: {tall: "#8a6243"}
+      - {type: basin, at: [14500, 1400, 15000, 3300], face: right, design: vanity}
+      - {type: box, at: [16650, 2950], face: left, model: mid-century/orbit_bathtub}
+      - {type: wc, at: [16520, 4300, 17200, 4670], face: left}
+      - {type: shower, at: [14500, 200, 17200, 1200], face: down, glass: [front], metal: brass}
+      # lounge and landing
+      - {type: sofa, at: [9850, 7400], face: left, model: contemporary/onyx_sofa}
+      - {type: rug, at: [7300, 6300, 9700, 8500]}
+      - {type: decor, at: [10050, 6000], face: left, model: contemporary/onyx_floor_lamp}
+      - {type: coffee_table, at: [8400, 7400], model: contemporary/onyx_drum_table}
+      - {type: cabinet, at: [6860, 7400], face: right, model: contemporary/onyx_media_bench}
+      - {type: box, at: [6600, 6700, 6650, 8100], height: 800, above_floor: 900, material: screen, walk_through: true}
+      - {type: decor, at: [10378, 7400], face: left, model: contemporary/onyx_abstract_painting}
+      - {type: desk, at: [8000, 640], face: down, model: contemporary/onyx_writing_desk}
+      - {type: chair, at: [8000, 1150], face: up, model: contemporary/onyx_desk_chair}
+      - {type: shelf, at: [6780, 2300], face: right, model: contemporary/onyx_display_shelf}
+      # bedroom two
+      - {type: bed, at: [1420, 1900], face: right, model: contemporary/onyx_queen_bed}
+      - {type: rug, at: [900, 900, 3300, 2900]}
+      - {type: box, at: [460, 620], face: right, model: contemporary/onyx_nightstand}
+      - {type: decor, at: [460, 620], above_floor: 480, model: contemporary/onyx_table_lamp}
+      - {type: box, at: [460, 3180], face: right, model: contemporary/onyx_nightstand}
+      - {type: decor, at: [460, 3180], above_floor: 480, model: contemporary/onyx_table_lamp}
+      - {type: cabinet, at: [200, 4500, 3400, 5100], face: up, model: [{unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}], handles: channel, wood: true, fronts: {tall: "#8a6243"}}
+      - {type: basin, at: [6050, 1500, 6500, 2700], face: left, design: vanity}
+      - {type: wc, at: [5820, 2970, 6500, 3340], face: left}
+      - {type: shower, at: [4200, 200, 6500, 1200], face: down, glass: [front], metal: brass}
+      # bedroom three
+      - {type: bed, at: [3620, 8630], face: right, model: mid-century/orbit_queen_bed}
+      - {type: rug, at: [3200, 7400, 5500, 9600]}
+      - {type: box, at: [2650, 7560], face: right, model: mid-century/orbit_nightstand}
+      - {type: decor, at: [2650, 7560], above_floor: 560, model: mid-century/orbit_table_lamp}
+      - {type: box, at: [2650, 9700], face: right, model: mid-century/orbit_nightstand}
+      - {type: decor, at: [2650, 9700], above_floor: 560, model: mid-century/orbit_table_lamp}
+      - {type: cabinet, at: [5900, 6600, 6500, 9000], face: left, model: [{unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}, {unit: tall_unit, width: 800, height: 2500}], handles: channel, wood: true, fronts: {tall: "#6f7a62"}}
+      - {type: basin, at: [200, 5700, 700, 7100], face: right, design: vanity}
+      - {type: wc, at: [200, 7500, 880, 7870], face: right}
+      - {type: shower, at: [200, 9300, 2300, 10400], face: up, glass: [front], metal: brass}
+      # balcony
+      - {type: chair, at: [12400, 11400], face: down, model: contemporary/onyx_woven_chair}
+      - {type: chair, at: [14000, 11400], face: down, model: contemporary/onyx_woven_chair}
+      - {type: coffee_table, at: [13200, 11600], model: garden/teak_side_table}
+      - {type: box, at: [6600, 11000], face: down, model: garden/long_planter}
+    fittings:
+      - {type: led_ceiling, at: [10500, 5200, 17200, 10400], width: 600, drop: 180}
+      - {type: downlight, at: [12200, 5700]}
+      - {type: downlight, at: [15500, 5700]}
+      - {type: downlight, at: [13100, 1200]}
+      - {type: downlight, at: [13100, 2600]}
+      - {type: downlight, at: [13100, 4000]}
+      - {type: downlight, at: [15800, 700]}
+      - {type: downlight, at: [15400, 2300]}
+      - {type: downlight, at: [16300, 3700]}
+      - {type: downlight, at: [7600, 5900]}
+      - {type: downlight, at: [9400, 5900]}
+      - {type: downlight, at: [7600, 8000]}
+      - {type: downlight, at: [9400, 8000]}
+      - {type: downlight, at: [7600, 9800]}
+      - {type: downlight, at: [9400, 9800]}
+      - {type: downlight, at: [7600, 1800]}
+      - {type: downlight, at: [8800, 1800]}
+      - {type: downlight, at: [5000, 4500]}
+      - {type: downlight, at: [7000, 4500]}
+      - {type: downlight, at: [9000, 4500]}
+      - {type: downlight, at: [11000, 4500]}
+      - {type: downlight, at: [1500, 1000]}
+      - {type: downlight, at: [3200, 1000]}
+      - {type: downlight, at: [1500, 3200]}
+      - {type: downlight, at: [3200, 3200]}
+      - {type: downlight, at: [5300, 700]}
+      - {type: downlight, at: [5000, 2200]}
+      - {type: downlight, at: [3700, 6100]}
+      - {type: downlight, at: [5400, 6100]}
+      - {type: downlight, at: [3700, 9600]}
+      - {type: downlight, at: [5400, 9600]}
+      - {type: downlight, at: [1400, 6200]}
+      - {type: downlight, at: [1400, 8200]}
+      - {type: downlight, at: [1400, 9850]}
+      - {type: downlight, at: [4000, 11600]}
+      - {type: downlight, at: [7000, 11600]}
+      - {type: downlight, at: [10000, 11600]}
+      - {type: downlight, at: [13000, 11600]}
+      - {type: downlight, at: [16000, 11600]}
+    wall_finishes:
+      - {room: Main bedroom, line: [17200, 5200, 17200, 10400], kind: limewash, color: "#9c9079"}
+      - {room: Bedroom two, line: [200, 200, 200, 5100], color: "#a9b299"}
+      - {room: Bedroom three, line: [2400, 5200, 2400, 10400], color: "#c9a88a"}
+      - {room: Lounge, line: [6600, 5200, 6600, 10400], kind: slats, color: "#8a6243"}
+      - {room: Main bathroom, line: [14500, 200, 17200, 200], kind: green_marble}
+      - {room: Bathroom two, line: [4200, 200, 6500, 200], kind: tile, pattern: handmade, color: "#c08a66"}
+      - {room: Bathroom three, line: [200, 10400, 2300, 10400], kind: tile, pattern: handmade, color: "#7f97a0"}
+
+outside:
+  name: Garden
+  drop: 300
+  roof: {type: flat, overhang: 500, parapet: 250, color: "#4a4843"}
+  walls: {kind: paint, color: "#efe8dc"}
+  plot: [-7000, -7500, 24500, 25500]
+  ground: grass
+  planting: realistic
+  beyond: tree
+  areas:
+    - {type: paving, at: [0, 10600, 17400, 14600], level: 300, color: "#d8cdb9", name: Terrace}
+    - {type: paving, at: [17400, 7600, 23200, 14600], level: 300, color: "#d8cdb9", name: Outdoor kitchen}
+    - {type: decking, at: [1200, 14600, 19200, 23000], color: "#a07a56"}
+    - {type: paving, at: [-5200, 12000, -800, 16000], level: -450, color: "#cbbfa9", name: Fire pit}
+    - {type: paving, at: [7600, -1700, 10100, 0], level: 300, color: "#d8cdb9"}
+    - {type: paving, at: [8000, -7500, 9700, -1700], color: "#d8cdb9"}
+    - {type: concrete, at: [11800, -7500, 17200, -1700], color: "#b9b3a8"}
+    - {type: flowerbed, at: [300, -1300, 7300, -200], plant: Lavender (Lavandula angustifolia)}
+    - {type: flowerbed, at: [10500, -690, 16900, -140], level: 400, plant: Agapanthus (Agapanthus africanus)}
+  steps:
+    - {at: [5500, 14600, 12500, 14950], up: up}
+    - {at: [7600, -2050, 10100, -1700], up: down}
+    - {at: [-1400, 13300, -800, 14700], up: right}
+  low_walls:
+    - {at: [-4700, 15300, -1700, 15750], height: 420, color: "#cfc3ad"}
+    - {at: [-4750, 12500, -4300, 15300], height: 420, color: "#cfc3ad"}
+    # timber boards on the street side, beside the front door
+    - {at: [10100, -130, 17400, -20], height: 2900, finish: boards, color: "#8a6243"}
+    - {at: [7700, -130, 7880, -20], height: 2900, finish: boards, color: "#8a6243"}
+    - {at: [10500, -1100, 16900, -700], height: 500, color: "#cfc3ad"}
+  pools:
+    - {at: [3200, 16400, 13400, 20800], form: rectangle, depth: 1500, color: "#2f8f93", shelf: left, shelf_width: 2600, steps: {side: up, along: 40, width: 1800}, light: true, name: Pool}
+    - {at: [15100, 16900, 17700, 19500], form: oval, depth: 950, bench: all, color: "#2f8f93", light: true, name: Spa}
+  posts:
+    - {at: [2700, 12400], width: 200, color: "#5d4030"}
+    - {at: [7000, 12400], width: 200, color: "#5d4030"}
+    - {at: [10300, 12400], width: 200, color: "#5d4030"}
+    - {at: [17200, 12400], width: 200, color: "#5d4030"}
+  frame: {color: "#8a6243", spacing: 500}
+  fence: {type: hedge, height: 1700, gates: [{at: [8850, -7500], width: 1700}, {at: [14500, -7500], width: 5400}]}
+  plants:
+    - {type: palm, at: [21800, 17500], height: 7000}
+    - {type: palm, at: [22600, 20800], height: 5600}
+    - {type: palm, at: [-4600, 20500], height: 6500}
+    - {type: tree, at: [-3800, 5500], height: 6500}
+    - {type: tree, at: [21400, 1500], height: 6000}
+    - {type: tree, at: [5000, -4600], height: 5200}
+    - {type: palm, at: [19300, -4800], height: 6000}
+    - {type: shrub, at: [20600, 23800]}
+    - {type: shrub, at: [-600, 23300]}
+    - {type: shrub, at: [6500, -2800], height: 900}
+    - {type: climber, at: [-150, 8200], height: 3200, color: "#b8477f"}
+  lights:
+    - {type: spot, at: [21300, 18200]}
+    - {type: spot, at: [-4200, 19800]}
+    - {type: spot, at: [-3300, 6300]}
+    - {type: spot, at: [5500, -4000]}
+    - {type: path, at: [1500, 15000]}
+    - {type: path, at: [14500, 15100]}
+    - {type: path, at: [1600, 22600]}
+    - {type: path, at: [9000, 22600]}
+    - {type: path, at: [18800, 22600]}
+    - {type: path, at: [18700, 15100]}
+    - {type: path, at: [7600, -3200]}
+    - {type: path, at: [10100, -5200]}
+    - {type: spot, at: [10300, -500]}
+    - {type: path, at: [-5500, 14000]}
 
 notes:
-  - This is a made-up house. It shows angled walls, stairs and two floors.
+  - This is a made-up house. It shows what DraftTour can do.
+  - The wardrobes of the main bedroom are in the dressing room. Its bed has bedside tables built on.

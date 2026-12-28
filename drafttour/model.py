@@ -1438,10 +1438,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         beam = f.pop('beam', m.lighting.get('beam', 'even'))
         if beam != 'even': f['beam'] = beam
     # extents including dimension lines, for the sheet and the top view
-        over = unary_union([q.hole for q in m.stairs] + [box(*l.at) for l in m.lifts])     # nothing hangs from the opening above the stairs, or in a lift
-        if m.stairs or m.lifts:
-            at_of = lambda f: Point(f['at']) if 'at' in f else LineString([f['line'][:2], f['line'][2:]])
-            m.fittings = [f for f in m.fittings if not at_of(f).intersects(over)]
+    over = unary_union([q.hole for q in m.stairs] + [box(*l.at) for l in m.lifts])     # nothing hangs from the opening above the stairs, or in a lift
+    if m.stairs or m.lifts:
+        at_of = lambda f: Point(f['at']) if len(f.get('at', ())) == 2 else box(*f['at']) if 'at' in f else LineString([f['line'][:2], f['line'][2:]])
+        m.fittings = [f for f in m.fittings if not at_of(f).intersects(over)]
     m.hung = []                                            # fittings follow the ceiling of their room
     for f in m.fittings if m.tall or m.opens else ():
         spots = [f['at'][:2]] if len(f.get('at', ())) == 2 else [f['line'][:2], f['line'][2:]] if 'line' in f else [f['at'][:2], f['at'][2:]]

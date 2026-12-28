@@ -2,17 +2,17 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [two-storey house](https://orcamedia.github.io/drafttour/house.html)
+### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [house with a pool](https://orcamedia.github.io/drafttour/house.html)
 
-Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
-headsets with **View in VR**.
+Walk around a made-up apartment, or a house with four bedrooms, a balcony, a garden and a pool, in your browser. Press the moon to see
+the house at night. Works on phones, and on VR headsets with **View in VR**.
 
 [![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
-| ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner, stairs and sliding garden doors](docs/house-plan.png) |
+| ![The house from its garden, with the pool, the terrace and the balcony](docs/house.png) | ![The ground floor of the house: guest suite, stairs, kitchen with an island, and sliding doors to the terrace](docs/house-plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet, a room schedule and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
@@ -145,7 +145,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
 
-The starter file explains each setting. `projects/reef-house` uses them all.
+The starter file explains each setting. `projects/reef-house` is a whole house with two floors, a garden and a pool. Its furniture is from
+the collections, which DraftTour takes from the internet the first time. A [small house](tests/projects/reef-house/plan.yaml) has walls at an angle.
 
 ## Realistic furniture
 
@@ -739,7 +740,7 @@ tall panel follows the arch. In Studio this is **Carved**.
 
 In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
 
-With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. The [small house](tests/projects/reef-house/plan.yaml) has all three.
 
 ## Folding doors
 

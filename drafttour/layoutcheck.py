@@ -327,7 +327,8 @@ def review(m, visitors=None, targets=None, home=None):
         glass = [flat(w) for w in f.windows]
         for k in q.seats:
             strip = k['strip'](3500)
-            back = strip.intersection(q.solid.difference(k['item'].area.buffer(1)))
+            own = [i.area.buffer(1) for i in q.things if i.type == 'chair' and i.area.intersects(k['body'])]      # the chair of this seat is not in its way
+            back = strip.intersection(q.solid.difference(unary_union([k['item'].area.buffer(1), *own])))
             edge = Point(k['edge'])
             line = LineString([(k['edge'][0] - 9 * k['way'][1], k['edge'][1] + 9 * k['way'][0]), (k['edge'][0] + 9 * k['way'][1], k['edge'][1] - 9 * k['way'][0])])
             depth = min(3500, line.distance(back)) if not back.is_empty else 3500

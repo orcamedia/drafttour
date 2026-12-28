@@ -269,7 +269,7 @@ class Stairs(unittest.TestCase):
 
     def test_written_as_comments(self):
         with tempfile.TemporaryDirectory() as tmp:
-            house = model.load(ROOT / 'projects/reef-house/plan.yaml')
+            house = model.load(ROOT / 'tests/projects/reef-house/plan.yaml')
             ground = house.floors[0]
             cad.draw(ground, Path(tmp), 'ground')
             m = dxf.read(Path(tmp) / 'ground.dxf')
