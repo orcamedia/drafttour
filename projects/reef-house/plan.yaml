@@ -186,6 +186,24 @@ floors:
       - {room: Guest bedroom, line: [2800, 200, 6500, 200], color: "#a9b299"}
       - {room: Guest bathroom, line: [200, 200, 2700, 200], kind: tile, pattern: handmade, color: "#93a184"}
       - {room: Guest toilet, line: [6600, 200, 8200, 200], kind: wallpaper, pattern: leaves, color: "#a9b299"}
+    labels:
+      - {text: Terrace, at: [9000, 12300]}
+    dimensions:
+      - {across: [0, 17400], line: -1500, mm: 17400}
+      - {across: [200, 2700], line: -750, mm: 2500}
+      - {across: [2800, 6500], line: -750, mm: 3700}
+      - {across: [6600, 8200], line: -750, mm: 1600}
+      - {across: [8300, 9400], line: -750, mm: 1100}
+      - {across: [9500, 11700], line: -750, mm: 2200}
+      - {across: [11800, 17200], line: -750, mm: 5400}
+      - {down: [0, 10600], line: -1500, mm: 10600}
+      - {down: [200, 4200], line: -750, mm: 4000}
+      - {down: [4300, 10400], line: -750, mm: 6100}
+      - {down: [0, 1300], line: 18150, mm: 1300}
+      - {down: [1300, 3700], line: 18150, mm: 2400}
+      - {down: [3700, 6600], line: 18150, mm: 2900}
+      - {down: [6600, 9600], line: 18150, mm: 3000}
+      - {down: [9600, 10600], line: 18150, mm: 1000}
 
   - name: First floor
     ceiling: 2800
@@ -350,6 +368,22 @@ floors:
       - {room: Main bathroom, line: [14500, 200, 17200, 200], kind: green_marble}
       - {room: Bathroom two, line: [4200, 200, 6500, 200], kind: tile, pattern: handmade, color: "#c08a66"}
       - {room: Bathroom three, line: [200, 10400, 2300, 10400], kind: tile, pattern: handmade, color: "#7f97a0"}
+    dimensions:
+      - {across: [0, 17400], line: -1500, mm: 17400}
+      - {across: [200, 4100], line: -750, mm: 3900}
+      - {across: [4200, 6500], line: -750, mm: 2300}
+      - {across: [6600, 11700], line: -750, mm: 5100}
+      - {across: [11800, 14400], line: -750, mm: 2600}
+      - {across: [14500, 17200], line: -750, mm: 2700}
+      - {down: [0, 10600], line: -1500, mm: 10600}
+      - {down: [200, 5100], line: -750, mm: 4900}
+      - {down: [5200, 10400], line: -750, mm: 5200}
+      - {down: [0, 2050], line: 18150, mm: 2050}
+      - {down: [2050, 3850], line: 18150, mm: 1800}
+      - {down: [3850, 6900], line: 18150, mm: 3050}
+      - {down: [6900, 8700], line: 18150, mm: 1800}
+      - {down: [8700, 10600], line: 18150, mm: 1900}
+      - {down: [10600, 12600], line: 18150, mm: 2000}
 
 outside:
   name: Garden

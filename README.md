@@ -983,7 +983,7 @@ corners (a low wall is 300 mm thick when you drag along its line), drag a box fo
 The outside is in everything that is made of the plan:
 
 - The build adds a **site plan**, `<name>-site-plan.dxf`, `.pdf` and `.png`: the roof from above on the plot, with the garden, the
-  pools, the fence and the areas, and how high raised ground lies. The sales plan gets a sheet with the garden.
+  pools, the fence and the areas, and how high raised ground lies. The floor plan leaves garden furniture that does not fit on its sheet to this one. The sales plan gets a sheet with the garden.
 - And a **garden schedule**, `<name>-garden-schedule.pdf`, `.png` and `.csv`, for quotes and orders: the plants and lights with their height and
   number, how many plants the hedge and each flowerbed take, the area of each ground, the walls that hold raised ground, the steps and low walls, the length of the
   fence, its gates, the pools with their water, and the furniture that stands in the garden. Plants that are the same share a mark, P1,

@@ -5,7 +5,7 @@ from pathlib import Path
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
-from drafttour import model
+from drafttour import cad, model
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,6 +35,13 @@ class DemoTests(unittest.TestCase):
         self.assertTrue(all('led_ceiling' in {q['type'] for q in f.fittings} for f in (ground, first)))
         kitchens = [i for i in ground.items if i.type == 'kitchen']
         self.assertEqual([bool(i.opts.get('island')) for i in kitchens], [False, True])
+
+    def test_the_floor_plan_cuts_no_garden_furniture(self):
+        ground = self.house.floors[0]
+        away = [i.model for i in cad.beyond(ground, cad.fit(ground))]
+        self.assertEqual({m: away.count(m) for m in ('garden/rope_dining_chair', 'garden/outdoor_kitchen')}, {'garden/rope_dining_chair': 6, 'garden/outdoor_kitchen': 1})
+        self.assertNotIn('contemporary/onyx_outdoor_sofa', away)      # the seats on the terrace fit
+        self.assertEqual(cad.beyond(self.house.floors[1], 75), [])
 
     def test_nothing_is_wrong(self):
         for home in ('reef-house', 'lagoon-apartment'):
