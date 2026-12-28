@@ -206,7 +206,7 @@ function modelInk(){
     const low=ring.map(p=>at(p,z0)),top=ring.map(p=>at(p,z1)),n=ring.length;
     return `<path fill="#c97f4e" fill-opacity=".14" d="M${low.map(p=>p.join(' ')).join('L')}Z"/><path d="M${top.map(p=>p.join(' ')).join('L')}Z${low.map((p,i)=>round&&![0,n/2-1,n/2,n-1].includes(i)?'':'M'+p.join(' ')+'L'+top[i].join(' ')).join('')}"/>`;
   }).join('');
-  svg.innerHTML=`<g fill="none" stroke="#8a5236" stroke-width="1.75" stroke-linejoin="round">${boxes.map(frame).join('')}${marks}</g>`;
+  svg.innerHTML=`<g fill="none" stroke="#96532c" stroke-width="1.75" stroke-linejoin="round">${boxes.map(frame).join('')}${marks}</g>`;
   if(drag?.guides?.length||drawn) svg.insertAdjacentHTML('beforeend',`<g transform="matrix(${floorMatrix(camera,w,h).join(' ')})">${snapGuides(drag?.guides||[])}<g id="modelDirect"></g></g><g id="modelDirectTop" transform="matrix(${floorMatrix(camera,w,h,MODEL_WALL).join(' ')})"></g>`);
   if(drawn) directPaint();
 }

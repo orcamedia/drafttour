@@ -20,6 +20,7 @@ partial class App : Form {
     readonly string logFile = Path.Combine(data, "log.txt");
     readonly string placeFile = Path.Combine(data, "window.txt");
     readonly Panel waiting = new Panel();                  // covers Studio until it is ready, and after it stopped
+    readonly PictureBox mark = new PictureBox();
     readonly Label title = new Label(), status = new Label();
     readonly Button open = new Button();
     readonly WebView2 view = new WebView2();               // Studio
@@ -57,8 +58,12 @@ partial class App : Form {
         open.Click += delegate { Again(); };
         AcceptButton = open;
         waiting.Dock = view.Dock = DockStyle.Fill;
-        waiting.BackColor = Color.White;
-        waiting.Controls.AddRange(new Control[] { title, status, open });
+        waiting.BackColor = Color.FromArgb(0xf8, 0xf7, 0xf4);      // the paper and the ink of Studio's own pages
+        waiting.ForeColor = Color.FromArgb(0x1d, 0x1b, 0x19);
+        mark.Size = new Size(104, 104);
+        mark.SizeMode = PictureBoxSizeMode.Zoom;
+        mark.Image = new Bitmap(System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.png"));
+        waiting.Controls.AddRange(new Control[] { mark, title, status, open });
         waiting.Resize += delegate { Centre(); };
         view.Visible = false;
         Controls.Add(waiting);
@@ -424,8 +429,9 @@ partial class App : Form {
     // Where the window is
 
     void Centre() {
-        int x = waiting.ClientSize.Width / 2, y = Math.Max(0, (waiting.ClientSize.Height - title.Height - status.Height - open.Height - 16) / 2);
-        title.Location = new Point(x - title.Width / 2, y);
+        int x = waiting.ClientSize.Width / 2, y = Math.Max(0, (waiting.ClientSize.Height - mark.Height - title.Height - status.Height - open.Height - 22) / 2);
+        mark.Location = new Point(x - mark.Width / 2, y);
+        title.Location = new Point(x - title.Width / 2, mark.Bottom + 6);
         status.Location = new Point(x - status.Width / 2, title.Bottom + 6);
         open.Location = new Point(x - open.Width / 2, status.Bottom + 10);
     }

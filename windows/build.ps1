@@ -63,7 +63,7 @@ Expand-Archive "$work\webview2.zip" "$work\webview2"
 Copy-Item "$work\webview2\lib\net462\Microsoft.Web.WebView2.Core.dll", "$work\webview2\lib\net462\Microsoft.Web.WebView2.WinForms.dll", "$work\webview2\runtimes\win-x64\native\WebView2Loader.dll" $app
 Copy-Item "$work\webview2\LICENSE.txt" "$app\WebView2 licence.txt"
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\DraftTour.ico", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
+$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\DraftTour.ico", "/resource:mac\icon.png,icon.png", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
 & $csc @how "/out:$app\DraftTour.exe" windows\DraftTour.cs
 if ($Check) { & $csc @how /define:CHECK /r:System.Web.Extensions.dll "/out:$Check" windows\DraftTour.cs }
 

@@ -49,7 +49,7 @@ function noteInk(note,color='#1d1b19',text=note.text){
 const notesInk=()=>(plan.labels||[]).map(note=>noteInk(note)).join('');
 // On the Dimensions layer: the text as it is being typed, a box to take hold of, and a handle at the point of the arrow.
 function noteOverlay(o,active,px,handle){
-  const typed=active&&$('noteText')?.value, text=typed||o.note.text, color=active?'#8a5236':'#6b635a', [x,y,b,d]=noteBox(o.note,text);
+  const typed=active&&$('noteText')?.value, text=typed||o.note.text, color=active?'#96532c':'#6b635a', [x,y,b,d]=noteBox(o.note,text);
   return `<rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="${active?'#c97f4e33':'transparent'}" stroke="${active?color:'none'}" stroke-width="${px*1.5}" style="cursor:move"><title>${escapeText(o.name)}</title></rect>`+
     noteInk(o.note,color,text)+(active&&o.note.to?handle(...o.note.to,'tip','move'):'');
 }
@@ -121,7 +121,7 @@ function notePaint(){
     ink+='<path stroke="#ae4800" d="M'+(x-10*px)+' '+y+'h'+20*px+'M'+x+' '+(y-10*px)+'v'+20*px+'"/>';
     if(hover.hit) hint=hover.hit+' · '+hint;
   }
-  $('rulerInk').innerHTML='<g stroke="#8a5236" fill="none" stroke-width="'+2*px+'">'+ink+'</g>';
+  $('rulerInk').innerHTML='<g stroke="#96532c" fill="none" stroke-width="'+2*px+'">'+ink+'</g>';
   $('rulerPrompt').textContent='';
   $('rulerReadout').textContent=$('hint').textContent=hint;
 }

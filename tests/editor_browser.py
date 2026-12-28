@@ -5626,7 +5626,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.type('Sliding door')
             page.keyboard.press('Enter')
             self.assertEqual([notes()[1], page.evaluate('[selected,past.length]')], [dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600]), ['note-1', 4]])
-            self.assertEqual(page.locator('#drawing polygon[fill="#8a5236"]').count(), 1)       # its arrowhead, in the colour of the selection
+            self.assertEqual(page.locator('#drawing polygon[fill="#96532c"]').count(), 1)       # its arrowhead, in the colour of the selection
             # the text is dragged and the arrow keeps its point; the point is dragged by its handle; the arrow keys move the text
             dragged((6400, 2500), (6600, 2300))
             self.assertEqual([notes()[1], page.evaluate('past.length')], [dict(text='Sliding door', at=[6600, 2300], to=[4900, 3600]), 5])
