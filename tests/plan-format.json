@@ -1,5 +1,5 @@
 {
- "schema": 31,
+ "schema": 32,
  "known": {
   "arches": [
    "corners",
@@ -364,6 +364,10 @@
    "timber",
    "wall"
   ],
+  "outside gate leaves": [
+   "bars",
+   "boards"
+  ],
   "outside grounds": [
    "concrete",
    "decking",
@@ -684,6 +688,7 @@
    "width"
   ],
   "settings of outside fence": [
+   "beach",
    "color",
    "gates",
    "height",
@@ -700,6 +705,7 @@
   "settings of outside gate": [
    "at",
    "id",
+   "leaf",
    "width"
   ],
   "settings of outside light": [

@@ -97,7 +97,8 @@ def rows(m):
         walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color'], q['finish']), []).append(q)
     for (high, thick, long, colour, finish), each in walls.items(): out['stone'].append(dict(name='Low wall with boards' if finish == 'boards' else 'Low wall', color=colour, height=high, width=thick, length=long, count=len(each)))
     if f := o['fence']:
-        out['fence'].append(dict(name=outside.FENCES[f['type']][0], height=f['height'], length=sum(LineString(p).length for p in f['paths']), width=None, count=None))
+        highs = f.get('highs', [f['height']] * len(f['paths']))
+        for high in sorted({*highs}, reverse=True): out['fence'].append(dict(name=outside.FENCES[f['type']][0], height=high, length=sum(LineString(p).length for p, h in zip(f['paths'], highs) if h == high), width=None, count=None))
         gates = m.outside.lists['gates']
         for wide in sorted({*gates}): out['fence'].append(dict(name='Gate', height=None, length=None, width=wide, count=gates.count(wide)))
     for q in o['pools']:

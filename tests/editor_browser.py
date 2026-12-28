@@ -1117,6 +1117,11 @@ class EditorBrowser(unittest.TestCase):
             shaded = lambda x, d, y=0: page.evaluate('([x,y,d])=>__view.shaded(x,y,d)', [x, y, d])
             self.assertLess(shaded(-1500, 3500), .75); self.assertGreater(shaded(12000, 3000), .97); self.assertGreater(shaded(-13990, 3500), .97)
             self.assertGreater(shaded(-1500, 3500, 20000), .97); self.assertGreater(shaded(-200000, 3500), .97)     # above the shadow, and far beyond it
+            # someone in the garden has the light of the garden, not of the floor of the house, which has none out there
+            page.click('[data-m=walk]'); page.check('#tPerson'); light = {}
+            for name, x, d in (('sun', 12000, 3000), ('shade', -1500, 3500)):
+                page.evaluate('([x,d])=>__view.stand(x,d)', [x, d]); page.wait_for_function('([x,d])=>{const [a,,b]=__view.person().at;return Math.hypot(a-x/1000,b-d/1000)<.7}', arg=[x, d]); light[name] = page.evaluate('__view.person().light[0]')
+            self.assertGreater(light['sun'], 3); self.assertGreater(light['shade'], .8); self.assertLess(light['shade'], light['sun'] * .8)
             page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
 
     def test_sky_and_the_mirror_of_the_water(self):
@@ -1197,13 +1202,10 @@ class EditorBrowser(unittest.TestCase):
                     page.wait_for_function('__view.person().pace===0')
                     page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
                     page.wait_for_function('!__view.person().shown')
-                    stored = lambda: page.evaluate("localStorage.getItem('drafttour-person')")
-                    self.assertEqual(stored(), 'on')
-                    page.reload()                                                       # the browser remembers them
-                    if stored() is None: page.reload()                                  # in a new profile Chromium can show a page empty storage once, and what was kept the next time: seen on Windows
-                    page.evaluate('window.tourReady')
-                    self.assertEqual(stored(), 'on')
-                    self.assertTrue(page.is_checked('#tPerson') and person()['on'])
+                    page.evaluate("localStorage.setItem('drafttour-person','on')")      # what an earlier version kept
+                    page.reload(); page.evaluate('window.tourReady')
+                    self.assertFalse(page.is_checked('#tPerson') or person()['on'])     # every visit starts without them
+                    page.check('#tPerson'); self.assertTrue(person()['on'])
                     page.uncheck('#tPerson')
                     self.assertFalse(person()['on'])
                     context.close()
@@ -2235,9 +2237,29 @@ class EditorBrowser(unittest.TestCase):
             page.click('#openOutside'); put('#ouTip2', 1000); expect(page.locator('#ouWrong')).to_contain_text('must reach as far'); put('#ouTip2', 4000); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')
             self.assertEqual(page.evaluate('all.outside.roof.overhang_ridge'), [500, 4000]); page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.shore.side==='left'")
             self.assertEqual(page.evaluate('[all.outside.roof.overhang_ends,all.outside.roof.overhang_ridge]'), [[2500, 500], [4000, 500]]); page.click('#undo')
+            page.click('#openOutside'); expect(page.locator('#ouFenceBeachRow')).to_be_hidden(); page.select_option('#ouFence', 'hedge'); put('#ouFenceBeach', 90); expect(page.locator('#ouWrong')).to_contain_text('The fence along the beach is from'); put('#ouFenceBeach', 900)
+            [a, b], [c, d] = page.evaluate("beachTop(shoreOf(all.outside,outsidePlot(all.outside,all.floors[0].outline)))"); page.click('#ouDraw-gate')
+            page.mouse.click(*page.evaluate("p=>{const q=new DOMPoint(...p).matrixTransform($('ouBoard').getScreenCTM());return [q.x,q.y];}", [(a + c) / 2 - 300, (b + d) / 2])); put('#ouWide', 1600); page.select_option('#ouLeaf', 'boards'); expect(page.locator('#ouWrong')).to_have_text('')
+            put('#ouBeach', 4000); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')      # the gate goes with the top of the beach
+            src.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(src); f = got.outside.data['fence']; self.assertEqual(([g['height'] for g in f['gates']], {*f['highs']}), ([900], {900, 1500})); self.assertEqual(outside_shapes.apart(json.loads(json.dumps(got.outside.data)), page.evaluate('outsideForTour()')), [])
+            page.click('#openOutside'); put('#ouFenceBeach', ''); page.click('#ouSave'); self.assertEqual(page.evaluate('all.outside.fence'), dict(type='hedge'))      # and with that part of the fence
+            page.click('#openOutside'); page.select_option('#ouFence', ''); page.click('#ouSave')
             page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
             page.click('#openOutside'); page.select_option('#ouGround', 'water'); expect(page.locator('#ouShoreRow')).to_be_hidden(); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave'); self.assertNotIn('shore', page.evaluate('all.outside')); self.assertEqual(errors, [])
             browser.close()
+
+    def test_the_sea_moves(self):
+        """The sea goes on moving for someone who stands and looks at it, in a tour with calculated light, and not for one who chose Fast. Without that light the sea is a simpler one, which rests."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=500, height=360)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.shore('down'), home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
+            for name in ('tour.html', 'baked.html'):
+                with self.subTest(name):
+                    visit(name); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
+                    shot = lambda: page.locator('#c').screenshot(); a = shot(); page.wait_for_timeout(900); self.assertEqual(a == shot(), name == 'tour.html')
+                    page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); a = shot(); page.wait_for_timeout(900); self.assertEqual(a, shot())
+            self.assertEqual(errors, []); browser.close()
 
     def test_round_corners(self):
         """A corner of the building made round, with its walls and rooms, given another radius, and made square again. An L has an inward corner too."""

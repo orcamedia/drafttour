@@ -85,7 +85,7 @@ def read(m, raw, shell, walls, slab, keys, bad, warn):
     for l in m.lifts:
         if land(*l.front): bad.append(f'the front of the lift near {l.front[0]:.0f}, {l.front[1]:.0f} lies on a floor with a level of its own. Stairs and lifts start on the floor of the storey')
     around = unary_union([walls.difference(unary_union([d.cut for d in m.doors])), *(q.hole for q in m.below)]).buffer(1)
-    m.brinks = [g for line in levels.edges([g for _, g in m.uneven] + [q['foot'] for q in m.flights], lambda x, d: at(m, x, d)) for g in getattr(line.difference(around), 'geoms', [line.difference(around)]) if g.length > 1]
+    m.brinks = [g for line in levels.edges([g for _, g in m.uneven] + [q['foot'] for q in m.flights], lambda x, d: at(m, x, d), levels.STEP) for g in getattr(line.difference(around), 'geoms', [line.difference(around)]) if g.length > 1]
 
 
 def at(m, x, d):

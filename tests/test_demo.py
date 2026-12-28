@@ -36,6 +36,10 @@ class DemoTests(unittest.TestCase):
         kitchens = [i for i in ground.items if i.type == 'kitchen']
         self.assertEqual([bool(i.opts.get('island')) for i in kitchens], [False, True])
 
+    def test_a_gate_leads_to_the_beach(self):
+        o = self.house.outside.data; f = o['fence']
+        self.assertEqual((o['shore']['side'], sorted({*f['highs']})), ('down', [900, 1700])); self.assertEqual([g['height'] for g in f['gates']], [1700, 900])
+
     def test_the_floor_plan_cuts_no_garden_furniture(self):
         ground = self.house.floors[0]
         away = [i.model for i in cad.beyond(ground, cad.fit(ground))]

@@ -131,24 +131,36 @@ function buildOutside(T, O, lush = false, wide = 0) {
 
   // ---------- pools: the basin, water in it and stone around it
   O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : M((p.up || 0) - O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile', under: G - M(p.fall ?? 100), ...(p.lit && { lit: 1 }) }; mats[wet] = { ...mats.water, waves: 1, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
-    sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
+    const near = (q, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dz) < 3; };
+    const along = (polys, a, b) => [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]].every(q => polys.some(poly => poly.some(ring => ring.some((c, k) => near(q, c, ring[(k + 1) % ring.length]))))), rim = !own && !p.over ? p.edge : [], capped = (a, b) => along(rim, a, b);
+    // where the stone edge has a side of its own the wall ends under it: two faces in one place would show through each other
+    sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1, 0, capped); round(Pools, inside, p.water, floor, G - .02, -1, 0, (a, b) => !capped(a, b)); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
     sheet(Pools, wet, p.water, null, G - M(p.fall ?? 100), 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - (p.over ? .06 : .02), G + .03); }
     if (p.over) { const [rim, channel] = p.over, dark = 'poolrim' + i; mats[dark] = { c: '#7b8285', r: .2, t: 'pooltile' }; mats.pebbles = { c: '#efece4', r: .95, t: 'gravel', lies: 1 };       // the water runs over a tiled rim into a channel with pebbles
       sheet(Pools, dark, rim, null, G - .026, 1); round(Pools, dark, rim, G - .06, G - .026); sheet(Pools, wet, rim, null, G - M(p.fall), 1); sheet(Pools, 'pebbles', channel, null, G - .045, 1); }
     // the steps, the bench and the shelf: each reaches down to the floor, and has no side where it meets that of the pool
-    const near = (q, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dz) < 3; };
-    const beside = q => p.water.some(poly => poly.some(ring => ring.some((a, k) => near(q, a, ring[(k + 1) % ring.length])))), step = 'poolstep' + i;
+    const step = 'poolstep' + i;
     if (p.treads) mats[step] = { ...mats[inside], c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .45).getHexString() };
-    for (const t of p.treads || []) { if (!t.z) { sheet(Pools, 'coping', t.polys, null, G + .03, 1); round(Pools, 'coping', t.polys, floor, G + .03, 1); continue; } sheet(Pools, step, t.polys, null, G - M(t.z), 1); round(Pools, step, t.polys, floor, G - M(t.z), 1, 0, (a, b) => beside(a) && beside(b) && beside([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])); }
+    for (const t of p.treads || []) { if (!t.z) { sheet(Pools, 'coping', t.polys, null, G + .03, 1); round(Pools, 'coping', t.polys, floor, G + .03, 1); continue; } sheet(Pools, step, t.polys, null, G - M(t.z), 1); round(Pools, step, t.polys, floor, G - M(t.z), 1, 0, (a, b) => along(p.water, a, b)); }
     if (p.ladder) { const { at, way: [u, v], depth } = p.ladder, P = (s, t, y) => [M(at[0] + v * s - u * t), G + M(y), M(at[1] + u * s - v * t)], foot = -Math.min(depth - 80, 1300); mats.ladder = { c: '#d3d7da', r: .22, m: 1 };      // t: into the pool
       const bar = (a, b, r) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), way = B.clone().sub(A), l = way.length(); put(Pools, 'ladder', new T.CylinderGeometry(r, r, l + r, 10), new T.Matrix4().compose(A.add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), way.normalize()), new T.Vector3(1, 1, 1))); };
       for (const s of [-250, 250]) { const line = [[110, foot], [110, 620], ...[1, 2, 3, 4, 5].map(k => [-70 + 180 * Math.cos(k * Math.PI / 6), 620 + 180 * Math.sin(k * Math.PI / 6)]), [-250, 620], [-250, 0]]; line.slice(1).forEach((q, k) => bar(P(s, ...line[k]), P(s, ...q), .021)); }
       for (let y = -250; y > foot + 60; y -= 250) for (const t of [90, 130]) bar(P(-250, t, y), P(250, t, y), .017); } });
 
+  // ---------- the gates: posts, and leaves that stand open. The first two corners of a leaf lie along it
+  for (const g of O.fence?.gates || []) {
+    const G = M((g.up || 0) - O.drop), high = M(g.height), bars = g.leaf === 'bars', mid = (r, f, w = .5) => [0, 1].map(i => M((r[0][i] + (r[1][i] - r[0][i]) * f) * (1 - w) + (r[3][i] + (r[2][i] - r[3][i]) * f) * w));
+    mats.gate = { c: '#8a6746', r: .8, t: 'planks' }; mats.gatebars = { c: '#2b2a28', r: .5 }; const mat = bars ? 'gatebars' : 'gate';
+    for (const r of g.posts) { const [x, z] = mid(r, .5), l = M(Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])), turn = -Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]); box('Fence', mat, x, G + (high + .08) / 2, z, l, high + .08, l, turn); box('Fence', mat, x, G + high + .1, z, l + .04, .04, l + .04, turn); }
+    for (const r of g.leaves) { const l = M(Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])), t = M(Math.hypot(r[3][0] - r[0][0], r[3][1] - r[0][1])), turn = -Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]), top = high - .04, low = .07, part = (s, y, w, h, deep, off = .5) => { const [x, z] = mid(r, s / l, off); box('Fence', mat, x, G + y, z, w, h, deep, turn); };
+      if (bars) { const n = Math.max(3, Math.round(l / .12)); for (const y of [low + .02, top - .02]) part(l / 2, y, l, .04, t); for (let i = 0; i <= n; i++) part(.015 + (l - .03) * i / n, (low + top) / 2, i % n ? .016 : .03, top - low, i % n ? .016 : .03); }
+      else { const n = Math.max(3, Math.round(l / .11)); for (let i = 0; i < n; i++) part(l * (i + .5) / n, (low + top) / 2, l / n - .008, top - low, t * .5, .75); for (const y of [low + .12, top - .12]) part(l / 2, y, l, .09, t * .5, .25);
+        const rise = top - low - .33, long = Math.hypot(rise, l - .1), [x, z] = mid(r, .5, .25); if (rise > .1) put('Fence', mat, new T.BoxGeometry(long, .08, t * .46), new T.Matrix4().makeRotationY(turn).multiply(new T.Matrix4().makeRotationZ(Math.atan2(rise, l - .1))).setPosition(x, G + (low + top) / 2, z)); } }
+  }
   // ---------- the fence
-  if (O.fence) { const F = O.fence, h = M(F.height); mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && (lush ? { t: 'hedge', lies: 1 } : { t: 'leafy' })) };
+  if (O.fence) { const F = O.fence; mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && (lush ? { t: 'hedge', lies: 1 } : { t: 'leafy' })) };
     const total = F.paths.reduce((s, p) => s + p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0), 0), gap = Math.max(.12, M(total) / 2500);
-    F.paths.forEach((path, k) => { const G = M((F.ups?.[k] || 0) - O.drop); path.slice(1).forEach((b, i) => { const a = path[i], l = M(Math.hypot(b[0] - a[0], b[1] - a[1])), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), at = (s, y, w, high, deep, over = 0) => box('Fence', 'fence', M(a[0]) + Math.cos(turn) * s, G + y + high / 2, M(a[1]) - Math.sin(turn) * s, w + over, high, deep, turn);
+    F.paths.forEach((path, k) => { const G = M((F.ups?.[k] || 0) - O.drop), h = M(F.highs?.[k] ?? F.height); path.slice(1).forEach((b, i) => { const a = path[i], l = M(Math.hypot(b[0] - a[0], b[1] - a[1])), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), at = (s, y, w, high, deep, over = 0) => box('Fence', 'fence', M(a[0]) + Math.cos(turn) * s, G + y + high / 2, M(a[1]) - Math.sin(turn) * s, w + over, high, deep, turn);
       if (l < .05) return; const t = M(F.thick);
       if (F.type === 'wall') { at(l / 2, 0, l, h, t, t); at(l / 2, h, l, .05, t + .06, t + .06); return; }
       if (F.type === 'hedge') { const n = Math.max(2, Math.ceil(l / Math.max(.35, M(total) / 400))), dx = (b[0] - a[0]) / 1000 / l, dz = (b[1] - a[1]) / 1000 / l, R = [[-1, 0], [-1.06, .45], [-.98, .86], [-.6, 1], [0, 1.03], [.6, 1], [.98, .86], [1.06, .45], [1, 0]], q = lot('Fence', 'fence');      // one bushy row, a little uneven
@@ -255,7 +267,10 @@ function gardenGlow(T, O, shell, dim = 0, pieces = []) {
     else { shine(low, q.x, q.d, 1100, WARM, .35, true); if (p) shine(high, p.x, p.d, p.h * (p.type === 'shrub' ? 1.1 : p.type === 'palm' ? .75 : .6), WARM, .9); } }
   for (const p of O.pools) if (p.lit && p.y === undefined) for (const [ring] of p.water) { for (const g of [low, high]) { g.save(); g.filter = `blur(${900 * k}px)`; g.fillStyle = 'rgba(70,170,190,.5)'; g.beginPath(); ring.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); g.fill(); g.restore(); } low.fillStyle = 'rgba(150,235,245,.62)'; low.beginPath(); ring.forEach((q, i) => low[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); low.fill(); }
   const map = g => { const t = new T.CanvasTexture(g.canvas); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.channel = 1; return t; }, maps = [map(low), map(high)];
-  return { drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|stone|cap|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
+  // the light on the ground at a place, red, green and blue, from a small copy of the picture
+  let small = null; const at = (x, y) => { const m = 128; if (!small) { const e = document.createElement('canvas'), w = e.getContext('2d', { willReadFrequently: true }); e.width = e.height = m; w.imageSmoothingQuality = 'high'; w.drawImage(low.canvas, 0, 0, m, m); small = w.getImageData(0, 0, m, m).data; }
+    const cell = v => Math.max(0, Math.min(m - 1, v / wide * m | 0)), i = 4 * (cell(y - b) * m + cell(x - a)); return new T.Color().setRGB(small[i] / 255, small[i + 1] / 255, small[i + 2] / 255, T.SRGBColorSpace).toArray(); };
+  return { at, drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|stone|cap|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
     lay: geo => { const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) * 1000 - a) / wide; uv[i * 2 + 1] = (p.getZ(i) * 1000 - b) / wide; } geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
 }
 // The windows and doors in the outer walls: the middle, the way along the wall, the way out, and half of the length and of the thickness, in mm. posed: from the
@@ -319,6 +334,82 @@ function seaShine(T, kept, O, sharp) {
   if (O.shore) { const [k, s] = seaward(O.shore.side), out = i => ((k ? p.getZ(i) : p.getX(i)) * 1000 - O.shore.edge) * s > 0, all = [...geo.index.array], left = []; for (let i = 0; i < all.length; i += 3) if (all.slice(i, i + 3).some(out)) left.push(...all.slice(i, i + 3)); geo.setIndex(left); }      // none under the land
   geo.setAttribute('color', new T.BufferAttribute(tone, 4)); const m = kept.seashine = waterShine(T, kept, sharp).clone(); m.vertexColors = true; m.fog = false; return new T.Mesh(geo, m);
 }
+// The sea along a plot, for a tour on WebGL. Waves come in from far out, slow down and crowd together where it gets shallow, break, run up the beach as a thin
+// sheet and drain back. Every stretch of the beach has a time and a strength of its own. They leave torn foam, and sand that is wet for a while. Written for
+// DraftTour, with ideas from Cozywater by Ohad Barzilay (MIT, github.com/LeanEntropy/cozywater). It takes the place of the parts watersea and foam, which a
+// rendered picture and a model of the house keep. sky: the picture of skyPicture. Returns the mesh, with tell({ night, haze, bright }) and flow(seconds)
+function seaWater(T, kept, O, sharp, sky, sun) {
+  const q = O.shore, [k, s] = seaward(q.side), M = v => v / 1000, mid = M(O.bounds[1 - k] + O.bounds[3 - k]) / 2, y = -M(O.drop + q.below), P = [], I = [];
+  const steps = list => list.slice(1).flatMap(([to, by], i) => { const from = list[i][0], n = Math.round((to - from) / by); return Array.from({ length: n }, (_, j) => from + (to - from) * (j + 1) / n); }), half = steps([[0], [50, 2], [110, 6], [400, 58]]);
+  const us = [-6, ...steps([[-6], [0, .5], [14, .35], [40, 1], [90, 2.5], [160, 14]]), 210, 280, 380, 520, 720, 1000, 1500, 2400, 4000, 7000], vs = [...half.map(v => -v).reverse(), 0, ...half], wide = vs.length, flip = k ? s < 0 : s > 0;
+  us.forEach((u, i) => vs.forEach((v, j) => { const w = v * (1 + Math.max(0, u - 160) / 415); P.push(...(k ? [mid + w, y, M(q.edge) + u * s] : [M(q.edge) + u * s, y, mid + w])); if (i && j) { const d = i * wide + j, b = d - wide; I.push(...(flip ? [b - 1, d, d - 1, b - 1, b, d] : [b - 1, d - 1, d, b - 1, d, b])); } }));
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setIndex(I); const own = new T.Color(q.color), hsl = own.getHSL({}), light = T.UniformsUtils.clone(T.UniformsLib.fog), run = Math.max(8, M(q.depth) * 9), deepest = M(q.depth), pace = Math.sqrt(9.8 * deepest / run ** .8);
+  const uniforms = { ...light, ripples: { value: kept.ripples ||= waterPicture(T, 'ripples', sharp) }, lace: { value: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }, foamy: { value: foamPicture(T, sharp) }, sky: { value: sky }, time: { value: 0 }, bright: { value: 1 }, night: { value: 0 }, tint: { value: new T.Color(1, 1, 1) }, sun: { value: new T.Vector3(...sun).normalize() }, fast: { value: 0 },
+    way: { value: new T.Vector3(k ? 0 : s, k ? s : 0, M(q.edge) * s) }, bed: { value: new T.Vector3(q.below / q.beach, run, deepest) }, pace: { value: new T.Vector2(1 / (.6 * pace), 1 / Math.sqrt(9.8 * deepest)) }, sand: { value: new T.Color(q.sand) },
+    near: { value: new T.Color().setHSL(hsl.h - .02, Math.min(1, hsl.s * 1.25), Math.min(.6, hsl.l * 1.25)) }, own: { value: own }, deep: { value: new T.Color().setHSL(hsl.h + .055, Math.min(1, hsl.s * 1.35), hsl.l * .42) } };
+  // u: how far out from the edge of the plot, v: along the beach, in metres. PERIOD: seconds from wave to wave, REACH: how far the strongest runs up the sand
+  const waves = `uniform float time;uniform vec3 way,bed;uniform vec2 pace;
+const float PERIOD=7.,REACH=3.4;
+float dots(float n,float x){float i=floor(x),f=x-i;f=f*f*(3.-2.*f);vec2 q=fract(sin(vec2(i,i+1.)*127.1+mod(n,97.)*311.7)*43758.5453);return mix(q.x,q.y,f);}
+float strong(float n,float v){return .38+.42*dots(n,v*.055)+.2*dots(n+31.,v*.19);}
+float cycle(float u,float v){float x=max(u,0.),t=pow(min(x,bed.y),.6)*pace.x+max(0.,x-bed.y)*pace.y;return (time+t-1.7*sin(v*.037+.8)-1.1*sin(v*.083+2.1)-.4*sin(v*.21))/PERIOD+40.;}
+float lift(float u,float v){if(u<0.||u>95.)return 0.;float c=cycle(u,v),n=floor(c),f=c-n,shoal=smoothstep(26.,3.,u);
+float size=mix(.10,.34,shoal)*smoothstep(0.,4.5,u)*smoothstep(95.,45.,u);
+return size*(mix(strong(n,v),strong(n+1.,v),smoothstep(.8,1.,f))*(exp(-f*mix(4.,6.5,shoal))+exp(-(1.-f)*mix(5.,24.,shoal)))-.22);}
+float ran(float f){float x=clamp(f*PERIOD/5.8,0.,1.);return sin(3.14159*pow(x,.58));}
+`;
+  const m = new T.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, vertexShader: `${waves}varying vec3 vAt;
+void main(){vAt=(modelMatrix*vec4(position,1.)).xyz;float u=dot(vAt.xz,way.xy)-way.z,v=dot(vAt.xz,vec2(-way.y,way.x));vAt.y+=u<0.?-u*bed.x+.015:lift(u,v)+.015;
+gl_Position=projectionMatrix*viewMatrix*vec4(vAt,1.);gl_Position.z=min(gl_Position.z,gl_Position.w*.9999);}`, fragmentShader: `${waves}uniform sampler2D ripples,lace,foamy,sky;uniform float bright,night,fast;uniform vec3 tint,sun,near,own,deep,sand,fogColor;varying vec3 vAt;
+vec2 lean(vec2 p){return texture2D(ripples,p).xy*2.-1.;}
+// foam torn to a net: a little of it is thin lines, much of it is nearly closed
+float torn(vec2 p,float much){vec2 w=lean(p/5.3)*.22+lean(p.yx/1.9)*.05;float net=.62*texture2D(foamy,p/2.6+w).r+.38*texture2D(foamy,p.yx/1.07-w*1.7).r+.16*lean(p/6.7).x;return smoothstep(1.-much*.95,1.13-much*.9,net)*smoothstep(0.,.1,much);}
+void main(){
+vec2 p=vAt.xz;float u=dot(p,way.xy)-way.z,v=dot(p,vec2(-way.y,way.x));vec3 look=cameraPosition-vAt;float far=length(look);look/=far;
+float c=cycle(u,v),n=floor(c),f=c-n,age=f*PERIOD,power=strong(n,v),lobes=lean(vec2(v/7.3,n*.37)).x*.55+lean(vec2(v/2.1,n*.61)).y*.2;
+// the sheet that runs up the beach, how far it came, and what is still wet of this wave and of the two before it
+float reach=REACH*power*(1.+.3*lobes),edge=reach*ran(f),wet=0.;
+for(int i=0;i<3;i++){float b=float(i),r=i==0?(f*PERIOD<2.05?edge:reach):REACH*strong(n-b,v)*(1.+.3*(lean(vec2(v/7.3,(n-b)*.37)).x*.55+lean(vec2(v/2.1,(n-b)*.61)).y*.2));wet=max(wet,smoothstep(-.03,.28,u+r)*(1.-(max(0.,age-2.)+b*PERIOD)/(PERIOD*2.6)));}
+if(u<0.&&u<-edge&&wet<.01)discard;
+float high=lift(u,v),depth=u<0.?(u+edge)*.035:bed.z*pow(min(1.,u/bed.y),.8)+high+.035*edge*exp(-u*.8);
+float fine=1./(1.+far*.035),broad=1./(1.+far*.006),shallow=smoothstep(0.,.5,depth);
+vec2 g=lean(p/2.7+vec2(time*.035,time*.024))*.11*fine+lean(p.yx/7.3-vec2(time*.021,-time*.027))*.13*broad;
+if(fast<.5)g+=lean(p/31.+vec2(-time*.008,time*.011))*.15+lean(p.yx/117.+time*.003)*.09+lean(p/.9-time*.05)*.05*fine;
+g*=mix(.25,1.,shallow);float rise=(lift(u+.15,v)-lift(u-.15,v))/.3;g-=way.xy*rise*1.5;
+vec3 up=normalize(vec3(g.x,1.,g.y));
+float face=max(dot(up,look),0.),mirror=.02+.98*pow(1.-face,5.);mirror=min(mirror,mix(.42,.27,smoothstep(6.,110.,far)));
+vec3 to=reflect(-look,up);to.y=abs(to.y)+mix(.12,.34,smoothstep(5.,120.,far));to=normalize(to);
+vec3 above=texture2D(sky,vec2(atan(to.z,-to.x)/6.2831853,pow(asin(min(1.,to.y))/1.5707963,.6667))).rgb*tint;
+float patchy=fast<.5?lean(p/83.+.3).x+lean(p.yx/210.).y:0.,deepness=max(0.,depth)*(1.+.35*patchy)+max(0.,u-bed.y*.6)*.035;
+vec3 body=mix(mix(near,own,1.-exp(-deepness*1.1)),deep,1.-exp(-deepness*.2));
+body*=1.+.45*(g.x+g.y);body+=near*clamp(dot(way.xy,look.xz)<0.?-rise*2.2:rise*1.2,0.,.5)*smoothstep(1.,4.,u);      // light through a wave that stands up
+float veil=1.-exp(-max(0.,depth)*1.25*smoothstep(-.5,3.,u)-max(0.,u-7.)*.13);
+// the net of light on the sand under it, which bends with the waves
+float net=0.;if(fast<.5&&depth>0.){vec2 w=g*1.6*min(depth,1.);net=min(1.,1.5*sqrt(texture2D(lace,p/2.3+w+time*vec2(.021,.013)).r*texture2D(lace,p.yx/1.9-w-time*vec2(.017,-.019)).r));net*=smoothstep(.08,.5,depth)*exp(-depth*.85)*(1.-night)*smoothstep(45.,8.,far);}
+// foam: where a wave breaks and behind it, what is left of it, and on the sheet that runs up the sand. It moves with the water
+float carried=edge*exp(-max(0.,u)*.55);vec2 q=vec2(v,u+carried*.85)+g*.35;
+float breaks=smoothstep(10.5,5.5,u)*smoothstep(.36,.62,power+.12*lobes)*smoothstep(-.2,.8,u),front=smoothstep(.955,.985,f);
+float much=breaks*max(front*.98,.93*exp(-age/2.1));much=max(much,smoothstep(9.,1.,u)*step(0.,u)*.56*exp(-age/6.));
+float behind=u+edge,sheet=step(0.,behind)*smoothstep(3.,0.,u);
+much=max(much,sheet*(.96*exp(-behind/.22)*mix(1.,.55,smoothstep(1.8,5.,age))+.66*exp(-behind/2.1)*exp(-max(0.,age-1.6)/2.6)));
+float foam=torn(q,clamp(much,0.,1.))*mix(1.,.9,night)*(1.-.4*smoothstep(50.,140.,far));
+foam=max(foam,sheet*smoothstep(.10,.03,abs(behind-.05))*.75*smoothstep(6.,3.,age));      // the bright rim of the sheet
+float glint=pow(max(0.,dot(to,normalize(sun+vec3(0.,mix(.12,.34,smoothstep(5.,120.,far)),0.)))),mix(420.,110.,smoothstep(5.,90.,far)))*9.*(1.-night)*(.35+.65*broad);
+vec3 colour;float a;
+if(behind>0.){float solid=max(veil,foam);solid=1.-(1.-solid)*(1.-net*.8);float clear=1.-mirror*(1.-foam);
+colour=mix(mix(body*bright,mix(near,vec3(1.),.65)*bright*1.25,net*.8),vec3(.97)*bright*mix(.8,.97,foam),foam);
+a=1.-(1.-solid)*clear;colour=(colour*solid*clear+(above*.92+tint*glint)*mirror*(1.-foam))/max(a,.001);
+float under=clamp(wet,0.,1.)*.4*(1.-smoothstep(0.,.12,depth));colour=mix(colour,sand*bright*.45,under*(1.-a));a=max(a,under);}
+else{float shine=(.06+.7*pow(1.-max(look.y,0.),5.))*smoothstep(.35,1.,wet);float line=smoothstep(.10,.0,abs(u+reach-.04))*step(2.,age)*exp(-(age-2.)/3.);
+colour=mix(sand*sand*bright*.5,above,shine);a=clamp(wet,0.,1.)*.62;float left=torn(vec2(v,u*1.6),.45)*line;colour=mix(colour,vec3(.95)*bright,left);a=max(a,left*.8);}
+gl_FragColor=vec4(colour,a);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.35*smoothstep(80.,1200.,far)+.4*smoothstep(1000.,6500.,far));
+}` });
+  const mesh = new T.Mesh(geo, m); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.raycast = () => {};
+  return Object.assign(mesh, { tell: ({ night, haze, bright }) => { uniforms.night.value = night ? 1 : 0; uniforms.tint.value.copy(haze); uniforms.bright.value = bright; }, flow: t => { uniforms.time.value = t; }, simple: on => { uniforms.fast.value = on ? 1 : 0; } });
+}
 // Water takes the red out of what lies deep, and less of the green and blue. geo: gets its colours. level: the height of the water
 function underWater(T, geo, level) {
   const p = geo.attributes.position, c = new Float32Array(p.count * 3);
@@ -340,6 +431,15 @@ function waterPicture(T, what, sharp) {
   }
   g.putImageData(q, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; if (what !== 'ripples') t.colorSpace = T.SRGBColorSpace; return t;
 }
+// Foam on water, as a pattern that repeats: how soon each spot is white when foam gets thicker. Thin foam is what lies between round holes, large and small, and
+// a part m of the picture is over 1 - m, so that the amount of foam can be told exactly
+function foamPicture(T, sharp) {
+  const n = 256, c = document.createElement('canvas'), g = c.getContext('2d'), q = g.createImageData(n, n), all = new Float32Array(n * n); c.width = c.height = n; let seed = 47; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const [cells, share] of [[5, .5], [11, .32], [23, .18]]) { const w = n / cells, dots = Array.from({ length: cells * cells }, () => [rnd(), rnd(), .75 + .5 * rnd()]);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / w, Y = y / w, i = Math.floor(X), j = Math.floor(Y); let a = 9; for (let k = -1; k < 2; k++) for (let m = -1; m < 2; m++) { const [u, v, r] = dots[(j + m + cells) % cells * cells + (i + k + cells) % cells]; a = Math.min(a, Math.hypot(X - i - k - u, Y - j - m - v) / r); } all[y * n + x] += share * a; } }
+  const order = Array.from(all.keys()).sort((a, b) => all[a] - all[b]); order.forEach((i, rank) => { q.data[i * 4] = q.data[i * 4 + 1] = q.data[i * 4 + 2] = 255 * rank / (n * n); q.data[i * 4 + 3] = 255; });
+  g.putImageData(q, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = sharp; return t;
+}
 const withinRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [e, f] = r[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
 // The outer faces of the walls of a floor get the finish of the outside: those that look out over the edge of the floor, or on a terrace. floor: as in the plan data
 function outerWalls(panels, floor, O, level) {
@@ -356,4 +456,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { shoreLand, beyondPlants, buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { seaward, seaWater, shoreLand, beyondPlants, buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };

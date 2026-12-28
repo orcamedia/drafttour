@@ -127,6 +127,15 @@ def posts(i):
     return [rotate(Point(i.x + x * kx * c + z * kz * s, i.d - x * kx * s + z * kz * c).buffer(r * max(kx, kz)), i.angle, (i.x, i.d)) for x, z, r in meta['posts']]
 
 
+def keeps_out(i):
+    """What of a solid piece keeps a person out. One walks into a shower beside its glass, unless that has a door."""
+    if i.type != 'shower' or i.model or (q := showers.parts(i.w, i.opts))['door']: return i.area
+    a, b = i.w / 2, i.l / 2; c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[i.turn]
+    front = [x + math.copysign(100, q['head']) * (abs(x) < a) for x in q['panel'] or []]      # shorter at the way in, so that it is easy to find
+    lines = ([[(x, b) for x in front]] if front else []) + [[(k * a, -b), (k * a, b)] for name, k in (('left', -1), ('right', 1)) if name in q['glass']]
+    return unary_union([rotate(LineString([(i.x + x * c + z * s, i.d - x * s + z * c) for x, z in line]).buffer(10), i.angle, (i.x, i.d)) for line in lines])
+
+
 def shape_of(o):
     """The place an opening, wall or item takes on the plan."""
     return o.pose.poly(o.at) if getattr(o, 'pose', None) else box(*o.at)
@@ -1254,7 +1263,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         return g.difference(unary_union([shape_of(NS(at=q, pose=d.pose)) for q in d.block])) if d.block else g
     doorways = [way(d) for d in m.doors if not d.outside]
     stuff = [solid_walls.difference(unary_union(doorways))] + [box(x - w / 2, d - l / 2, x + w / 2, d + l / 2) for x, d, w, l in m.columns]
-    stuff += [q for i in m.items if not i.solid for q in posts(i)] + [i.area for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below] + [r.hole for r in m.over] + ceilings.low_places(m)
+    stuff += [q for i in m.items if not i.solid for q in posts(i)] + [keeps_out(i) for i in m.items if i.solid] + [st.hole for st in m.stairs + m.below] + [r.hole for r in m.over] + ceilings.low_places(m)
     for p in m.partitions:
         stuff += [LineString(q).buffer(1 + p.thickness / 2) for q in p.lines]
     stuff += [railings.footprint(r.path, r.type) for r in m.railings] + [q.buffer(1) for q in m.brinks]
