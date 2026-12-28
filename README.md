@@ -2730,6 +2730,10 @@ These stay as they are:
 An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
 in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
 
+To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever
+speaks it writes better words in the yellow column, and `python tools/corrections.py take dv dhivehi.xlsx` puts them in. It lists what it could not use.
+
+
 ## Walk on a phone
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
