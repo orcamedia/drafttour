@@ -11,13 +11,13 @@ $copy = Join-Path $env:RUNNER_TEMP 'trial.msix'
 Copy-Item $package[0].FullName $copy
 $publisher = ([xml](Get-Content windows\AppxManifest.xml -Raw)).Package.Identity.Publisher
 $made = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-Export-Certificate $made -FilePath "$env:RUNNER_TEMP\trial.cer" | Out-Null
-Import-Certificate "$env:RUNNER_TEMP\trial.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $made -FilePath "$env:RUNNER_TEMP\trial.cer" | Out-Null
+Import-Certificate -FilePath "$env:RUNNER_TEMP\trial.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
 & $signtool.FullName sign /fd SHA256 /sha1 $made.Thumbprint $copy
 if ($LASTEXITCODE) { throw 'The copy could not be signed' }
-Add-AppxPackage $copy
-$app = Get-AppxPackage OrcaMediaGroup.DraftTour
+Add-AppxPackage -Path $copy
+$app = Get-AppxPackage -Name OrcaMediaGroup.DraftTour
 if (-not $app) { throw 'The package is not installed' }
 "$($app.PackageFullName) in $($app.InstallLocation)"
 $own = "$env:LOCALAPPDATA\Packages\$($app.PackageFamilyName)"
@@ -62,9 +62,9 @@ if (Test-Path $said) { Get-Content $said -Encoding utf8 }
 if (-not (Test-Path $done)) { throw 'The trial of the package did not end' }
 if ((Get-Content $done -Raw).Trim() -ne '0') { throw 'The trial of the package failed' }
 
-Remove-AppxPackage $app.PackageFullName
+Remove-AppxPackage -Package $app.PackageFullName
 Start-Sleep 5
-if (Get-AppxPackage OrcaMediaGroup.DraftTour) { throw 'Not removed' }
+if (Get-AppxPackage -Name OrcaMediaGroup.DraftTour) { throw 'Not removed' }
 if (Test-Path "$own\LocalCache\Local\DraftTour") { throw 'It left files behind' }
 Get-ChildItem Cert:\LocalMachine\TrustedPeople, Cert:\CurrentUser\My | Where-Object Thumbprint -eq $made.Thumbprint | Remove-Item
 Write-Host 'The package installs, works and goes away again.'
