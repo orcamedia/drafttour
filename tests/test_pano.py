@@ -141,6 +141,9 @@ class PanoTest(unittest.TestCase):
             said = told(page)
             self.assertEqual((said['name'], said['first'], [v['name'] for v in said['views']]), ('A <b> plan', 1, ['Hall', 'Study', 'Store']))
             self.assertNotIn('A <b>', page)
+            style = page.split('</style>')[0]                                  # it looks like the 3D tour
+            for part in (f'--on:{m.accent_dark}', '@font-face', 'Instrument Sans'): self.assertIn(part, style)
+            for mark in ('{{', '/* fonts */'): self.assertNotIn(mark, style)
             self.assertNotRegex(page, r'<(script|img|link)[^>]+(src|href)=.?https?:')
             for v in said['views']:
                 self.assertTrue(v['day'].startswith('data:image/jpeg;base64,'))
