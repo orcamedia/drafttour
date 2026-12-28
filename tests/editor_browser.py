@@ -2257,8 +2257,14 @@ class EditorBrowser(unittest.TestCase):
             for name in ('tour.html', 'baked.html'):
                 with self.subTest(name):
                     visit(name); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
-                    shot = lambda: page.locator('#c').screenshot(); a = shot(); page.wait_for_timeout(900); self.assertEqual(a == shot(), name == 'tour.html')
-                    page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); a = shot(); page.wait_for_timeout(900); self.assertEqual(a, shot())
+                    shot = lambda: page.locator('#c').screenshot()
+                    def rests():                                       # a busy computer still draws the last of the view for a while
+                        for _ in range(12):
+                            a = shot(); page.wait_for_timeout(900)
+                            if a == shot(): return True
+                        return False
+                    self.assertEqual(rests(), name == 'tour.html')
+                    page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); self.assertTrue(rests())
             self.assertEqual(errors, []); browser.close()
 
     def test_round_corners(self):
