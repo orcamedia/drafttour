@@ -216,6 +216,11 @@ def things(m):
     return dict(things=out) if seen else {}
 
 
+def plain_cloth(pieces):
+    """Whether a model has bedding or cushions that the tour shows as linen: see plainCloth in things.js."""
+    return any(p.get('dye') in ('linen', 'white') and p.get('map') and not p.get('bump') and not p.get('shade') and not p.get('diffuser') for q in pieces.values() for p in q['prims'])
+
+
 def write(m, out, light=None, review=False):
     """One page with everything inside it: data, light, the 3D library and the viewer. With review, clients can comment on it."""
     page = template()
@@ -236,8 +241,9 @@ def write(m, out, light=None, review=False):
     for k, v in words.items():
         page = page.replace('{{' + k + '}}', v)
     said = whole(m)
-    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']))
-    shapes = models.script(models.used(m.floors))
+    pieces = models.used(m.floors)
+    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']) | ({'woven_linen'} if plain_cloth(pieces) else set()))
+    shapes = models.script(pieces)
     plain = {k: re.sub(r'<span data-say="[^"]*" data-put="[^"]*">(.*?)</span>', r'\1', v).replace(' translate="no"', '') for k, v in words.items()} | {'AREA': html.escape(area)}     # as these were before the tour had languages, so that an approval given then still counts
     version = hashlib.sha256(json.dumps([plan, plain, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else '')

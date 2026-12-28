@@ -9,6 +9,8 @@ from ezdxf.addons.drawing import Frontend, RenderContext
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.enums import TextEntityAlignment as TA
+from shapely.geometry import box
+from shapely.ops import unary_union
 from . import brand, cabinets, curtains, floorlevels, levels, lifts, openinglist, openings, railings, roomnames, sheetwords, showers, stairs, switches, symbols, tubs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
@@ -31,6 +33,18 @@ def fit(m):
     x0, d0, x1, d1 = m.extent
     need = max((x1 - x0 + 500) / VW, (d1 - d0 + 500) / VH)
     return next((s for s in SCALES if s >= need), math.ceil(need))
+
+
+def beyond(m, scale):
+    """The furniture in the garden that is left to the site plan: what does not fit on the sheet of the floor plan, with all that stands around it."""
+    if not getattr(m, 'outside', None): return []
+    x0, d0, x1, d1 = m.extent
+    x, d, w, h = (x0 + x1) / 2, (d0 + d1) / 2, VW * scale / 2, VH * scale / 2
+    page = box(x - w, d - h, x + w, d + h)
+    out = [i for i in m.items if not m.shell.intersects(i.area)]
+    groups = unary_union([i.area.buffer(400) for i in out])
+    gone = [g for g in getattr(groups, 'geoms', [groups]) if not page.contains(g.buffer(-390))]
+    return [i for i in out if any(g.intersects(i.area) for g in gone)]
 
 
 def draw(m, out, stem, scale=None):
@@ -176,8 +190,9 @@ def draw(m, out, stem, scale=None):
             for p, q in zip(r, r[1:] + r[:1]): line(*p, *q, 'A-STAIR')
             if len(r) == 4: line(*r[0], *r[2], 'A-STAIR'); line(*r[1], *r[3], 'A-STAIR')
     looks = {}                                             # the symbol of each block
+    away = {id(i) for i in beyond(m, scale)}
     for i in m.items:
-        if i.added:
+        if i.added or id(i) in away:
             continue
         name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' + ('_flipped' if i.opts.get('flipped') else '') if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
         if i.type == 'shower' and not i.model: name += showers.mark(i.opts)

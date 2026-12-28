@@ -55,7 +55,7 @@ class OpeningList(unittest.TestCase):
         self.assertEqual(openinglist.total(rows), '3 doors  ·  2 windows  ·  2 openings')
 
     def test_marks_of_the_next_floor_do_not_move(self):
-        m = model.load(ROOT / 'projects/reef-house/plan.yaml')
+        m = model.load(ROOT / 'tests/projects/reef-house/plan.yaml')
         upstairs = [k for k, _, _ in openinglist.openings(m.floors[1])]
         self.assertEqual(upstairs[:2], ['D101', 'D102'])
         m.floors[0].doors.append(m.floors[0].doors[0])
@@ -64,7 +64,7 @@ class OpeningList(unittest.TestCase):
         self.assertEqual(len(marks), len(set(marks)))
 
     def test_every_mark_is_on_the_plan_and_clear_of_it(self):
-        for name in ('projects/reef-house/plan.yaml', 'projects/lagoon-apartment/plan.yaml', 'projects/_starter/plan.yaml', 'examples/windows-and-doors.yaml', 'examples/arches.yaml', 'examples/curved-wall.yaml'):
+        for name in ('tests/projects/reef-house/plan.yaml', 'projects/lagoon-apartment/plan.yaml', 'projects/_starter/plan.yaml', 'examples/windows-and-doors.yaml', 'examples/arches.yaml', 'examples/curved-wall.yaml'):
             m = model.load(ROOT / name)
             for f in m.floors:
                 with self.subTest(name, floor=f.level):

@@ -5,6 +5,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import numpy as np
+from shapely.geometry import Point
+
 from drafttour import model, showers, symbols, web
 from drafttour.bake import NODE, program
 import test_bathroom
@@ -74,6 +77,16 @@ class Showers(unittest.TestCase):
 
 def model_opts(o):
     return {k: [] if v == 'none' else v for k, v in o.items()}
+
+    def test_one_walks_into_a_shower_without_a_door(self):
+        """The glass stands in the way, on whichever side the shower has it, and a way in stays free."""
+        for face, at in (('down', [1000, 150, 3000, 1350]), ('right', [150, 1000, 1350, 3000])):
+            for o, free in (dict(), True), (dict(opening='left'), True), (dict(glass='none'), True), (dict(glass=['front', 'left', 'right']), True), (dict(at=[at[0], at[1], at[0] + 900, at[1] + 900]), False):
+                m = self.load(dict(type='shower', at=at, face=face) | o); i = m.items[0]; inside = i.area.buffer(-200)
+                with self.subTest(face=face, **o): self.assertEqual(any(inside.contains(Point((k % m.nx + .5) * model.CELL, (k // m.nx + .5) * model.CELL)) for k in np.flatnonzero(np.repeat(np.arange(len(m.runs)) % 2, m.runs))), free)
+        m = self.load(dict(type='shower', at=[1000, 150, 3000, 1350], face='down')); a, b = showers.parts(2000, {})['panel']
+        self.assertTrue(m.blocks.contains(Point(2000 + (a + b) / 2, 1350))); self.assertFalse(m.blocks.intersects(Point(2000 + (b + 1000) / 2, 1350)))
+        for o, k in ({}, 1), (dict(opening='left'), -1): m = self.load(dict(type='shower', at=[1000, 150, 3000, 1350], face='down') | o); self.assertAlmostEqual(m.blocks.distance(Point(2000 + k * 1000, 1350)) , 0, delta=1); self.assertFalse(m.blocks.intersects(Point(2000 + k * (b - 50), 1350)))
 
 
 if __name__ == '__main__':
