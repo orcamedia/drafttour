@@ -182,60 +182,6 @@ function allOnFloor(){
   pick(records().filter(o=>!isHeld(o.key)).map(o=>o.id),selected);refresh();
   $('hint').textContent=picked.length?countOf(picked.length)+' selected · Drag one to move them all':layerHint();
 }
-// The menu of a right-click on the plan, for what is under the pointer: the commands that also have keys.
-let menuAt=null;
-function closePlanMenu(focus=true){
-  if($('planMenu').hidden) return;
-  $('planMenu').hidden=true;
-  document.removeEventListener('pointerdown',menuAway,true);
-  if(focus) $('stage').focus({preventScroll:true});
-}
-function menuAway(e){if(!$('planMenu').contains(e.target)) closePlanMenu(false);}
-function planMenu(e){
-  if(directTool){ // while drawing, a right-click ends the wall, as Enter does
-    e.preventDefault();
-    if(directTool.kind==='wall'&&directTool.points.length>1) finishWalls();
-    else if(directTool.points.length){directTool.points=[];directTool.hover=null;directPaint();}
-    return;
-  }
-  if(layer!=='objects'||drag||ruler||tracing||placing||piece||libraryOpen||floorsOpen) return;
-  e.preventDefault();
-  const id=e.target.closest('[data-id]')?.dataset.id||'', p=point(e), menu=$('planMenu');
-  if(!id||!group().some(o=>o.id===id)){picked=[];selected=id;} // what is under the pointer, unless it is one of the group
-  refresh();
-  menuAt=[p.x,p.y];
-  const n=chosen().length, mac=/Mac|iPhone|iPad/.test(navigator.platform), cmd=k=>(mac?'⌘':'Ctrl+')+k;
-  const rows=n?[['duplicate','Duplicate',cmd('D')],['copy','Copy',cmd('C')],['cut','Cut',cmd('X')],...(copied?[['paste','Paste here',cmd('V')]]:[]),
-      ...($('rotate')?[['rotate','Rotate','R']]:[]),...($('swapPiece')?[['swapPiece','Swap for another…','']]:[]),['mirrorAcross','Mirror left to right','⇧H'],['mirrorDown','Mirror top to bottom','⇧V'],['remove','Delete'+(n>1?' '+countOf(n):''),'Del']]:
-    [['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['floorAcross',(models.length>1?'Mirror all floors':'Mirror the floor')+' left to right',''],['floorDown',(models.length>1?'Mirror all floors':'Mirror the floor')+' top to bottom',''],['fit','Fit plan','F']];
-  menu.innerHTML=rows.map(([what,text,key,off])=>'<button role="menuitem" data-do="'+what+'"'+(off?' disabled':'')+'><span>'+text+'</span><kbd>'+key+'</kbd></button>').join('');
-  menu.hidden=false;
-  const {width,height}=menu.getBoundingClientRect();
-  menu.style.left=Math.max(4,Math.min(e.clientX,innerWidth-width-4))+'px';
-  menu.style.top=Math.max(4,Math.min(e.clientY,innerHeight-height-4))+'px';
-  const items=()=>[...menu.querySelectorAll('button:not(:disabled)')];
-  for(const button of items()) button.onclick=()=>{
-    const what=button.dataset.do;
-    closePlanMenu();
-    if(what==='duplicate') duplicateChosen();
-    else if(what==='copy') copyChosen();
-    else if(what==='cut'){if(copyChosen()) $('remove')?.click();}
-    else if(what==='paste'){pointerAt=menuAt;pasteCopied();}
-    else if(what==='all') allOnFloor();
-    else if(what==='floorAcross'||what==='floorDown') mirrorFloor(what==='floorDown'?1:0);
-    else $(what)?.click(); // rotate, remove and fit are the buttons of the page
-  };
-  menu.onkeydown=k=>{
-    k.stopPropagation();
-    const list=items(), at=list.indexOf(document.activeElement), step={ArrowDown:1,ArrowUp:-1}[k.key];
-    if(k.key==='Escape'||k.key==='Tab'){k.preventDefault();closePlanMenu();}
-    else if(step){k.preventDefault();list[(at+step+list.length)%list.length]?.focus();}
-    else if(k.key==='Home'||k.key==='End'){k.preventDefault();list.at(k.key==='Home'?0:-1)?.focus();}
-  };
-  menu.oncontextmenu=k=>k.preventDefault();
-  document.addEventListener('pointerdown',menuAway,true);
-  items()[0]?.focus();
-}
 // A press with Shift, Ctrl or ⌘ held: on an object it joins or leaves the group, on open floor it starts a box.
 function pickMore(e){
   const id=e.target.closest('[data-id]')?.dataset.id, now=group().map(o=>o.id), p=point(e);
