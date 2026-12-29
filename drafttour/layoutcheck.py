@@ -16,7 +16,7 @@ from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
-from . import openinglist
+from . import models, openinglist
 
 CELL = 50
 SEATED = 600                                    # from the edge of a desk to the back of someone who sits at it
@@ -29,18 +29,18 @@ TARGETS = dict(
     behind=dict(low=750, good=1050),            # from a desk to what is behind the chair
     pass_seated=dict(low=500, good=750),        # what is left to walk through when everyone sits
     turn=dict(low=1200, good=1500),             # the largest free circle on the floor of a toilet
-    front=dict(kitchen=(900, 1100), fridge=(800, 1000), cabinet=(700, 900), shelf=(700, 900), locker=(700, 900), cupboard=(700, 900), wc=(500, 700), basin=(600, 700), shower=(600, 700), sofa=(400, 600)),
+    front=dict(kitchen=(900, 1100), fridge=(800, 1000), cabinet=(700, 900), shelf=(700, 900), locker=(700, 900), cupboard=(700, 900), wc=(500, 700), basin=(600, 700), shower=(600, 700), tub=(500, 700), sofa=(400, 600)),
     window=dict(good=6000),                     # from a seat to the nearest window it can see
     exit_one_way=dict(good=18000),              # the walk to the way out when there is only one
     area_each=dict(good=6.0),                    # sq m of the workroom for each desk
 )
 HOME = dict(route=dict(low=700, good=900), door=dict(low=700, good=750), turn=dict(low=900, good=1200), behind=dict(low=700, good=900))      # a plan with beds
-WC, MEET, STORE, WET = ('toilet', 'wc', 'bath', 'restroom', 'washroom', 'powder'), ('meeting', 'conference', 'board'), ('stor', 'archive', 'server', 'utility'), ('wc', 'basin', 'shower')
+WC, MEET, STORE, WET = ('toilet', 'wc', 'bath', 'restroom', 'washroom', 'powder'), ('meeting', 'conference', 'board'), ('stor', 'archive', 'server', 'utility'), ('wc', 'basin', 'shower', 'tub')
 HOMELY = ('living', 'lounge', 'bedroom', 'kitchen', 'dining', 'family', 'bath')
 # what a finding is about, for the list in Studio
 GROUPS = dict(access=('exit', 'route', 'corridor', 'aisle', 'door', 'turn'), daily=('clash', 'pass', 'behind', 'front', 'gap'), more=('daylight', 'privacy', 'density'))
 SIZES = re.compile(r'\d+(\.\d+)?(?= (mm|m|sq m|seats?|desks?|of \d+ seats|more)\b)')
-CALLED = dict(wc='toilet', basin='washbasin', kitchen='worktop')
+CALLED = dict(wc='toilet', basin='washbasin', tub='bathtub', kitchen='worktop')
 is_a = lambda room, words: any(w in room.name.lower() for w in words)
 LOOSE = 'chair', 'coffee_table', 'plant', 'screen', 'ottoman', 'pouf', 'stool', 'side_table'      # types and models that are moved aside, or meant to stand close
 COLOURS = '#e2836f', '#efc468', '#a9cfa1'       # narrow, tight and wide enough
@@ -73,7 +73,7 @@ class Floor:
                                   + [i.area for i in f.items if i.solid and self.tall(i) > 1500])
         # what stands on the floor. Pendants, wall units and screens on a wall are above it; plants and sofas of a tour do stand there
         self.things = [i for i in f.items if i.type not in ('rug', 'decor') and not i.hang and not i.opts.get('above_floor') and not (i.added and i.type == 'box')]
-        holes = [s.hole for s in f.stairs + f.below] + [v.hole for v in f.over]
+        holes = [s.hole for s in f.stairs + f.below] + [v.hole for v in f.over] + [q.buffer(1) for q in f.brinks]      # nobody steps over a high edge of the floor
         self.solid = unary_union([self.walls, *holes] + [i.area for i in self.things])
         self.nx, self.ny = int(f.width // CELL) + 1, int(f.depth // CELL) + 1
         X, Y = np.meshgrid((np.arange(self.nx) + .5) * CELL, (np.arange(self.ny) + .5) * CELL)
@@ -265,7 +265,7 @@ def review(m, visitors=None, targets=None, home=None):
             if over.area > 5000 and deep > 30: say('problem', 'clash', f'{called(i)} in {q.name(i.area.centroid.coords[0])} stands {deep:.0f} mm deep in a wall or column', over.centroid.coords[0], floor=title, fix='Drag it free of the wall.', ids=[tag[id(i)]])
             for o in q.things[n1 + 1:]:
                 pair = {i.type, o.type}
-                if 'chair' in pair and pair & {'kitchen', 'bar', 'table', 'desk', 'bench'}: continue      # chairs go under the table, stools under the worktop
+                if 'chair' in pair and (pair & {'kitchen', 'bar', 'table', 'desk', 'bench'} or any(map(to_sit_at, (i, o)))): continue      # chairs go under the table, stools under the worktop
                 if 'screen' in pair and pair & {'cabinet', 'desk', 'bench', 'table', 'shelf'}: continue      # stands on it
                 if not o.added and o.type != 'box' and i.type != 'box' and i.area.intersection(o.area).area > 2e4: say('problem', 'clash', f'{called(i)} and {called(o)} overlap in {q.name(i.area.centroid.coords[0])}', i.area.intersection(o.area).centroid.coords[0], floor=title, fix='Drag them apart.', ids=[tag[id(i)], tag[id(o)]])
 
@@ -327,7 +327,8 @@ def review(m, visitors=None, targets=None, home=None):
         glass = [flat(w) for w in f.windows]
         for k in q.seats:
             strip = k['strip'](3500)
-            back = strip.intersection(q.solid.difference(k['item'].area.buffer(1)))
+            own = [i.area.buffer(1) for i in q.things if i.type == 'chair' and i.area.intersects(k['body'])]      # the chair of this seat is not in its way
+            back = strip.intersection(q.solid.difference(unary_union([k['item'].area.buffer(1), *own])))
             edge = Point(k['edge'])
             line = LineString([(k['edge'][0] - 9 * k['way'][1], k['edge'][1] + 9 * k['way'][0]), (k['edge'][0] + 9 * k['way'][1], k['edge'][1] - 9 * k['way'][0])])
             depth = min(3500, line.distance(back)) if not back.is_empty else 3500
@@ -446,6 +447,11 @@ def review(m, visitors=None, targets=None, home=None):
 
 def loose(i):
     return i.type in LOOSE or any(w in str(i.model or '') for w in LOOSE)
+
+
+def to_sit_at(i):
+    """The dining tables of the library and of collections are coffee tables in a plan. A chair goes under one that is as tall as a table."""
+    return i.type == 'coffee_table' and i.model in i.files and models.read(i.files[i.model])['size'][1] >= 600
 
 
 def called(i):

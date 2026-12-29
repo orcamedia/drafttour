@@ -23,7 +23,7 @@ class Schedule(unittest.TestCase):
         self.assertAlmostEqual(sum(r['area'] for r in lines), sum(r.area for r in m.rooms))
 
     def test_house_keeps_floors_and_overall_sizes(self):
-        m = model.load(ROOT / 'projects/reef-house/plan.yaml')
+        m = model.load(ROOT / 'tests/projects/reef-house/plan.yaml')
         lines = schedule.rows(m)
         self.assertEqual(len(lines), sum(len(f.rooms) for f in m.floors))
         self.assertEqual({r['floor'] for r in lines}, {'Ground floor', 'First floor'})

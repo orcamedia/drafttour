@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
+import plans
+
 from drafttour import cad, dxf, model, pdf, pdf_lines
 
 PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
@@ -79,7 +81,7 @@ class PdfLines(unittest.TestCase):
 
     def test_two_floors(self):
         """Angled walls, and sliding doors in the colour of the door leaves."""
-        for floor in model.load(PROJECTS / 'reef-house/plan.yaml').floors:
+        for floor in model.load(plans.of('reef-house')).floors:
             with self.subTest(floor.title), tempfile.TemporaryDirectory() as folder:
                 cad.draw(floor, Path(folder), 'flat', 50)
                 got, want = read((Path(folder) / 'flat.pdf').read_bytes(), 50, (0, 0, .75, 1))[0], dxf.read(Path(folder) / 'flat.dxf')

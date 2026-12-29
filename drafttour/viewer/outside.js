@@ -4,16 +4,38 @@
 // under the height of the water over it, which takes colour from what lies deep, waves the surface of water,
 // cut the part of a picture that must be there for a spot to be seen, tint corners with colours of their own,
 // lies what lies flat under the open sky: the exposure of a tour is made for rooms, and would wash its colour out.
+// wide: how far the sea goes on around the plot, in metres, for a plan over water. Without it, it ends with the plot
 // lush: the plants of plants.js, for a plan that asks for realistic ones. Without it they are drawn from plain shapes
 // How high the ground of the garden lies at a point, in mm: on raised or sunken ground, and on the steps up to it. O: the data of the outside
+// How far the beach lies under the ground of the garden at a point, in mm, as a height: 0 up to where it begins to fall to the sea
+const seaward = side => ({ right: [0, 1], left: [0, -1], down: [1, 1], up: [1, -1] })[side];
+function shoreFall(q) { if (!q) return () => 0; const [k, s] = seaward(q.side); return (x, d) => -q.below * Math.min(1, Math.max(0, ((k ? d : x) - q.start) * s / q.beach)); }
+// The land beyond the plot of a house by the sea, as one ring in mm: everything as far as far, without the plot, up to a strip of sand along the water
+function shoreLand(O, far, round = false) {
+  const q = O.shore, [k, s] = seaward(q.side), b = O.bounds, u0 = Math.min(b[k] * s, b[k + 2] * s), v0 = b[1 - k], v1 = b[3 - k], lim = Math.max(q.start * s - 10000, u0), v = (v0 + v1) / 2, uc = (b[k] + b[k + 2]) / 2 * s, at = (u, v) => k ? [v, u * s] : [u * s, v], out = [];
+  if (round) { const a = Math.acos(Math.max(-1, Math.min(1, (lim - uc) / far))); for (let i = 0; i <= 96; i++) { const t = a + (2 * Math.PI - 2 * a) * i / 96; out.push(at(uc + far * Math.cos(t), v + far * Math.sin(t))); } } else out.push(at(lim, v1 + far), at(u0 - far, v1 + far), at(u0 - far, v0 - far), at(lim, v0 - far));
+  return { ring: lim > u0 + 1 ? [...out, at(lim, v0), at(u0, v0), at(u0, v1), at(lim, v1)] : out, lim };
+}
+// The plants on the land beyond the plot, for each of its sides: trees in loose rows with shrubs before them, none on the side of the sea or on its beach
+function beyondPlants(O) {
+  let seed = 311; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, b = O.bounds, wide = b[2] - b[0], deep = b[3] - b[1], [k, s] = O.shore ? seaward(O.shore.side) : [0, 0], lim = O.shore && shoreLand(O, 1e6).lim - 1500, usual = { palm: 6500, tree: 6500, pine: 8000 }[O.beyond], out = {};
+  for (const [side, l, at] of [['up', wide, (t, o) => [b[0] + t, b[1] - o]], ['down', wide, (t, o) => [b[0] + t, b[3] + o]], ['left', deep, (t, o) => [b[0] - o, b[1] + t]], ['right', deep, (t, o) => [b[2] + o, b[1] + t]]]) {
+    if (side === O.shore?.side) continue;
+    const list = out[side] = [], set = (type, t, o, h) => { const [x, d] = at(t, o); if (!O.shore || (k ? d : x) * s < lim) list.push({ type, x: Math.round(x), d: Math.round(d), h: Math.round(h) }); };
+    const gap = Math.max(5500, l / 9), over = side === 'up' || side === 'down' ? 12000 : 0; for (let row = 0; row < 3; row++) for (let t = -over + (row % 2) * gap / 2; t < l + over; t += gap) set(O.beyond, t + gap * .5 * rnd(), 4500 + row * 6000 + 3000 * rnd(), usual * (.8 + .45 * rnd()));
+    const near = Math.max(2600, l / 16); for (let t = 0; t < l; t += near) set('shrub', t + near * .5 * rnd(), 1600 + 1400 * rnd(), 1300 + 900 * rnd());
+  }
+  return out;
+}
 function gardenHeight(O) {
   const on = (polys, x, d) => polys.some(([outer, ...holes]) => withinRing(outer, x, d) && !holes.some(r => withinRing(r, x, d))), steps = O.steps.filter(q => q.garden);
-  return (x, d) => { const s = steps.filter(q => on(q.polys, x, d)).map(q => q.height); return s.length ? Math.max(...s) : (O.levels || []).find(q => on(q.polys, x, d))?.level || 0; };
+  const fall = shoreFall(O.shore);
+  return (x, d) => { const s = steps.filter(q => on(q.polys, x, d)).map(q => q.height); return s.length ? Math.max(...s) : (O.levels || []).find(q => on(q.polys, x, d))?.level || fall(x, d); };
 }
-function buildOutside(T, O, lush = false) {
-  const M = v => v / 1000, G = -M(O.drop), deep = G + M(Math.min(0, ...(O.pits || []).map(q => q.lo))), lots = new Map(), levels = new Map(), mats = {
-    roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
-    outerwall: { c: '#ede6d9', r: .95 }, step: { c: '#c9c2b4', r: .9 },
+function buildOutside(T, O, lush = false, wide = 0) {
+  const M = v => v / 1000, G = -M(O.drop), SEA = O.sea && G - M(O.sea.below), deep = G + M(Math.min(0, ...(O.pits || []).map(q => q.lo))), lots = new Map(), levels = new Map(), mats = {
+    roof: { c: O.roof?.color || '#8f4f3c', r: O.roof?.type === 'flat' ? .95 : .8, t: O.roof?.type === 'flat' ? 'gravel' : O.roof?.cover === 'thatch' ? 'thatch' : 'rooftile' }, soffit: { c: O.roof?.under || '#f1ece2', r: .9, two: 1 },
+    outerwall: { c: '#ede6d9', r: .95 }, step: O.sea ? { c: '#a67c52', r: .75, t: 'decking' } : { c: '#c9c2b4', r: .9 },
     water: { c: '#4fb6c9', r: .06, clear: .62 }, coping: { c: '#e6dfd2', r: .8, t: 'paving', lies: 1 }, trunk: { c: '#7a5f45', r: 1 }, palmtrunk: { c: '#a08a6c', r: 1 },
     leaves: { c: '#5d7f42', r: 1 }, needles: { c: '#3f6244', r: 1 }, fronds: { c: '#5f8a45', r: .9, two: 1 }, blooms0: { c: '#d9688a', r: .9 }, blooms1: { c: '#f0c04c', r: .9 }, blooms2: { c: '#f4f0e6', r: .9 }, blooms3: { c: '#8b6fc0', r: .9 }, blooms4: { c: '#d8573f', r: .9 }, pane: { c: '#5d7480', r: .08 }, sash: { c: '#3b3d3e', r: .5 } };
   const GROUND = { grass: 1, paving: .9, decking: .75, gravel: 1, concrete: .92, sand: 1, flowerbed: 1 };
@@ -30,18 +52,18 @@ function buildOutside(T, O, lush = false) {
   // an upright face from a to b (mm), from the heights lo to the heights hi at both ends (metres). It faces n, or both ways
   const wall = (name, mat, a, b, lo, hi, n) => { const q = lot(name, mat), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], p = (k, y) => [M(k[0]), y, M(k[1])], uv = v => [v[0] * t[0] + v[2] * t[1], v[1]], c = [p(a, lo[0]), p(b, lo[1]), p(b, hi[1]), p(a, hi[0])];
     if (hi[1] - lo[1] > 1e-4) face(q, c[0], c[1], c[2], n, uv); if (hi[0] - lo[0] > 1e-4) face(q, c[0], c[2], c[3], n, uv); };
-  // the sides of a shape, from one height to another. out: they face away from it, or into it. by: they stand this far out from it, in mm
-  const round = (name, mat, polys, lo, hi, out = 1, by = 0) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
-    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; n = [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s], off = p => by ? [p[0] + n[0] * by, p[1] + n[2] * by] : p; if (l > .5) wall(name, mat, off(a), off(b), [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], n); }); } };
+  // the sides of a shape, from one height to another. out: they face away from it, or into it. by: they stand this far out from it, in mm. but: whether a side is left out
+  const round = (name, mat, polys, lo, hi, out = 1, by = 0, but) => { const at = (h, p) => typeof h === 'function' ? h(p) : h; for (const poly of polys) for (const [k, ring] of poly.entries()) { let area = 0; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), s = (area > 0) === !k ? out : -out; n = [(b[1] - a[1]) / l * s, 0, -(b[0] - a[0]) / l * s], off = p => by ? [p[0] + n[0] * by, p[1] + n[2] * by] : p; if (l > .5 && !but?.(a, b)) wall(name, mat, off(a), off(b), [at(lo, a), at(lo, b)], [at(hi, a), at(hi, b)], n); }); } };
   const put = (name, mat, geo, m) => { const g = geo.index ? geo.toNonIndexed() : geo; if (m) g.applyMatrix4(m); const q = lot(name, mat), p = g.attributes.position.array, n = g.attributes.normal.array; for (let i = 0; i < p.length; i++) { q.P.push(p[i]); q.N.push(n[i]); } for (let i = 0; i < p.length; i += 3) q.U.push(p[i] + p[i + 2], p[i + 1]); };
   const box = (name, mat, x, y, z, w, h, l, turn = 0) => put(name, mat, new T.BoxGeometry(w, h, l), new T.Matrix4().makeRotationY(turn).setPosition(x, y, z));
 
   // ---------- the roof, and what closes the building between its floors and down to the ground
   const R = O.roof;
   if (R) { const y = M(R.base), t = M(R.thick), up = z => y + M(z);
-    for (const { polys, tiles, plane } of R.faces) { sheet('Roof', 'roof', tiles || polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y, -1); }
+    for (const { polys, tiles, plane } of R.faces) { sheet('Roof', 'roof', tiles || polys, plane, y + t, 1); sheet('Roof', 'soffit', polys, plane, y + (R.type === 'flat' ? .02 : 0), -1); }      // a flat one just over the ceiling of a balcony, which has the light
     const upright = (mat, [x0, d0, x1, d1, a, b, c, e]) => { const l = Math.hypot(x1 - x0, d1 - d0) || 1; wall(mat === 'outerwall' ? 'Outer walls' : 'Roof', mat, [x0, d0], [x1, d1], [up(a), up(b)], [up(e), up(c)], [(d1 - d0) / l, 0, -(x1 - x0) / l]); };
-    for (const q of R.edges) upright('soffit', q); for (const q of R.walls) upright('outerwall', q);
+    for (const q of R.edges) upright(R.cover === 'thatch' ? 'roof' : 'soffit', q); for (const q of R.walls) upright('outerwall', q);
     if (R.parapet) { const top = y + t + M(R.parapet.height); sheet('Roof', 'outerwall', R.parapet.polys, null, top, 1); round('Roof', 'outerwall', R.parapet.polys, y + t, top); } }
   // on a slope: from the front of a dormer or the middle of a roof window, s along the slope, u back into it and z up from the roof there
   const slope = (q, over) => { const [x, d] = q.at, [a, b] = q.down, y = M(R.base + R.thick + q.z + over); return { a, b, p: (s, u, z) => [M(x - b * s - a * u), y + M(z), M(d + a * s - b * u)] }; };
@@ -66,27 +88,79 @@ function buildOutside(T, O, lush = false) {
     if (q.open) { const hole = rect(w - 70, l - 65 / Math.hypot(1, q.tan), 80); top.forEach((v, i) => { const j = (i + 1) % 4; facet('Roof', 'sash', [v, top[j], hole[j], hole[i]], up); }); facet('Roof', 'clearpane', hole, up); }
     else { facet('Roof', 'sash', top, up); facet('Roof', 'pane', rect(w - 70, l - 65, 80), up); } [[a, 0, b], [-b, 0, a], [-a, 0, -b], [b, 0, -a]].forEach((n, i) => facet('Roof', 'sash', [low[i], low[(i + 1) % 4], top[(i + 1) % 4], top[i]], n)); }
   for (const b of O.bands) round('Outer walls', 'outerwall', b.rings, M(b.z0), M(b.z1), 1, b.z0 > 0 ? 4 : 0); // between two floors it hides the edge of the upper one, which has the look of the rooms
-  for (const s of O.steps) { const n = s.color ? 'step' + s.color : 'step'; mats[n] ||= { ...mats.step, c: s.color }; sheet('Ground', n, s.polys, null, G + M(s.height), 1); round('Ground', n, s.polys, deep, G + M(s.height)); }
+  for (const s of O.steps) { const n = s.color ? 'step' + s.color : 'step'; mats[n] ||= { ...mats.step, c: s.color }; sheet('Ground', n, s.polys, null, G + M(s.height), 1); round('Ground', n, s.polys, O.sea ? G + M(s.height) - .19 : deep, G + M(s.height)); }
 
   // ---------- the ground
   const cover = (type, color) => { const n = 'ground_' + type + color; mats[n] ||= { c: color, r: GROUND[type], t: type, lies: 1 }; return n; };
-  const base = cover(O.ground.type, O.ground.color); sheet('Ground', base, O.ground.polys, null, G, 1); round('Ground', base, [[O.plot]], G - .25, G);
+  if (O.shore) byTheSea();
+  if (O.sea) overWater(); else { const base = cover(O.ground.type, O.ground.color); sheet('Ground', base, O.ground.polys, null, G, 1); round('Ground', base, O.shore ? O.ground.polys.map(q => [q[0]]) : [[O.plot]], G - .25, G); }
+  // The sea along one side of the plot. The beach falls to it, and goes on on both sides of the plot, and the bottom falls on under the water
+  function byTheSea() {
+    const q = O.shore, [k, s] = seaward(q.side), b = O.bounds, u0 = q.start * s, u1 = q.edge * s, by = wide * 1000, v0 = b[1 - k] - by, v1 = b[3 - k] + by, far = u1 + (by || 8000), sea = G - M(q.below), sand = cover('sand', q.sand), at = (u, v) => k ? [v, u * s] : [u * s, v], rect = (a, c, v = v0, w = v1) => [at(a, v), at(c, v), at(c, w), at(a, w)];
+    const falls = (name, mat, a, c, h0, h1) => { const t = (h1 - h0) / (c - a), p = [h0 - t * a, 0, 0]; p[1 + k] = t * s; sheet(name, mat, [[rect(a, c)]], p, G, 1); }, tone = new T.Color(q.color), hex = c => '#' + c.getHexString();
+    falls('Ground', sand, u0, u1, 0, -q.below);
+    if (wide) { const { lim } = shoreLand(O, by); for (const [v, w] of [[v0, b[1 - k]], [b[3 - k], v1]]) { sheet('Ground', sand, [[rect(lim, u0, v, w)]], null, G - .004, 1); round('Ground', sand, [[rect(lim, u0, v, w)]], G - .3, G - .004); } }
+    mats.seabed = { ...mats[sand], under: sea, c: hex(new T.Color(q.sand).lerp(tone, .3)) }; mats.watersea = { ...mats.water, waves: 1, veil: .6, far: wide > 0, c: hex(tone.clone().multiplyScalar(.6)) }; mats.foam = { c: '#ffffff', r: 1, clear: .45 };
+    const run = Math.max(8000, q.depth * 9), n = 10; for (let i = 0; i < n; i++) { const a = u1 + run * i / n, c = Math.min(far, u1 + run * (i + 1) / n), h = u => -q.below - q.depth * Math.min(1, (u - u1) / run) ** .8; if (c > a) falls('Sea', 'seabed', a, c, h(a), h(c)); }      // it gets deeper more slowly
+    if (far > u1 + run) sheet('Sea', 'seabed', [[rect(u1 + run, far)]], null, G - M(q.below + q.depth), 1);
+    sheet('Sea', 'watersea', [[rect(u1, far)]], null, sea, 1);
+    const edge = (v, a) => 260 + 170 * Math.sin(v / 2300 + a) + 110 * Math.sin(v / 870 + 2 * a), w0 = Math.max(v0, b[1 - k] - 60000), w1 = Math.min(v1, b[3 - k] + 60000), m = Math.ceil((w1 - w0) / 400), line = f => Array.from({ length: m + 1 }, (_, i) => { const v = w0 + (w1 - w0) * i / m; return at(u1 + f(v), v); });
+    for (const [off, a] of [[0, 0], [1300, 2.1]]) sheet('Sea', 'foam', [[[...line(v => off + (off ? edge(v, a) - 90 : 0)), ...line(v => off + edge(v, a) + (off ? 60 : 0)).reverse()]]], null, sea + .012, 1);      // where a wave runs out, and the one behind it
+  }
+  // The sea with its sandy bottom, and what stands in it: the building, the decks and the pools, each on a beam all around and on posts
+  function overWater() {
+    const bed = SEA - M(O.sea.depth), [a, b, c, d] = O.bounds, by = wide * 1000, all = wide ? [[[a - by, b - by], [c + by, b - by], [c + by, d + by], [a - by, d + by]]] : [O.plot], tone = new T.Color(O.ground.color), hex = q => '#' + q.getHexString();
+    mats.seabed = { c: hex(new T.Color('#eadfbe').lerp(tone, .75 * (1 - Math.exp(-M(O.sea.depth) / 2.5)))), r: 1, t: 'sand', under: SEA, lies: 1 }; mats.watersea = { ...mats.water, waves: 1, veil: .55, far: wide > 0, c: hex(tone.clone().multiplyScalar(.6)) };
+    mats.beam = { c: '#7d5f42', r: .85 }; mats.post = { c: '#8b7760', r: .95 };
+    sheet('Sea', 'seabed', [all], null, bed, 1); sheet('Sea', 'watersea', [all], null, SEA, 1);
+    const stands = [...O.areas.map(q => [q.polys, G + M(q.level || 0)]), [O.sea.house, Math.min(0, G + .01)]]; for (const [polys, y] of stands) { round('Ground', 'beam', polys, y - .26, y); sheet('Ground', 'beam', polys, null, y - .26, -1); }
+    for (const p of O.pools) if (p.y === undefined) { const y = G + M(p.up || 0), low = y - M(p.depth[1]) - .2, n = 'poolside' + p.side_color; mats[n] = { c: p.side_color, r: .8, t: 'planks' }; round('Pools', n, p.side, low, y - (!p.edge.length ? -.03 : p.over ? .06 : .02)); sheet('Pools', n, p.side, null, low, -1); stands.push([p.side, low + .26]); }
+    const posts = [], post = (x, z, y) => { if (y - .26 < bed || posts.some(q => Math.hypot(q[0] - x, q[1] - z) < 1100)) return; posts.push([x, z]); put('Ground', 'post', new T.CylinderGeometry(.11, .11, y - .26 - bed, 10, 1, true), new T.Matrix4().makeTranslation(M(x), (y - .26 + bed) / 2, M(z))); };
+    const on = (polys, x, z) => polys.some(([outer, ...holes]) => withinRing(outer, x, z) && !holes.some(r => withinRing(r, x, z)));
+    for (const [polys, y] of stands.sort((p, q) => p[1] - q[1])) for (const poly of polys) { for (const ring of poly) ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], o = ring[(i + ring.length - 1) % ring.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], n = on([poly], p[0] + u[0] * l / 2 - u[1] * 20, p[1] + u[1] * l / 2 + u[0] * 20) ? [-u[1], u[0]] : [u[1], -u[0]];
+          const k = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, sharp = Math.abs((p[0] - o[0]) / k * u[1] - (p[1] - o[1]) / k * u[0]) > .5, many = Math.max(1, Math.ceil(l / 3000)); for (let j = 0; j < many; j++) { const s = j ? l * j / many : sharp ? 250 : 0, at = [p[0] + u[0] * s + n[0] * 250, p[1] + u[1] * s + n[1] * 250]; if (on([poly], ...at)) post(...at, y); } });
+      const xs = poly[0].map(p => p[0]), zs = poly[0].map(p => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), nx = Math.ceil((Math.max(...xs) - x0) / 3000), nz = Math.ceil((Math.max(...zs) - z0) / 3000), dx = (Math.max(...xs) - x0) / nx, dz = (Math.max(...zs) - z0) / nz; for (let i = 1; i < nx; i++) for (let j = 1; j < nz; j++) if (on([poly], x0 + i * dx, z0 + j * dz)) post(x0 + i * dx, z0 + j * dz, y); }
+  }
   O.areas.forEach(a => { const lift = { paving: .02, concrete: .02, decking: .06, flowerbed: .04 }[a.type] || .008; sheet('Ground', cover(a.type, a.color), a.polys, null, G + M(a.level || 0) + lift, 1); round('Ground', cover(a.type, a.color), a.polys, G + M(a.level || 0), G + M(a.level || 0) + lift); });
   // the walls that hold raised ground, and the low walls with a cap of lighter stone
   const stone = color => { const n = 'stone' + color; mats[n] ||= { c: color, r: .95, t: 'paving' }; return n; }, capped = color => { const n = 'cap' + color; mats[n] ||= { c: '#' + new T.Color(color).lerp(new T.Color('#ffffff'), .35).getHexString(), r: .9 }; return n; };
-  for (const q of O.levels || []) if (q.level > 0) round('Ground', stone(q.color), q.polys, G, G + M(q.level));
+  if (!O.sea) for (const q of O.levels || []) if (q.level > 0) round('Ground', stone(q.color), q.polys, G, G + M(q.level));
   for (const q of O.pits || []) round('Ground', stone(q.color), q.polys, G + M(q.lo), G + M(q.hi), -1);      // they face into the sunken ground
-  for (const q of O.low_walls || []) { const top = G + M(q.top); round('Ground', stone(q.color), q.polys, deep, top - .05); round('Ground', capped(q.color), q.polys, top - .05, top); sheet('Ground', capped(q.color), q.polys, null, top, 1); }
+  const clad = q => { const n = 'boards' + q.color; mats[n] ||= { c: q.color, r: .8, t: 'planks' }; return n; };
+  for (const q of O.low_walls || []) { const top = G + M(q.top); round('Ground', q.finish === 'boards' ? clad(q) : stone(q.color), q.polys, O.sea ? G + M(q.foot) - .02 : deep, top - .05); round('Ground', capped(q.color), q.polys, top - .05, top); sheet('Ground', capped(q.color), q.polys, null, top, 1); }
 
   // ---------- pools: the basin, water in it and stone around it
-  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : M((p.up || 0) - O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile', under: G - .1, ...(p.lit && { lit: 1 }) }; mats[wet] = { ...mats.water, waves: 1, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
-    sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
-    sheet(Pools, wet, p.water, null, G - .1, 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - .02, G + .03); } });
+  O.pools.forEach((p, i) => { const own = p.y !== undefined, G = own ? M(p.y) : M((p.up || 0) - O.drop), Pools = own ? 'Pool on floor ' + (p.level + 1) : 'Pools', inside = 'pool' + i, [h, x, d] = p.plane, floor = ([a, b]) => G + M(h + x * a + d * b), wet = 'water' + i; mats[inside] = { c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .12).getHexString(), r: .35, t: 'pooltile', under: G - M(p.fall ?? 100), ...(p.lit && { lit: 1 }) }; mats[wet] = { ...mats.water, waves: 1, c: '#' + new T.Color(p.color).multiplyScalar(.62).getHexString() };
+    const near = (q, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dz) < 3; };
+    const along = (polys, a, b) => [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]].every(q => polys.some(poly => poly.some(ring => ring.some((c, k) => near(q, c, ring[(k + 1) % ring.length]))))), rim = !own && !p.over ? p.edge : [], capped = (a, b) => along(rim, a, b);
+    // where the stone edge has a side of its own the wall ends under it: two faces in one place would show through each other
+    sheet(Pools, inside, p.water, p.plane, G, 1); round(Pools, inside, p.water, floor, G + .03, -1, 0, capped); round(Pools, inside, p.water, floor, G - .02, -1, 0, (a, b) => !capped(a, b)); if (own) { round(Pools, 'coping', p.side, M(p.stand), G + .03); levels.set(Pools, p.level); }
+    sheet(Pools, wet, p.water, null, G - M(p.fall ?? 100), 1); if (p.edge.length) { sheet(Pools, 'coping', p.edge, null, G + .03, 1); if (!own) round(Pools, 'coping', p.edge, G - (p.over ? .06 : .02), G + .03); }
+    if (p.over) { const [rim, channel] = p.over, dark = 'poolrim' + i; mats[dark] = { c: '#7b8285', r: .2, t: 'pooltile' }; mats.pebbles = { c: '#efece4', r: .95, t: 'gravel', lies: 1 };       // the water runs over a tiled rim into a channel with pebbles
+      sheet(Pools, dark, rim, null, G - .026, 1); round(Pools, dark, rim, G - .06, G - .026); sheet(Pools, wet, rim, null, G - M(p.fall), 1); sheet(Pools, 'pebbles', channel, null, G - .045, 1); }
+    // the steps, the bench and the shelf: each reaches down to the floor, and has no side where it meets that of the pool
+    const step = 'poolstep' + i;
+    if (p.treads) mats[step] = { ...mats[inside], c: '#' + new T.Color(p.color).lerp(new T.Color('#ffffff'), .45).getHexString() };
+    for (const t of p.treads || []) { if (!t.z) { sheet(Pools, 'coping', t.polys, null, G + .03, 1); round(Pools, 'coping', t.polys, floor, G + .03, 1); continue; } sheet(Pools, step, t.polys, null, G - M(t.z), 1); round(Pools, step, t.polys, floor, G - M(t.z), 1, 0, (a, b) => along(p.water, a, b)); }
+    if (p.ladder) { const { at, way: [u, v], depth } = p.ladder, P = (s, t, y) => [M(at[0] + v * s - u * t), G + M(y), M(at[1] + u * s - v * t)], foot = -Math.min(depth - 80, 1300); mats.ladder = { c: '#d3d7da', r: .22, m: 1 };      // t: into the pool
+      const bar = (a, b, r) => { const A = new T.Vector3(...a), B = new T.Vector3(...b), way = B.clone().sub(A), l = way.length(); put(Pools, 'ladder', new T.CylinderGeometry(r, r, l + r, 10), new T.Matrix4().compose(A.add(B).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), way.normalize()), new T.Vector3(1, 1, 1))); };
+      for (const s of [-250, 250]) { const line = [[110, foot], [110, 620], ...[1, 2, 3, 4, 5].map(k => [-70 + 180 * Math.cos(k * Math.PI / 6), 620 + 180 * Math.sin(k * Math.PI / 6)]), [-250, 620], [-250, 0]]; line.slice(1).forEach((q, k) => bar(P(s, ...line[k]), P(s, ...q), .021)); }
+      for (let y = -250; y > foot + 60; y -= 250) for (const t of [90, 130]) bar(P(-250, t, y), P(250, t, y), .017); } });
 
+  // ---------- the gates: posts, and leaves that stand open. The first two corners of a leaf lie along it
+  for (const g of O.fence?.gates || []) {
+    const G = M((g.up || 0) - O.drop), high = M(g.height), bars = g.leaf === 'bars', mid = (r, f, w = .5) => [0, 1].map(i => M((r[0][i] + (r[1][i] - r[0][i]) * f) * (1 - w) + (r[3][i] + (r[2][i] - r[3][i]) * f) * w));
+    mats.gate = { c: '#8a6746', r: .8, t: 'planks' }; mats.gatebars = { c: '#2b2a28', r: .5 }; const mat = bars ? 'gatebars' : 'gate';
+    for (const r of g.posts) { const [x, z] = mid(r, .5), l = M(Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])), turn = -Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]); box('Fence', mat, x, G + (high + .08) / 2, z, l, high + .08, l, turn); box('Fence', mat, x, G + high + .1, z, l + .04, .04, l + .04, turn); }
+    for (const r of g.leaves) { const l = M(Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1])), t = M(Math.hypot(r[3][0] - r[0][0], r[3][1] - r[0][1])), turn = -Math.atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]), top = high - .04, low = .07, part = (s, y, w, h, deep, off = .5) => { const [x, z] = mid(r, s / l, off); box('Fence', mat, x, G + y, z, w, h, deep, turn); };
+      if (bars) { const n = Math.max(3, Math.round(l / .12)); for (const y of [low + .02, top - .02]) part(l / 2, y, l, .04, t); for (let i = 0; i <= n; i++) part(.015 + (l - .03) * i / n, (low + top) / 2, i % n ? .016 : .03, top - low, i % n ? .016 : .03); }
+      else { const n = Math.max(3, Math.round(l / .11)); for (let i = 0; i < n; i++) part(l * (i + .5) / n, (low + top) / 2, l / n - .008, top - low, t * .5, .75); for (const y of [low + .12, top - .12]) part(l / 2, y, l, .09, t * .5, .25);
+        const rise = top - low - .33, long = Math.hypot(rise, l - .1), [x, z] = mid(r, .5, .25); if (rise > .1) put('Fence', mat, new T.BoxGeometry(long, .08, t * .46), new T.Matrix4().makeRotationY(turn).multiply(new T.Matrix4().makeRotationZ(Math.atan2(rise, l - .1))).setPosition(x, G + (low + top) / 2, z)); } }
+  }
   // ---------- the fence
-  if (O.fence) { const F = O.fence, h = M(F.height); mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && (lush ? { t: 'hedge', lies: 1 } : { t: 'leafy' })) };
+  if (O.fence) { const F = O.fence; mats.fence = { c: F.color, r: { timber: .85, bars: .5, wall: .95, hedge: 1 }[F.type], ...(F.type === 'timber' && { t: 'planks' }), ...(F.type === 'hedge' && (lush ? { t: 'hedge', lies: 1 } : { t: 'leafy' })) };
     const total = F.paths.reduce((s, p) => s + p.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0), 0), gap = Math.max(.12, M(total) / 2500);
-    F.paths.forEach((path, k) => { const G = M((F.ups?.[k] || 0) - O.drop); path.slice(1).forEach((b, i) => { const a = path[i], l = M(Math.hypot(b[0] - a[0], b[1] - a[1])), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), at = (s, y, w, high, deep, over = 0) => box('Fence', 'fence', M(a[0]) + Math.cos(turn) * s, G + y + high / 2, M(a[1]) - Math.sin(turn) * s, w + over, high, deep, turn);
+    F.paths.forEach((path, k) => { const G = M((F.ups?.[k] || 0) - O.drop), h = M(F.highs?.[k] ?? F.height); path.slice(1).forEach((b, i) => { const a = path[i], l = M(Math.hypot(b[0] - a[0], b[1] - a[1])), turn = -Math.atan2(b[1] - a[1], b[0] - a[0]), at = (s, y, w, high, deep, over = 0) => box('Fence', 'fence', M(a[0]) + Math.cos(turn) * s, G + y + high / 2, M(a[1]) - Math.sin(turn) * s, w + over, high, deep, turn);
       if (l < .05) return; const t = M(F.thick);
       if (F.type === 'wall') { at(l / 2, 0, l, h, t, t); at(l / 2, h, l, .05, t + .06, t + .06); return; }
       if (F.type === 'hedge') { const n = Math.max(2, Math.ceil(l / Math.max(.35, M(total) / 400))), dx = (b[0] - a[0]) / 1000 / l, dz = (b[1] - a[1]) / 1000 / l, R = [[-1, 0], [-1.06, .45], [-.98, .86], [-.6, 1], [0, 1.03], [.6, 1], [.98, .86], [1.06, .45], [1, 0]], q = lot('Fence', 'fence');      // one bushy row, a little uneven
@@ -100,6 +174,14 @@ function buildOutside(T, O, lush = false) {
       else { for (const y of [.12, h - .06]) at(l / 2, y, l, .04, .03); const n = Math.floor(l / gap); for (let k = 1; k < n; k++) at(l * k / n, .12, .016, h - .12, .016); } }); }); }
 
   // ---------- lights: a post with a shade, or a small lamp on a spike that leans to the plant it lights
+  // Posts, and the timber under a floor that reaches over the one below
+  const timber = (c, r = .6) => { const n = 'timber' + c; mats[n] ||= { c, r }; return n; };
+  for (const q of O.posts || []) { const r = M(q.w) / 2, z0 = M(q.z0), z1 = M(q.z1), f = z0 + M(q.foot || 0), rod = (mat, a, b, r) => b - a > .001 && put('Posts', mat, new T.CylinderGeometry(r, r, b - a, 24), new T.Matrix4().makeTranslation(M(q.x), (a + b) / 2, M(q.d)));
+    if (q.foot) rod(timber(q.foot_color, .9), z0, f, r + .004); rod(timber(q.color), f, z1, r); }
+  for (const q of O.frames || []) { const n = timber(q.color), y = M(q.y), lo = y - M(q.h), top = M(q.top) - .002;
+    sheet('Frame', n, q.under, null, y - .004, -1);
+    round('Frame', n, q.edge, lo, top); sheet('Frame', n, q.edge, null, lo, -1); sheet('Frame', n, q.edge, null, top, 1);
+    round('Frame', n, q.beams, lo + .02, y - .004); sheet('Frame', n, q.beams, null, lo + .02, -1); }
   if (O.lights?.length) { mats.lightbody = { c: '#2b2a28', r: .5 }; mats.bulb = { c: '#ffe2b0', r: .6, glow: 1 };
     for (const q of O.lights) { const x = M(q.x), z = M(q.d), h = M(q.h), G = M((q.up || 0) - O.drop), at = (mat, r0, r1, l, y, m = new T.Matrix4()) => put('Lights', mat, new T.CylinderGeometry(r1, r0, l, 14), new T.Matrix4().makeTranslation(x, G + y, z).multiply(m));
       if (q.type === 'path') { at('lightbody', .024, .024, h - .05, (h - .05) / 2); at('bulb', .038, .055, .05, h - .075); at('lightbody', .11, .085, .03, h - .015); continue; }
@@ -108,12 +190,14 @@ function buildOutside(T, O, lush = false) {
 
   // ---------- plants
   if (lush) { Object.assign(mats, plantLooks); growPlants(T, O, G, lot); }
+  if (lush && wide && O.beyond) { for (const n of ['plants', 'bark']) mats['far' + n] = plantLooks[n]; for (const [side, plants] of Object.entries(beyondPlants(O))) if (plants.length) growPlants(T, { plants, flowers: [] }, G - .2, (name, mat) => lot('Beyond ' + side, 'far' + mat), 3000); }
   const fine = O.plants.length < 40 ? 2 : 1;
   const blob = (mat, x, y, z, r, flat = 1, detail = fine) => { const g = new T.IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal, a = rnd() * 9, v = new T.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + .1 * Math.sin(v.x * 5 + a) * Math.cos(v.z * 4 - a) + .08 * Math.sin(v.y * 7 + a * 2); p.setXYZ(i, x + v.x * k * r, y + v.y * k * r * flat, z + v.z * k * r); v.y /= flat; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }
     put('Plants', mat, g); };
   const stem = (mat, x, y, z, h, r0, r1) => put('Plants', mat, new T.CylinderGeometry(r1, r0, h, 9), new T.Matrix4().makeTranslation(x, y + h / 2, z));
   for (const p of lush ? [] : O.plants) { const x = M(p.x), z = M(p.d), h = M(p.h), G = M((p.up || 0) - O.drop);
+    if (p.type === 'climber') { const n = p.n || [0, 1], bloom = 'bloom' + p.color; mats[bloom] ||= { c: p.color, r: .9 }; for (let k = 0; k < 9; k++) { const t = k / 8, s = (k % 2 ? 1 : -1) * h * .2 * Math.min(1, .2 + t * 1.3) * (.6 + .4 * rnd()), r = h * .13, at = .1 - M(p.gap || 0), X = x - n[1] * s + n[0] * at, Z = z + n[0] * s + n[1] * at; blob('leaves', X, G + h * (.1 + .8 * t), Z, r, 1, 1); for (let j = 0; j < 3; j++) { const a = j * 2.1 + rnd(); put('Plants', bloom, new T.OctahedronGeometry(r * .3), new T.Matrix4().makeTranslation(X + n[0] * r * .95 - n[1] * Math.cos(a) * r * .5, G + h * (.1 + .8 * t) + Math.sin(a) * r * .5, Z + n[1] * r * .95 + n[0] * Math.cos(a) * r * .5)); } } continue; }
     if (p.type === 'shrub') { for (let k = 0; k < 4; k++) { const a = k * 1.9 + rnd(), r = h * (.34 + .1 * rnd()); blob('leaves', x + Math.cos(a) * h * .22, G + r * .8 + h * .1 * rnd(), z + Math.sin(a) * h * .22, r, .95); } continue; }
     if (p.type === 'tree') { stem('trunk', x, G, z, h * .5, h * .032, h * .02); const s = h * .24; blob('leaves', x, G + h * .74, z, s * 1.05, .95); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + rnd() * .6; blob('leaves', x + Math.cos(a) * s * .85, G + h * (.56 + .16 * rnd()), z + Math.sin(a) * s * .85, s * (.62 + .22 * rnd()), .85); } continue; }
     if (p.type === 'pine') { stem('trunk', x, G, z, h * .3, h * .025, h * .018); for (let k = 0; k < 6; k++) { const t = k / 6, r = h * .2 * (1 - t * .8); put('Plants', 'needles', new T.ConeGeometry(r, h * .27, 12, 1, true), new T.Matrix4().makeRotationY(rnd() * 3).setPosition(x, G + h * (.24 + .13 * k), z)); } continue; }
@@ -128,7 +212,7 @@ function buildOutside(T, O, lush = false) {
 }
 // The pattern of a ground, of roof tiles or of a fence, as light and shade on its colour. Drawn in the page, so only the tour has it
 function groundPattern(T, kind, sharp) {
-  const size = { grass: 2.4, paving: 1.6, decking: 1.4, gravel: 1.2, concrete: 3, sand: 2, flowerbed: 1.2, rooftile: 1.2, pooltile: 1.2, planks: 1.2, leafy: 1 }[kind], n = 512, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n;
+  const size = { grass: 2.4, paving: 1.6, decking: 1.4, gravel: 1.2, concrete: 3, sand: 2, flowerbed: 1.2, rooftile: 1.2, thatch: 1.6, pooltile: 1.2, planks: 1.2, leafy: 1 }[kind], n = 512, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n;
   let seed = 23; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, dots = (count, r, dark, light) => { for (let i = 0; i < count; i++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(30,30,20,${rnd() * dark})` : `rgba(255,255,240,${rnd() * light})`; const s = r * (.5 + rnd()); g.fillRect(rnd() * n, rnd() * n, s, s); } };
   g.fillStyle = '#ececec'; g.fillRect(0, 0, n, n);
   if (kind === 'grass') { for (let i = 0; i < 15000; i++) { const x = rnd() * n, y = rnd() * n, l = 4 + rnd() * 9; g.strokeStyle = rnd() < .55 ? `rgba(20,45,10,${.08 + rnd() * .22})` : `rgba(240,255,190,${.05 + rnd() * .2})`; g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd() * 6 - 3, y - l); g.stroke(); } }
@@ -136,6 +220,8 @@ function groundPattern(T, kind, sharp) {
   else if (kind === 'paving') { dots(9000, 2, .12, .15); const w = n / 4, h = n / 4; for (let j = 0; j < 4; j++) for (let i = -1; i < 4; i++) { const x = i * w + (j % 2) * w / 2, t = rnd(); g.fillStyle = `rgba(${t < .5 ? '0,0,0' : '255,255,255'},${rnd() * .1})`; g.fillRect(x, j * h, w, h); g.strokeStyle = 'rgba(70,62,50,.5)'; g.lineWidth = 3; g.strokeRect(x, j * h, w, h); } }
   else if (kind === 'decking' || kind === 'planks') { const rows = kind === 'planks' ? 8 : 10, h = n / rows; for (let j = 0; j < rows; j++) { g.fillStyle = `rgba(70,35,10,${rnd() * .22})`; g.fillRect(0, j * h, n, h); for (let i = 0; i < 16; i++) { const y = (j + rnd()) * h; g.strokeStyle = `rgba(60,30,10,${rnd() * .2})`; g.lineWidth = 1; g.beginPath(); g.moveTo(0, y); g.lineTo(n, y); g.stroke(); } if (kind === 'decking') { g.fillStyle = 'rgba(25,14,6,.8)'; g.fillRect(0, j * h, n, 4); } } }
   else if (kind === 'rooftile') { const rows = 4, cols = 5, h = n / rows, w = n / cols; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * w, t = g.createLinearGradient(x, 0, x + w, 0), k = .12 * rnd(); t.addColorStop(0, `rgba(0,0,0,${.42 + k})`); t.addColorStop(.28, `rgba(0,0,0,${.1 + k})`); t.addColorStop(.6, `rgba(255,255,255,${.12 - k * .5})`); t.addColorStop(1, `rgba(0,0,0,${.26 + k})`); g.fillStyle = t; g.fillRect(x, j * h, w, h); g.fillStyle = 'rgba(20,10,5,.55)'; g.fillRect(x, j * h + h - 7, w, 7); } }
+  else if (kind === 'thatch') { for (let j = 0; j < 4; j++) for (const by of [-n, 0]) { const y = by + (j + 1) * n / 4, t = g.createLinearGradient(0, y, 0, y + n / 4); t.addColorStop(0, 'rgba(35,22,8,.42)'); t.addColorStop(.3, 'rgba(35,22,8,.05)'); t.addColorStop(1, 'rgba(255,250,225,.12)'); g.fillStyle = t; g.fillRect(0, y, n, n / 4); }      // rows of reed over each other, uneven at their lower end
+    for (let i = 0; i < 16000; i++) { const x = rnd() * n, y = Math.floor(rnd() * 4) * n / 4 + rnd() * n / 4, l = 16 + rnd() * 46, lean = rnd() * 6 - 3; g.strokeStyle = rnd() < .5 ? `rgba(48,30,10,${.06 + rnd() * .3})` : `rgba(255,246,210,${.05 + rnd() * .24})`; g.lineWidth = .8 + rnd() * 1.3; for (const by of [0, -n]) { g.beginPath(); g.moveTo(x, y + by); g.lineTo(x + lean, y + by + l); g.stroke(); } } }
   else if (kind === 'pooltile') { const k = 24, w = n / k; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const v = rnd(); g.fillStyle = v < .5 ? `rgba(0,45,75,${v * .5})` : `rgba(255,255,255,${(v - .5) * .8})`; g.fillRect(i * w, j * w, w, w); } g.strokeStyle = 'rgba(250,250,245,.75)'; g.lineWidth = 2; for (let i = 0; i < k; i++) { g.strokeRect(i * w, -4, w, n + 8); g.strokeRect(-4, i * w, n + 8, w); } }
   else dots(kind === 'gravel' ? 9000 : kind === 'flowerbed' ? 14000 : 22000, kind === 'gravel' ? 9 : kind === 'flowerbed' ? 5 : 2, kind === 'gravel' ? .4 : .22, kind === 'gravel' ? .4 : .14);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t;
@@ -181,7 +267,10 @@ function gardenGlow(T, O, shell, dim = 0, pieces = []) {
     else { shine(low, q.x, q.d, 1100, WARM, .35, true); if (p) shine(high, p.x, p.d, p.h * (p.type === 'shrub' ? 1.1 : p.type === 'palm' ? .75 : .6), WARM, .9); } }
   for (const p of O.pools) if (p.lit && p.y === undefined) for (const [ring] of p.water) { for (const g of [low, high]) { g.save(); g.filter = `blur(${900 * k}px)`; g.fillStyle = 'rgba(70,170,190,.5)'; g.beginPath(); ring.forEach((q, i) => g[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); g.fill(); g.restore(); } low.fillStyle = 'rgba(150,235,245,.62)'; low.beginPath(); ring.forEach((q, i) => low[i ? 'lineTo' : 'moveTo']((q[0] - a) * k, (q[1] - b) * k)); low.fill(); }
   const map = g => { const t = new T.CanvasTexture(g.canvas); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.channel = 1; return t; }, maps = [map(low), map(high)];
-  return { drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|stone|cap|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
+  // the light on the ground at a place, red, green and blue, from a small copy of the picture
+  let small = null; const at = (x, y) => { const m = 128; if (!small) { const e = document.createElement('canvas'), w = e.getContext('2d', { willReadFrequently: true }); e.width = e.height = m; w.imageSmoothingQuality = 'high'; w.drawImage(low.canvas, 0, 0, m, m); small = w.getImageData(0, 0, m, m).data; }
+    const cell = v => Math.max(0, Math.min(m - 1, v / wide * m | 0)), i = 4 * (cell(y - b) * m + cell(x - a)); return new T.Color().setRGB(small[i] / 255, small[i + 1] / 255, small[i + 2] / 255, T.SRGBColorSpace).toArray(); };
+  return { at, drop: () => maps.forEach(t => t.dispose()), of: (name, mat) => /^(ground_|coping|step|stone|cap|fence|pool)/.test(mat) && !/^Pool on/.test(name) ? maps[0] : name === 'Plants' ? maps[1] : null,
     lay: geo => { const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) * 1000 - a) / wide; uv[i * 2 + 1] = (p.getZ(i) * 1000 - b) / wide; } geo.setAttribute('uv1', new T.BufferAttribute(uv, 2)); } };
 }
 // The windows and doors in the outer walls: the middle, the way along the wall, the way out, and half of the length and of the thickness, in mm. posed: from the
@@ -232,12 +321,95 @@ function sideGlow(T, O, shell, openings = []) {
 function outsideLook(T, d, { photos = {}, sharp = 1, done = () => {}, plain = false, kept = {} }) {
   const photo = photos[d.t], laid = (src, colour, size) => kept[src] ||= (() => { const t = new T.TextureLoader().load(src, done); if (colour) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; return t; })();
   const o = { color: new T.Color(d.c).multiplyScalar((photo ? photo.gain : 1) * (plain || !d.lies ? 1 : .68)), map: photo ? laid(photo.map, true, photo.size) : d.t ? kept[d.t] ||= groundPattern(T, d.t, sharp) : null, side: d.two ? T.DoubleSide : T.FrontSide,
-    ...(d.clear && { transparent: true, opacity: d.waves ? .3 : d.clear, depthWrite: false }), ...(d.cut && { alphaTest: d.cut }), ...((d.tint || d.under !== undefined) && { vertexColors: true }) };
+    ...(d.clear && { transparent: true, opacity: d.veil || (d.waves ? .3 : d.clear), depthWrite: false }), ...(d.cut && { alphaTest: d.cut }), ...((d.tint || d.under !== undefined) && { vertexColors: true }) };
   if (plain) return o;
   return { ...o, roughness: d.waves ? 1 : d.r, ...(photo?.bumps && { normalMap: laid(photo.bumps, false, photo.size) }), ...(d.under !== undefined && { emissive: '#ffffff', emissiveIntensity: .3, emissiveMap: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }) };
 }
 // The mirror of the water: only what it reflects, laid over it, so that it is clear from above and a mirror from the side
-const waterShine = (T, kept, sharp = 1) => kept.shine ||= new T.MeshStandardMaterial({ color: 0, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.25, .25), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+const waterShine = (T, kept, sharp = 1) => kept.shine ||= new T.MeshPhysicalMaterial({ color: 0, ior: 1.85, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.3, .3), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+// The same over the sea around a plot, which ends far off: it fades out before the haze begins, or its light would come on top of that. O: the data of the outside
+function seaShine(T, kept, O, sharp) {
+  const [a, b, c, d] = O.bounds, x = (a + c) / 2000, z = (b + d) / 2000, near = Math.hypot(c - a, d - b) / 2000 + 15, geo = new T.RingGeometry(.01, near + 110, 48, O.shore ? 48 : 24).rotateX(-Math.PI / 2).translate(x, -(O.drop + (O.sea || O.shore).below) / 1000, z), p = geo.attributes.position, uv = geo.attributes.uv, tone = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i), -p.getZ(i)); const t = Math.min(1, Math.max(0, (Math.hypot(p.getX(i) - x, p.getZ(i) - z) - near) / 100)); tone[i * 4 + 3] = (1 - t) ** 2; }
+  if (O.shore) { const [k, s] = seaward(O.shore.side), out = i => ((k ? p.getZ(i) : p.getX(i)) * 1000 - O.shore.edge) * s > 0, all = [...geo.index.array], left = []; for (let i = 0; i < all.length; i += 3) if (all.slice(i, i + 3).some(out)) left.push(...all.slice(i, i + 3)); geo.setIndex(left); }      // none under the land
+  geo.setAttribute('color', new T.BufferAttribute(tone, 4)); const m = kept.seashine = waterShine(T, kept, sharp).clone(); m.vertexColors = true; m.fog = false; return new T.Mesh(geo, m);
+}
+// The sea along a plot, for a tour on WebGL. Waves come in from far out, slow down and crowd together where it gets shallow, break, run up the beach as a thin
+// sheet and drain back. Every stretch of the beach has a time and a strength of its own. They leave torn foam, and sand that is wet for a while. Written for
+// DraftTour, with ideas from Cozywater by Ohad Barzilay (MIT, github.com/LeanEntropy/cozywater). It takes the place of the parts watersea and foam, which a
+// rendered picture and a model of the house keep. sky: the picture of skyPicture. Returns the mesh, with tell({ night, haze, bright }) and flow(seconds)
+function seaWater(T, kept, O, sharp, sky, sun) {
+  const q = O.shore, [k, s] = seaward(q.side), M = v => v / 1000, mid = M(O.bounds[1 - k] + O.bounds[3 - k]) / 2, y = -M(O.drop + q.below), P = [], I = [];
+  const steps = list => list.slice(1).flatMap(([to, by], i) => { const from = list[i][0], n = Math.round((to - from) / by); return Array.from({ length: n }, (_, j) => from + (to - from) * (j + 1) / n); }), half = steps([[0], [50, 2], [110, 6], [400, 58]]);
+  const us = [-6, ...steps([[-6], [0, .5], [14, .35], [40, 1], [90, 2.5], [160, 14]]), 210, 280, 380, 520, 720, 1000, 1500, 2400, 4000, 7000], vs = [...half.map(v => -v).reverse(), 0, ...half], wide = vs.length, flip = k ? s < 0 : s > 0;
+  us.forEach((u, i) => vs.forEach((v, j) => { const w = v * (1 + Math.max(0, u - 160) / 415); P.push(...(k ? [mid + w, y, M(q.edge) + u * s] : [M(q.edge) + u * s, y, mid + w])); if (i && j) { const d = i * wide + j, b = d - wide; I.push(...(flip ? [b - 1, d, d - 1, b - 1, b, d] : [b - 1, d - 1, d, b - 1, d, b])); } }));
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setIndex(I); const own = new T.Color(q.color), hsl = own.getHSL({}), light = T.UniformsUtils.clone(T.UniformsLib.fog), run = Math.max(8, M(q.depth) * 9), deepest = M(q.depth), pace = Math.sqrt(9.8 * deepest / run ** .8);
+  const uniforms = { ...light, ripples: { value: kept.ripples ||= waterPicture(T, 'ripples', sharp) }, lace: { value: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }, foamy: { value: foamPicture(T, sharp) }, sky: { value: sky }, time: { value: 0 }, bright: { value: 1 }, night: { value: 0 }, tint: { value: new T.Color(1, 1, 1) }, sun: { value: new T.Vector3(...sun).normalize() }, fast: { value: 0 },
+    way: { value: new T.Vector3(k ? 0 : s, k ? s : 0, M(q.edge) * s) }, bed: { value: new T.Vector3(q.below / q.beach, run, deepest) }, pace: { value: new T.Vector2(1 / (.6 * pace), 1 / Math.sqrt(9.8 * deepest)) }, sand: { value: new T.Color(q.sand) },
+    near: { value: new T.Color().setHSL(hsl.h - .02, Math.min(1, hsl.s * 1.25), Math.min(.6, hsl.l * 1.25)) }, own: { value: own }, deep: { value: new T.Color().setHSL(hsl.h + .055, Math.min(1, hsl.s * 1.35), hsl.l * .42) } };
+  // u: how far out from the edge of the plot, v: along the beach, in metres. PERIOD: seconds from wave to wave, REACH: how far the strongest runs up the sand
+  const waves = `uniform float time;uniform vec3 way,bed;uniform vec2 pace;
+const float PERIOD=7.,REACH=3.4;
+float dots(float n,float x){float i=floor(x),f=x-i;f=f*f*(3.-2.*f);vec2 q=fract(sin(vec2(i,i+1.)*127.1+mod(n,97.)*311.7)*43758.5453);return mix(q.x,q.y,f);}
+float strong(float n,float v){return .38+.42*dots(n,v*.055)+.2*dots(n+31.,v*.19);}
+float cycle(float u,float v){float x=max(u,0.),t=pow(min(x,bed.y),.6)*pace.x+max(0.,x-bed.y)*pace.y;return (time+t-1.7*sin(v*.037+.8)-1.1*sin(v*.083+2.1)-.4*sin(v*.21))/PERIOD+40.;}
+float lift(float u,float v){if(u<0.||u>95.)return 0.;float c=cycle(u,v),n=floor(c),f=c-n,shoal=smoothstep(26.,3.,u);
+float size=mix(.10,.34,shoal)*smoothstep(0.,4.5,u)*smoothstep(95.,45.,u);
+return size*(mix(strong(n,v),strong(n+1.,v),smoothstep(.8,1.,f))*(exp(-f*mix(4.,6.5,shoal))+exp(-(1.-f)*mix(5.,24.,shoal)))-.22);}
+float ran(float f){float x=clamp(f*PERIOD/5.8,0.,1.);return sin(3.14159*pow(x,.58));}
+`;
+  const m = new T.ShaderMaterial({ uniforms, transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, vertexShader: `${waves}varying vec3 vAt;
+void main(){vAt=(modelMatrix*vec4(position,1.)).xyz;float u=dot(vAt.xz,way.xy)-way.z,v=dot(vAt.xz,vec2(-way.y,way.x));vAt.y+=u<0.?-u*bed.x+.015:lift(u,v)+.015;
+gl_Position=projectionMatrix*viewMatrix*vec4(vAt,1.);gl_Position.z=min(gl_Position.z,gl_Position.w*.9999);}`, fragmentShader: `${waves}uniform sampler2D ripples,lace,foamy,sky;uniform float bright,night,fast;uniform vec3 tint,sun,near,own,deep,sand,fogColor;varying vec3 vAt;
+vec2 lean(vec2 p){return texture2D(ripples,p).xy*2.-1.;}
+// foam torn to a net: a little of it is thin lines, much of it is nearly closed
+float torn(vec2 p,float much){vec2 w=lean(p/5.3)*.22+lean(p.yx/1.9)*.05;float net=.62*texture2D(foamy,p/2.6+w).r+.38*texture2D(foamy,p.yx/1.07-w*1.7).r+.16*lean(p/6.7).x;return smoothstep(1.-much*.95,1.13-much*.9,net)*smoothstep(0.,.1,much);}
+void main(){
+vec2 p=vAt.xz;float u=dot(p,way.xy)-way.z,v=dot(p,vec2(-way.y,way.x));vec3 look=cameraPosition-vAt;float far=length(look);look/=far;
+float c=cycle(u,v),n=floor(c),f=c-n,age=f*PERIOD,power=strong(n,v),lobes=lean(vec2(v/7.3,n*.37)).x*.55+lean(vec2(v/2.1,n*.61)).y*.2;
+// the sheet that runs up the beach, how far it came, and what is still wet of this wave and of the two before it
+float reach=REACH*power*(1.+.3*lobes),edge=reach*ran(f),wet=0.;
+for(int i=0;i<3;i++){float b=float(i),r=i==0?(f*PERIOD<2.05?edge:reach):REACH*strong(n-b,v)*(1.+.3*(lean(vec2(v/7.3,(n-b)*.37)).x*.55+lean(vec2(v/2.1,(n-b)*.61)).y*.2));wet=max(wet,smoothstep(-.03,.28,u+r)*(1.-(max(0.,age-2.)+b*PERIOD)/(PERIOD*2.6)));}
+if(u<0.&&u<-edge&&wet<.01)discard;
+float high=lift(u,v),depth=u<0.?(u+edge)*.035:bed.z*pow(min(1.,u/bed.y),.8)+high+.035*edge*exp(-u*.8);
+float fine=1./(1.+far*.035),broad=1./(1.+far*.006),shallow=smoothstep(0.,.5,depth);
+vec2 g=lean(p/2.7+vec2(time*.035,time*.024))*.11*fine+lean(p.yx/7.3-vec2(time*.021,-time*.027))*.13*broad;
+if(fast<.5)g+=lean(p/31.+vec2(-time*.008,time*.011))*.15+lean(p.yx/117.+time*.003)*.09+lean(p/.9-time*.05)*.05*fine;
+g*=mix(.25,1.,shallow);float rise=(lift(u+.15,v)-lift(u-.15,v))/.3;g-=way.xy*rise*1.5;
+vec3 up=normalize(vec3(g.x,1.,g.y));
+float face=max(dot(up,look),0.),mirror=.02+.98*pow(1.-face,5.);mirror=min(mirror,mix(.42,.27,smoothstep(6.,110.,far)));
+vec3 to=reflect(-look,up);to.y=abs(to.y)+mix(.12,.34,smoothstep(5.,120.,far));to=normalize(to);
+vec3 above=texture2D(sky,vec2(atan(to.z,-to.x)/6.2831853,pow(asin(min(1.,to.y))/1.5707963,.6667))).rgb*tint;
+float patchy=fast<.5?lean(p/83.+.3).x+lean(p.yx/210.).y:0.,deepness=max(0.,depth)*(1.+.35*patchy)+max(0.,u-bed.y*.6)*.035;
+vec3 body=mix(mix(near,own,1.-exp(-deepness*1.1)),deep,1.-exp(-deepness*.2));
+body*=1.+.45*(g.x+g.y);body+=near*clamp(dot(way.xy,look.xz)<0.?-rise*2.2:rise*1.2,0.,.5)*smoothstep(1.,4.,u);      // light through a wave that stands up
+float veil=1.-exp(-max(0.,depth)*1.25*smoothstep(-.5,3.,u)-max(0.,u-7.)*.13);
+// the net of light on the sand under it, which bends with the waves
+float net=0.;if(fast<.5&&depth>0.){vec2 w=g*1.6*min(depth,1.);net=min(1.,1.5*sqrt(texture2D(lace,p/2.3+w+time*vec2(.021,.013)).r*texture2D(lace,p.yx/1.9-w-time*vec2(.017,-.019)).r));net*=smoothstep(.08,.5,depth)*exp(-depth*.85)*(1.-night)*smoothstep(45.,8.,far);}
+// foam: where a wave breaks and behind it, what is left of it, and on the sheet that runs up the sand. It moves with the water
+float carried=edge*exp(-max(0.,u)*.55);vec2 q=vec2(v,u+carried*.85)+g*.35;
+float breaks=smoothstep(10.5,5.5,u)*smoothstep(.36,.62,power+.12*lobes)*smoothstep(-.2,.8,u),front=smoothstep(.955,.985,f);
+float much=breaks*max(front*.98,.93*exp(-age/2.1));much=max(much,smoothstep(9.,1.,u)*step(0.,u)*.56*exp(-age/6.));
+float behind=u+edge,sheet=step(0.,behind)*smoothstep(3.,0.,u);
+much=max(much,sheet*(.96*exp(-behind/.22)*mix(1.,.55,smoothstep(1.8,5.,age))+.66*exp(-behind/2.1)*exp(-max(0.,age-1.6)/2.6)));
+float foam=torn(q,clamp(much,0.,1.))*mix(1.,.9,night)*(1.-.4*smoothstep(50.,140.,far));
+foam=max(foam,sheet*smoothstep(.10,.03,abs(behind-.05))*.75*smoothstep(6.,3.,age));      // the bright rim of the sheet
+float glint=pow(max(0.,dot(to,normalize(sun+vec3(0.,mix(.12,.34,smoothstep(5.,120.,far)),0.)))),mix(420.,110.,smoothstep(5.,90.,far)))*9.*(1.-night)*(.35+.65*broad);
+vec3 colour;float a;
+if(behind>0.){float solid=max(veil,foam);solid=1.-(1.-solid)*(1.-net*.8);float clear=1.-mirror*(1.-foam);
+colour=mix(mix(body*bright,mix(near,vec3(1.),.65)*bright*1.25,net*.8),vec3(.97)*bright*mix(.8,.97,foam),foam);
+a=1.-(1.-solid)*clear;colour=(colour*solid*clear+(above*.92+tint*glint)*mirror*(1.-foam))/max(a,.001);
+float under=clamp(wet,0.,1.)*.4*(1.-smoothstep(0.,.12,depth));colour=mix(colour,sand*bright*.45,under*(1.-a));a=max(a,under);}
+else{float shine=(.06+.7*pow(1.-max(look.y,0.),5.))*smoothstep(.35,1.,wet);float line=smoothstep(.10,.0,abs(u+reach-.04))*step(2.,age)*exp(-(age-2.)/3.);
+colour=mix(sand*sand*bright*.5,above,shine);a=clamp(wet,0.,1.)*.62;float left=torn(vec2(v,u*1.6),.45)*line;colour=mix(colour,vec3(.95)*bright,left);a=max(a,left*.8);}
+gl_FragColor=vec4(colour,a);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.35*smoothstep(80.,1200.,far)+.4*smoothstep(1000.,6500.,far));
+}` });
+  const mesh = new T.Mesh(geo, m); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.raycast = () => {};
+  return Object.assign(mesh, { tell: ({ night, haze, bright }) => { uniforms.night.value = night ? 1 : 0; uniforms.tint.value.copy(haze); uniforms.bright.value = bright; }, flow: t => { uniforms.time.value = t; }, simple: on => { uniforms.fast.value = on ? 1 : 0; } });
+}
 // Water takes the red out of what lies deep, and less of the green and blue. geo: gets its colours. level: the height of the water
 function underWater(T, geo, level) {
   const p = geo.attributes.position, c = new Float32Array(p.count * 3);
@@ -259,6 +431,15 @@ function waterPicture(T, what, sharp) {
   }
   g.putImageData(q, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = sharp; if (what !== 'ripples') t.colorSpace = T.SRGBColorSpace; return t;
 }
+// Foam on water, as a pattern that repeats: how soon each spot is white when foam gets thicker. Thin foam is what lies between round holes, large and small, and
+// a part m of the picture is over 1 - m, so that the amount of foam can be told exactly
+function foamPicture(T, sharp) {
+  const n = 256, c = document.createElement('canvas'), g = c.getContext('2d'), q = g.createImageData(n, n), all = new Float32Array(n * n); c.width = c.height = n; let seed = 47; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const [cells, share] of [[5, .5], [11, .32], [23, .18]]) { const w = n / cells, dots = Array.from({ length: cells * cells }, () => [rnd(), rnd(), .75 + .5 * rnd()]);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / w, Y = y / w, i = Math.floor(X), j = Math.floor(Y); let a = 9; for (let k = -1; k < 2; k++) for (let m = -1; m < 2; m++) { const [u, v, r] = dots[(j + m + cells) % cells * cells + (i + k + cells) % cells]; a = Math.min(a, Math.hypot(X - i - k - u, Y - j - m - v) / r); } all[y * n + x] += share * a; } }
+  const order = Array.from(all.keys()).sort((a, b) => all[a] - all[b]); order.forEach((i, rank) => { q.data[i * 4] = q.data[i * 4 + 1] = q.data[i * 4 + 2] = 255 * rank / (n * n); q.data[i * 4 + 3] = 255; });
+  g.putImageData(q, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = sharp; return t;
+}
 const withinRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [e, f] = r[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
 // The outer faces of the walls of a floor get the finish of the outside: those that look out over the edge of the floor, or on a terrace. floor: as in the plan data
 function outerWalls(panels, floor, O, level) {
@@ -275,4 +456,4 @@ function inGarden(floor, SC, things) {
   for (const t of things) if (there(t.matrix.elements[12], t.matrix.elements[14])) t.g = 'site';
 }
 if (typeof module !== 'undefined') Object.assign(globalThis, require('./plants.js'));      // in a page the scripts stand beside each other
-if (typeof module !== 'undefined') module.exports = { buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };
+if (typeof module !== 'undefined') module.exports = { seaward, seaWater, shoreLand, beyondPlants, buildOutside, gardenHeight, gardenGlow, lampShadow, fillRings, sideGlow, outerOpenings, inOpening, outerWalls, gardenItems };

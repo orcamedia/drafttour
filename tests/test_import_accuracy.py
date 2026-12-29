@@ -75,7 +75,8 @@ class FromOtherOffices(unittest.TestCase):
             self.right(habit)
         said = lambda habit: ' '.join(drawn.one(('flat', habit, None))[4])
         self.assertIn('5 window(s) are drawn on the layer of the walls or the doors', said('windows on the wall layer'))
-        self.assertIn('No windows were found', said('windows on the wall layer, walls in layers'))
+        self.right('windows on the wall layer, walls in layers')
+        self.assertIn('5 window(s) are drawn on the layer of the walls or the doors', said('windows on the wall layer, walls in layers'))
         self.assertNotIn('indow', said('usual'))
 
     def plan(self, *lines, names=(), size=9000):

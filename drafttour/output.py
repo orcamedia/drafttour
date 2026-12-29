@@ -5,7 +5,7 @@ import tempfile
 import threading
 from types import SimpleNamespace as NS
 
-from . import bake, brand, cabinetlist, cad, elevations, gardenlist, joinery, openinglist, packet, salesplan, schedule, siteplan, web
+from . import bake, brand, cabinetlist, cad, elevations, gardenlist, joinery, openinglist, packet, salesplan, schedule, sheetwords, siteplan, web
 
 DRAWING = threading.Lock()                                 # matplotlib keeps settings for the whole program, so Studio draws one project at a time
 
@@ -33,20 +33,23 @@ def write(m, project, out, stem, *, bake_light=False, samples=256, client_packet
         warnings.append('The tour has realistic light by day only, so it has no Day and Night buttons. Make the realistic light again for the night')
     if not m.brand.get('disclaimer') and not brand.site_note(m.brand):
         warnings.append('The sheets have no disclaimer, and their line about checking sizes on site is turned off')
+    if sheetwords.lacks(m.language):
+        warnings.append('The drawings and lists are in English, because this computer has no font for their language: ' + sheetwords.FONTS.get(m.language, sheetwords.PLAIN)[0] + ' or one like it')
     with DRAWING, tempfile.TemporaryDirectory(dir=out, prefix='.building-') as folder:
         new = type(out)(folder)
         names = sheet_names(m, stem)
-        common = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)   # every floor at the same scale
-        scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
-        schedule.write(m, new, f'{stem}-room-schedule')
-        salesplan.write(m, new, stem)
-        if getattr(m, 'outside', None): siteplan.write(m, new, f'{stem}-site-plan'); gardenlist.write(m, new, f'{stem}-garden-schedule')
-        if kitchens := joinery.runs(m):
-            cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
-            elevations.write(m, new, f'{stem}-elevations', kitchens)
-            if any(v.points for r in kitchens for v in r.views): elevations.write(m, new, f'{stem}-services', kitchens, points=True)
-        openinglist.write(m, new, f'{stem}-door-window-schedule')
-        schedule.walls(m, new, f'{stem}-wall-finishes')
+        with sheetwords.use('en' if sheetwords.lacks(m.language) else m.language):
+            common = None if len(m.floors) == 1 else max(f.scale or cad.fit(f) for f in m.floors)   # every floor at the same scale
+            scales = [cad.draw(f, new, name, common) for f, name in zip(m.floors, names)]
+            schedule.write(m, new, f'{stem}-room-schedule')
+            salesplan.write(m, new, stem)
+            if getattr(m, 'outside', None): siteplan.write(m, new, f'{stem}-site-plan'); gardenlist.write(m, new, f'{stem}-garden-schedule')
+            if kitchens := joinery.runs(m):
+                cabinetlist.write(m, new, f'{stem}-cabinet-list', kitchens)
+                elevations.write(m, new, f'{stem}-elevations', kitchens)
+                if any(v.points for r in kitchens for v in r.views): elevations.write(m, new, f'{stem}-services', kitchens, points=True)
+            openinglist.write(m, new, f'{stem}-door-window-schedule')
+            schedule.walls(m, new, f'{stem}-wall-finishes')
         tour = new / f'{stem}-tour.html'
         web.write(m, tour, light)
         if client_packet or photos:

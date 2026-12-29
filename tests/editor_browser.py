@@ -24,14 +24,21 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 import yaml
 
+import plans
 import outside_shapes
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, lifts, model, models, packet, packs, places, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+import test_dxf_lifts
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
 ENGINE = os.environ.get('DRAFTTOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
+
+
+def setUpModule():
+    patched = patch.object(studio.Door, 'knows', return_value=True)          # these browsers are let in. tests/test_door.py tries the door itself
+    patched.start(); unittest.addModuleCleanup(patched.stop)
 
 
 def launch(runtime, drawn=False, autosave=False):
@@ -321,11 +328,65 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('yaml()'), before)
             page.close()
 
-            m, page = studio('projects/reef-house/plan.yaml')    # with floors it is one setting for them all
+            m, page = studio('tests/projects/reef-house/plan.yaml')    # with floors it is one setting for them all
             page.click('#openSales'); page.fill('#spSubtitle', 'House 4'); page.check('#spNorthOn'); page.fill('#spNorth', '10'); page.click('#spSave')
             self.assertEqual([(f.sales.subtitle, f.north) for f in built(page).floors], [('House 4', 10)] * len(m.floors))
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_pool_types(self):
+        """A pool of every type, with its steps where one wants them. What does not fit is said, and what is saved can be built and mirrored."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright); html, made = Path(folder) / 'edit.html', Path(folder) / 'plan.yaml'; errors = []
+            raw = copy.deepcopy(outside_shapes.TERRACE); raw['outside'] = dict(plot=[-6000, -6000, 22000, 24000], pools=[dict(at=[2000, 10000, 11000, 14500], id='pool')])
+            made.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(made), html)
+            page = browser.new_page(viewport=dict(width=1400, height=1000)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); before = page.evaluate('JSON.stringify(all.outside)')
+            page.mouse.click(*page.evaluate('()=>{const p=new DOMPoint(6500,12000).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}'))
+            wrong, pool = page.locator('#ouWrong'), lambda: page.evaluate('all.outside.pools[0]')
+            self.assertTrue(page.is_hidden('#ouStepsForm')); self.assertTrue(page.is_hidden('#ouCorner'))
+            for type_ in page.evaluate('Object.keys(POOL_TYPES)'):
+                page.select_option('#ouSetUp', type_); expect(wrong).to_have_text('')
+                for form in pools.FORMS: page.select_option('#ouForm', form); expect(wrong).to_have_text('')
+                page.select_option('#ouForm', 'rectangle')
+            page.select_option('#ouForm', 'l_shape'); page.select_option('#ouCorner', 'up_left')
+            page.select_option('#ouSetUp', 'family'); self.assertEqual((page.input_value('#ouSteps'), page.input_value('#ouShallow')), ('left', '1000'))
+            page.select_option('#ouSteps', 'up'); page.select_option('#ouStepsForm', 'curved'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab'); page.fill('#ouStepsWide', '1500'); page.press('#ouStepsWide', 'Tab')
+            page.fill('#ouStepsAlong', '140'); expect(wrong).to_contain_text('from 0 to 100 percent'); page.fill('#ouStepsAlong', '75'); page.press('#ouStepsAlong', 'Tab')
+            page.check('#ouStepsFlat'); expect(wrong).to_have_text(''); page.uncheck('#ouStepsFlat')
+            page.check('#ouSpill-all'); self.assertTrue(page.is_hidden('#ouSpill-up')); self.assertEqual(page.evaluate("document.querySelectorAll('#ouBoard path').length>0"), True); page.uncheck('#ouSpill-all')
+            page.select_option('#ouBench', 'right'); page.fill('#ouShallow', '100'); page.press('#ouShallow', 'Tab'); page.fill('#ouDepth', '300'); page.press('#ouDepth', 'Tab'); expect(wrong).to_contain_text('too shallow for a bench'); self.assertTrue(page.is_disabled('#ouSave'))
+            page.click('#ouUndo'); page.click('#ouUndo'); expect(wrong).to_have_text('')
+            page.click('#ouSave'); self.assertEqual(pool(), dict(at=[2000, 10000, 11000, 14500], id='pool', form='l_shape', corner='up_left', shallow=1000, steps=dict(side='up', form='curved', along=75, width=1500), bench='right'))
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); self.assertEqual(len(model.load(made).outside.data['pools'][0]['treads']), 6)      # five steps and the bench
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.pools[0].bench==='left'"); got = pool()
+            self.assertEqual((got.get('corner'), got['steps'], got['deep']), ('up_right', dict(side='up', form='curved', along=25, width=1500), 'left'))
+            page.click('#openOutside'); page.locator('#ouBoard').scroll_into_view_if_needed(); page.mouse.click(*page.evaluate('()=>{const p=new DOMPoint(3500,13800).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}'))
+            page.select_option('#ouSetUp', 'villa'); expect(wrong).to_have_text(''); self.assertTrue(page.is_checked('#ouSpill-down')); page.uncheck('#ouSpill-down'); page.fill('#ouShelfDeep', '200'); page.press('#ouShelfDeep', 'Tab'); page.click('#ouSave')
+            got = pool(); self.assertEqual((got['shelf_width'], got['shelf_depth'], got['steps']['form'], len(got['overflow'])), (2400, 200, 'square', 1))
+            made.write_text(page.evaluate('yaml()'), encoding='utf-8'); model.load(made); self.assertEqual(errors, []); self.assertIn('pools', before); browser.close()
+
+    def test_over_water(self):
+        """In the dialog Outside: put the house over water with a deck, steps into the sea, a pool that sticks out and a thatched roof. What it saves builds, and the 3D view shows it."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            browser = launch(runtime); errors = []; m, html = model.load(root / 'projects/_starter/plan.yaml'), Path(folder) / 'editor.html'; editor.write(m, html)
+            page = browser.new_page(viewport=dict(width=1280, height=900)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); page.check('#ouOn'); expect(page.locator('#ouBelowRow')).to_be_hidden(); page.select_option('#ouFence', 'timber')
+            page.select_option('#ouGround', 'water'); expect(page.locator('#ouWrong')).to_contain_text('Choose Fence: None'); page.select_option('#ouFence', ''); expect(page.locator('#ouWrong')).to_have_text('')
+            page.fill('#ouBelow', '1200'); page.press('#ouBelow', 'Tab'); page.select_option('#ouCover', 'thatch'); self.assertEqual(page.input_value('#ouRoofColour'), '#a88c60')
+            page.locator('#ouBoard').scroll_into_view_if_needed()
+            def drag(a, b):
+                a, b = (page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', p) for p in (a, b)); page.mouse.move(*a); page.mouse.down(); page.mouse.move(*b, steps=5); page.mouse.up()
+            deep = m.depth
+            page.click('#ouDraw-area'); self.assertEqual(page.input_value('#ouNew'), 'decking'); drag([0, deep], [3000, deep + 4000])
+            page.click('#ouDraw-steps'); drag([3000, deep + 2700], [6000, deep + 3700]); self.assertEqual(page.input_value('#ouUp'), 'left'); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouDraw-pool'); drag([4000, deep + 700], [8000, deep + 1900]); expect(page.locator('#ouSideRow')).to_be_visible(); expect(page.locator('#ouWrong')).to_have_text('')
+            page.click('#ouSave'); o = page.evaluate('all.outside'); self.assertEqual((o['ground'], o['water_below'], o['roof']['cover'], o['areas'][0]['type']), ('water', 1200, 'thatch', 'decking'))
+            made = Path(folder) / 'plan.yaml'; made.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(made).outside
+            self.assertEqual((got.data['sea']['below'], len(got.data['pools'])), (1200, 1)); self.assertEqual(page.evaluate('outsideParts().sea.below'), 1200)
+            page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
+            page.close()
 
     def test_garden_levels(self):
         """In the dialog Outside: raise a piece of ground, lead steps up to it and put a low wall beside it. What it saves builds, and mirrors with the building."""
@@ -383,6 +444,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#openOutside'); page.click('#ouSave')
             self.assertEqual(page.evaluate('yaml()'), before)            # opened and saved: nothing changes
             page.click('#openOutside'); page.check('#ouOn')
+            self.assertEqual(page.input_value('#ouPlanting'), 'realistic')           # for a new garden
             page.locator('#ouBoard').scroll_into_view_if_needed()
             spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform($("ouBoard").getScreenCTM());return [p.x,p.y];}', [x, d])
             tap = lambda x, d: page.mouse.click(*spot(x, d))
@@ -397,7 +459,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(page.is_disabled('#ouSave'))
             page.fill('#ouHigh', '5000'); page.press('#ouHigh', 'Tab')
             page.select_option('#ouFence', 'timber'); page.click('#ouDraw-gate'); tap(-6000, 3000)
-            page.click('#ouDraw-plant'); tap(2000, 2000)                 # in the building
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'climber'); tap(-300, 3000)      # against the wall
+            self.assertEqual((page.is_visible('#ouBloom'), page.input_value('#ouBloom')), (True, outside.BLOOM))
+            page.locator('#ouBloom').evaluate("el=>{el.value='#e6762f';el.dispatchEvent(new Event('change',{bubbles:true}))}")
+            expect(page.locator('#ouWrong')).to_have_text(''); page.select_option('#ouType', 'palm'); self.assertFalse(page.is_visible('#ouBloom'))
+            for _ in range(3): page.click('#ouUndo')
+            page.click('#ouDraw-plant'); page.select_option('#ouNew', 'palm'); tap(2000, 2000)                 # in the building
             expect(page.locator('#ouWrong')).to_contain_text('stands in the building')
             page.click('#ouUndo'); expect(page.locator('#ouWrong')).to_have_text('')
             page.click('#ouDraw-light'); page.select_option('#ouNew', 'spot'); expect(page.locator('#ouPrompt')).to_contain_text('beside the plant'); tap(-2500, 1500)
@@ -490,7 +557,7 @@ class EditorBrowser(unittest.TestCase):
             looks = "[...new Set(gardenGroup(outsideParts(),false).children.filter(c=>c.userData.part==='Plants').map(c=>!!c.material.alphaTest&&!!c.material.map))]"
             page.evaluate("()=>{const [a,b]=outsideData(false).bounds;all.outside.plants=[{type:'tree',at:[a+300,b+300]}];}"); planted = page.evaluate('yaml()')
             self.assertEqual(page.evaluate(looks), [False])                                # leaves cut out of a photo, only when they are asked for
-            page.click('#openOutside'); page.select_option('#ouPlanting', 'realistic'); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
+            page.click('#openOutside'); expect(page.locator('#ouBeyondRow')).to_be_hidden(); page.select_option('#ouPlanting', 'realistic'); page.select_option('#ouBeyond', 'pine'); page.select_option('#ouPlanting', 'simple'); page.select_option('#ouPlanting', 'realistic'); expect(page.locator('#ouBeyond')).to_have_value(''); page.click('#ouSave'); self.assertIn('"planting":"realistic"', page.evaluate('yaml()'))
             self.assertIn(True, page.evaluate(looks)); self.assertLessEqual({'plants', 'bark'}, set(page.evaluate('Object.keys(groundsOf(outsideForTour()))')))
             with page.expect_download(timeout=60000) as got: page.evaluate("$('exportModel').click()")
             got.value.save_as(Path(folder) / 'grown.glb'); d, _ = glb.read((Path(folder) / 'grown.glb').read_bytes()); leaves = next(m for m in d['materials'] if m['name'] == 'leaves')
@@ -654,6 +721,71 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_a_floor_with_stairs_and_levels(self):
+        """Tiles upstairs lie by their height and leave the stairs open, in Studio as in the build."""
+        errors, walls = [], [[0, 0, 8000, 200], [0, 5800, 8000, 6000], [0, 0, 200, 6000], [7800, 0, 8000, 6000]]
+        floor = lambda n, **more: dict(outline=[[0, 0], [8000, 0], [8000, 6000], [0, 6000]], walls=walls, rooms=[dict(name=n, rects=[[200, 200, 7800, 5800]], floor='tile')], **more)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'; browser = launch(runtime)
+            for levels in [], [dict(at=[200, 3800, 2200, 5800], level=150)]:
+                plan.write_text(yaml.safe_dump(dict(name='Two', ceiling=2600, floors=[floor('Hall', stairs=[dict(at=[2000, 2000, 6000, 3000], up='right')]), floor('Landing', **(dict(levels=levels) if levels else {}))])), encoding='utf-8')
+                m = model.load(plan); editor.write(m, html); page = browser.new_page(); page.on('pageerror', lambda error: errors.append(str(error)))
+                page.set_content(html.read_text(encoding='utf-8')); mine = page.evaluate('tourData().floors.map(f=>f.rooms[0].laid||null)'); page.close()
+                ring = lambda q: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))) / 2; size = lambda laid: {q['h']: sum(ring(p[0]) - sum(map(ring, p[1:])) for p in q['polys']) for q in laid}
+                self.assertIsNone(mine[0]); his = size(web.data(m.floors[1], m.floors)['rooms'][0]['laid']); got = size(mine[1]); self.assertEqual(sorted(got), sorted(his)); self.assertEqual(len(his), 1 + len(levels))
+                for h in his: self.assertAlmostEqual(got[h], his[h], delta=50)
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_floor_levels(self):
+        """A sunken part and its steps are drawn, changed and taken back, a room gets a level of its own, and one stands on each in Walk and in the tour."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            plan, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            plan.write_text(yaml.safe_dump(dict(name='Split', ceiling=2800, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]],
+                walls=[[0, 0, 9000, 200], [0, 5800, 9000, 6000], [0, 0, 200, 6000], [8800, 0, 9000, 6000], [6000, 0, 6100, 6000]], doors=[dict(at=[6000, 1000, 6100, 1900], swing='right', hinge='top')],
+                rooms=[dict(name='Living', rects=[[200, 200, 6000, 5800]]), dict(name='Bath', rects=[[6100, 200, 8800, 5800]])], start=dict(at=[5300, 4600], look=[1500, 1500]))), encoding='utf-8')
+            editor.write(model.load(plan), html)
+            page = launch(runtime, drawn=True).new_page(viewport=dict(width=1280, height=850))
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            tap = lambda x, d: page.mouse.click(*page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d]))
+            def type_in(field, text):
+                page.fill(field, text); page.press(field, 'Tab')
+            bare = lambda key: [{k: v for k, v in o.items() if k != 'id'} for o in page.evaluate(f'plan.{key}||[]')]
+            near = lambda got, want, off=60: self.assertTrue(all(abs(a - b) <= off for a, b in zip(got, want, strict=True)), (got, want))
+            before = page.evaluate('yaml()')
+            page.click('#layer-structure'); page.click('#st-tool-level'); tap(600, 600); tap(3600, 3400)
+            near(bare('levels')[0]['at'], [600, 600, 3600, 3400]); self.assertEqual(bare('levels')[0]['level'], -450)
+            expect(page.locator('#hint')).to_contain_text('needs steps')
+            page.click('#st-tool-steps'); tap(3000, 1500); tap(3600, 2500)
+            self.assertEqual(bare('level_steps')[0]['up'], 'right')
+            page.select_option('#st-up', 'left')                 # there is no higher floor on that side
+            self.assertEqual(bare('level_steps')[0]['up'], 'right'); expect(page.locator('#hint')).to_contain_text('not higher')
+            page.click('#layer-rooms'); page.evaluate("selected=entries().find(o=>o.name.startsWith('Bath')).id;refresh()")
+            type_in('#r-level', '-9000')
+            expect(page.locator('#hint')).to_contain_text('A level is from -1500 to 1500'); self.assertNotIn('level', page.evaluate('plan.rooms[1]'))
+            type_in('#r-level', '-150'); self.assertEqual(page.evaluate('plan.rooms[1].level'), -150)
+            made = model.parse(yaml.safe_load(page.evaluate('yaml()')), plan)     # what it saves builds as it is
+            self.assertEqual((sorted(h for h, _ in made.floors[0].uneven), len(made.floors[0].flights), made.warnings), ([-450, -150], 1, []))
+
+            page.click('#layer-objects'); page.click('#walk')
+            expect(page.locator('#walk')).to_have_attribute('aria-pressed', 'true')
+            eyes = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>{setView(at,[1000,1000]);return Math.round(walkCamera(1).position.y*1000)})')
+            self.assertEqual(eyes, [1600, 1150, 1450])
+            page.click('#plan')
+            for _ in range(3): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            for _ in range(3): page.click('#redo')
+            offline, built = Path(folder) / 'offline.html', Path(folder) / 'tour.html'
+            offline.write_text(page.evaluate('offlineTour()'), encoding='utf-8'); web.write(made, built)
+            for tour in (offline, built):
+                page.goto(tour.as_uri()); page.evaluate('window.tourReady')
+                here = page.evaluate('[[5300,4600],[1500,2500],[7500,4000]].map(at=>__kit.stand(...at))')
+                self.assertEqual([q['floor'] for q in here], [0, -450, -150], tour.name)
+                near([q['eye'] for q in here], [1600, 1150, 1450], 2)
+            self.assertEqual(errors, [])
+
     def test_structure(self):
         """Columns, surrounds, cladding and the surroundings are drawn with the mouse, changed, undone and built."""
         root = Path(__file__).resolve().parents[1]
@@ -738,6 +870,7 @@ class EditorBrowser(unittest.TestCase):
             near(page.evaluate('plan.context.lines[0]'), [-500, 1000, -500, 3000])
             page.click('#st-tool-rects'); tap(X + 600, 2000); tap(X + 200, 1000)      # from any corner
             near(page.evaluate('plan.context.rects[0]'), [X + 200, 1000, X + 600, 2000])
+            self.assertRegex(page.evaluate("structEntries().find(o=>o.kind==='rects').name"), r'· \d+ × \d+ mm$')
             page.click('#st-tool-arcs'); tap(-500, 4000); tap(-500, 3600); tap(-100, 4000)
             arc = page.evaluate('plan.context.arcs[0]')
             near(arc, [-500, 4000, 400, 0, 90])
@@ -979,6 +1112,37 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_sun_on_the_garden_in_realistic_light(self):
+        """A tour with calculated light has no sun of its own: the shadows on its ground are drawn once. They lie on the side away from the sun, not beyond the plot, and go at night."""
+        raw = dict(outside_shapes.LEVELS, sun=[10, 10, 0])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(raw, home / 'plan.yaml')
+            web.write(m, home / 'tour.html'); page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady'); self.assertIsNone(page.evaluate('__view.shaded(-1500,0,3500)??null'))     # the live sun throws its own
+            web.write(m, home / 'baked.html', even_light(page)); page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+            shaded = lambda x, d, y=0: page.evaluate('([x,y,d])=>__view.shaded(x,y,d)', [x, y, d])
+            self.assertLess(shaded(-1500, 3500), .75); self.assertGreater(shaded(12000, 3000), .97); self.assertGreater(shaded(-13990, 3500), .97)
+            self.assertGreater(shaded(-1500, 3500, 20000), .97); self.assertGreater(shaded(-200000, 3500), .97)     # above the shadow, and far beyond it
+            # someone in the garden has the light of the garden, not of the floor of the house, which has none out there
+            page.click('[data-m=walk]'); page.check('#tPerson'); light = {}
+            for name, x, d in (('sun', 12000, 3000), ('shade', -1500, 3500)):
+                page.evaluate('([x,d])=>__view.stand(x,d)', [x, d]); page.wait_for_function('([x,d])=>{const [a,,b]=__view.person().at;return Math.hypot(a-x/1000,b-d/1000)<.7}', arg=[x, d]); light[name] = page.evaluate('__view.person().light[0]')
+            self.assertGreater(light['sun'], 3); self.assertGreater(light['shade'], .8); self.assertLess(light['shade'], light['sun'] * .8)
+            page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
+
+    def test_sky_and_the_mirror_of_the_water(self):
+        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, but not on Fast."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.LEVELS, home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
+            for name in ('tour.html', 'baked.html'):
+                with self.subTest(name):
+                    visit(name); sky = lambda: page.evaluate('__view.sky()'); page.select_option('#quality', 'high'); self.assertFalse(sky()[0]); page.click('[data-m=out]'); page.wait_for_function('__view.sky()[0]'); day = sky()[1]
+                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[False, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
+                    if name == 'tour.html': page.click('#viewNight'); page.wait_for_function('b=>__view.sky()[1][1]<b/4', arg=day[1])
+            self.assertEqual(errors, []); browser.close()
+
     def test_reflections_under_the_roof(self):
         """A ray that is reflected up meets the slopes of the room, not a flat ceiling. Dormers are left out."""
         from drafttour import ceilings
@@ -1044,13 +1208,10 @@ class EditorBrowser(unittest.TestCase):
                     page.wait_for_function('__view.person().pace===0')
                     page.evaluate('__view.stand(3000,5500);__view.face(3000,150,0)')   # their back to the wall
                     page.wait_for_function('!__view.person().shown')
-                    stored = lambda: page.evaluate("localStorage.getItem('drafttour-person')")
-                    self.assertEqual(stored(), 'on')
-                    page.reload()                                                       # the browser remembers them
-                    if stored() is None: page.reload()                                  # in a new profile Chromium can show a page empty storage once, and what was kept the next time: seen on Windows
-                    page.evaluate('window.tourReady')
-                    self.assertEqual(stored(), 'on')
-                    self.assertTrue(page.is_checked('#tPerson') and person()['on'])
+                    page.evaluate("localStorage.setItem('drafttour-person','on')")      # what an earlier version kept
+                    page.reload(); page.evaluate('window.tourReady')
+                    self.assertFalse(page.is_checked('#tPerson') or person()['on'])     # every visit starts without them
+                    page.check('#tPerson'); self.assertTrue(person()['on'])
                     page.uncheck('#tPerson')
                     self.assertFalse(person()['on'])
                     context.close()
@@ -1146,6 +1307,106 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#doorGlass', 'wood')
             self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[2])"), dict(swing='up', hinge='right', height=2300))
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_ceiling_openings(self):
+        """Studio cuts ceilings and the roof as the build does, and has openings in the ceiling to draw, change, mirror and take away."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/roof-windows.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start); editor.write(m, html)
+            page = launch(runtime).new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            area = lambda polys: unary_union([Polygon(p[0], p[1:]) for p in polys])
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), start); mine, his = page.evaluate('tourData()'), json.loads(json.dumps(web.data(m.floors[0], m.floors))); a = mine['floors'][0]
+                self.assertEqual(len(a.get('skyholes') or []), len(his.get('skyholes') or []))
+                for p, q in zip(a.get('skyholes') or [], his.get('skyholes') or [], strict=True):
+                    self.assertLess(Polygon(p['ring']).symmetric_difference(Polygon(q['ring'])).area, 50); self.assertLess(max(abs(u - v) for u, v in zip(p['plane'], q['plane'])), .02)
+                    for k in ('rim', 'frame'): self.assertLess(area(p.get(k, [])).symmetric_difference(area(q.get(k, []))).area, 200)
+                    self.assertEqual([p.get(k) for k in ('high', 'hatch', 'color', 'glass')], [q.get(k) for k in ('high', 'hatch', 'color', 'glass')])
+                strip = lambda rises: round(sum(math.dist(r[:2], r[2:4]) for r in rises if r[1] == r[3] == 5800), 1); self.assertEqual(strip(a['rises']), strip(his['rises']))
+                self.assertLess(area(a['roof']).symmetric_difference(area(his['roof'])).area, 200)
+                self.assertEqual([(w.get('wall'), w.get('design', {}).get('ends'), w.get('design', {}).get('us')) for w in a['windows']], [(w.get('wall'), w.get('design', {}).get('ends'), w.get('design', {}).get('us')) for w in his['windows']])
+                self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), mine['outside']), []); self.assertEqual(len(a['fittings']), len(his['fittings']))
+                page.evaluate('makeModel(true)'); return page.evaluate('plan.ceiling_openings||[]')
+            same()
+            page.evaluate("layer='structure';selected='st-sky-1';refresh()")
+            page.select_option('#skyShape', 'hexagon'); page.select_option('#skyGlass', 'tinted'); page.fill('#skyUp', '200'); page.press('#skyUp', 'Tab')
+            got = same()[1]; self.assertEqual((got['shape'], got['glass'], got['up'], got['columns']), ('hexagon', 'tinted', 200, 3))
+            page.select_option('#skyShape', 'own'); self.assertEqual(len(same()[1]['shape']), 6)
+            page.select_option('#skyGlass', 'none'); self.assertNotIn('columns', same()[1])
+            page.fill('#st-width', '100'); page.press('#st-width', 'Tab'); self.assertEqual(page.evaluate('plan.ceiling_openings[1].at'), [3400, 1000, 5200, 2000])          # too small, so it stays
+            page.fill('#st-top', '2500'); page.press('#st-top', 'Tab'); self.assertIn('one slope', page.locator('#skyWrong').inner_text()); page.click('#undo'); same()
+            page.evaluate("selected='st-sky-1';refresh()"); page.click('#remove'); self.assertEqual(len(same()), 2)
+            page.click('#st-tool-sky'); draw = lambda a, b: page.evaluate("([a,b])=>{structTool.points=[a];addDrawn({at:[...a,...b]});}", [a, b])
+            draw([5500, 900], [6700, 2000]); self.assertIn('one room', page.locator('#stPrompt').inner_text()); self.assertEqual(len(same()), 2)
+            page.evaluate("structTool={type:'sky',points:[]}"); draw([3400, 1000], [4400, 2000]); self.assertEqual(same()[2]['at'], [3400, 1000, 4400, 2000])
+            page.evaluate("layer='objects';selected='windows-0';refresh()"); page.fill('#winOver', '5000'); page.press('#winOver', 'Tab'); self.assertEqual(page.evaluate('plan.windows[0].over'), 1800)
+            page.fill('#winOver', '1200'); page.press('#winOver', 'Tab'); same(); self.assertEqual(page.evaluate('plan.windows[0].over'), 1200)
+            page.fill('#winOver', '0'); page.press('#winOver', 'Tab'); same(); self.assertFalse(page.evaluate("'over' in plan.windows[0]"))
+            self.assertEqual(errors, [])
+
+    def test_window_shapes(self):
+        """Studio has the same outlines and areas as the build, ready-made styles, corners to drag and frames for glass doors."""
+        errors = []
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            start.write_text((Path(__file__).resolve().parents[1] / 'examples/window-shapes.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+            m = model.load(start)
+            editor.write(m, html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8'))
+            page.set_default_timeout(10000)
+            mine, his = page.evaluate('tourData().floors[0]'), web.data(m, m.floors)
+            for a, b in zip(mine['windows'], his['windows'], strict=True):
+                self.assertEqual(len(a['form']), len(b['form']))
+                for p, q in zip(a['form'], b['form'], strict=True): self.assertLess(max(abs(p[0] - q[0]), abs(p[1] - q[1])), .11)
+            self.assertEqual([d.get('trim') for d in mine['doors']], [d.get('trim') for d in his['doors']])
+            for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), m.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+            page.evaluate('makeModel(true)')
+            check = lambda: model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            for more in (dict(kind='slats'), dict(kind='fluted'), dict(kind='panels'), dict(kind='slats', edge='brass', corners=['top_left', 'top_right'], radius=500, to=2850)):      # they cover the wall around a shape in both, and follow its outline
+                page.evaluate("o=>{plan.wall_finishes=['0','1'].map(k=>({...o,room:'Living room',line:k==='0'?[150,150,10850,150]:[150,150,150,5850]}));}", more)
+                n = check(); drawn = page.evaluate('tourData().floors[0].wallFinishes')
+                with self.subTest(**more):
+                    self.assertEqual([f['runs'] for f in drawn], json.loads(json.dumps([f['runs'] for f in web.data(n, n.floors)['wallFinishes']]))); self.assertEqual([len(f['runs']) for f in drawn], [1, 1])
+                    for a, b in zip(page.evaluate('wallFinishRuns().map(q=>q.area)'), n.wall_finishes, strict=True): self.assertAlmostEqual(a, b.area, places=2)
+                    page.evaluate('makeModel(true)')
+            window = lambda i=0: page.evaluate("i=>(({at,id,...o})=>o)(plan.windows[i])", i)
+            page.evaluate("selected='windows-3';refresh()")
+            page.select_option('#winShape', 'hexagon')
+            self.assertEqual(window(3), dict(sill=1200, head=2400, shape='hexagon')); check()
+            self.assertEqual(page.locator('#archShape').count(), 0)
+            page.click('#shapeOwn')
+            self.assertEqual(window(3)['shape'], [[300, 0], [900, 0], [1200, 600], [900, 1200], [300, 1200], [0, 600]])
+            spot = page.locator('[data-corner="2"]').bounding_box(); x, y = spot['x'] + spot['width'] / 2, spot['y'] + spot['height'] / 2
+            page.mouse.move(x, y); page.mouse.down(); page.mouse.move(x, y - 20, steps=3); page.mouse.up()
+            self.assertGreater(window(3)['shape'][2][1], 640); check()
+            page.locator('[data-corner="0"]').focus(); page.keyboard.press('ArrowRight')
+            self.assertEqual(window(3)['shape'][0], [310, 0])
+            page.locator('[data-corner="0"]').focus(); page.keyboard.press('Delete')
+            self.assertEqual((len(window(3)['shape']), page.evaluate('plan.windows.length')), (5, 7)); check()
+            page.locator('[data-add="1"]').focus(); page.keyboard.press('Enter')
+            self.assertEqual(len(window(3)['shape']), 6); check()
+            page.select_option('#winShape', '')
+            self.assertEqual(window(3), dict(sill=1200, head=2400))
+            for style in page.evaluate('Object.keys(WINDOW_STYLES)'):
+                page.select_option('#winStyle', style)
+                with self.subTest(style=style): self.assertEqual(page.locator('#openingWrong').count(), 0); check()
+            page.select_option('#winStyle', 'porthole'); page.select_option('[data-pane="0,0"]', 'left')
+            expect(page.locator('#openingWrong')).to_contain_text('has to be a whole rectangle')
+            with self.assertRaisesRegex(model.PlanError, 'has to be a whole rectangle'): check()
+            page.select_option('[data-pane="0,0"]', 'fixed')
+            page.evaluate("selected='doors-0';refresh()")
+            page.click('#doorFrameOff'); page.fill('#doorFrameWide', '45'); page.keyboard.press('Tab')
+            self.assertEqual(page.evaluate("[plan.doors[0].frame??0,plan.doors[0].frame_width??0]"), [0, 0])
+            page.locator('#doorFrame').evaluate("e=>{e.value='#223344';e.dispatchEvent(new Event('change'));}")
+            self.assertEqual(page.evaluate('doorTrim(plan.doors[0])'), dict(trim=dict(c='#223344'))); check()
             browser.close()
         self.assertEqual(errors, [])
 
@@ -1259,6 +1520,25 @@ class EditorBrowser(unittest.TestCase):
             item = page.evaluate('plan.items.at(-1)')
             self.assertEqual((item['type'], [u['with'] for u in item['model']], item['under_lights']), ('cabinet', ['hanging', 'double_hanging', 'shelves', 'hanging_drawers'], True))
             model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_tub_and_coloured_glass(self):
+        """Studio adds a bathtub, chooses its tap, its height and its glass, and offers glass for a basin that has a bowl."""
+        errors = []; root = Path(__file__).resolve().parents[1]; start = root / 'examples/dressing-room.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime); page = browser.new_page(viewport={'width': 1440, 'height': 900}); page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_content(html.read_text(encoding='utf-8')); page.set_default_timeout(10000)
+            piece = lambda: page.evaluate("(({at,id,...o})=>o)(current().obj)")
+            page.evaluate("$('library').value='tub';$('add').click()")
+            page.select_option('#tintKind', '#b5651d'); page.select_option('#bs-metal', 'brass'); page.fill('#bs-height', '620'); page.press('#bs-height', 'Enter')
+            self.assertEqual(piece(), dict(type='tub', tint='#b5651d', metal='brass', height=620)); model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+            page.evaluate("$('tintColour').value='#112233';$('tintColour').onchange()"); self.assertEqual(piece()['tint'], '#112233'); expect(page.locator('#tintKind')).to_have_value('own')
+            page.select_option('#tintKind', ''); page.select_option('#bs-metal', 'chrome'); self.assertEqual(piece(), dict(type='tub', height=620)); expect(page.locator('#tintColour')).to_have_count(0)
+            page.evaluate("$('library').value='basin';$('add').click();edit(()=>{const a=current().obj;a.at[2]=a.at[0]+600;})"); expect(page.locator('#tintKind')).to_have_count(0)
+            page.select_option('#basinDesign', 'vanity'); page.select_option('#tintKind', '#3d6fa8'); self.assertEqual(piece()['tint'], '#3d6fa8')
+            page.select_option('#basinDesign', 'washbasin'); self.assertNotIn('tint', piece())      # one piece of china has no bowl
             browser.close()
         self.assertEqual(errors, [])
 
@@ -1416,8 +1696,96 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             if script: page.add_init_script(script)
             page.goto(html.as_uri() + query)
-            page.wait_for_function("window.__kit && document.getElementById('say').hidden")
+            page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)      # a computer without a graphics card draws the first picture slowly
             yield page
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_walls_hide_what_stands_behind_them(self):
+        """What a tour leaves out of a picture does not show, with doors shut and open: the picture is the same as when all is drawn, and so are its shadows."""
+        inner = """rooms: ROOMS, rend, draw: () => draw(), sight, scene, nodes: () => nodes ? daylight.sun.shadow.autoUpdate : null, doorsTo: o => { for (const q of DOORS.doors) if (q.d.lift === undefined) { q.t = o ? .999 : .001; q.to = o; } DOORS.step(.1, F, null); redraw(true); draw(); },"""
+        look = """async () => { const v = __view, f = () => new Promise(requestAnimationFrame), cv = v.canvas(), size = [cv.width >> 1, cv.height >> 1], c = Object.assign(document.createElement('canvas'), { width: size[0], height: size[1] }), g = c.getContext('2d', { willReadFrequently: true }), without = v.sight.without;
+          const shot = async () => { v.draw(); g.drawImage(cv, 0, 0, ...size); return g.getImageData(0, 0, ...size).data; }; let left = 0, saved = 0, most = 0, views = 0, where = '';
+          for (const [n, r] of v.rooms.entries()) { const open = n % 2; if (!r.spot || n > 7) continue; if (v.floor().i !== r.f.i) v.setFloor(r.f.i); v.doorsTo(open); v.stand(...r.spot);
+            for (let i = 0; i < 2; i++) { v.face(r.spot[0] + 3000 * Math.cos(i * 2.1 + open), r.spot[1] + 3000 * Math.sin(i * 2.1 + open)); await f(); await f(); await shot(); const calls = () => v.rend.info.render.triangles, a = await shot(), few = calls(); left += v.behind().length;
+              v.sight.without = (list, show) => show(); const b = await shot(); saved += calls() - few; v.sight.without = without; views++;
+              let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 24) n++; if (n > most) { most = n; where = [r.name, open, i].join(' '); } } }
+          return { saved: saved / views, left: left / views, most: most / size[0] / size[1], where, views, again: v.nodes() }; }"""
+        with sync_playwright() as runtime, tempfile.TemporaryDirectory() as folder:
+            browser = launch(runtime, drawn=True)
+            for plan, query in (('examples/garden-house.yaml', ''), ('tests/projects/reef-house/plan.yaml', '?renderer=webgl')):
+                with self.subTest(plan=plan, query=query):
+                    html, errors = Path(folder) / 'tour.html', []; web.write(model.load(Path(__file__).resolve().parents[1] / plan), html)
+                    text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
+                    page = browser.new_page(viewport=dict(width=480, height=320)); page.set_default_timeout(60000); page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(html.as_uri() + query); page.wait_for_function("window.__kit && document.getElementById('say').hidden"); page.click('[data-m=walk]'); page.evaluate("const q = document.getElementById('quality'); q.value = 'high'; q.dispatchEvent(new Event('change'))")        # auto may change how sharp it is between two pictures
+                    got = page.evaluate(look); page.close()
+                    self.assertEqual(errors, []); self.assertGreater(got['left'], 5); self.assertGreater(got['saved'], 1000, got); self.assertLess(got['most'], .0005, got)            # a hair of light beside a shut door is all that may differ
+                    self.assertIsNot(got['again'], True)            # shadows are drawn when something moved, not for every picture
+            browser.close()
+
+    def test_the_tour_in_other_languages(self):
+        """The visitor chooses, the page turns round for Arabic and Dhivehi, and English comes back as it was."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        read = "()=>[document.documentElement.dir,document.getElementById('mWalk').textContent,document.querySelector('.pin').textContent,document.getElementById('bMeas').getAttribute('aria-label'),document.querySelector('details li').textContent,document.title,document.querySelector('h1').textContent,document.querySelector('hgroup p').textContent]"
+        with self.tour_of(plan) as page:
+            english = page.evaluate(read)
+            self.assertEqual(english[1:4], ['Walk inside', page.evaluate('PLAN.floors[0].rooms[0].name'), 'Measure'])
+            self.assertEqual(english[5:7], [f'{plan.name} interactive plan', plan.name])
+            for code, way in (('ar', 'rtl'), ('dv', 'rtl'), ('de', 'ltr'), ('zh', 'ltr')):
+                page.select_option('#language', code)
+                now, names = page.evaluate(read), languages.read(code)
+                self.assertEqual(now[:4], [way, names['tour']['Walk inside'], names['names'][english[2]], names['tour']['Measure']])
+                self.assertEqual(now[4], names['tour'][english[4]])
+                self.assertEqual(now[6], plan.name)                     # nobody translates the name of a project
+                self.assertIn(plan.name, now[5])
+            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)
+            self.assertEqual(page.evaluate('document.documentElement.lang'), 'zh')      # remembered
+            page.select_option('#language', 'en')
+            self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
+            self.assertEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+
+    def test_the_names_of_rooms_stay_on_a_phone_in_every_language(self):
+        """A name is as wide as its script makes it. It is neither cut off at the edge nor on top of another one."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        with self.tour_of(plan) as page:
+            page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
+            for code in ('en', *languages.CODES):
+                page.select_option('#language', code); page.evaluate('new Promise(done => { let n = 4; const next = () => n-- ? requestAnimationFrame(next) : done(); next(); })')     # the names are placed when the picture is drawn, however slow the computer
+                boxes = page.evaluate("[...document.querySelectorAll('.pin')].filter(e=>!e.hidden).map(e=>{const q=e.getBoundingClientRect();return [e.textContent,q.left,q.right,q.top,q.bottom]})")
+                self.assertGreater(len(boxes), 5, code)
+                for i, (name, left, right, top, bottom) in enumerate(boxes):
+                    self.assertGreaterEqual(left, 0, (code, name)); self.assertLessEqual(right, 390, (code, name))
+                    for other, a, b, c, d in boxes[:i]:
+                        self.assertFalse(left < b - 1 and right > a + 1 and top < d - 1 and bottom > c + 1, (code, name, other))
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, code)
+
+    def test_the_packet_in_other_languages(self):
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            file = Path(folder) / 'packet.html'
+            file.write_bytes(packet.studio_page(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')))
+            browser = launch(runtime, drawn=True)
+            page, errors = browser.new_page(viewport=dict(width=390, height=800)), []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(file.as_uri()); page.click('[data-page=furniture]')
+            sizes = page.locator('#inventory .line').all_text_contents()
+            page.select_option('#language', 'ar')
+            self.assertEqual(page.locator('#furniture h2').text_content(), languages.read('ar')['packet']['Furniture'])
+            now = page.locator('#inventory .line').all_text_contents()
+            self.assertEqual(len(now), len(sizes))
+            self.assertTrue(all('\u2068' in q for q in now))            # a size keeps its order in a text from right to left
+            page.click('[data-page=live]')                               # the tour inside follows, also when the language changes later
+            inside = "document.querySelector('iframe').contentWindow"
+            page.wait_for_function(f"{inside}.__kit&&{inside}.document.documentElement.lang==='ar'", timeout=60000)
+            page.click('#back'); page.select_option('#language', 'fr')
+            page.wait_for_function(f"{inside}.document.documentElement.lang==='fr'&&{inside}.document.getElementById('language').value==='fr'", timeout=30000)
+            page.select_option('#language', 'ar')
+            page.click('[data-page=review]'); page.fill('#message', 'a wider door'); page.click('#add'); page.fill('#name', 'Sam'); page.click('#changes')
+            self.assertIn('Sam', page.locator('#status').text_content())
+            with page.expect_download() as got: page.click('#download')
+            back = got.value.path().read_text(encoding='utf-8')
+            self.assertIn('<html lang="en">', back)                      # the one who gets it reads it in their own language
+            self.assertIn('a wider door', back)
             self.assertEqual(errors, [])
             browser.close()
 
@@ -1552,6 +1920,88 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_save_as_and_other_places(self):
+        """A copy under another name, a project as one file and back, and a project that stays in another folder."""
+        import test_project_files
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve()
+            projects, other = base / 'projects', base / 'client' / 'villa'
+            for home in (projects / 'flat', other):
+                home.mkdir(parents=True)
+                (home / 'plan.yaml').write_text(test_project_files.PLAN.replace('Beach flat', 'Beach flat' if home.name == 'flat' else 'Villa'), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page, errors = browser.new_page(), []
+            page.set_default_timeout(30000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            home = f'http://{server.host}/'
+            sun = lambda name: yaml.safe_load((projects / name / 'plan.yaml').read_text(encoding='utf-8')).get('sun')
+
+            page.goto(home + 'p/flat/')                                    # the change goes into the copy, not into the project
+            page.evaluate("$('autosave').checked=false;$('autosave').onchange()")
+            page.evaluate("edit(()=>{all.sun=[1,2,3];})")
+            page.keyboard.press('ControlOrMeta+Shift+S')
+            expect(page.locator('#saveHeading')).to_have_text('Save as')
+            expect(page.locator('#saveName')).to_have_value('Beach flat copy')
+            with page.expect_download() as download:
+                page.click('#saveFile')
+            self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
+            kept = base / 'Beach flat.drafttour'
+            download.value.save_as(kept)
+            expect(page.locator('#saveDialog')).to_be_hidden()
+            page.click('#saveAs')
+            page.fill('#saveName', 'Beach flat B')
+            page.click('#saveGo')
+            page.wait_for_url('**/p/beach-flat-b/')                        # and it does not ask about unsaved changes
+            self.assertEqual((sun('flat'), sun('beach-flat-b')), (None, [1, 2, 3]))
+            page.click('#buildFiles'); expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            expect(page.locator('#saveFile')).to_be_hidden()               # only where it is offered
+
+            page.goto(home)
+            card = lambda name: page.locator(f'[data-project="{name}"]')
+            card('flat').get_by_role('button', name='Make a copy').click()
+            page.fill('#copyName', 'Third'); page.click('#copyGo')
+            page.wait_for_url('**/p/third/')
+            page.goto(home)
+            with page.expect_download() as download:
+                card('flat').get_by_role('button', name='Save as file').click()
+            self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
+            page.set_input_files('#projectFile', kept)
+            page.wait_for_url('**/p/beach-flat/')
+            self.assertEqual(sun('beach-flat'), [1, 2, 3])
+            page.goto(home)
+            page.set_input_files('#projectFile', files=[dict(name='bad.drafttour', mimeType='application/zip', buffer=b'no')])
+            expect(page.locator('#openStatus')).to_contain_text('It is damaged')
+
+            with patch('drafttour.chooser.folder', return_value=''):       # closed with Cancel
+                page.click('#openFolder')
+                expect(page.locator('#openStatus')).to_be_empty()
+                expect(page.locator('#openPath')).to_be_hidden()
+            with patch('drafttour.chooser.folder', return_value=str(other)):
+                page.click('#openFolder')
+                page.wait_for_url('**/p/villa/')
+            page.evaluate("edit(()=>{all.sun=[3,2,1];})")
+            page.click('#save') if page.locator('#save').is_enabled() else None
+            expect(page.locator('#save')).to_have_text('Saved')
+            self.assertEqual(yaml.safe_load((other / 'plan.yaml').read_text(encoding='utf-8'))['sun'], [3, 2, 1])
+            page.goto(home)
+            expect(card('villa')).to_contain_text('client')
+            card('villa').get_by_role('button', name='Take off this list').click()
+            expect(card('villa')).to_have_count(0)
+            self.assertTrue((other / 'plan.yaml').is_file())
+            with patch('drafttour.chooser.folder', side_effect=studio.chooser.NoWindow('No window here.')):
+                page.click('#openFolder')
+                page.fill('#path', f'"{other}"')
+            page.click('#openPath button')
+            page.wait_for_url('**/p/villa/')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_materials(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -1585,7 +2035,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(finishes['ceil']['kind'], 'marble')
             tour = page.evaluate('offlineTour()')
             page.goto('about:blank')
-            page.set_content(tour)
+            page.set_content(tour, timeout=60000)      # a whole tour in one page: slow on a busy computer
             self.assertEqual(errors, [])
             browser.close()
 
@@ -1756,6 +2206,99 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_posts_and_a_frame_under_a_deck(self):
+        """A post is placed in the garden dialog, gets a foot and a height, and timber goes under the floor that reaches out. The build makes the same of it."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            source.write_text(json.dumps(outside_shapes.timbered(False)), encoding='utf-8'); m = model.load(source); editor.write(m, html)
+            browser, errors = launch(runtime), []; page = browser.new_page(viewport=dict(width=1280, height=1100)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside')
+            expect(page.locator('#ouFrameOn')).to_be_checked(); page.uncheck('#ouFrameOn'); expect(page.locator('#ouFrameHigh')).to_be_hidden(); page.check('#ouFrameOn')
+            page.fill('#ouFrameHigh', '240'); page.press('#ouFrameHigh', 'Tab'); page.select_option('#ouFrameAlong', 'down')
+            page.click('#ouDraw-post'); at = page.evaluate("(()=>{const b=$('ouBoard'),p=new DOMPoint(15500,1000).matrixTransform(b.getScreenCTM());return [p.x,p.y];})()"); page.mouse.click(*at)
+            expect(page.locator('#ouWide')).to_have_value('220'); expect(page.locator('#ouHigh')).to_have_value(''); expect(page.locator('#ouFootColour')).to_be_hidden()
+            page.fill('#ouFoot', '500'); page.press('#ouFoot', 'Tab'); expect(page.locator('#ouFootColour')).to_be_visible()
+            page.fill('#ouWide', '20'); expect(page.locator('#ouWrong')).to_contain_text('from 60 to 1000'); page.fill('#ouWide', '260'); page.press('#ouWide', 'Tab')
+            page.fill('#ouHigh', '1500'); page.press('#ouHigh', 'Tab'); page.fill('#ouHigh', ''); page.press('#ouHigh', 'Tab')      # empty again: up to the floor above
+            expect(page.locator('#ouWrong')).to_be_empty(); page.click('#ouSave')
+            raw = page.evaluate('JSON.parse(JSON.stringify(all.outside))'); self.assertEqual(raw['frame'], dict(height=240, along='down')); [post] = raw['posts']; post.pop('id', None); self.assertEqual({k: v for k, v in post.items() if k != 'at'}, dict(foot=500, width=260)); self.assertLess(math.dist(post['at'], (15500, 1000)), 80)
+            again = outside_shapes.timbered(False); again['outside'] = raw; self.assertEqual(outside_shapes.apart(json.loads(json.dumps(model.parse(again, source).outside.data)), page.evaluate('outsideForTour()')), [])
+            source.write_text(json.dumps(outside_shapes.climbed()), encoding='utf-8'); m = model.load(source); editor.write(m, html); page.goto(html.as_uri())      # open where stairs come up through it
+            self.assertEqual(outside_shapes.apart(json.loads(json.dumps(m.outside.data)), page.evaluate('outsideForTour()')), [])
+            self.assertEqual(errors, []); browser.close()
+
+    def test_by_the_sea(self):
+        """In the dialog Outside: the sea along one side of the plot, a roof over the lower of two floors that reaches further at one end, and a timber railing. What it saves builds."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            raw = outside_shapes.tucked(); raw['outside'] = dict(drop=150, roof=dict(type='gable')); src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'; src.write_text(json.dumps(raw), encoding='utf-8'); editor.write(model.load(src), html)
+            browser = launch(runtime); errors = []; page = browser.new_page(viewport=dict(width=1280, height=900)); page.set_default_timeout(10000); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            page.click('#openOutside'); expect(page.locator('#ouEnd1Row')).to_be_hidden(); expect(page.locator('#ouBeachRow')).to_be_hidden()
+            def put(name, value): page.fill(name, str(value)); page.press(name, 'Tab')
+            page.select_option('#ouRoofFloor', '1'); page.select_option('#ouRidge', 'across'); put('#ouPitch', 45); put('#ouEnd2', 2500); expect(page.locator('#ouWrong')).to_have_text('')
+            page.select_option('#ouShore', 'right'); expect(page.locator('#ouWrong')).to_have_text(''); put('#ouBeach', 9000); expect(page.locator('#ouWrong')).to_contain_text('The building stands where the beach falls to the sea'); put('#ouBeach', 5000); put('#ouTide', 800); expect(page.locator('#ouWrong')).to_have_text('')
+            self.assertIn('Sea', page.locator('#ouBoard').inner_html()); page.click('#ouSave'); o = page.evaluate('all.outside')
+            self.assertEqual((o['shore'], o['roof']), (dict(side='right', beach=5000, below=800), dict(type='gable', floor=1, ridge='across', pitch=45, overhang_ends=[500, 2500])))
+            src.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(src); self.assertEqual(got.outside.warnings, []); self.assertEqual(outside_shapes.apart(json.loads(json.dumps(got.outside.data)), page.evaluate('outsideForTour()')), [])
+            page.select_option('#floor', '1'); self.assertEqual(page.evaluate('railingData().map(r=>r.path)'), [r.path for r in got.floors[1].railings]); page.select_option('#floor', '0')
+            page.click('#openOutside'); put('#ouTip2', 1000); expect(page.locator('#ouWrong')).to_contain_text('must reach as far'); put('#ouTip2', 4000); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')
+            self.assertEqual(page.evaluate('all.outside.roof.overhang_ridge'), [500, 4000]); page.evaluate('mirrorFloor(0)'); page.wait_for_function("all.outside.shore.side==='left'")
+            self.assertEqual(page.evaluate('[all.outside.roof.overhang_ends,all.outside.roof.overhang_ridge]'), [[2500, 500], [4000, 500]]); page.click('#undo')
+            page.click('#openOutside'); expect(page.locator('#ouFenceBeachRow')).to_be_hidden(); page.select_option('#ouFence', 'hedge'); put('#ouFenceBeach', 90); expect(page.locator('#ouWrong')).to_contain_text('The fence along the beach is from'); put('#ouFenceBeach', 900)
+            [a, b], [c, d] = page.evaluate("beachTop(shoreOf(all.outside,outsidePlot(all.outside,all.floors[0].outline)))"); page.click('#ouDraw-gate')
+            page.mouse.click(*page.evaluate("p=>{const q=new DOMPoint(...p).matrixTransform($('ouBoard').getScreenCTM());return [q.x,q.y];}", [(a + c) / 2 - 300, (b + d) / 2])); put('#ouWide', 1600); page.select_option('#ouLeaf', 'boards'); expect(page.locator('#ouWrong')).to_have_text('')
+            put('#ouBeach', 4000); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave')      # the gate goes with the top of the beach
+            src.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(src); f = got.outside.data['fence']; self.assertEqual(([g['height'] for g in f['gates']], {*f['highs']}), ([900], {900, 1500})); self.assertEqual(outside_shapes.apart(json.loads(json.dumps(got.outside.data)), page.evaluate('outsideForTour()')), [])
+            page.click('#openOutside'); put('#ouFenceBeach', ''); page.click('#ouSave'); self.assertEqual(page.evaluate('all.outside.fence'), dict(type='hedge'))      # and with that part of the fence
+            page.click('#openOutside'); page.select_option('#ouFence', ''); page.click('#ouSave')
+            page.click('#preview'); page.click('#fromOutside'); page.wait_for_timeout(800); self.assertEqual(errors, [])
+            page.click('#openOutside'); page.select_option('#ouGround', 'water'); expect(page.locator('#ouShoreRow')).to_be_hidden(); expect(page.locator('#ouWrong')).to_have_text(''); page.click('#ouSave'); self.assertNotIn('shore', page.evaluate('all.outside')); self.assertEqual(errors, [])
+            browser.close()
+
+    def test_the_sea_moves(self):
+        """The sea goes on moving for someone who stands and looks at it, in a tour with calculated light, and not for one who chose Fast. Without that light the sea is a simpler one, which rests."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=500, height=360)); page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.shore('down'), home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
+            for name in ('tour.html', 'baked.html'):
+                with self.subTest(name):
+                    visit(name); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
+                    shot = lambda: page.locator('#c').screenshot()
+                    def rests():                                       # a busy computer still draws the last of the view for a while
+                        for _ in range(12):
+                            a = shot(); page.wait_for_timeout(900)
+                            if a == shot(): return True
+                        return False
+                    self.assertEqual(rests(), name == 'tour.html')
+                    page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); self.assertTrue(rests())
+            self.assertEqual(errors, []); browser.close()
+
+    def test_round_corners(self):
+        """A corner of the building made round, with its walls and rooms, given another radius, and made square again. An L has an inward corner too."""
+        ring = [[0, 0], [9000, 0], [9000, 5000], [5000, 5000], [5000, 9000], [0, 9000]]
+        walls = [[0, 0, 9000, 200], [8800, 0, 9000, 5000], [4800, 4800, 9000, 5000], [4800, 4800, 5000, 9000], [0, 8800, 5000, 9000], [0, 0, 200, 9000]]
+        plan = dict(name='Round', outline=ring, walls=walls, doors=[dict(at=[3000, 0, 3900, 200], swing='down', hinge='left', outside=True)], rooms=[dict(name='Room', rects=[[200, 200, 8800, 4800], [200, 4800, 4800, 8800]])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(plan), encoding='utf-8'); editor.write(model.load(src), html)
+            browser = launch(runtime); page = browser.new_page(viewport=dict(width=1400, height=900)); page.set_default_timeout(10000)
+            errors = []; page.on('pageerror', lambda error: errors.append(str(error))); page.goto(html.as_uri()); page.click('#layer-outline')
+            def built(): return model.parse(json.loads(json.dumps(page.evaluate('all'))), src)
+            def radius(corner, mm):
+                page.select_option('#objects', f'corner-{corner}'); page.fill('#o-radius', str(mm)); page.click('#o-round')
+            radius(1, 2000); m = built(); self.assertEqual(m.warnings, []); self.assertEqual(len(m.curved), 1)
+            self.assertAlmostEqual(m.curved[0][0].r, 1900, 0); lost = lambda r, wall: (1 - math.pi / 4) * (r + wall) ** 2 / 1e6
+            area = Polygon(page.evaluate('plan.outline')).area / 1e6; self.assertAlmostEqual(65 - area, lost(2000, 0), 1)
+            inside = m.rooms[0].area; self.assertAlmostEqual(8.6 * 4.6 + 4.6 * 4 - inside, lost(2000, -200), 1)
+            expect(page.get_by_text('Radius of the round corner')).to_be_visible()
+            page.fill('#o-radius', '3000'); page.click('#o-round'); m = built(); self.assertEqual((m.warnings, len(m.curved), round(m.curved[0][0].r)), ([], 1, 2900))      # another radius, not a second curve
+            page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.outline')), sorted(ring)); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls)); self.assertEqual(built().rooms[0].area, round(8.6 * 4.6 + 4.6 * 4, 2))
+            at = page.evaluate('plan.outline').index([5000, 5000]); radius(at, 1500); m = built(); self.assertEqual(m.warnings, []); self.assertAlmostEqual(Polygon(page.evaluate('plan.outline')).area / 1e6 - 65, lost(1500, 0), 1)       # the inward one
+            page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls))
+            at = page.evaluate('plan.outline').index([0, 0]); was = page.evaluate('plan.outline'); radius(at, 3500); expect(page.locator('#hint')).to_contain_text('Door 1 is in the way'); self.assertEqual(page.evaluate('plan.outline'), was)
+            radius(at, 9500); expect(page.locator('#hint')).to_contain_text('9000 mm or less here'); self.assertEqual(page.evaluate('plan.outline'), was); self.assertEqual(errors, [])
+            browser.close()
+
     def test_lifts(self):
         shell = [[0, 0], [8000, 0], [8000, 8000], [0, 8000]]
         walls = [[0, 0, 8000, 200], [0, 7800, 8000, 8000], [0, 0, 200, 8000], [7800, 0, 8000, 8000]]
@@ -1822,7 +2365,7 @@ class EditorBrowser(unittest.TestCase):
             errors = []
 
             def start(project):
-                src = root / 'projects' / project / 'plan.yaml'
+                src = plans.of(project)
                 html = Path(folder) / f'{project}.html'
                 editor.write(model.load(src), html)
                 page = browser.new_page(viewport=dict(width=1400, height=900))
@@ -2269,6 +2812,42 @@ class EditorBrowser(unittest.TestCase):
                 page.close()
             browser.close()
 
+    def test_studio_in_other_languages(self):
+        """Every page of Studio has the menu and keeps the choice. The editor changes as it is used, and what somebody wrote stays."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            shelf = places.Shelf(Path(folder) / 'projects', None, library=Path(folder) / 'library')
+            self.addCleanup(setattr, models, 'SHARED', models.SHARED)
+            shelf.create('Save')                                           # a project called as a button is
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(shelf, None); server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1280, height=850)); page.set_default_timeout(10000)
+            errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
+            de, ar = languages.studio('de'), languages.studio('ar')
+            page.goto(f'http://{server.host}/')
+            self.assertEqual(page.locator('#talk option').count(), len(languages.names()))
+            page.select_option('#talk', 'de')
+            expect(page.locator('#library')).to_contain_text(de['Library'])
+            expect(page.locator('body')).to_contain_text('Save')           # the project
+            page.goto(f'http://{server.host}/library/')                    # the choice goes with you
+            expect(page.locator('h1')).to_have_text(de['Studio library'])
+            page.goto(f'http://{server.host}/p/save/')
+            expect(page.locator('#title')).to_contain_text('Save')
+            expect(page.locator('#undo')).to_contain_text(de['Undo'])
+            expect(page.locator('#importFile')).to_have_text(de['Import'])
+            page.select_option('#talk', 'ar')
+            expect(page.locator('#importFile')).to_have_text(ar['Import'])
+            self.assertEqual(page.evaluate("document.documentElement.lang"), 'ar')
+            self.assertEqual(page.evaluate("getComputedStyle(document.body).direction"), 'ltr')       # the tools stay where they are
+            before = page.evaluate("JSON.stringify(plan)")
+            page.click('#browseFurniture'); expect(page.locator('#catalogList')).to_contain_text(ar['Sofa'])
+            page.keyboard.press('Escape')
+            self.assertEqual(page.evaluate("JSON.stringify(plan)"), before)                          # nothing of it goes into the plan
+            page.select_option('#talk', 'en')
+            expect(page.locator('#importFile')).to_have_text('Import')
+            self.assertFalse(errors); browser.close()
+
     def test_studio_library(self):
         """A model goes into the studio's library once. Every project lists it, fetches it when it is chosen, and keeps a copy when it is saved."""
         root = Path(__file__).resolve().parents[1]
@@ -2367,7 +2946,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_studio_library_takes_other_formats(self):
-        """A .gltf comes with the files it names, an OBJ is converted when Blender is there, and a model can be made as wide as it really is."""
+        """A .gltf comes with the files it names, an OBJ with its material, and a model can be made as wide as it really is."""
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
@@ -2387,7 +2966,6 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', lambda error: errors.append(str(error)))
             card = lambda key: page.locator(f'#catalogList [data-model="models/{key}.glb"]')
             chosen = lambda files: [dict(name=name, mimeType='application/octet-stream', buffer=content) for name, content in files.items()]
-            converts = bool(collection.blender())
 
             page.goto(f'http://{server.host}/p/first/')
             page.click('#browseFurniture')
@@ -2398,13 +2976,24 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#modelStatus')).to_contain_text('house.skp: Export it as GLB, glTF, FBX or OBJ first.', timeout=60000)
             expect(card('arm_chair').locator('img')).to_be_visible()
             self.assertEqual(collection.catalog(shelf.library)['arm_chair']['size'], models.unpack(chair)['size'])
-            if converts:
-                expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
-                expect(card('crate')).to_contain_text('600 × 400 mm')
-                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
-            else:
-                expect(page.locator('#modelStatus')).to_contain_text('crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender, which is free.')
-                expect(card('crate')).to_have_count(0)
+            expect(page.locator('#modelStatus')).to_contain_text('2 models are in your studio library. Crate: read as centimetres.')
+            expect(card('crate')).to_contain_text('600 × 400 mm')
+            self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+
+            # a stool in millimetres may be 600 mm or 6 m: asked, and the list and the piece to place follow the answer, either way
+            page.set_input_files('#modelFiles', chosen({'stool.obj': crate(1000)['crate.obj']}))
+            ask = page.locator('#modelStatus .unitQuestion')
+            expect(ask).to_contain_text('How long is the longest side of Stool?')
+            expect(card('stool')).to_have_attribute('aria-pressed', 'true')
+            expect(ask.get_by_role('button', name='600 mm (millimetres)')).to_have_attribute('aria-pressed', 'true')
+            for button, size, width in (('6000 mm (centimetres)', '6000 × 4000 mm', 6000), ('600 mm (millimetres)', '600 × 400 mm', 600)):
+                ask.get_by_role('button', name=button).click()
+                expect(ask.get_by_role('button', name=button)).to_have_attribute('aria-pressed', 'true')
+                expect(ask).to_contain_text('Saved.')
+                expect(card('stool')).to_contain_text(size)
+                expect(page.locator('#studioWidth')).to_have_value(str(width))
+                self.assertEqual(page.evaluate("Math.round(library['models/stool.glb'].size[0])"), width)
+                self.assertEqual(round(collection.catalog(shelf.library)['stool']['size'][0]), width)
 
             # only pictures: nothing to add
             page.set_input_files('#modelFiles', chosen({'Crate Wood.png': crate()['Crate Wood.png']}))
@@ -2598,22 +3187,27 @@ class EditorBrowser(unittest.TestCase):
             expect(card('reading_pouf')).to_contain_text('In 1 project')
             expect(card('reading_pouf').locator('img')).to_be_visible()                # drawn here, and kept by the library
             until(lambda: kept() == ['reading_pouf.webp'], 'the picture was not kept')
-            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'converted with Blender, which is free')
+            expect(page.locator('#takes')).to_contain_text('FBX, OBJ, STL, PLY and USD models' if converts else 'FBX and USD are converted with Blender, which is free')
 
             page.set_input_files('#folder', str(given))
             expect(page.locator('#choose')).to_be_enabled(timeout=120000)
-            expect(page.locator('#status')).to_have_text(f'{1 + converts} model{" is" if not converts else "s are"} now in your library. {3 - converts} files were not added.')
+            expect(page.locator('#status')).to_have_text('2 models are now in your library. 2 files were not added.')
             expect(page.locator('#said')).to_contain_text('broken.glb: this is not a glTF 2 binary file')
             expect(page.locator('#said')).to_contain_text('Villa.skp: Export it as GLB, glTF, FBX or OBJ first.')
-            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.' if converts else 'crate.obj: FBX, OBJ, STL, PLY and USD files are converted with Blender')
-            expect(page.locator('#count')).to_have_text(f'{2 + converts} models')
+            expect(page.locator('#said')).to_contain_text('Crate: read as centimetres.')
+            ask = page.locator('#said .unitQuestion')                                  # 60 may also be inches
+            for button, width in (('1524 mm (inches)', 1524), ('600 mm (centimetres)', 600)):
+                ask.get_by_role('button', name=button).click()
+                expect(ask.get_by_role('button', name=button)).to_have_attribute('aria-pressed', 'true')
+                expect(card('crate')).to_contain_text(str(width))
+                self.assertEqual(round(listed('crate')['size'][0]), width)
+            expect(page.locator('#count')).to_have_text('3 models')
             adds = {job['name']: sorted(f['name'] for f in job['files']) for job in sent if job['do'] == 'add'}
             self.assertEqual(adds['cactus.gltf'], sorted(n for n in apart(cactus, 'cactus') if n != 'cactus.gltf'))    # each model goes with its own files only
             self.assertEqual(adds['broken.glb'], [])
-            if converts:
-                self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
-                self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
-                self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
+            self.assertEqual(adds['crate.obj'], ['Crate Wood.png', 'crate.mtl'])
+            self.assertEqual([round(v) for v in listed('crate')['size']], [600, 450, 400])
+            self.assertIn('map', models.read(shelf.library / 'models/crate.glb')['prims'][0])
             self.assertEqual(listed('cactus')['size'], models.read(root / 'drafttour/library/arc_cactus.glb')['size'])
             expect(card('cactus').locator('img')).to_be_visible()
             until(lambda: 'cactus.webp' in kept(), 'the picture of an added model was not kept')
@@ -2649,13 +3243,13 @@ class EditorBrowser(unittest.TestCase):
             expect(card('cactus')).to_contain_text('Plants')
             expect(card('cactus')).to_contain_text('Tall cactus')
             page.fill('#find', 'island desert')
-            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(page.locator('#count')).to_have_text('1 of 3 models')
             expect(card('reading_pouf')).to_be_hidden()
             page.fill('#find', 'nothing like it')
             expect(page.locator('#none')).to_have_text('No model fits this search.')
             page.fill('#find', '')
             page.select_option('#group', 'Plants')
-            expect(page.locator('#count')).to_have_text(f'1 of {2 + converts} models')
+            expect(page.locator('#count')).to_have_text('1 of 3 models')
             page.select_option('#group', '')
 
             # its real size: the project that saved it keeps what it has, until it is told to take the library's
@@ -2684,6 +3278,11 @@ class EditorBrowser(unittest.TestCase):
             before = (shelf.library / 'pictures/reading_pouf.webp').read_bytes()
             page.set_input_files('#other', [dict(name='a.glb', mimeType='model/gltf-binary', buffer=pouf), dict(name='b.glb', mimeType='model/gltf-binary', buffer=cactus)])
             expect(page.locator('#note')).to_have_text('Choose one model, together with the pictures it uses.')
+            page.set_input_files('#other', [dict(name='stool.obj', mimeType='text/plain', buffer=crate(1000)['crate.obj'])])
+            ask = page.locator('#note .unitQuestion')                                  # a file without units is asked about here too
+            ask.get_by_role('button', name='6000 mm (centimetres)').click()
+            expect(ask).to_contain_text('Saved.')
+            expect(page.locator('#width')).to_have_value('6000')
             page.set_input_files('#other', [dict(name='better pouf.glb', mimeType='model/gltf-binary', buffer=cactus)])
             expect(page.locator('#note')).to_contain_text('Replaced. It is now 394 wide')
             expect(page.locator('#note')).to_contain_text('1 project keeps the version saved before')
@@ -2701,7 +3300,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#one')).to_be_hidden()
             expect(page.locator('#status')).to_have_text('Removed from your library.')
             expect(card('reading_pouf')).to_have_count(0)
-            expect(page.locator('#count')).to_have_text(f'{1 + converts} model{"s" * converts}')
+            expect(page.locator('#count')).to_have_text('2 models')
             self.assertFalse((shelf.library / 'models/reading_pouf.glb').exists())
             self.assertEqual(models.read(mine)['size'][0], 700)
 
@@ -2771,7 +3370,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_client_packet(self):
-        project = Path(__file__).resolve().parents[1] / 'projects/reef-house'
+        project = Path(__file__).resolve().parents[1] / 'tests/projects/reef-house'
         server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -2804,7 +3403,7 @@ class EditorBrowser(unittest.TestCase):
                     inside = "document.querySelector('iframe').contentWindow"
                     for room in ('Ground floor / Study', 'First floor / Main bedroom'):
                         page.select_option('#scene', label=room)
-                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model')
+                        expect(page.locator('#caption')).to_have_text(room + ' · View from the 3D model', timeout=60000)
                         self.assertEqual(page.evaluate(inside + '.__kit.inRoom()'), room.split(' / ')[1])
                         photo = Image.open(io.BytesIO(base64.b64decode(page.locator('#photo').get_attribute('src').split(',')[1])))
                         self.assertGreaterEqual(photo.width, 1600)
@@ -2825,6 +3424,56 @@ class EditorBrowser(unittest.TestCase):
                     expect(page.locator('#comments')).to_contain_text('Move the desk')
                     self.assertEqual(errors, [])
                     context.close()
+            browser.close()
+
+    def test_import_a_spiral_and_a_lift(self):
+        """Both wait for a floor above, are offered then, and are placed as they were drawn."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            shutil.copytree(Path(__file__).resolve().parents[1] / 'projects/_starter', base / 'projects/_starter')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(base / 'projects', None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            test_dxf_lifts.drawing(panel=True, stairs_at=(6300, 2600)).saveas(base / 'both.dxf')
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/_starter/')
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'both.dxf')
+            expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+            expect(page.locator('#summary')).to_contain_text('1 staircase · 1 lift')
+            expect(page.locator('#cadChecks')).to_contain_text('1 lift(s) were read. Lifts need several floors, so add a floor first')
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('All layers imported')
+            waiting = page.evaluate('yaml()')
+            for words in '# stairs:', '"leave":"right"', '# lifts:', '"door":"down"': self.assertIn(words, waiting)
+            turned = page.evaluate('[0,1].map(k=>mirroredModel(M,mirrorOf(k?M.Y:M.X,k)).found.map(s=>[s.up,s.leave,s.turn,s.door].map(v=>v??null)))')
+            self.assertEqual(turned, [[['up', 'left', 'left', None], [None, None, None, 'down']], [['down', 'right', 'left', None], [None, None, None, 'up']]])
+            page.click('#browseLevels')
+            expect(page.locator('#floorNote')).to_contain_text('a staircase and a lift')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            self.assertEqual([page.input_value(q) for q in ('#stairShape', '#stairUp', '#stairTurn', '#stairLeave')], ['spiral', 'up', 'right', 'right'])
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('Connected')
+            page.select_option('#stairIndex', 'f0')
+            self.assertEqual([page.input_value(q) for q in ('#stairShape', '#stairUp')], ['lift', 'down'])
+            expect(page.locator('#saveStair')).to_have_text('Add lift')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('The lift serves')
+            self.assertEqual(page.evaluate('foundOn(0).length'), 0)
+            done = page.evaluate('yaml()')
+            self.assertNotIn('# lifts:', done)
+            (base / 'done.yaml').write_text(done, encoding='utf-8')
+            ground = model.load(base / 'done.yaml').floors[0]
+            self.assertEqual(([q.at for q in ground.stairs], [q.at for q in ground.lifts]), ([[5400, 1700, 7200, 3500]], [[2900, 2200, 4700, 4100]]))
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_import_all_layers(self):
@@ -3337,6 +3986,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#openDetails')
             page.fill('#detailName', 'Sea view')
             page.fill('#detailDate', '20 December 2026')
+            page.select_option('#detailLanguage', 'de')
             page.fill('#detailNotes', 'First note\n\nCeiling is {2700}')
             page.click('#detailSave')
             expect(page.locator('#title')).to_have_text('Sea view')
@@ -3345,6 +3995,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBuild')
             plan = yaml.safe_load(file.read_text(encoding='utf-8'))
             self.assertEqual((plan['name'], plan['date'], plan['notes']), ('Sea view', '20 December 2026', ['First note', 'Ceiling is {2700}']))
+            self.assertEqual((plan['language'], plan['schema']), ('de', ids.SCHEMA))
             self.assertNotIn('brand', plan)
             self.assertEqual(yaml.safe_load(before)['walls'], ids.plain(plan)['walls'])   # the walls as they were, each now with an id
             for kind in ('walls', 'items', 'rooms'):        # and their text too, with the comments in it
@@ -3375,7 +4026,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base, projects = Path(folder), Path(folder) / 'projects'
             (projects / 'house').mkdir(parents=True)
-            (projects / 'house/plan.yaml').write_text((source / 'reef-house/plan.yaml').read_text(encoding='utf-8'))
+            (projects / 'house/plan.yaml').write_text(plans.of('reef-house').read_text(encoding='utf-8'))
             Image.new('RGB', (3000, 2000), '#aa3311').save(base / 'study.png')
             (base / 'broken.jpg').write_text('not a picture', encoding='utf-8')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
@@ -3971,6 +4622,13 @@ class EditorBrowser(unittest.TestCase):
             text = {line.strip() for line in after.splitlines()}
             kept = before.split('\ntour:')[0]                                 # the new room joins the tour
             self.assertEqual([line for line in kept.splitlines() if line.strip() and line.strip() not in text], [])
+            page.check('#stairTimber'); page.fill('#stairColor', '#704020'); page.click('#saveStair')         # of timber, in a colour of its own
+            m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), root / 'projects/_starter/plan.yaml'); self.assertEqual(m.floors[0].stairs[0].color, '#704020')
+            mine, his = page.evaluate('tourData()')['floors'], [web.data(f, m.floors) for f in m.floors]
+            for key, i in (('stairs', 0), ('voids', 1)): self.assertEqual((mine[i][key][0]['color'], his[i][key][0]['color']), ('#704020', '#704020'))
+            page.evaluate('makeModel(true)')
+            page.select_option('#stairShape', 'spiral'); expect(page.locator('#stairWoodRow')).to_be_hidden(); page.select_option('#stairShape', 'straight')
+            page.uncheck('#stairTimber'); page.click('#saveStair'); self.assertNotIn('color', page.evaluate('plan.stairs[0]'))
             browser.close()
 
     def test_stairs_from_a_scan(self):
@@ -4853,7 +5511,7 @@ class EditorBrowser(unittest.TestCase):
 
             # walls at an angle, several floors and an L-shaped building: each floor comes through its own drawing unchanged
             for name in ('reef-house', 'lagoon-apartment'):
-                project = root / 'projects' / name / 'plan.yaml'
+                project = plans.of(name)
                 built = model.load(project)
                 editor.write(built, base / f'{name}.html')
                 for index, level in enumerate(built.floors):
@@ -4867,7 +5525,7 @@ class EditorBrowser(unittest.TestCase):
                     self.assertEqual(page.evaluate('planYaml()'), before)
                     page.close()
             # a straight wall moves on a floor with walls at an angle: those stay, with the door and the window in them
-            project = root / 'projects/reef-house/plan.yaml'
+            project = root / 'tests/projects/reef-house/plan.yaml'
             raw = yaml.safe_load(project.read_text(encoding='utf-8'))
             revised = copy.deepcopy(raw)
             revised['floors'][0]['walls'][5] = [8900, 200, 9000, 3400]
@@ -5699,7 +6357,7 @@ class EditorBrowser(unittest.TestCase):
                 editor.write(model.load(Path(folder) / 'plan.yaml'), Path(folder) / 'e.html')
                 page.goto((Path(folder) / 'e.html').as_uri())
             # the review page and the editor find the same middle for everything
-            for path in ('projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/curved-wall.yaml'):
+            for path in ('tests/projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/curved-wall.yaml'):
                 raw = named(yaml.safe_load((root / path).read_text(encoding='utf-8')))
                 opened(raw, root / path)
                 things = [t for f in web.things(model.parse(raw, root / path))['things'] for t in f]
@@ -5762,7 +6420,7 @@ class EditorBrowser(unittest.TestCase):
             context = browser.new_context(viewport={'width': 1440, 'height': 900})
             errors = []
             def opened(name):                               # from an address, so that the browser keeps what the page stores
-                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / f'{name}.html')
+                editor.write(model.load(plans.of(name)), base / f'{name}.html')
                 page = context.new_page()
                 page.on('pageerror', errors.append)
                 page.route(f'http://{name}.test/', lambda r: r.fulfill(body=(base / f'{name}.html').read_text(encoding='utf-8'), content_type='text/html'))
@@ -6101,7 +6759,7 @@ class EditorBrowser(unittest.TestCase):
             browser = launch(runtime)
             errors = []
             def opened(name):
-                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / 'editor.html')
+                editor.write(model.load(plans.of(name)), base / 'editor.html')
                 page = browser.new_page(viewport={'width': 1440, 'height': 900})
                 page.on('pageerror', errors.append)
                 page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -6114,7 +6772,7 @@ class EditorBrowser(unittest.TestCase):
                 page.evaluate('ids=>{pick(ids,ids.at(-1));selected=ids.at(-1);refresh();}', list(ids))
             def built(name):
                 text = page.evaluate('planYaml()')
-                return text, model.parse(copy.deepcopy(yaml.safe_load(text)), root / 'projects' / name / 'plan.yaml')  # it still builds
+                return text, model.parse(copy.deepcopy(yaml.safe_load(text)), plans.of(name))  # it still builds
             page = opened('_starter')
             hint, first = page.locator('#hint'), [800, 0, 2000, 150]
             # one window: its heights have their fields already, and glass from floor to ceiling is a tick
@@ -6207,11 +6865,15 @@ class EditorBrowser(unittest.TestCase):
             page.click('#doorTintOff'); page.select_option('#doorGlass', 'wood')
             self.assertEqual(page.evaluate(look)[2], [None, None, False])     # a pair of wood
             page.locator('#doorTint').evaluate("el=>{el.value='#59645d';el.dispatchEvent(new Event('change',{bubbles:true}))}")
-            page.select_option('#doorGlass', 'clear')
-            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint")]'), [None, False])
+            page.select_option('#doorRelief', 'arch')
+            self.assertEqual(page.evaluate('[plan.doors[2].relief,sceneObjects(true).doors[2].relief]'), ['arch', 'arch'])
+            page.select_option('#doorRelief', ''); self.assertEqual(page.evaluate('"relief" in plan.doors[2]'), False)
+            page.select_option('#doorRelief', 'panels')
+            page.select_option('#doorGlass', 'clear')         # glass is not carved
+            self.assertEqual(page.evaluate('[plan.doors[2].color,!!$("doorTint"),plan.doors[2].relief,!!$("doorRelief")]'), [None, False, None, False])
             page.select_option('#doorGlass', 'green_marble'); page.select_option('#opens', 'panel')      # panels are of glass
             self.assertEqual(page.evaluate(look)[2], [None, None, None])
-            page.evaluate("for(let i=0;i<8;i++) $('undo').click()")
+            page.evaluate("for(let i=0;i<11;i++) $('undo').click()")
             self.assertEqual(page.evaluate(look)[:3], [[None, None, None]] * 3)
             # with one door chosen: the usual height of the doors on its floor, and whether they start open
             chose('doors-2')
@@ -6480,7 +7142,7 @@ class EditorBrowser(unittest.TestCase):
             browser = launch(runtime)
             errors = []
             def opened(name):
-                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / 'editor.html')
+                editor.write(model.load(plans.of(name)), base / 'editor.html')
                 page = browser.new_page(viewport={'width': 1440, 'height': 900})
                 page.on('pageerror', errors.append)
                 page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -6492,7 +7154,7 @@ class EditorBrowser(unittest.TestCase):
                 page.press('#r-name', key)
             def saved(page, name):
                 draft = yaml.safe_load(page.evaluate('planYaml()'))
-                model.parse(copy.deepcopy(draft), root / 'projects' / name / 'plan.yaml')  # it still builds
+                model.parse(copy.deepcopy(draft), plans.of(name))  # it still builds
                 return ids.plain(draft)
             page = opened('_starter')
             expect(page.locator('#r-name')).to_have_count(0)
@@ -6565,7 +7227,7 @@ class EditorBrowser(unittest.TestCase):
             browser = launch(runtime)
             errors = []
             def opened(name):
-                editor.write(model.load(root / 'projects' / name / 'plan.yaml'), base / 'editor.html')
+                editor.write(model.load(plans.of(name)), base / 'editor.html')
                 page = browser.new_page(viewport={'width': 1440, 'height': 900})
                 page.on('pageerror', errors.append)
                 page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
@@ -6589,7 +7251,7 @@ class EditorBrowser(unittest.TestCase):
                 page.mouse.up()
             def built(name):
                 text = page.evaluate('planYaml()')
-                return text, model.parse(copy.deepcopy(yaml.safe_load(text)), root / 'projects' / name / 'plan.yaml')  # it still builds
+                return text, model.parse(copy.deepcopy(yaml.safe_load(text)), plans.of(name))  # it still builds
             room = lambda i, key: page.evaluate(f'plan.rooms[{i}].{key}')
             page = opened('_starter')
             expect(page.locator('#ra-shape')).to_have_count(0)                # nothing of a room without one selected
@@ -6888,7 +7550,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#useRooms')
             expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
 
-            page = opened(root / 'projects/reef-house/plan.yaml')       # slanted walls, stairs and two floors
+            page = opened(root / 'tests/projects/reef-house/plan.yaml')       # slanted walls, stairs and two floors
             page.click('#findRooms')
             page.click('#useRooms')
             expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
@@ -7151,7 +7813,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_auto_furnish(self):
         root = Path(__file__).resolve().parents[1]
-        src = root / 'projects/reef-house/plan.yaml'
+        src = root / 'tests/projects/reef-house/plan.yaml'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
@@ -7209,7 +7871,7 @@ class EditorBrowser(unittest.TestCase):
 
             # the last note goes from the text that is saved, on a plan and on one of its floors
             starter = read('projects/_starter/plan.yaml')
-            note, house = [dict(at=[1000, 1000], text='A note')], read('projects/reef-house/plan.yaml')
+            note, house = [dict(at=[1000, 1000], text='A note')], read('tests/projects/reef-house/plan.yaml')
             house['floors'][0]['labels'] = note
             for raw in (dict(starter, labels=note), house):
                 page = opened(raw)
@@ -7282,7 +7944,7 @@ class EditorBrowser(unittest.TestCase):
         # Its left and top stay, so only the shape tells that something moved
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
-            editor.write(model.load(Path(__file__).resolve().parents[1] / 'projects/reef-house/plan.yaml'), html)
+            editor.write(model.load(Path(__file__).resolve().parents[1] / 'tests/projects/reef-house/plan.yaml'), html)
             browser = launch(runtime)
             page = browser.new_page(viewport=dict(width=1300, height=900))
             page.set_content(html.read_text(encoding='utf-8'))
@@ -7310,7 +7972,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_floors_and_angles(self):
         root = Path(__file__).resolve().parents[1]
-        src = root / 'projects/reef-house/plan.yaml'
+        src = root / 'tests/projects/reef-house/plan.yaml'
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html = Path(folder) / 'editor.html'
             editor.write(model.load(src), html)
@@ -7801,7 +8463,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             browser = launch(runtime); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
-            for name in ('projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/styled-home.yaml'):
+            for name in ('tests/projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'examples/styled-home.yaml'):
                 m = model.load(root / name); editor.write(m, Path(folder) / 'e.html'); page.goto((Path(folder) / 'e.html').as_uri())
                 for i, f in enumerate(m.floors):
                     got = page.evaluate('i=>{if(all.floors){floor=i;selected="";show();}return plan.rooms.map(r=>drawnLabel(r).at)}', i)
@@ -7895,7 +8557,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page.click('#wallAfter'); self.assertEqual(page.evaluate('wallState().w.name'), 'Right wall')
             page.close()
 
-            page = opened(root / 'projects/reef-house/plan.yaml')
+            page = opened(root / 'tests/projects/reef-house/plan.yaml')
             page.click('#elevation')
             page.select_option('#wallRoom', 'Kitchen and dining')
             page.evaluate("""()=>{const w=wallState().w,at=u=>[0,1].map(k=>Math.round(w.a[k]+w.along[k]*u+w.into[k]*w.off));
@@ -7920,7 +8582,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page.mouse.click(*page.evaluate("(()=>{const r=$('wallDrawing').getBoundingClientRect(),b=wallView.box;return [r.left+(2400-b.u)/b.px,r.top+(b.z-300)/b.px];})()"))
             self.assertEqual(page.evaluate('[plan.services.length,plan.services[2].type,plan.services[2].height,selected]'), [3, 'outlet', 300, 'services-2'])
             self.assertAlmostEqual(page.evaluate("wallThings(wallState().w).find(t=>t.id==='services-2').u0+43"), 2400, delta=1)
-            model.parse(yaml.safe_load(text()), root / 'projects/reef-house/plan.yaml')
+            model.parse(yaml.safe_load(text()), root / 'tests/projects/reef-house/plan.yaml')
             for _ in range(12):
                 if text() != first: page.click('#undo')
             self.assertEqual(text(), first)
@@ -8204,7 +8866,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             self.assertEqual(text(), traced)
             page.close()
 
-            page = opened(root / 'projects/reef-house/plan.yaml')      # two floors and a staircase
+            page = opened(root / 'tests/projects/reef-house/plan.yaml')      # two floors and a staircase
             first = text()
             page.click('#browseLevels')
             self.assertTrue(page.is_visible('#mirrorEveryRow'))
@@ -8213,7 +8875,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             self.assertIn('All floors mirrored left to right', page.inner_text('#hint'))
             stairs = page.evaluate('all.floors[0].stairs[0]')
             self.assertEqual((stairs['at'], stairs['up'], stairs.get('turn', 'right')), ([200, 200, 2300, 3400], 'up', 'left'))
-            self.assertEqual(len(model.parse(yaml.safe_load(text()), root / 'projects/reef-house/plan.yaml').floors), 2)
+            self.assertEqual(len(model.parse(yaml.safe_load(text()), root / 'tests/projects/reef-house/plan.yaml').floors), 2)
             page.keyboard.press('Control+z')
             self.assertEqual(text(), first)
             page.uncheck('#mirrorEvery')                               # one floor by itself, and a word about its stairs

@@ -32,7 +32,7 @@ def named(raw):
 
 def house():
     """Two floors with stairs, lights of their own and two pools."""
-    raw = yaml.safe_load((ROOT / 'projects/reef-house/plan.yaml').read_text(encoding='utf-8'))
+    raw = yaml.safe_load((ROOT / 'tests/projects/reef-house/plan.yaml').read_text(encoding='utf-8'))
     raw['floors'][0]['fittings'] = [dict(type='downlight', at=[4000, 5000]), dict(type='floating', line=[3000, 4500, 5000, 4500]), dict(type='pendant', at=[5000, 5000], switch='a')]
     raw['outside'] = dict(plot=[-4000, -4000, 26000, 20000], pools=[dict(at=[15000, 2000, 21000, 6000], form='oval'), dict(at=[15000, 9000, 18000, 12000], edge=0)])
     return raw
@@ -40,12 +40,12 @@ def house():
 
 def full():
     """The same house with one or two of every other kind that has an id."""
-    raw = house(); ground = raw['floors'][0]
+    raw = house(); ground = raw['floors'][0]; raw['language'] = 'de'
     ground.update(lifts=[dict(at=[2600, 200, 4200, 1800], door='up')], columns=[[4000, 6000, 300], [6000, 6000, 300, 500]], hoods=[dict(at=[3240, -200, 5260, 200], sill=300)],
                   cladding=[[[0, -40], [3000, -40], [3000, 0], [0, 0]]], railings=[dict(line=[4000, 7000, 6000, 7000]), dict(path=[[4000, 7400], [5000, 7400], [5000, 7800]], type='bars')],
-                  wall_finishes=[dict(room='Living room', color='#c2a37d')], services=[dict(type='outlet', at=[300, 4500]), dict(type='switch', at=[8400, 4000], lights=['a'])], labels=[dict(text='Quiet corner', at=[5000, 5200])])
+                  wall_finishes=[dict(room='Living room', color='#c2a37d')], services=[dict(type='outlet', at=[300, 4500]), dict(type='switch', at=[8400, 4000], lights=['a'])], ceiling_openings=[dict(at=[1200, 1200, 2200, 2200], shape='oval')], labels=[dict(text='Quiet corner', at=[5000, 5200])], levels=[dict(at=[6200, 4300, 7400, 5600], level=300)], level_steps=[dict(at=[5900, 4600, 6200, 5300], up='right')])
     raw['outside'].update(areas=[dict(type='decking', at=[12000, 1000, 23000, 14000], level=300), dict(type='flowerbed', name='Roses', shape=[[17000, 15000], [21000, 15000], [21000, 18000]])],
-                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], lights=[dict(type='path', at=[12500, 16500])], steps=[dict(at=[11000, 5000, 12000, 6000], up='right')], low_walls=[dict(at=[9000, 16000, 10000, 16300])],
+                          plants=[dict(type='palm', at=[-2000, 8000]), dict(type='shrub', at=[14000, 17000], height=900)], lights=[dict(type='path', at=[12500, 16500])], posts=[dict(at=[12600, 15500])], steps=[dict(at=[11000, 5000, 12000, 6000], up='right')], low_walls=[dict(at=[9000, 16000, 10000, 16300])],
                           fence=dict(type='timber', gates=[dict(at=[-4000, 6000]), dict(at=[8000, 20000], width=3000)]),
                           roof=dict(type='hip', pitch=30, dormers=[dict(at=[2000, 4000], width=800, height=600)], windows=[dict(at=[6700, 1800])]))
     return raw
@@ -65,7 +65,7 @@ class Ids(unittest.TestCase):
 
     def test_the_same_plan_and_the_same_tour(self):
         """Ids change nothing in what is built: not the walls, and not one byte of the tour."""
-        for name in ('projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', 'examples/curved-wall.yaml', 'examples/tv-wall.yaml', 'examples/wall-cabinets.yaml', 'examples/ceiling-lights.yaml', 'examples/garden-house.yaml'):   # one floor, two, a wall with a path, and furniture made to measure, lights, a pool
+        for name in ('projects/_starter/plan.yaml', 'tests/projects/reef-house/plan.yaml', 'examples/curved-wall.yaml', 'examples/tv-wall.yaml', 'examples/wall-cabinets.yaml', 'examples/ceiling-lights.yaml', 'examples/garden-house.yaml'):   # one floor, two, a wall with a path, and furniture made to measure, lights, a pool
             with self.subTest(plan=name), tempfile.TemporaryDirectory() as folder:
                 source = ROOT / name
                 was, now = self.plan(source=source, ided=False), self.plan(source=source)
@@ -118,7 +118,7 @@ class Ids(unittest.TestCase):
 
     def test_stairs_lights_floors_and_pools(self):
         """They have ids too, which change nothing that is built."""
-        def parse(raw): return model.parse(raw, ROOT / 'projects/reef-house/plan.yaml')
+        def parse(raw): return model.parse(raw, ROOT / 'tests/projects/reef-house/plan.yaml')
         raw = house(); own = named(raw)
         self.assertEqual([own['floors'][1]['id'], own['floors'][0]['stairs'][0]['id'], own['floors'][0]['fittings'][2]['id'], own['outside']['pools'][1]['id']], ['floor-1', 'stair-0-0', 'fitting-0-2', 'pool-1'])
         self.assertEqual(ids.plain(own), raw)
@@ -147,7 +147,7 @@ class Ids(unittest.TestCase):
     def test_a_pool_on_a_floor(self):
         """It belongs to its floor, and keeps its own id and outline whatever its place in the list."""
         raw = house(); raw['outside']['pools'].insert(0, dict(at=[3400, 5000, 4400, 6000], floor=2, edge=100))
-        there = web.things(model.parse(named(raw), ROOT / 'projects/reef-house/plan.yaml'))['things']
+        there = web.things(model.parse(named(raw), ROOT / 'tests/projects/reef-house/plan.yaml'))['things']
         self.assertEqual([{t['id']: t['at'] for t in f if t['kind'] == 'pools'} for f in there], [{'pool-1': [18000, 4000], 'pool-2': [16500, 10500]}, {'pool-0': [3900, 5500]}])
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
@@ -164,7 +164,7 @@ class Ids(unittest.TestCase):
 
     def test_every_other_kind(self):
         """Lifts, columns, surrounds, cladding, railings, finishes, sockets, dimensions, notes and the garden: ids change nothing that is built."""
-        source = ROOT / 'projects/reef-house/plan.yaml'
+        source = ROOT / 'tests/projects/reef-house/plan.yaml'
         raw = full(); own = named(raw)
         there = {kind for kind, them, _ in ids.lists(own) if them}
         self.assertEqual(there, set(ids.NAMES))                                            # this house has every kind there is
@@ -230,7 +230,7 @@ class Ids(unittest.TestCase):
 
     def test_floors_and_design_options(self):
         """An id is one object's in the whole design, on whichever floor. Another design option has the same objects under the same ids."""
-        house = ROOT / 'projects/reef-house/plan.yaml'
+        house = ROOT / 'tests/projects/reef-house/plan.yaml'
         def twice(raw): raw['floors'][1]['doors'][0]['id'] = raw['floors'][0]['doors'][0]['id']
         said = [w for w in self.plan(twice, source=house).warnings if 'id of' in w]
         self.assertEqual(len(said), 1)

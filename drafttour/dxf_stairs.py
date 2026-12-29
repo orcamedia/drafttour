@@ -8,6 +8,7 @@ from collections import Counter
 from types import SimpleNamespace as NS
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
+from . import dxf_spirals
 from .stairs import AHEAD
 
 DEEP = 170, 420                                            # a step is this deep
@@ -79,6 +80,14 @@ def find(segs, tips, names, solid, axis_lines):
     groups = [(g, [(s, q) for s, q in zip(segs, lines_of) if g.contains(q)]) for g in getattr(whole, 'geoms', [whole])]
     words = [NS(down=bool(DOWN.search(n.text)), at=n.at) for n in names if UP.search(n.text) or DOWN.search(n.text)]
     for g, own in groups:
+        by = sorted((w for w in words if g.distance(Point(w.at)) < 1500 and min(groups, key=lambda q: q[0].distance(Point(w.at)))[0] is g), key=lambda w: g.distance(Point(w.at)))
+        st = dxf_spirals.find([s for s, _ in own], tips, by)
+        if st and st.up:
+            found.append(st)
+            continue
+        if st:
+            notes.append(f'The spiral stairs near {(st.at[0] + st.at[2]) / 2:.0f}, {(st.at[1] + st.at[3]) / 2:.0f} (drawing position in mm) were left out: they must be at least {2 * dxf_spirals.LEAST} mm across.')
+            continue
         lines, _ = axis_lines([s for s, _ in own])
         fs = flights(lines)
         part = unary_union([box(*f.rect) for f in fs])
@@ -94,7 +103,7 @@ def find(segs, tips, names, solid, axis_lines):
         where = f'{(x0 + x1) / 2:.0f}, {(d0 + d1) / 2:.0f}'
         if not fs:
             if len(own) >= 5 and max(x1 - x0, d1 - d0) > 1000:
-                notes.append(f'Something on the stair layer near {where} (drawing position in mm) was not understood. Spiral stairs, stairs at an angle and stairs narrower than 600 mm cannot be made.')
+                notes.append(f'Something on the stair layer near {where} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.')
             continue
         for st in build(fs, lines, (x0, d0, x1, d1), where, notes):
             orient(st, word, mine, solid)

@@ -2,17 +2,17 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [two-storey house](https://orcamedia.github.io/drafttour/house.html)
+### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [house with a pool](https://orcamedia.github.io/drafttour/house.html)
 
-Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
-headsets with **View in VR**.
+Walk around a made-up apartment, or a house with four bedrooms, a balcony, a garden and a pool, in your browser. Press the moon to see
+the house at night. Works on phones, and on VR headsets with **View in VR**.
 
 [![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
-| ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner, stairs and sliding garden doors](docs/house-plan.png) |
+| ![The house from its garden, with the pool, the terrace and the balcony](docs/house.png) | ![The ground floor of the house: guest suite, stairs, kitchen with an island, and sliding doors to the terrace](docs/house-plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet, a room schedule and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
@@ -139,12 +139,14 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
   takes an `angle`, and a room with slanted sides a `shape`.
-- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. The tour gets a button
+- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. Stairs with a `color`, such as `"#8a4a2b"`, are of
+  timber: steps between two sides, open behind, with a railing of the same wood. The tour gets a button
   for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
 
-The starter file explains each setting. `projects/reef-house` uses them all.
+The starter file explains each setting. `projects/reef-house` is a whole house with two floors, a garden and a pool. Its furniture is from
+the collections, which DraftTour takes from the internet the first time. A [small house](tests/projects/reef-house/plan.yaml) has walls at an angle.
 
 ## Realistic furniture
 
@@ -210,6 +212,16 @@ Studio, select the basin to choose all of these.
       - {type: basin, at: [350, 150, 1450, 600], design: vanity}
       - {type: basin, at: [2300, 150, 2850, 600], mirror: arched}
 
+**A bathtub** is `type: tub`. It stands free, with a tap on the floor behind it, so `face` points away from the tap. It needs 1300 mm
+one way and 700 the other. `height` is 450 to 750 (580 without it) and `metal`, for the tap, is `chrome`, `black` or `brass`.
+
+`tint` makes a tub, or the bowls of a basin, of clear glass in that colour. A basin needs a bowl for it: 750 mm wide or more, or `design: vanity`.
+In Studio, choose the glass under **Tub made of** or **Bowl made of**.
+
+    items:
+      - {type: tub, at: [2000, 200, 3800, 1150], tint: "#b5651d", metal: brass}
+      - {type: basin, at: [350, 150, 1450, 600], design: vanity, tint: "#b5651d"}
+
 **A shower** is `type: shower`, with its back against the wall and `face` to where you step in. It has a level floor with a
 drain, a rain head, a hand shower and glass:
 
@@ -220,7 +232,7 @@ drain, a rain head, a hand shower and glass:
 the shower from the front. Leave out the sides that are walls. From 1200 mm wide it is a walk-in shower: fixed glass at the
 front, and a way in of 500 to 700 mm beside it, at the `opening`: `right` (the usual one) or `left`. A narrower one has a
 glass door that opens outwards, hinged at that side, and its swing is on the drawing. `metal` is `chrome`, `black` or `brass`. A shower needs
-700 mm or more each way. In Studio, choose shower under Add to plan, then select it for these settings.
+700 mm or more each way. In the tour you can walk into a walk-in shower, but not into one with a door. In Studio, choose shower under Add to plan, then select it for these settings.
 
 See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and what moves in it, to someone who walks up to them in the tour. The two nearest ones
 do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
@@ -489,6 +501,8 @@ items:
   - {type: coffee_table, at: [1500, 2600, 2500, 3200], finishes: {oak: green_marble}}
 ```
 
+In the tour, bedding and cushions with the plain cotton of the collections show the photo of linen without being asked.
+
 A material has the colour of its photo unless `colors` gives that part another one. It lies on at its real size, on stretched pieces too. It works on every
 model of the library, on your own and downloaded ones, and on the simple built-in shapes. Cabinets take wood and stone by the names of their own parts, as above.
 
@@ -539,6 +553,75 @@ Left and right are as you see the window from inside the room. With a room on bo
 In Studio, select a window for its sill and top height, and choose **My own design** under **Panes**.
 See [a room with several](examples/windows-and-doors.yaml).
 
+### Other shapes than a rectangle
+
+`shape` gives a window an outline of its own. `at`, `sill` and `head` are the rectangle around it, and the wall fills the rest:
+
+```yaml
+windows:
+  - {at: [500, 0, 1700, 150], sill: 1000, head: 2200, shape: oval, columns: 2, rows: 2, frame: '#6f4a37'}
+  - {at: [2200, 0, 4400, 150], sill: 300, head: 2700, shape: l_left, columns: 2, rows: 2}
+  - {at: [9100, 0, 10300, 150], sill: 900, head: 2100, shape: octagon, glass: none}
+  - {at: [0, 1000, 150, 2600], sill: 800, head: 2400, shape: [[0, 0], [1600, 0], [1600, 900], [800, 1600], [0, 900]]}
+```
+
+| Shape | What it is |
+| --- | --- |
+| `oval` | A circle, or an oval when it is not as wide as it is high |
+| `triangle`, `diamond`, `hexagon`, `octagon` | As they are called |
+| `slope_left`, `slope_right` | A sloped top that follows a roof, higher on that side |
+| `quarter_left`, `quarter_right` | A quarter of a circle, high on that side |
+| `l_left`, `l_right` | An L: low all the way, and high on that side |
+| `l_top_left`, `l_top_right` | An L upside down: along the top, and down on that side |
+| a list of points | Your own outline, with 3 to 40 corners `[across, up]`. It is stretched to fill the window |
+
+`columns` and `rows` divide the glass, and the frame follows the outline. A pane that opens has to be a whole rectangle inside it.
+With `glass: none` it is a hole in the wall. Every wall finish runs up to the outline. Framed panels leave out a
+frame that it would cut. A shape and an `arch` do not go together.
+
+In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
+of common windows in one step. See [a room with several](examples/window-shapes.yaml).
+
+### Windows in the ceiling and the roof
+
+`ceiling_openings` go through the ceiling of a room and the roof over it, in a flat or a sloped ceiling, with glass or without:
+
+```yaml
+ceiling_openings:
+  - {at: [1000, 900, 2200, 2100], shape: oval, frame: '#6f4a37'}
+  - {at: [3400, 1000, 5200, 2000], columns: 3, glass: frosted}
+  - {at: [7200, 900, 8600, 2100], shape: l_left, glass: none}
+```
+
+`at` is the rectangle around one on the plan. `shape` is one of the shapes above or your own outline, seen on the plan with its top up.
+`glass`, `columns`, `rows`, `frame` and `frame_width` are as for a window. `up` is how far the glass is above the roof, 80 mm unless you say
+otherwise. A shaft goes from the ceiling to the roof. Without a roof in the plan, that is 150 mm above the ceiling.
+
+An opening lies in one room and under one slope of its ceiling, where no other floor is above it. Ceiling lights that are placed for you
+stay clear of it. On the plan it is dashed, on the layer `A-SKYLIGHT`.
+
+In Studio, choose **Structure**, then **Ceiling opening**, and tap two corners.
+
+### Glass that goes on into the ceiling, or around a corner
+
+`over` lets the glass of a window go up to the ceiling and on into it, that many mm into the room, in the same columns:
+
+```yaml
+windows:
+  - {at: [900, 5800, 3900, 6000], sill: 0, over: 1800, columns: 3}
+```
+
+Its top is the ceiling, so leave out `head`. In Studio it is **Glass goes on into the ceiling**.
+
+For glass around a corner of the house, let two windows both reach over the whole corner. With the same `sill`, `head` and
+`frame_width`, and a design such as `columns` for both, their glass meets at one slim post. With `glass: none` for both, the corner is open.
+See [a house with all of these](examples/roof-windows.yaml).
+
+### The frame of glass doors
+
+`frame` and `frame_width` also go on a door of glass, such as a sliding one: the colour of its frame and rails, and how wide the sides of
+each panel are, 45 mm unless you say otherwise. Without `frame` it has the palette colour `frame`.
+
 A DXF that is read back has the windows and doors, but not their panes, number of panels or heights: set those again.
 
 ### An opening with a sill
@@ -572,8 +655,10 @@ the surroundings are on the drawings only, on the layers `A-EXT-FEATURE` and `A-
 
 In Studio, choose **Structure** under **Edit** on the tool rail:
 
+- **Floor level** and **Steps:** see [Steps within a floor](#steps-within-a-floor).
 - **Column:** tap where its middle goes. The tool stays for the next column, with the size of the last one, until Escape.
 - **Wall opening:** the same tool as **Opening**.
+- **Ceiling opening:** tap two opposite corners in a room. Choose its shape, its glass and its frame.
 - **Window surround:** tap a window. The frame stands 200 mm out on the outside. Type its **Bottom** and **Top**.
 - **Cladding:** tap its corners, and the first one again to finish. Drag a small dot between two corners to add one.
 - **Line, Box and Arc around:** for what lies around the building. For an arc, tap the middle of its circle, then its two ends.
@@ -652,9 +737,12 @@ doors:
 `finish` is `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` or `terrazzo`. With both, `color` tints the finish. A pair of leaves, or a door in a glass partition, is then solid too, but sliding panels are always glass. The grain stands upright on
 the leaf and follows the frame. In Studio, select a door and choose **Made of** and **Colour**, or select several doors to change them together. The door and window schedule names it.
 
+A solid leaf that swings or slides along a wall can be carved on both faces: `relief: panels` is a low panel with a tall one over it, and with `relief: arch` the tall one is round at its top. In a door with an `arch`, the
+tall panel follows the arch. In Studio this is **Carved**.
+
 In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
 
-With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. The [small house](tests/projects/reef-house/plan.yaml) has all three.
 
 ## Folding doors
 
@@ -666,8 +754,8 @@ Every build of a plan with doors or windows makes `<name>-door-window-schedule.p
 opening has a line with a small picture, its rooms, the opening in the wall in mm and in feet, sill and head, its leaves or panes,
 glass and how it opens. For a door that swings, the hinges are left or right as you see it from the side it opens towards.
 
-The marks are on the floor plan too, on the layer `A-OPENING-MARK`: `D1` in a circle for a door, `W1` in a hexagon for a window and
-`O1` in a square for a passage or a hatch. They follow the order in `plan.yaml`. The next floor starts at `D101`, so a new door
+The marks are on the floor plan too, on the layer `A-OPENING-MARK`: `D1` in a circle for a door, `W1` in a hexagon for a window,
+`R1` in an octagon for one in the ceiling and `O1` in a square for a passage or a hatch. They follow the order in `plan.yaml`. The next floor starts at `D101`, so a new door
 downstairs changes no mark upstairs. When you delete a door or window, the ones after it on that floor move up, so print the plan
 and the schedule again together.
 
@@ -712,7 +800,7 @@ railings:
   - {line: [4060, 5500, 4060, 7940], type: bars}          # one drawn by hand, between the two
 ```
 
-- `balcony` is `glass` (panes under a handrail), `bars` (upright bars), `rails` (five level rails), `parapet` (a low wall),
+- `balcony` is `glass` (panes under a handrail), `bars` (upright bars), `rails` (five level rails), `timber` (posts with three wooden rails), `parapet` (a low wall),
   `parapet_glass` (a low wall with glass on it) or `none` for a balcony without a railing. `balcony: true` is glass.
 - A side is open where the room reaches the `outline`, or comes within 250 mm of it, and no wall, column, door or window
   stands there. The railing sits 60 mm inside the edge, turns the corners of the building and stops at each wall and column.
@@ -742,6 +830,36 @@ In the editor, choose **Balconies** beside **Wall finishes**:
 - The plan shows each railing as a line with the kind written in its room. **3D model**, **Walk** and the downloaded tour
   show them as the build makes them.
 
+## Steps within a floor
+
+A room, or a part of one, can lie higher or lower than the rest of its floor: a sunken lounge, a platform for a bed, a wet room a
+little lower, a split level.
+
+```yaml
+rooms:
+  - {name: Bathroom, rects: [[6100, 200, 8800, 3000]], level: -20}      # the whole room, 20 mm lower
+levels:
+  - {at: [600, 600, 3600, 3400], level: -450}                           # a part of a room: at, or shape with its corners
+level_steps:
+  - {at: [3000, 1500, 3600, 2500], up: right}                           # the steps out of it, and the way they go up
+```
+
+- `level` is in millimetres over the floor of the storey, from -1500 to 1500, and at least 10 from it.
+- Up to 200 mm is one step, which people take as they walk. A higher edge blocks the way, so it needs `level_steps`. They stand on the
+  lower floor, with their high end against the higher one. They are 600 mm wide or more, and their number follows from the height:
+  each rises 170 mm or less. The build says so when they are too short.
+- A door stands on the higher of the floors on its two sides, with the wall closed under it. Furniture, railings, glass partitions and
+  curtains stand on the floor that is there. The heights of a wall finish count from the floor of its room.
+- Windows, and the `ceiling` of a room, are still measured from the floor of the storey. The room schedule gives the height between the
+  room's own floor and its ceiling.
+- Stairs and lifts start on the floor of the storey. On an upper floor, a sunken part needs a slab that is deep enough: give the floor
+  below a greater `height`.
+- The build warns when furniture stands on two heights, when less than 2 m is left under the ceiling, and when the floor drops more than
+  600 mm without a railing.
+
+The plan shows each level in millimetres, such as -450, with the edges and the steps. In Studio, select a room and type its **Floor level**.
+For a part of a room, choose **Structure**, then **Floor level** or **Steps**, and tap two opposite corners. Then type the level.
+
 ## Outside: roof, garden and pools
 
 `outside` puts the building on its plot. The tour gets a view called **Outside**, with the roof on and the garden around the
@@ -767,16 +885,23 @@ outside:
   lights:
     - {type: spot, at: [18900, 13700]}
     - {type: path, at: [16600, 11900]}
+  posts:
+    - {at: [15300, 9300], foot: 500}
 ```
 
 Everything is measured in mm from the same corner as the ground floor, so what lies left of the building or above it on the
 plan has negative numbers. `outside: {}` is enough to start with: a flat roof, and grass for 6 m around the building.
 
 - `roof` has a `type`: `flat`, `gable`, `hip`, `shed` (one slope) or `none`. A sloped roof has a `pitch` in degrees and an
-  `overhang`. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
+  `overhang`. `cover: thatch` lays reed on it, 300 mm thick, in place of tiles. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
   `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
+- A room with `ceiling: sky` has no roof over it, and neither have the walls around it that are lower than the ceiling, such as the wall of a yard.
 - `eaves` is where a sloped roof meets the outer walls, in mm above the floor of the top storey. Without it, that is the top of the walls.
+  With `ridge`, `overhang_ends: [600, 3500]` lets a gable roof reach further past its two end walls than past the others: first the left or top one, then the right or
+  bottom one, up to 6000 mm. `overhang_ridge: [600, 4000]` is the same for the ridge alone: where it reaches further than the roof does at the eaves, the gable
+  comes to a point. `floor: 1` lays the roof over that floor instead of the top one. The floors above it are then open decks beside the roof, with
+  `ceiling: sky`, and can lie under its long end.
   With `eaves: 1200` the roof starts lower, the walls end under it, and the top floor becomes rooms under a roof: give each of them
   `ceiling: roof`. Their ceiling then follows every slope of the roof, 30 mm under it. The build stops when the roof cuts through a door, a
   window or a room with another ceiling, and says how high it is there. `ceiling: roof` works without `eaves` too, for a room that is open up to the ridge.
@@ -795,18 +920,51 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `steps` are a box, `at`, that leads `up` to one side: `up`, `down`, `left` or `right`, as on the plan. How many there are follows from the
   height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
   is the ground above. `form: curved` makes them half round: each one lies inside the one below, so that one can climb from the front and the
-  sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
-- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `height` is 450 mm unless you say
-  otherwise, over the highest ground beside the wall, and `color` is that of its stone.
-- `pools` are a `rectangle`, `oval` or `kidney` in `at`, or a `shape` of points. `shallow` and `deep` make the floor fall to one
-  side, `edge` is the width of the stone around the water, and `waist` says on which side a kidney narrows.
+  sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. In the
+  tour one gets up and down an edge of 600 mm or less without steps. Where the ground is higher and nothing leads up, visitors cannot walk, and the build says so.
+- `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `finish: boards` clads one with boards instead of stone. `height` is 450 mm unless you say
+  otherwise and up to 3000 mm, over the highest ground beside the wall, and `color` is that of its stone.
+- `posts` are round and stand at a point, `at`. They reach up to the floor above them, so a deck or a balcony stands on them. Where there is none,
+  they are 2600 mm high, or as high as `height` says. `width` is 220 mm unless you say otherwise. `foot: 500` paints that much from the ground in `foot_color`, white unless you say otherwise.
+- `frame: {}` puts timber under every floor that reaches over the one below: an edge along its free sides and beams between them. `height`
+  is that of the beams, 180 mm unless you say otherwise, and `spacing` how far apart they are, at most 600 mm. They lie the short way, or as `along: right` or `down` says. `color` is that of the wood.
+- `pools` have a `form` in `at`: `rectangle`, `rounded` or cut (`octagon`) corners, round ends (`capsule`), `roman` with a bay at both ends,
+  `l_shape`, `oval`, `kidney` or `freeform`. Or give a `shape` of points. `edge` is the width of the stone around the water, `waist` says on which side
+  a kidney narrows, and `corner` which corner an L leaves out, or to which a freeform pool is turned: `down_right`, `down_left`, `up_right` or `up_left`.
+- `depth` is 1500 mm unless you say otherwise. `shallow` and `deep` make the floor fall to one side. `shallow: 0` is a beach entry: the floor
+  starts level with the edge, and the water lies over it a little further on.
+- `steps: {side: left}` lead into a pool from that side, over its whole length or as wide as you say with `width`. They are 300 mm deep and at most 250 mm high,
+  and their number follows from the depth. `form: curved` makes them half round, and with `along: 0` or `100` a quarter round in a corner: `along` is where on
+  that side they are, in percent from the left or the top. `platform: true` puts a round platform at the
+  top of half round steps, level with the edge: half of it stands in the pool, and `width` is then its width. `form: square` makes them square, around a corner or into the pool. `form: ladder` is a steel ladder, for a deep pool or a short one. The build says so when steps do not fit.
+- `bench: right` is a seat along that side, 450 mm wide and as far under the edge. `bench: all` goes all around, as in a spa. `shelf: left` is a sun shelf of 1800 mm,
+  250 mm under the edge. Steps on the same side start at its end. With `shelf_width` and `shelf_depth` it is a pool with two depths: `shelf: left,
+  shelf_width: 4000, shelf_depth: 900` is a shallow part of 4 m. When it lies more than 400 mm under the edge, the steps on its side lead down onto it.
+- `overflow: [down, right]` lets the water of a rectangle, also one with `rounded` corners, run over those sides, for an infinity pool: it stands almost as high as the edge there, and runs over a
+  dark tiled rim into a channel with pebbles. `overflow: all` does so all around, for every form. The `edge` is then 600 mm wide unless you say otherwise.
+- Furniture in a pool stands on what is under the water there. So a lounger on a sun shelf stands in the shallow water.
 - A pool with `floor: 2` stands on that floor instead of in the ground, for a roof terrace. With its edge it has to lie in one room or on
   one terrace, and it is up to 2000 mm deep, because it stands on the floor. It has no name of its own: the tour stops at the terrace.
-- `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
-- `plants` are a `tree`, `pine`, `palm` or `shrub`, each with its own `height` if you like.
+- `ground: water` puts the building over a lagoon or the sea, on posts, with clear water around it as far as one can see. Its `areas` are then decks
+  that stand on posts too, each at its own `level`, down to just over the water. The water lies `water_below` the deck, 1500 mm, and is `water_depth` deep, 1500 mm, over sand.
+  Visitors walk on the decks only. `steps` lead from one deck to another, or from a deck into the water when their low end is over it: they end 600 mm under
+  its surface. A pool can stick out over the water, or stand in it. Its sides are of timber, in its `wall_color`. A piece of furniture that is not on a deck floats, such as a boat.
+  There is no `fence`, and plants and lights stand on a deck. What the tour calls the garden is then called Deck, unless `outside` has a `name`.
+- `shore: {side: right}` puts the sea along that side of the plot: `right`, `left`, `down` or `up`. The last 6 m of the plot, or as much as you say with `beach`,
+  are sand that falls to the water, 600 mm lower unless `below` says otherwise. The sea gets deeper from there, to `depth`, 2500 mm, and goes on as far as one can see. `color` is
+  that of the water. In a tour with calculated light the sea has waves that break, run up the sand and drain back, and it goes on moving while
+  a visitor stands outside, on devices that are fast enough. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
+  pools, areas, steps and low walls have to stay on the level part. Plants, lights and furniture can stand on the slope. A fence ends where the beach begins to fall.
+- `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say. With `leaf: boards` or `leaf: bars` a gate has posts and leaves, which stand
+  open towards the garden, and `width` is the way between them. By the sea, `beach: 900` lets the fence go on along the top of the beach, 900 mm high there, and a gate can stand in that part too.
+- `plants` are a `tree`, `pine`, `palm`, `shrub` or `climber`, each with its own `height` if you like. A `climber` grows up the wall of the building or the low wall
+  within 600 mm of it, about as wide as it is high, with flowers in the `color` you say, such as a bougainvillea.
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
   editor, and in the rendered pictures and the 3D file. Without it they are drawn simply, which is lighter: realistic plants
-  add about 0.4 MB to a tour.
+  add about 0.4 MB to a tour that has any. A garden that you start in the editor has realistic plants. Choose **Simple** under **Plants and
+  flowers** for a lighter tour. A plan without this setting stays as it was.
+- `beyond: palm` lets palms grow on the land around the plot, in the tour and in rendered pictures. `tree` and `pine` are the others. It needs
+  `planting: realistic`, and leaves a beach free. Seen from outside, the trees between you and the plot step aside. They are not counted in the garden schedule.
 - Grass, paving, decking, gravel and flowerbeds are drawn from photos, in the `color` you give them, in the tour, the
   rendered pictures and the 3D file. A tour carries only the pictures that its garden shows, 0.1 to 0.5 MB each. A pool is tiled, and its water is darker where it is deep.
 - A plant can have a `name`: `{type: tree, at: [-2500, 14500], name: Frangipani (Plumeria rubra)}`. It goes into the garden schedule, with the
@@ -825,12 +983,12 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground, low walls and pools on the board by dragging a box or tapping the
-corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
+corners (a low wall is 300 mm thick when you drag along its line), drag a box for steps, tap to place plants, lights, gates, dormers and roof windows, and drag anything to move it. Tap a piece of ground to raise it: **Raised by**. **Set up as** makes a pool a family pool, a lap pool, a plunge pool, one with two depths, a sun shelf or a beach entry, an infinity pool, a children's pool or a spa. **Everywhere else: Water** puts the house over a lagoon or the sea: draw decks around it, and set how far down the water is and how deep. A pool drawn on the building stands on its highest floor there. The [garden house](examples/garden-house.yaml) uses most settings.
 
 The outside is in everything that is made of the plan:
 
 - The build adds a **site plan**, `<name>-site-plan.dxf`, `.pdf` and `.png`: the roof from above on the plot, with the garden, the
-  pools, the fence and the areas, and how high raised ground lies. The sales plan gets a sheet with the garden.
+  pools, the fence and the areas, and how high raised ground lies. The floor plan leaves garden furniture that does not fit on its sheet to this one. The sales plan gets a sheet with the garden.
 - And a **garden schedule**, `<name>-garden-schedule.pdf`, `.png` and `.csv`, for quotes and orders: the plants and lights with their height and
   number, how many plants the hedge and each flowerbed take, the area of each ground, the walls that hold raised ground, the steps and low walls, the length of the
   fence, its gates, the pools with their water, and the furniture that stands in the garden. Plants that are the same share a mark, P1,
@@ -853,6 +1011,9 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
 - **High** always stays sharp.
 - **Fast** always draws fewer pixels, with simpler shadows.
 
+In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
+A plain door on hinges counts as a wall while it is shut.
+
 Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
 change the sharpness in a VR headset.
 
@@ -861,7 +1022,7 @@ change the sharpness in a VR headset.
 In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. In **Overview** and **Top down**, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
-Moving doors update live shadows. Baked lighting retains the open-door lighting.
+Moving doors update live shadows. Realistic light is worked out with every door open, and the open doors throw no shadow in it.
 
 ## Start from a CAD drawing (DXF)
 
@@ -886,11 +1047,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`. In a drawing with everything on one layer it tells walls, doors
   and windows apart by their shape. Furniture on that layer can then be taken for walls.
 - Walls are read from pairs of parallel lines (lines between the two, such as brick and insulation, belong to the wall), doors from their swing arcs, sliding doors from panels drawn beside, in or
-  along an opening (check these), windows from anything on a window layer.
+  along an opening (check these), windows from anything on a window layer. A straight wall can be up to 500 mm thick, or 1 m in an old
+  house where the outside walls are that thick. Walls at an angle and curved walls stop at 500 mm.
 - Swings can be drawn as short lines, and doors half open or wide open. A door drawn as a
   leaf without a swing is read as a swinging door and mentioned, so check it.
 - In a drawing without a window layer, lines along the middle of a wall or an opening are read as a window. Check these. Where the wall itself is
-  drawn in layers, such as brick and insulation, windows on the wall layer are not found.
+  drawn in layers, such as brick and insulation, windows on the wall layer are found when those layers stop at the window, and
+  the lines of the glass stand elsewhere in the wall than theirs.
 - A wall that runs around the building at a distance and has no windows, such as a garden wall, is left out.
 - A room name can stand on two lines, with a number above it or an area below it.
 - Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
@@ -909,9 +1072,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
-- Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
+- Straight, L, U and spiral stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
-  the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
+  the direction is a guess marked CHECK. A spiral is known by its steps, which all point at one post. It must be 1200 to 3600 mm
+  across. Stairs at an angle and stairs narrower than 600 mm are left out, because a plan cannot have them.
+- Lifts are read from a shaft with the word Lift or Elevator in it, or from a cross on a layer or in a block with such a name. They are
+  written as comments too, for the lowest floor that the lift serves. The door is on the side where the shaft has a door or an
+  opening. The door drawn there is left out, because a lift brings its own, and the shaft is not listed as a room.
 
 The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
 
@@ -1133,7 +1300,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, and version 22 curved steps in the garden. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, and version 32 a fence along the top of a beach and gates with leaves. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1212,6 +1379,8 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
   another opening. A thickness of 0 is a glass screen, 40 mm or more a solid wall. Drag a door onto a partition to place it
   there. It becomes a glass door and moves along with the partition. Untick **Show the gaps on the drawing** for a
   partition that the drawing shows as one unbroken line: the gaps stay open in 3D and in the tour (`gaps_on_plan: false`).
+- **Round corners.** Under **Footprint**, choose a corner, type a radius and press **Round corner**. The outer walls end where the curve begins, a curved wall
+  joins them, and the rooms follow. Choose any point of the curve to change the radius or to **Make it square** again. Doors and windows stay in the straight parts.
 - **Footprint.** Choose **Footprint** and drag an edge of the building. The outer walls, the walls that meet them, rooms,
   doors, windows, dimensions and furniture against the wall move along. Or type a length. **Add step** turns a rectangle
   into an L. **Add corner** gives you a new corner to drag, and **Remove corner** takes one away.
@@ -1466,17 +1635,22 @@ to remove it.
 | --- | --- |
 | GLB | As it is |
 | glTF | Packed with the `.bin` and picture files it names. Choose them together with the model |
-| FBX, OBJ, STL, PLY, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures, and for an OBJ its `.mtl` file, together with the model |
+| OBJ, STL and PLY | Read by Studio itself. For an OBJ, choose its `.mtl` file and its pictures together with the model |
+| FBX, USD and USDZ | Converted by [Blender](https://www.blender.org/download/), which is free. Studio finds it when it is installed. Choose the pictures together with the model |
 | SketchUp, 3ds Max, Collada, `.blend` and others | Export the model as one of the formats above first |
 
 - **Size.** OBJ, STL and PLY files do not say which units they were drawn in. Studio reads them as metres, centimetres or
-  millimetres, whichever gives a size that fits into a building, and tells you which. If a model still comes out too large
-  or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
+  millimetres, whichever gives a size that fits into a building, and tells you which. When another unit would fit as well,
+  it asks how long the longest side is, for example 600 mm or 6000 mm, and you click the right one. If a model still comes
+  out too large or too small, choose it and type its real **Width**. The whole model changes size with it. The project you have open
   follows. Other projects that saved the model before keep the size they have, until you update them on the Library screen.
 - **Heavy models.** A converted model with more than 200,000 triangles is made lighter on the way in, and Studio says so.
   Pictures larger than 2048 pixels are made smaller.
+- **What an OBJ, STL or PLY keeps.** An OBJ keeps its colours, pictures, holes, shine and metal. An STL has no colours, so it comes
+  in light grey. A PLY keeps its picture coordinates, but a scan with many colours gets one, their average. The pictures of an
+  OBJ can be PNG, JPEG, WebP, TGA or BMP.
 - **A model and the files it names** can be 32 MB together. The team server's Docker image has no Blender, so there the
-  library takes GLB and glTF.
+  library takes GLB, glTF, OBJ, STL and PLY.
 - The models are kept in `Documents/DraftTour/library`, beside your projects: the files as `.glb` in `models`, their
   pictures in `pictures`, and the list in `library.json`. Copy that folder to back the library up or to give it to a colleague.
   On a team server it is `data/library`, and everybody who signs in shares it.
@@ -2001,6 +2175,11 @@ in the opened project. Undo and redo work for individual changes.
 **Make realistic light** in Studio saves the plan and works out the indirect light, the same as `--bake`. **Normal** is
 meant for clients; **Quick look** has more grain. A window shows the progress and can stop it, and you can go on editing meanwhile.
 When it is ready, choose **Build files** to use it in the tours. It is not offered for the examples until you save your own copy.
+The garden is not part of that light: the tour draws the shadows of the sun once, when it opens, on the ground, the outer walls, the plants and
+the land around the plot. Pools and the sea mirror the sky and what stands around them, as in a tour without realistic light. On a device that
+is too slow for this, and with **Quality** on **Fast**, the mirror is left out and shadows get a plain edge.
+
+Whoever walks or looks at the outside sees a drawn sky with thin clouds. It follows the plan's sun and the brightness of its sky, and is dark at night.
 
 Export YAML to keep the project-wide `sun` vector and `lighting` settings. Generated tours
 include them automatically. For indirect illumination and all fittings, bake again after
@@ -2140,6 +2319,8 @@ or run one of these commands. Leave the terminal open while editing. Press Ctrl+
 The start screen lists your projects. To start a new one, type a name, or drop a DXF, DWG, PDF or a picture of a plan there and check the
 import that opens. Without a drawing you begin with an empty room.
 
+Each of your projects there has **Make a copy** and **Save as file**. See [Copies, files and other folders](#copies-files-and-other-folders).
+
 Studio saves by itself, two seconds after your last change, and at once when you go to another tab or back to the projects.
 The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and the line under the plan says why;
 choose the button to try again or to decide. To save only when you choose, turn off **Save automatically** under
@@ -2171,7 +2352,10 @@ editing while it is made. Studio remembers the tick and the quality for the next
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
 Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
-browser remembers the theme, the units and your saved materials. For publishing, sign in with GitHub CLI
+browser remembers the theme, the units and your saved materials. Other accounts on the computer can reach that address too, so
+Studio opens only for a browser that came in with the link it opens or prints when it starts. To use another browser, open the
+printed link there, or choose **Open in Browser** in the Mac app. The link stops working when Studio stops. This protects Studio, not the files: who can read a
+project folder is decided by the computer, so keep projects in your Documents folder or another private one. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
     .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY
@@ -2511,6 +2695,62 @@ The Mac app shows Studio with Safari's engine, so run the same suite in it too:
     .venv/bin/playwright install webkit
     DRAFTTOUR_BROWSER=webkit .venv/bin/python -m unittest discover -s tests -p editor_browser.py
 
+## Languages of the tour
+
+The tour, the 360° tour and the client packet speak 41 languages. The visitor chooses with the globe, and the page keeps the choice. A page opens in English until someone chooses. To send a link that
+opens in another language, put its code after the address: `tour.html#lang=dv`. In Arabic, Dhivehi, Pashto, Persian and Urdu the page reads from right to left.
+
+| | |
+|---|---|
+| South Asia | Bengali `bn`, Dhivehi `dv`, Gujarati `gu`, Hindi `hi`, Kannada `kn`, Malayalam `ml`, Marathi `mr`, Odia `or`, Pashto `ps`, Punjabi `pa`, Sinhala `si`, Tamil `ta`, Telugu `te`, Urdu `ur` |
+| South-East and East Asia | Burmese `my`, Chinese (simplified) `zh`, Chinese (traditional) `zh-Hant`, Indonesian `id`, Japanese `ja`, Javanese `jv`, Korean `ko`, Malay `ms`, Tagalog `tl`, Thai `th`, Vietnamese `vi` |
+| Europe and the Middle East | Arabic `ar`, English `en`, French `fr`, German `de`, Italian `it`, Persian `fa`, Polish `pl`, Portuguese (Brazil) `pt`, Russian `ru`, Spanish `es`, Turkish `tr`, Ukrainian `uk` |
+| Africa | Amharic `am`, Hausa `ha`, Swahili `sw`, Yoruba `yo` |
+
+Usual names of rooms and floors are translated too, such as Living room or Bedroom 2. Other names, the project's name, your own notes and the
+names of furniture stay as you wrote them.
+
+The translations were written by an AI assistant and have not been checked by native speakers. Have someone read them before a client does,
+Dhivehi above all. Each language is one file in `drafttour/languages`: the English text and its translation. After changing a text of the tour,
+`python -m unittest discover -s tests -p test_languages.py` says which translations are missing.
+
+### The drawings and lists in another language
+
+Choose **Project details → Language of the drawings and lists** in the editor, or write it in `plan.yaml`:
+
+```yaml
+language: ar      # the codes are those of the tour
+```
+
+The CAD sheet, the wall drawings, the sales plan, the site plan and the schedules of rooms, doors and windows, wall finishes, cabinets and
+the garden then use that language. Usual names of rooms and floors are translated here too. These stay as they are:
+
+- what you wrote yourself: the project's name, notes on the plan, your disclaimer, and names that are not usual ones
+- names of plants, and names you gave to furniture. The botanical name beside a plant is the same everywhere
+- the headings and words in the `.csv` files, so that a spreadsheet or a program that reads them goes on working
+- which way a table runs: in Arabic, Dhivehi, Pashto, Persian and Urdu the words read from right to left, but the columns stay where they are
+
+The sheets are drawn with the fonts of your computer. When it has none for the language, they stay in English and the build says so. The DXF
+names a font of Windows for each script, and CAD programs that lack it use another one. These translations need a native reader too.
+
+### Studio and the editor in another language
+
+Choose it under **Language**: at the bottom of the editor, and at the top of your projects, the library and the page for signing in. This
+computer remembers it, and everyone in a team chooses for themselves. It has nothing to do with the language of the drawings or the tour.
+
+These stay as they are:
+
+- what you typed: names of projects, your notes, and names of rooms that are not usual ones. Usual names, such as Kitchen, are shown in the language but saved as you wrote them
+- names of plants
+- the names of settings in a message about a mistake in `plan.yaml`, because they are English in the file
+- where the buttons and panels stand, also in languages that are read from right to left
+
+An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
+in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
+
+To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever
+speaks it writes better words in the yellow column, and `python tools/corrections.py take dv dhivehi.xlsx` puts them in. It lists what it could not use.
+
 ## Walk on a phone
 
 Choose **Walk inside**. Drag to look, tap the floor to walk there, or use both
@@ -2520,7 +2760,7 @@ name of the room; the browser remembers the choice.
 
 The **Person** button in the bar below adds someone 1.70 m tall to compare the rooms with. They walk with the pads, the keys
 and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
-look through their eyes; a mirror still shows them. The browser remembers this choice too.
+look through their eyes; a mirror still shows them. Every visit starts without them.
 
 **Low walls**, in the same bar, is for looking into the rooms from outside. It lowers the walls, partitions, columns and doors to 900 mm.
 Furniture, cabinets on a wall, windows, curtains, railings and stairs keep their height.
@@ -2757,13 +2997,13 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 ## Limits
 
 - A ceiling of your own has one slope, or two that meet in a ridge in the middle. With `ceiling: roof` it has as many as the roof. Windows
-  above the floor's own `ceiling` are left out, but for those of dormers. A floor is one level, without steps inside it.
+  above the floor's own `ceiling` are left out, but for those of dormers.
 - With baked light, sun through the upper windows of a double-height room does not reach its floor.
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
-- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
-  are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. Both
+  are read from drawings, not from scans. Folding doors can be written with `fold: true`.
 - Dormers and roof windows open only into rooms with `ceiling: roof`. Nothing checks yet whether tall furniture fits under a slope, so look at it in the walk.
   A pool on a floor stands on it: it is not sunk into it.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
@@ -2816,6 +3056,26 @@ settings that start with `PLAN2TOUR_` still count.
 - On a Mac, the first start may ask whether Terminal may use your Documents folder. If it was refused, allow it under
   System Settings, Privacy & Security, Files and Folders.
 - If Documents is kept in iCloud or another cloud, so are your projects. Choose another folder if client plans may not be there.
+
+## Copies, files and other folders
+
+**A copy under another name.** In the editor, choose the arrow beside **Save** (or **Save as…** in a wide window, Shift+Cmd+S or
+Shift+Ctrl+S). The copy gets what is on screen and opens at once, and the project you had open stays as it was saved last. **Make a copy** on the
+start screen does the same with the saved plan. The pictures, 3D models, room photos and realistic light that the plan uses come along. The
+earlier versions, the built files and other files in the folder stay behind.
+
+**A whole project as one file.** **Save as one file**, in the same window, or **Save as file** on the start screen, keeps the same things in one
+file that ends in `.drafttour`. To open it on another computer, choose **Open a file…** on the start screen or drop it there. It
+becomes a new project, and nothing you have is replaced. A plan from **Export YAML** opens the same way. It is only the plan, so room
+photos are missing, and one with a logo or a 3D model of its own cannot be opened without them: use the project file for those. Models of a downloaded
+[collection](#models-that-are-kept-once) are named in the plan and are not in the file.
+The file is a zip: `plan.yaml` is in it, and `unzip` opens it.
+
+**A project in another folder.** **Open a folder…** on the start screen asks for the folder that has the `plan.yaml`, for example on an external
+disk or in a client's folder. The project stays there and is saved there, and the start screen lists it with its address from then on. If
+it is not found, because the disk is not connected, it stays in the list until you choose **Take off this list**, which deletes
+nothing. The list is `.opened.json` in your projects folder. A team's server does not offer this, so that nobody reaches its
+other folders; projects go there as a file.
 
 ## Models that are kept once
 
@@ -2985,3 +3245,5 @@ lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/l
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
 [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.
+
+How the waves of the sea come in and run up a beach was written for DraftTour with ideas from [Cozywater](https://github.com/LeanEntropy/cozywater) by Ohad Barzilay (MIT).

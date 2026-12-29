@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace as NS
 
-from . import elevations, joinery
+from . import elevations, joinery, sheetwords
 from .elevations import STEP, TA
 from .model import SERVICES, PlanError
 
@@ -173,5 +173,6 @@ def studio(m, job):
     walls, scale = read(job.get('walls')), job.get('scale')
     if scale not in (None, *SCALES): raise PlanError('Choose a scale from the list.')
     with tempfile.TemporaryDirectory() as folder:
-        done = write(m, Path(folder), 'walls', walls, scale); sheets = len(list(Path(folder).glob('walls*.png')))
+        with sheetwords.use('en' if sheetwords.lacks(m.language) else m.language): done = write(m, Path(folder), 'walls', walls, scale)
+        sheets = len(list(Path(folder).glob('walls*.png')))
         return dict(scale=done, sheets=sheets, **{kind: base64.b64encode((Path(folder) / f'walls.{kind}').read_bytes()).decode() for kind in ('pdf', 'dxf')})

@@ -388,6 +388,16 @@ class Offered(unittest.TestCase):
         self.assertTrue(any(p.get('diffuser') for p in shape['prims']))
         self.assertEqual([(p.get('diffuser'), p.get('shade')) for p in shape['prims']], [(p.get('diffuser'), p.get('shade')) for p in own['prims']])
 
+    def test_a_lamp_that_drafttour_knows_gives_light_without_being_told(self):
+        """The list of Poly Haven says nothing of light. Its two lamps are the same files as those that come with DraftTour, so they shine alike."""
+        own, pins = (json.loads((packs.HERE / f'{n}.json').read_text(encoding='utf-8')) for n in ('models', 'collections')); pins, size = pins['poly-haven']['models'], [300, 400, 300]
+        listed = {key: dict(size=size, bytes=pins[key]['bytes'], sha256=pins[key]['sha256'], **more) for key, more in dict(globe_pendant=dict(hangs='ceiling'), desk_lamp={}, armchair={}).items()}
+        listed['other_file'] = dict(listed['desk_lamp'], sha256='0' * 64); listed['its_own'] = dict(listed['desk_lamp'], lampWatts=3, lampAt=100)
+        got = packs._checked(json.dumps(dict(format=1, models=listed)))['models']
+        light = lambda q: {k: v for k, v in q.items() if k.startswith('lamp')}
+        for key in ('globe_pendant', 'desk_lamp'): self.assertEqual(light(got[key]), light(own[key])); self.assertTrue(light(got[key]))
+        self.assertEqual([light(got[key]) for key in ('armchair', 'other_file', 'its_own')], [{}, {}, dict(lampWatts=3, lampAt=100)])
+
     def test_a_lamp_that_does_not_say_where_its_bulb_is(self):
         """One that stands has it at 60% of its height, and one that hangs gives its light from below."""
         lamp, pendant = ((models.HERE / f'birch_{n}.glb').read_bytes() for n in ('table_lamp', 'woven_pendant'))
@@ -475,6 +485,21 @@ class Offered(unittest.TestCase):
         self.assertEqual(packs.download('kit')['error'], '')
         self.assertEqual(sorted(packs.described('kit')['models']), ['lamp', 'shelf', 'stool'])        # what a plan may name is still known
         self.assertEqual(self.plan('kit/stool', 'kit/lamp').warnings, [])
+
+    def test_a_list_that_cannot_be_read_for_a_moment(self):
+        """On Windows a virus scanner can keep the new list closed for a moment. That is not remembered as having no list."""
+        real, held = Path.read_bytes, [True]
+
+        def read(path):
+            if held[0] and path.name == 'library.json':
+                raise PermissionError(13, 'Permission denied')
+            return real(path)
+        with mock.patch.object(Path, 'read_bytes', read):
+            done = packs.download('kit')
+            self.assertEqual((done['error'], done['over'], done['done']), ('', True, done['of']))
+            self.assertIsNone(packs.described('kit'))
+            held[0] = False
+            self.assertEqual(len(packs.described('kit')['models']), done['of'])
 
     def test_a_file_that_is_not_the_described_one_is_refused(self):
         (self.served / 'kit/models/stool.glb').write_bytes(CHAIR[:-1] + b'!')

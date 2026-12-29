@@ -155,10 +155,10 @@ fittings:
 
 rooms:
   - {name: Hall, rects: [[10000, 4500, 14800, 7000]], size: [4800, 2500], pin: [12300, 5750], stand: [13600, 5700], look: [8000, 6500]}
-  - {name: Living room, short: Living, rects: [[200, 4500, 4700, 10000]], size: [4500, 5500], pin: [2000, 7200], stand: [4350, 8900], look: [1300, 5000]}
+  - {name: Living room, short: Living, rects: [[200, 4500, 4700, 10000]], size: [4500, 5500], stand: [4350, 8900], look: [1300, 5000]}
   - {name: Kitchen and dining, short: Kitchen, rects: [[4700, 4500, 10000, 10000]], size: [5300, 5500], pin: [7300, 6300], stand: [4950, 5500], look: [8800, 8600]}
-  - {name: Study, brightness: 1.4, rects: [[6600, 200, 10000, 4450]], size: [3400, 4250], pin: [8200, 2300], stand: [8700, 4000], look: [7600, 600]}
-  - {name: Main bedroom, short: Bedroom, rects: [[200, 200, 4400, 4400]], size: [4200, 4200], label_height: 170, pin: [1270, 2150], stand: [1000, 3500], look: [3700, 1500]}
+  - {name: Study, brightness: 1.4, rects: [[6600, 200, 10000, 4450]], size: [3400, 4250], stand: [8700, 4000], look: [7600, 600]}
+  - {name: Main bedroom, short: Bedroom, rects: [[200, 200, 4400, 4400]], size: [4200, 4200], label_height: 170, stand: [1000, 3500], look: [3700, 1500]}
   - {name: Ensuite, label_height: 170, pin: [5150, 2300], rects: [[4500, 200, 6500, 4400]], size: [2000, 4200], floor: tile, stand: [4900, 3500], look: [6300, 1300]}
   - {name: Guest bedroom, short: Guest, brightness: 1.15, rects: [[10100, 200, 13000, 4400]], size: [2900, 4200], label_height: 170, pin: [11500, 3250], stand: [10750, 3700], look: [12500, 1300]}
   - {name: Bathroom, short: Bath, label_height: 170, pin: [13840, 2400], rects: [[13100, 200, 14800, 4400]], size: [1700, 4200], floor: tile, stand: [13700, 3900], look: [14300, 1200]}

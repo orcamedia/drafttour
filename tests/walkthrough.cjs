@@ -15,7 +15,7 @@ doc.createElement = () => ({getContext: () => ({
 })});
 const navigator = {maxTouchPoints:2};
 const context = vm.createContext({window:win, document:doc, navigator, matchMedia:()=>({matches:false}), setTimeout, clearTimeout, console});
-vm.runInContext(read('mobile') + '\n' + read('vr'), context);
+vm.runInContext(read('languages') + '\n' + read('mobile') + '\n' + read('vr'), context);
 async function phone(){
   const me = {yaw:0,pitch:0};
   let message, manual = true, value;

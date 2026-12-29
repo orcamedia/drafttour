@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, brand, check, collection, design, dxf, editor, firm, jobs, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
+from . import bake, brand, check, chooser, collection, design, dxf, editor, firm, jobs, languages, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
 from .render import pano
 
 
@@ -124,11 +124,12 @@ def read_drawing(body):
     ox, oy = found.origin
     # A single floor cannot have stairs. The editor offers these once there is a floor above.
     stairs = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(q.at)], up=q.up, shape=q.shape or 'straight', sure=q.sure, steps=q.n, note=q.note or '',
-                   **({'turn': q.turn} if q.turn else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
+                   **({'turn': q.turn} if q.turn else {}), **({'leave': q.leave} if q.shape == 'spiral' else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
+    lifts = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(l.at)], shape='lift', door=l.door, sure=l.sure) for l in found.lifts]
     checks = [plain(w) for w in found.warn]
     if len(stairs) < len(found.stairs):
         checks.append(f'{len(found.stairs) - len(stairs)} staircase(s) lead down, so they belong to the floor below. They were left out.')
-    return dict(doc=doc, model=dict(web.data(m, m.floors), start=m.start, **({'found': stairs} if stairs else {})), unit=found.unit, layers=dxf.layers(found.raw, {k.lower(): v for k, v in kinds.items()}),
+    return dict(doc=doc, model=dict(web.data(m, m.floors), start=m.start, **({'found': stairs + lifts} if stairs or lifts else {})), unit=found.unit, layers=dxf.layers(found.raw, {k.lower(): v for k, v in kinds.items()}),
                 unknown=len(found.unknown), checks=checks)
 
 
@@ -163,11 +164,11 @@ def stock(library, job, project=None):
         files = lambda: {str(f['name']): base64.b64decode(f['data'], validate=True) for f in job.get('files') or []}    # what the model names, such as its pictures
         if job['do'] == 'add':
             key, entry, notes = collection.add(library, str(job['name']), base64.b64decode(job['data'], validate=True), files())
-            return dict(id=key, entry=entry, notes=notes)
+            return dict(id=key, entry=entry, notes=notes, units=collection.units(entry, notes))
         key = str(job['id'])
         if job['do'] == 'replace':                         # another file for the same model
             entry, notes = collection.replace(library, key, str(job['name']), base64.b64decode(job['data'], validate=True), files())
-            return dict(entry=entry, notes=notes)
+            return dict(entry=entry, notes=notes, units=collection.units(entry, notes))
         if job['do'] == 'picture':
             collection.picture(library, key, base64.b64decode(job['data'], validate=True))
         elif job['do'] == 'edit':
@@ -204,6 +205,7 @@ class Studio:
         self.headset = headset or Headset()
         self.off = switched_off()
         self.project, self.repo, self.firm_folder = project, repo, firm_folder
+        self.name = project.name                           # in the address. A project in another folder can have a number behind it
         self.library = library                             # the folder of the studio's own models, see collection.py
         self.assistant = os.environ.get("DRAFTTOUR_MODEL", "").strip()
         self.token = secrets.token_urlsafe(32)
@@ -227,7 +229,7 @@ class Studio:
         plan = self.project / 'plan.yaml'
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
-        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.project.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
+        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
                     off=self.off, photo=render.engine_for() == render.PHOTO, slow=render.slow(), job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         if self.library:
             info['libraryFolder'] = short(self.library)
@@ -261,7 +263,10 @@ class Studio:
             auto, before = job.get('auto') is True, workspace.version(self.project / 'plan.yaml')
             # what a person saved, or another program wrote, is always kept. Of what autosave wrote, one version every few minutes
             keep = not auto or before != self.autosaved or time.monotonic() - self.kept >= KEEP
-            seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True, keep)
+            try:
+                seen, backup = workspace.save(self.project, job['draft'], job['version'], job.get('force') is True, keep)
+            except OSError as error:                       # such as a disk that was taken out, or a folder that may only be read
+                raise StudioError(f'Cannot write to {short(self.project)}: {error.strerror or error}. Choose Save as to keep your changes in another place.')
             if backup: self.kept = time.monotonic()
             if seen != before or not auto: self.autosaved = seen if auto else None
             self.draft = None
@@ -556,13 +561,52 @@ def short(folder):
     return '~/' + folder.relative_to(home).as_posix() if os.name != 'nt' and folder.is_relative_to(home) else str(folder)
 
 
+class Door:
+    """Who may use the Studio of one person. Every account of a computer can reach its address, so an address alone shows nothing:
+    a browser comes in with a link that holds a key, and is known by a cookie from then on. There are new keys each time Studio starts."""
+
+    def __init__(self):
+        self.key, self.mark, self.once, self.lock = secrets.token_urlsafe(32), secrets.token_urlsafe(32), set(), threading.Lock()
+
+    def link(self, host, path='/', once=False):
+        """once: for a link that goes to another program, where other accounts may be able to see it for a moment. The other one works as long as Studio runs."""
+        key = secrets.token_urlsafe(32) if once else self.key
+        if once:
+            with self.lock: self.once.add(key)
+        return f'http://{host}{path}?key={key}'
+
+    def fits(self, key):
+        with self.lock:
+            if key in self.once:
+                self.once.remove(key)
+                return True
+        return secrets.compare_digest(key.encode(), self.key.encode())
+
+    @staticmethod
+    def name(host):                                        # a browser sends the cookies of one Studio to another at the next port too
+        return 'drafttour-' + host.rsplit(':', 1)[-1]
+
+    def cookie(self, host):
+        return f'{self.name(host)}={self.mark}; Path=/; HttpOnly; SameSite=Lax; Max-Age={team.DAYS * 86400}'
+
+    def knows(self, host, header):
+        pairs = (part.strip().partition('=') for part in (header or '').split(';'))
+        return any(key == self.name(host) and secrets.compare_digest(value.encode(), self.mark.encode()) for key, _, value in pairs)
+
+    @staticmethod
+    def page():
+        return brand.studio((Path(__file__).parent / 'editor/closed.html').read_text(encoding='utf-8')).encode()
+
+
 class Desk:
     """All projects on a shelf, each with its own Studio session."""
 
     def __init__(self, shelf, repo, off=(), members=None):
         self.off, self.team = list(off), members             # members: who may come in, if this serves a team
+        self.door = None if members else Door()
         self.shelf, self.repo = shelf if isinstance(shelf, places.Shelf) else places.Shelf(shelf), repo
         self.token = members.sign('start screen') if members else secrets.token_urlsafe(32)
+        self.shelf.elsewhere = not members                 # nobody reaches other folders of a server
         self.lock = threading.Lock()
         self.open = {}
         self.jobs, self.headset = jobs.Jobs(), Headset()
@@ -578,6 +622,7 @@ class Desk:
                 return None
             if name not in self.open or m or self.open[name].project != folder:
                 self.open[name] = Studio(m, folder, self.repo, self.shelf.firm, self.jobs, self.headset, self.shelf.library)
+                self.open[name].name = name
                 self.open[name].off += self.off
                 if self.team:
                     self.open[name].token = self.page_key(name)
@@ -602,17 +647,17 @@ class Desk:
             profile, wrong = {}, str(error)
         with self.lock:
             busy = {k: s.seat.holder() for k, s in self.open.items()}
-        rows = [dict(r, who=busy.get(r['folder'], '')) for r in self.shelf.rows()]
+        rows = [dict(r, who=busy.get(r['folder'], '')) | (dict(at=short(Path(r['at']))) if 'at' in r else {}) for r in self.shelf.rows()]
         try:
             models_ = len(collection.catalog(self.shelf.library))
         except collection.LibraryError:
             models_ = None                                 # the Library screen says what is wrong
         data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
-        return brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8')).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
+        return languages.menu(brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8'))).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
 
     def mine(self):
         """The person's own projects, the last changed first: (what the start screen says of it, its folder)."""
-        return [(r, self.shelf.find(r['folder'])) for r in self.shelf.rows() if not r['example']]
+        return [(r, self.shelf.find(r['folder'])) for r in self.shelf.rows() if not r['example'] and not r.get('gone')]
 
     def uses(self):
         """Which projects use each model of the library: {id: [folder, name, same: whether it has the library's version]}."""
@@ -631,7 +676,7 @@ class Desk:
         data = json.dumps(dict(team=name, token=self.token, folder=short(self.shelf.library), collections=short(packs.folder()), takes=[kind[1:] for kind in collection.formats()], error=wrong, uses=uses,
                                models={key: {f: entry[f] for f in shown if f in entry} for key, entry in listed.items()})).replace('<', r'\u003c')
         base = Path(__file__).parent
-        page = brand.studio((base / 'editor/library.html').read_text(encoding='utf-8'))
+        page = languages.menu(brand.studio((base / 'editor/library.html').read_text(encoding='utf-8')))
         for mark, text in ('/*three*/', (base / 'vendor/three.min.js').read_text(encoding='utf-8')), ('/*things*/', (base / 'viewer/things.js').read_text(encoding='utf-8')), ('/*units*/', (base / 'editor/units.js').read_text(encoding='utf-8')), ('/*data*/', data):
             page = page.replace(mark, text.replace('</script', r'<\/script'))
         return page.encode()
@@ -690,6 +735,57 @@ class Desk:
         job = json.loads(body)
         return dict(folder=self.create(job['name'], job['draft'], project))
 
+    def saved(self, body):
+        """A project of the start screen: its folder and its plan as it was saved last."""
+        folder = self.shelf.find(str(body.get('folder', '')))
+        if not folder:
+            raise StudioError('This project is not there any more. Reload this page.')
+        try:
+            return folder, (folder / 'plan.yaml').read_text(encoding='utf-8')
+        except (OSError, UnicodeError):
+            raise StudioError(f'Cannot read {short(folder)}.')
+
+    def duplicate(self, body):
+        """A copy of a project, from the start screen."""
+        job = json.loads(body)
+        folder, text = self.saved(job)
+        return dict(folder=self.create(job['name'], text, folder))
+
+    def packed(self, body, project=None):
+        """A project as one file: the saved one, or what is on screen in the editor."""
+        job = json.loads(body)
+        folder, text = (project, job['draft']) if project else self.saved(job)
+        try:
+            return workspace.pack(folder, text)
+        except OSError as error:
+            raise StudioError(f'Cannot read the files of this project: {error.strerror or error}.')
+
+    def receive(self, name, content):
+        try:
+            return dict(folder=workspace.receive(name, content, self.create))
+        except workspace.Unusable as error:
+            raise StudioError(str(error))
+
+    def link(self, body):
+        """Open a project that is in another folder of this computer, and stays there."""
+        if self.team:
+            raise StudioError('On a server, projects are opened from a project file.')
+        job = json.loads(body)
+        try:
+            if job.get('drop'):
+                with self.lock: self.shelf.unlink(str(job['drop']))
+                return {}
+            chosen = str(job['path']).strip() if job.get('path') else chooser.folder('Choose the folder of a DraftTour project')
+            if not chosen:
+                return {}
+            with self.lock: return dict(folder=self.shelf.link(chosen))
+        except chooser.NoWindow as error:
+            raise StudioError(str(error))
+        except ValueError as error:
+            raise StudioError(str(error))
+        except OSError as error:
+            raise StudioError(f'Cannot open this folder: {error.strerror or error}.')
+
     def create(self, name, *draft):
         try:
             return self.shelf.create(name, *draft)
@@ -721,15 +817,21 @@ class Desk:
                     session = self.open.get(old.name)
                     if session and session.project == old:
                         del self.open[old.name]
-                        session.project = new
+                        session.project, session.name = new, new.name
                         self.open[new.name] = session
             except OSError as error:
                 raise StudioError(f'{moved} moved. The next one could not be: {error.strerror}. It is still in its old place.')
         return dict(moved=moved)
 
 
+PLACE = r'/(p/[^/?\\\x00-\x20]+/)?'                         # the start screen, or a project
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 120                                          # seconds without a byte from the browser
+
+    def log_message(self, form, *args):
+        super().log_message('%s', re.sub(r'([?&]key=)[\w-]+', r'\1***', form % args))     # a log can be shown to others
 
     def respond(self, status, body, mime='text/plain; charset=utf-8', key=None, more=()):
         self.send_response(status)
@@ -762,7 +864,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/logout':
             return self.respond(303, b'', more=[('Location', '/'), ('Set-Cookie', f'{team.COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0')])
         to = form.get('to', '/')
-        to = to if re.fullmatch(r'/(p/[^/?\\\x00-\x20]+/)?', to) else '/'
+        to = to if re.fullmatch(PLACE, to) else '/'
         name = team.person(form.get('name', ''))
         try:
             wrong = '' if name and team_.enter(form.get('password', '')) else 'This password is not right.' if name else 'Enter your name.'
@@ -774,7 +876,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         desk, page, name = self.server.desk, 'text/html; charset=utf-8', ''
+        words = re.fullmatch(r'/languages/([A-Za-z-]{2,8})\.json', self.path)
+        words = words and words[1] in languages.CODES and (200, json.dumps(languages.studio(words[1]), ensure_ascii=False).encode(), 'application/json')
         if self.server.desk.team:
+            if words:                                      # the page to sign in needs them too
+                return self.respond(*words)
             if self.path == '/health':
                 return self.respond(200, b'ok')
             name = self.server.desk.team.who(self.headers.get('Cookie'))
@@ -782,6 +888,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(401, self.server.desk.team.page(self.path), page)
         elif self.headers.get('Host') != self.server.host:
             return self.respond(404, b'Not found')
+        else:
+            path, _, query = self.path.partition('?')
+            known, key = desk.door.knows(self.server.host, self.headers.get('Cookie')), parse_qs(query).get('key', [''])[0]
+            if key and (desk.door.fits(key) or known):     # without the key in the address from here on
+                return self.respond(303, b'', more=[('Location', path if re.fullmatch(PLACE, path) else '/'), ('Set-Cookie', desk.door.cookie(self.server.host))])
+            if not known:
+                return self.respond(403, desk.door.page(), page)
+        if words:
+            return self.respond(*words)
         if self.path == '/':
             return self.respond(200, desk.home(name), page)
         if self.path == '/library/':
@@ -840,20 +955,30 @@ class Handler(BaseHTTPRequestHandler):
             name = self.server.desk.team.who(self.headers.get('Cookie'))
             if not name:
                 return self.respond(403, b'You were signed out. Open this address in another tab and sign in, then try again here.')
+        elif not self.server.desk.door.knows(self.server.host, self.headers.get('Cookie')):
+            length = self.headers.get('Content-Length') or ''
+            if length.isdecimal(): self.rfile.read(min(int(length), 1 << 20))      # Windows drops an answer to a request that was not read
+            return self.respond(403, b'Reopen the editor from your local Studio session.')
         desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
         start = secrets.compare_digest(token, desk.token)   # the start screen and the Library screen: they start projects and keep the library
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm', '/library') if start else ('/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library', '/duplicate', '/pack', '/open', '/open-file') if start else ('/pack', '/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
-            if not 0 < length <= (64 if self.path == '/publish' else 48 * 1024 * 1024):
+            if not 0 < length <= (64 if self.path == '/publish' else 200 * 1024 * 1024 if self.path == '/open-file' else 48 * 1024 * 1024):
                 return self.respond(413, b'Empty or oversized request.')
             if self.path == '/design' and (not studio.assistant or length > 65536):
                 return self.respond(400, b'Enable a model in Studio and use a shorter request.')
+            if self.path == '/open-file':
+                return self.respond(200, json.dumps(desk.receive(unquote(self.headers.get('X-Name') or '')[:200], self.rfile.read(length))).encode(), 'application/json')
             body = self.rfile.read(length).decode('utf-8')
+            if self.path in ('/duplicate', '/open'):
+                return self.respond(200, json.dumps(desk.duplicate(body) if self.path == '/duplicate' else desk.link(body)).encode(), 'application/json')
+            if self.path == '/pack':
+                return self.respond(200, desk.packed(body, None if start else studio.project), 'application/zip')
             if self.path == '/design':
                 try:
                     edits = design.suggest(body, studio.assistant)
@@ -949,15 +1074,16 @@ def run(shelf, repo, name=None, m=None, app=False):
     with local() as server:
         server.desk = desk
         server.host = '127.0.0.1:' + str(server.server_port)
-        url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
+        path = f'/p/{quote(name)}/' if name else '/'
+        url = desk.door.link(server.host, path)
         threading.Thread(target=packs.prepare, daemon=True).start()          # models that are kept once on this computer and are not here yet
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
-        print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
+        print(f'Open {url} to edit. The link is only for you, until Studio stops. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         if app:
             desk.jobs.tell = lambda title: print('Job: ' + title, flush=True)  # so the app can ask before it quits in the middle of one
             threading.Thread(target=lambda: (sys.stdin.buffer.read(), server.shutdown()), daemon=True).start()
         else:
-            webbrowser.open(url)
+            webbrowser.open(desk.door.link(server.host, path, once=True))
         until_stopped(server)
 
 

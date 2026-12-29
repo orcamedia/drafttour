@@ -7,6 +7,8 @@ from unittest import mock
 
 import yaml
 
+import plans
+
 from drafttour import editor, ids, model
 
 
@@ -80,6 +82,14 @@ class EditorTests(unittest.TestCase):
             subprocess.run(['node', root / 'tests/editor.cjs', page, 'room_review'], check=True, timeout=60)
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_other_languages(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'projects/_starter/plan.yaml'), page)
+            subprocess.run(['node', root / 'tests/editor.cjs', page, 'speech'], check=True, timeout=60)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_device_loss(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
@@ -94,7 +104,7 @@ class EditorTests(unittest.TestCase):
             page = Path(folder) / 'editor.html'
             for project in ('_starter', 'lagoon-apartment', 'reef-house'):
                 with self.subTest(project=project):
-                    src = root / 'projects' / project / 'plan.yaml'
+                    src = plans.of(project)
                     original = yaml.safe_load(src.read_text(encoding='utf-8'))
                     editor.write(model.load(src), page)
                     draft = subprocess.check_output(['node', root / 'tests/editor.cjs', page], text=True, encoding='utf-8', timeout=60)

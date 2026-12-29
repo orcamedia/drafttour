@@ -59,11 +59,14 @@ function wfWalls(){
 }
 // What a finish leaves free: each door up to the height of doors, each window from its sill to its head. It runs on beside the curve of an arch, and the 3D view cuts it there.
 function wfOpenings(){
-  const doors=allDoors().map(o=>{const g=doorGeometry(o), arch=archable(o,'doors')?doorArch(o):undefined;return {ring:wfRing(g.pose,g.hole),z0:0,z1:(o.height??M.doorH)-(arch?.rise||0),arch};});
-  const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
-    .map(o=>({ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:(o.head??(o.glazed?M.ceil-200:M.doorH))-(o.arch?windowArch(o).rise:0),arch:o.arch?windowArch(o):undefined}));
+  const stands=uneven()?.base, doors=allDoors().map(o=>{const g=doorGeometry(o), arch=archable(o,'doors')?doorArch(o):undefined;const base=stands?.[(plan.doors||[]).indexOf(o)]||0;return {ring:wfRing(g.pose,g.hole),z0:base,z1:base+(o.height??M.doorH)-(arch?.rise||0),arch};});
+  const free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
+  const windows=(plan.windows||[]).map(o=>{const at=flat(o), form=windowForm(o,free);return {...(at?{...o,at}:upright(o)),form};})
+    .map(o=>({form:o.form,ends:o.form&&wfEnds(o),ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1]-(o.arch?windowArch(o).rise:0),arch:o.arch?windowArch(o):undefined}));
   return [...doors,...windows];
 }
+// The two ends of an opening on the plan, along the middle of its wall.
+const wfEnds=({pose,at:[a,b,c,d]})=>{const v=!pose&&vertical([a,b,c,d]), q=v?[[(a+c)/2,b],[(a+c)/2,d]]:[[a,(b+d)/2],[c,(b+d)/2]];return pose?q.map(([x,y])=>posedBox(pose,[x,y,x,y])[0]):q;};
 // The faces of walls along the line from a to b that look towards n: [from, to, how far towards n, height of the wall].
 function wfFaces(walls,a,b,n){
   const long=Math.hypot(b[0]-a[0],b[1]-a[1]), t=[(b[0]-a[0])/long,(b[1]-a[1])/long], found=new Map();
@@ -116,7 +119,7 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
   for(const q of out){
     const {f}=q, room=plan.rooms.find(r=>String(r.name)===String(f.room));
     if(!room||!wallFinishKind(f)){q.note=room?'This kind of finish is not known':'There is no room called '+f.room;continue;}
-    const low=f.from??0, high=Math.min(f.to??M.ceil,cap);
+    const up=room.level||0, most=Math.min(M.ceil,(f.to??Infinity)+up), low=(f.from??0)+up, high=Math.min(most,cap);     // from the floor of the room
     const curve=f.line&&curveUnder(f.line);
     if(curve&&f.glow){q.note='A glow goes on a straight wall';continue;}
     if(curve&&wfIsBoard(f)){q.note='Round corners and an edge go on a straight wall';continue;}
@@ -149,31 +152,33 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
         const ends=[u0,u1].map(u=>[a[0]+way[0]*u+n[0]*off,a[1]+way[1]*u+n[1]*off]), c=dot(ends[0],n), U=ends.map(p=>dot(p,t)).sort((x,y)=>x-y);
         const top=Math.min(high,height??Infinity), behind=[n[0]*(c-inside),n[1]*(c-inside)];
         if(top-low<1) continue;
-        const cuts=openings.map(o=>{const hit=wfClip(o.ring,behind,t,U[0],U[1]);return hit&&[tenth(hit[0]),tenth(hit[1]),o.z0,o.z1];}).filter(Boolean);
+        const cuts=openings.filter(o=>!o.form).map(o=>{const hit=wfClip(o.ring,behind,t,U[0],U[1]);return hit&&[tenth(hit[0]),tenth(hit[1]),o.z0,o.z1];}).filter(Boolean);
         const rects=wfLess([[tenth(U[0]),tenth(U[1]),low,top]],cuts);
         if(!rects.length) continue;
         const curves=openings.filter(o=>o.arch).map(o=>{const hit=wfClip(o.ring,behind,t,U[0]-1e5,U[1]+1e5);return hit&&{a:hit[0],wide:hit[1]-hit[0],...o};}).filter(Boolean);
+        const forms=openings.filter(o=>o.form&&wfClip(o.ring,behind,t,U[0],U[1])).map(o=>{const [p,q]=o.ends.map(e=>dot(e,t)), way=q>p?1:-1;return o.form.map(([u,z])=>[p+way*u,o.z0+z]);});  // the 3D view cuts these out
         let cut=[], r=0;
         if(wfIsBoard(f)){
           const free=[U[0]-20,U[1]+20].map(u=>inRoom(room,[t[0]*u+n[0]*(c+20),t[1]*u+n[1]*(c+20)]));
-          const board=wfBoard(f,...U.map(u=>[t[0]*u+n[0]*c,t[1]*u+n[1]*c]),low,Math.min(f.to??M.ceil,height??Infinity),...free);
+          const board=wfBoard(f,...U.map(u=>[t[0]*u+n[0]*c,t[1]*u+n[1]*c]),low,Math.min(most,height??Infinity),...free);
           q.boards.push(board);cut=wfRounds(f,U,board);r=board[6];
         }
         const [tl,tr,bl,br]=wfCorners(f);
-        placed.push({cut,curves,q,face:n.map(v=>Math.round(v*1000)/1000)+' '+Math.round(c),n,c,rects});got++;
+        placed.push({cut,curves,forms,q,face:n.map(v=>Math.round(v*1000)/1000)+' '+Math.round(c),n,c,rects});got++;
         const round=r;
         if(f.glow) q.glows.push(...U.map((u,k)=>{const s=k?1:-1, r=v=>Math.round(v*1e4)/1e4;
-          return [tenth(t[0]*u+n[0]*c),tenth(t[1]*u+n[1]*c),low+round*(k?br:bl),Math.min(high,(f.to??M.ceil)-round*(k?tr:tl)),s*r(t[0]),s*r(t[1]),r(n[0]),r(n[1])];}));
+          return [tenth(t[0]*u+n[0]*c),tenth(t[1]*u+n[1]*c),low+round*(k?br:bl),Math.min(high,most-round*(k?tr:tl)),s*r(t[0]),s*r(t[1]),r(n[0]),r(n[1])];}));
       }
     }
     if(!got) q.note=f.line?'No wall is along it':room.name+' has no walls along its edges';
   }
-  placed.forEach(({q,face,n,c,rects,curves,cut},k)=>{                 // a later finish on the same face covers this one
+  placed.forEach(({q,face,n,c,rects,curves,cut,forms},k)=>{                 // a later finish on the same face covers this one
     const t=[n[1],-n[0]];
     for(const [u0,u1,z0,z1] of wfLess(rects,placed.slice(k+1).filter(p=>p.face===face&&p.q!==q).flatMap(p=>wfLess(p.rects,p.cut.map(s=>s.slice(0,4)))))){
       if(u1-u0<5||z1-z0<5) continue;
       q.runs.push([tenth(t[0]*u0+n[0]*c),tenth(t[1]*u0+n[1]*c),tenth(t[0]*u1+n[0]*c),tenth(t[1]*u1+n[1]*c),z0,z1]);
       q.area+=(u1-u0)*(z1-z0)/1e6;
+      for(const form of forms) q.area-=shapeArea(form,u0,u1,z0,z1)/1e6;
       for(const [a,b,low,high,right,top] of cut){         // less what is outside a round corner
         const r=b-a, p=Math.max(a,u0), step=(Math.min(b,u1)-p)/64;
         if(step<=0) continue;

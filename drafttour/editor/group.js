@@ -247,7 +247,7 @@ function pickMore(e){
     $('hint').textContent=picked.length?countOf(picked.length)+' selected · Drag one to move them all':layerHint();
     return;
   }
-  drag={box:[p.x,p.y,p.x,p.y],id:e.pointerId,keep:now,hint:$('hint').textContent,cx,cy,size:[X,Y]};
+  drag={box:[p.x,p.y,p.x,p.y],id:e.pointerId,keep:now,hint:TALK.written($('hint')),cx,cy,size:[X,Y]};
   $('stage').focus({preventScroll:true});
   drawing.setPointerCapture(e.pointerId);
 }

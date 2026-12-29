@@ -4,7 +4,7 @@ function setupVR({ T, rend, scene, cam, rooms, doors, floor, ground: under = () 
 const M = v => v / 1000, v3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = v3(0, 1, 0);
 const supported = navigator.xr?.isSessionSupported ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false);
 const headset = /OculusBrowser|Quest|PicoBrowser/.test(navigator.userAgent);
-supported.then(yes => { button.hidden = !yes && !headset; button.onclick = yes ? start : () => say('This address does not allow VR. Open the tour from its own https:// web address in the headset browser.'); });
+supported.then(yes => { button.hidden = !yes && !headset; button.onclick = yes ? start : () => say(SPEECH.say('This address does not allow VR. Open the tour from its own https:// web address in the headset browser.')); });
 
 // things that exist only in VR: the visitor's platform, the pointer, the landing spot and the room list
 const rig = new T.Group(), flat = (c, o = {}) => new T.MeshBasicMaterial({ color: c, toneMapped: false, ...o }), on = flat(accent), off = flat('#8a8580');
@@ -39,25 +39,25 @@ const extra = new T.Group(); extra.add(rig, dots, spot, panel);
 let active = 1, held = false, aim = null, hover = -1, last = 0, fresh = true, turned = false, stop = -1, lift = 0, was = {};
 
 const draw = () => { const g = cv.getContext('2d'), here = rooms.find(r => r.name === sizes.here(me.x, me.d)), F = '"Instrument Sans",Arial,sans-serif'; g.clearRect(0, 0, PX, PY); g.fillStyle = '#fffdf9'; g.beginPath(); g.roundRect(0, 0, PX, PY, 36); g.fill(); g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.fillStyle = '#211e1a'; g.font = `700 60px ${F}`; g.fillText(here ? here.name : 'Doorway', 48, 80, PX - 96); g.fillStyle = accent; g.font = `600 36px ${F}`; g.fillText(here ? sizes.text(here) : '', 48, 152, PX - 96);
+  g.fillStyle = '#211e1a'; g.font = `700 60px ${F}`; g.fillText(here ? SPEECH.name(here.name) : SPEECH.say('Doorway'), 48, 80, PX - 96); g.fillStyle = accent; g.font = `600 36px ${F}`; g.fillText(here ? sizes.text(here) : '', 48, 152, PX - 96);
   buttons = rooms.slice(page * perPage, (page + 1) * perPage).map(room => ({
-    text: room.name, select: () => go(room)
+    text: SPEECH.name(room.name), select: () => go(room)
   }));
   if (pages > 1) {
     const flip = delta => { page = (page + delta + pages) % pages; draw(); };
-    buttons.push({ text: 'Previous', select: () => flip(-1) },
-      { text: 'Next · ' + (page + 1) + '/' + pages, select: () => flip(1) });
+    buttons.push({ text: SPEECH.say('Previous'), select: () => flip(-1) },
+      { text: SPEECH.say('Next') + ' · ' + (page + 1) + '/' + pages, select: () => flip(1) });
   }
   buttons.push(
-    { text: teleportOnly ? 'Teleport only' : 'Stick walking on', select: () => { teleportOnly = !teleportOnly; draw(); } },
-    { text: 'Face room', select: () => {
+    { text: SPEECH.say(teleportOnly ? 'Teleport only' : 'Stick walking on'), select: () => { teleportOnly = !teleportOnly; draw(); } },
+    { text: SPEECH.say('Face room'), select: () => {
       track();
       const target = rooms.find(r => r.name === sizes.here(me.x, me.d));
       place(me.x, me.d, target ? face(...target.look) : 0);
       show(false);
     } },
-    { text: 'Resume', select: () => show(false) },
-    { text: 'Leave VR', select: () => rend.xr.getSession().end() }
+    { text: SPEECH.say('Resume'), select: () => show(false) },
+    { text: SPEECH.say('Leave VR'), select: () => rend.xr.getSession().end() }
   );
   buttons.forEach((b, i) => {
     const x = 40 + i % 2 * (PX - 80) / 2, y = 210 + (i >> 1) * RH;
@@ -70,8 +70,8 @@ const draw = () => { const g = cv.getContext('2d'), here = rooms.find(r => r.nam
     g.fillText(b.text, x + 28, y + h / 2, w - 56);
   });
   g.fillStyle = '#6f675d'; g.font = '400 30px ' + F;
-  g.fillText('Trigger or pinch to choose, open doors, teleport or take a lift. Right stick turns 30°.', 48, PY - 92, PX - 96);
-  g.fillText('A or X opens this menu. B or Y visits the next room.', 48, PY - 48, PX - 96);
+  g.fillText(SPEECH.say('Trigger or pinch to choose, open doors, teleport or take a lift. Right stick turns 30°.'), 48, PY - 92, PX - 96);
+  g.fillText(SPEECH.say('A or X opens this menu. B or Y visits the next room.'), 48, PY - 48, PX - 96);
   tex.needsUpdate = true;
 };
 const head = () => { const p = cam.getWorldPosition(v3()), f = cam.getWorldDirection(v3()); return { p, yaw: Math.atan2(-f.x, -f.z) }; };
@@ -129,8 +129,8 @@ let busy = false; const start = async () => { if (busy || rend.xr.isPresenting) 
     let space = 'local-floor';
     try { await s.requestReferenceSpace(space); }
     catch { space = 'local'; }
-    begin(); rend.xr.enabled = true; rend.xr.setReferenceSpaceType(space); rend.xr.setFoveation(1); fresh = true; held = turned = false; page = 0; last = 0; was = {}; stop = -1; panel.visible = dots.visible = spot.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); scene.add(extra); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); cam.near = .05; cam.far = 300; rig.add(cam);
+    begin(); rend.xr.enabled = true; rend.xr.setReferenceSpaceType(space); rend.xr.setFoveation(1); fresh = true; held = turned = false; page = 0; last = 0; was = {}; stop = -1; panel.visible = dots.visible = spot.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); scene.add(extra); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); cam.near = .05; rig.add(cam);
     await rend.xr.setSession(s);
-    if (rend.xr.getSession() === s && rig.children.includes(cam)) rend.setAnimationLoop(tick); } catch (e) { console.warn('VR did not start', e); await s?.end().catch(() => {}); leave(); say('VR could not start. Check that the headset is on and allows this page to use VR.'); } finally { busy = false; } };
+    if (rend.xr.getSession() === s && rig.children.includes(cam)) rend.setAnimationLoop(tick); } catch (e) { console.warn('VR did not start', e); await s?.end().catch(() => {}); leave(); say(SPEECH.say('VR could not start. Check that the headset is on and allows this page to use VR.')); } finally { busy = false; } };
 return { state: () => ({ at: [Math.round(me.x), Math.round(me.d)], rig: rig.position.toArray(), yaw: head().yaw, eye: head().p.y, list: panel.visible, teleportOnly, page, hover, aim: aim && { kind: aim.kind, good: aim.good, i: aim.i }, presenting: rend.xr.isPresenting }) };
 }

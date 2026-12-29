@@ -19,7 +19,8 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
-from . import brand, curtains, lifts, openings, photofinish, railings, schedule, siteplan, stairs, symbols
+from . import brand, curtains, floorlevels, lifts, openings, photofinish, railings, schedule, sheetwords, siteplan, stairs, symbols
+from .sheetwords import own, say
 
 SQFT = 10.7639
 SCALES = [20, 25, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500]
@@ -32,7 +33,7 @@ GLASS, GLASS_LINE = '#d6e4e9', '#6c8a96'
 WOOD, TILE = '#c5a984', '#bdbab4'                         # the tour's own floor and tile, when the plan names no other
 SOFT, TIMBER, STONE, WHITE, METAL, GREEN, RUG, PLAIN = '#f4f1ea', '#e7d9c2', '#f0efeb', '#ffffff', '#e2e4e4', '#a9c199', '#ded6c7', '#e8e4dc'
 FILL = dict(sofa=SOFT, chair=SOFT, bench=SOFT, bed=SOFT, table=TIMBER, desk=TIMBER, coffee_table=TIMBER, shelf=TIMBER, cabinet=TIMBER, cupboard=TIMBER, locker=TIMBER,
-            counter=STONE, bar=STONE, kitchen=STONE, wc=WHITE, basin=WHITE, shower=WHITE, fridge=METAL, wall_light=METAL, plant=GREEN, rug=RUG)
+            counter=STONE, bar=STONE, kitchen=STONE, wc=WHITE, basin=WHITE, shower=WHITE, tub=WHITE, fridge=METAL, wall_light=METAL, plant=GREEN, rug=RUG)
 
 
 def tint(color, t, to='#ffffff'):
@@ -85,17 +86,17 @@ def write(m, out, stem):
     scale, middle = fit(m.floors)
     lines = schedule.rows(m)
     made = names(m, stem)
-    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, 'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'DejaVu Sans']}):
+    with matplotlib.rc_context({'text.parse_math': False, 'pdf.fonttype': 42, **sheetwords.fonts()}):
         for f, name in zip(m.floors, made):
             fig = sheet(m, f, [r for r in lines if len(m.floors) == 1 or r['floor'] == f.title], scale, middle)
-            fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'})
+            sheetwords.settle(fig); fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'})
             fig.savefig(out / f'{name}.png')
         if getattr(m, 'outside', None):
             name = f'{stem}-sales-plan-garden'
             while name in made: name += '-plan'            # a floor can be called Garden too
             f = m.floors[0]; plot = Polygon(m.outside.data['plot'])
             fig = sheet(m, f, [r for r in lines if len(m.floors) == 1 or r['floor'] == f.title], *fit([SimpleNamespace(shell=plot)]), site=siteplan.plan(m))
-            fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'}); fig.savefig(out / f'{name}.png')
+            sheetwords.settle(fig); fig.savefig(out / f'{name}.pdf', metadata={'Creator': 'DraftTour'}); fig.savefig(out / f'{name}.png')
             made = made + [name]
     return made
 
@@ -128,6 +129,8 @@ def garden(ax, m, p):
     if o['fence']:
         f = o['fence']
         for path in o['fence']['paths']: add(LineString(path).buffer(max(f['thick'], 60) / 2, cap_style='flat', join_style='mitre'), .7, fc=tint(f['color'], .15), ec='none')
+        for g in f.get('gates', []):
+            for r in g['posts'] + g['leaves']: add(Polygon(r), .71, fc=tint('#8a6746', .1), ec='none')
     for i in m.floors[0].items:                            # pieces of the library have no symbol: out here they show as large as they are
         if i.type == 'decor' and not i.hang and not p['building'].contains(Point(i.x, i.d)):
             add(affinity.translate(i.area, 40, 40), 3, fc='#000000', ec='none', alpha=.1); add(i.area, 4, fc=SOFT, ec=tint(WALL, .32), lw=.4)
@@ -145,7 +148,7 @@ def garden(ax, m, p):
     scale = (ax.get_xlim()[1] - ax.get_xlim()[0]) / (VIEW[2] - VIEW[0])
     for name, g, color, z in [(q['name'], w, tint(q['color'], .35), 10) for q, w, _ in p['pools']] + [(q['name'], g, tint(q['color'], .42), 10) for q, g in p['areas'] if q.get('name')]:
         a, b, c, e = g.bounds
-        if (c - a) > 12 * scale: ax.text(*(lambda s: (s.x, -s.y))(g.representative_point() if not g.contains(g.centroid) else g.centroid), name, fontsize=6.4, fontweight='bold', color=INK, ha='center', va='center', zorder=z, path_effects=halo(color))
+        if (c - a) > 12 * scale: ax.text(*(lambda s: (s.x, -s.y))(g.representative_point() if not g.contains(g.centroid) else g.centroid), say(name), fontsize=6.4, fontweight='bold', color=INK, ha='center', va='center', zorder=z, path_effects=halo(color))
 
 
 def patch(g, **look):
@@ -312,6 +315,7 @@ def draw(ax, f, units, rows):
             glass, moves = openings.lines(w)
             strokes([[P(*p) for p in l] for l in glass], 7.1, GLASS_LINE, .5); strokes([[P(*p) for p in l] for l in moves], 7.1, tint(WALL, .4), .35)
         else: strokes([[P((a + c) / 2, b), P((a + c) / 2, e)] if w.v else [P(a, (b + e) / 2), P(c, (b + e) / 2)]], 7.1, GLASS_LINE, .5)
+    for q in f.ceiling_holes: ax.add_patch(Flat([turned(None)(*p) for p in q.hole.exterior.coords], closed=True, fc='none', ec=GLASS_LINE, lw=.5, ls=(0, (4, 3)), zorder=5.9))      # above the plan
     for q, turn in f.curtains: strokes(curtains.lines(q, turn), 7.2, MUTED, .4)
     for p in f.partitions:                                 # glass walls and cabins
         P, (a, b, c, e), half = turned(p.pose), p.line, max(p.thickness / 2, 12)
@@ -343,7 +347,7 @@ def draw(ax, f, units, rows):
             if r.type == 'parapet_glass': strokes([[(x, -d) for x, d in r.path]], 7.3, GLASS_LINE, .7)
         elif r.type == 'glass': add(body, 7.3, fc=GLASS, ec=GLASS_LINE, lw=.45)
         else: add(body, 7.3, fc=tint(WALL, .25), ec=WALL, lw=.3)
-    steps = [q for st in f.stairs + f.below for q in stairs.symbol(st)] + [q for l in f.lifts for q in lifts.symbol(l)] + [q for v in f.voids for q in v['rails']]
+    steps = [q for st in f.stairs + f.below for q in stairs.symbol(st)] + [q for l in f.lifts for q in lifts.symbol(l)] + [q for v in f.voids for q in v['rails']] + (floorlevels.symbol(f) if f.uneven else [])
     strokes([[(a, -b), (c, -e)] for a, b, c, e in steps], 5, tint(WALL, .35), .35)
 
     # the name of each room, its area and its size, where the furniture leaves room for them
@@ -361,12 +365,12 @@ def draw(ax, f, units, rows):
                                                             max(k['h'][0], k['h'][0] + (k['open'][0] + k['shut'][0]) * k['w']), max(k['h'][1], k['h'][1] + (k['open'][1] + k['shut'][1]) * k['w'])])
               for o in f.doors if not o.slide and not o.fold for k in o.leaves]
     screens = [(p.pose.poly if p.pose else lambda q: box(*q))([p.line[0] - 40, u, p.line[0] + 40, v] if p.v else [u, p.line[1] - 40, v, p.line[1] + 40]) for p in f.partitions for u, v in p.shown]
-    stuff = [q.rim for q in getattr(f, 'pools', [])] + drawn + swings + screens + [q.hole for q in f.stairs]
+    stuff = [q.rim for q in getattr(f, 'pools', [])] + drawn + swings + screens + [q.hole for q in f.stairs] + [q['foot'] for q in f.flights]
     rugs = [i.area for i in f.items if i.type == 'rug']
     blocked, clear = prep(unary_union(stuff).buffer(30)), prep(unary_union(stuff + [g.boundary.buffer(60) for g in rugs]).buffer(30))      # words lie on a rug or off it, not across its edge
     for r, (_, _, color) in zip(f.rooms, made):
         if not r.label: continue
-        words = [r.label, ' · '.join(areas(r.area, units)), size(lines[r.name], units)]
+        words = [say(s) for s in (r.label, ' · '.join(areas(r.area, units)), size(lines[r.name], units))]
         widths = [wide(s, n == 0) for n, s in enumerate(words)]
         room = prep(r.U.buffer(-40))
         for k, n, shut in ((1, 3, clear), (.86, 3, clear), (1, 3, blocked), (.86, 3, blocked), (.86, 2, blocked), (.72, 2, blocked), (.72, 1, blocked), (.6, 1, blocked)):      # smaller, then fewer, until they fit
@@ -381,7 +385,7 @@ def draw(ax, f, units, rows):
             ax.text(at[0], -at[1] + step * ((n - 1) / 2 - j), s, fontsize=(NAME if j == 0 else WORDS) * k, fontweight='bold' if j == 0 else 'normal',
                     color=INK if j == 0 else tint(INK, .2), ha='center', va='center', zorder=10, path_effects=halo, clip_on=False)
     for l in f.lifts:
-        ax.text(l.inside[0], -(l.inner[1] + l.inside[1]) / 2, 'LIFT', fontsize=5, color=MUTED, ha='center', va='center', zorder=10)
+        ax.text(l.inside[0], -(l.inner[1] + l.inside[1]) / 2, say('LIFT'), fontsize=5, color=MUTED, ha='center', va='center', zorder=10)
 
 
 def sheet(m, f, lines, scale, middle, site=None):
@@ -405,7 +409,7 @@ def sheet(m, f, lines, scale, middle, site=None):
     renderer = fig.canvas.get_renderer()
 
     def text(s, x, y, size=8, color=INK, ha='left', va='baseline', weight='normal', most=None):
-        t = ax.text(x, y, s, fontsize=size, color=color, ha=ha, va=va, fontweight=weight, clip_on=False)
+        t = ax.text(x, y, say(s), fontsize=size, color=color, ha=ha, va=va, fontweight=weight, clip_on=False)
         if most:                                           # smaller when it would not fit
             wide = t.get_window_extent(renderer).width / fig.bbox.width * 420
             if wide > most: t.set_fontsize(size * most / wide)
@@ -417,9 +421,9 @@ def sheet(m, f, lines, scale, middle, site=None):
     y = 283
     if mark.get('path') or mark.get('firm'):
         left = x0 + (brand.stamp(ax, m, x0, y - 11, 11, most=34) + 3 if mark.get('path') else 0)
-        if mark.get('firm'): text(mark['firm'], left, y - 7.4, 8, MUTED, most=x1 - left)
+        if mark.get('firm'): text(own(mark['firm']), left, y - 7.4, 8, MUTED, most=x1 - left)
         y -= 21
-    text(m.name, x0, y - 8, 21, weight='bold', most=x1 - x0)
+    text(own(m.name), x0, y - 8, 21, weight='bold', most=x1 - x0)
     y -= 15
     under = ' · '.join(s for s in (f'{f.title} and garden' if site and f.title else 'Garden' if site else f.title, sale.subtitle) if s)
     if under:
@@ -437,7 +441,7 @@ def sheet(m, f, lines, scale, middle, site=None):
 
     # at the foot: the notes, then the scale and north, then the key plan. The table takes what is left
     foot = 14
-    notes = ['Furniture and finishes are shown for illustration.'] + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 74) if mark.get('disclaimer') else [])
+    notes = ['Furniture and finishes are shown for illustration.'] + brand.site_note(mark) + (list(map(own, brand.wrap(mark['disclaimer'], 74))) if mark.get('disclaimer') else [])
     for n, s in enumerate(reversed(notes)):
         text(s, x0, foot + n * 3.1, 5.2, MUTED, most=x1 - x0)
     foot += len(notes) * 3.1 + 6

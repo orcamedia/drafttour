@@ -10,8 +10,9 @@ from shapely.ops import unary_union
 
 from .ceilings import flat
 
-STEP, RISE, TREAD = 200, 170, 250                           # how high one can step, how high a garden step is at most, and how deep at least
+STEP, CLIMB, RISE, TREAD = 200, 600, 170, 250                          # how high one can step in the house, and get up or down in the garden without steps, how high a garden step is at most, and how deep at least
 STONE, LOW_WALL = '#b5aa9a', 450                            # the usual colour of the wall that holds raised ground, and of a low wall, and how high one is
+LOW_FINISHES = {'stone': 'Stone', 'boards': 'Boards'}   # what a low wall is clad with
 WAYS = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 clean = lambda g: unary_union(flat(g))
 
@@ -75,7 +76,7 @@ def flight(at, up, land, curved=False):
     return dict(at=at, up=up, low=low, rise=rise, count=n, long=long, wide=wide, foot=box(*at), treads=treads)
 
 
-def edges(shapes, height):
+def edges(shapes, height, most=CLIMB):
     """The edges that nobody can step over: lines along the rings of these shapes where the ground on one side lies too high above the other."""
     out = []
     for shape in shapes:
@@ -86,7 +87,7 @@ def edges(shapes, height):
                 n, u, v, start = math.ceil(l / 100), (c - a) / l, (d - b) / l, None
                 for k in range(n + 1):
                     x, y = a + u * l * (k + .5) / n, b + v * l * (k + .5) / n
-                    high = k < n and abs(height(x - v * 20, y + u * 20) - height(x + v * 20, y - u * 20)) > STEP
+                    high = k < n and abs(height(x - v * 20, y + u * 20) - height(x + v * 20, y - u * 20)) > most
                     if high and start is None: start = k
                     if not high and start is not None:
                         out.append(LineString([(a + u * l * t / n, b + v * l * t / n) for t in (start, k)])); start = None

@@ -13,10 +13,12 @@ from types import SimpleNamespace as NS
 import yaml
 from shapely.geometry import Polygon
 
+import plans
+
 from drafttour import cad, dxf, editor, model, models, symbols, web
 
 ROOT = Path(__file__).resolve().parents[1]
-PLANS = [ROOT / 'projects' / n / 'plan.yaml' for n in ('_starter', 'reef-house', 'lagoon-apartment')] + [p for p in sorted((ROOT / 'examples').glob('*.yaml')) if p.stem != 'furniture-pricing']
+PLANS = [plans.of(n) for n in ('_starter', 'reef-house', 'lagoon-apartment')] + [p for p in sorted((ROOT / 'examples').glob('*.yaml')) if p.stem != 'furniture-pricing']
 USUAL = dict(face='down', turn='right')                    # what a plan means when it says nothing
 
 

@@ -8,15 +8,17 @@ from matplotlib.figure import Figure
 from ezdxf.addons.drawing import Frontend, RenderContext
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
-from ezdxf.fonts import fonts
 from ezdxf.enums import TextEntityAlignment as TA
-from . import brand, cabinets, curtains, lifts, openinglist, openings, railings, roomnames, showers, stairs, switches, symbols, wall_finishes
+from shapely.geometry import box
+from shapely.ops import unary_union
+from . import brand, cabinets, curtains, floorlevels, levels, lifts, openinglist, openings, railings, roomnames, sheetwords, showers, stairs, switches, symbols, tubs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
+from .sheetwords import own, say
 
 SCALES = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500]
 LAYERS = [('A-WALL', 7, 35), ('A-WALL-FILL', 8, 0), ('A-COLUMN', 134, 30), ('A-COLUMN-GRID', 1, 9), ('A-DOOR', 32, 25),
-          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-SASH', 150, 9), ('A-OVERHEAD', 8, 13), ('A-CURTAIN', 9, 13), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
+          ('A-DOOR-SWING', 1, 13), ('A-WINDOW', 150, 18), ('A-SASH', 150, 9), ('A-OVERHEAD', 8, 13), ('A-SKYLIGHT', 150, 13), ('A-CURTAIN', 9, 13), ('A-EXT-FEATURE', 42, 18), ('A-PARTITION', 7, 18), ('A-RAILING', 7, 18), ('A-FIXTURE', 1, 18),
           ('A-JOINERY', 8, 18), ('A-WALL-FINISH', 30, 30), ('A-OPENING-MARK', 7, 13), ('A-STAIR', 8, 18), ('A-FURNITURE', 8, 18), ('A-WORKSTATION', 94, 20), ('A-CONTEXT', 9, 13), ('A-TEXT', 7, 18),
           ('A-DIM', 8, 13), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 VW, VH = 302, 277                                        # drawing area on the A3 sheet, mm
@@ -33,6 +35,18 @@ def fit(m):
     return next((s for s in SCALES if s >= need), math.ceil(need))
 
 
+def beyond(m, scale):
+    """The furniture in the garden that is left to the site plan: what does not fit on the sheet of the floor plan, with all that stands around it."""
+    if not getattr(m, 'outside', None): return []
+    x0, d0, x1, d1 = m.extent
+    x, d, w, h = (x0 + x1) / 2, (d0 + d1) / 2, VW * scale / 2, VH * scale / 2
+    page = box(x - w, d - h, x + w, d + h)
+    out = [i for i in m.items if not m.shell.intersects(i.area)]
+    groups = unary_union([i.area.buffer(400) for i in out])
+    gone = [g for g in getattr(groups, 'geoms', [groups]) if not page.contains(g.buffer(-390))]
+    return [i for i in out if any(g.intersects(i.area) for g in gone)]
+
+
 def draw(m, out, stem, scale=None):
     H, pose = m.depth, None                                # pose: set while drawing something on an angled wall
 
@@ -44,7 +58,7 @@ def draw(m, out, stem, scale=None):
     K = scale / 75                                        # annotation sizes follow the sheet scale
     doc = ezdxf.new('R2013', setup=['linetypes'])
     doc.units = ezdxf.units.MM
-    doc.styles.add('PLAN', font='arial.ttf')
+    doc.styles.add('PLAN', font=sheetwords.CAD.get(sheetwords.NOW.get(), 'arial.ttf'))
     for n, c, lw in LAYERS:
         doc.layers.add(n, color=c, lineweight=lw)
     doc.layers.get('S-VIEWPORT').dxf.plot = 0
@@ -98,6 +112,13 @@ def draw(m, out, stem, scale=None):
     pose = None
     for q, turned in m.curtains:
         for l in curtains.lines(q, turned): ring(l, 'A-CURTAIN', False)
+    for q in m.ceiling_holes:                              # above the plan, so dashed
+        for g in [q.hole, *(b.intersection(q.hole) for b in q.bars)]:
+            for r in polys(g):
+                for p in r:
+                    for i, (a, b) in enumerate(zip(p, p[1:] + p[:1])):
+                        if math.dist(a, b) > 240: dashes(*a, *b, 'A-SKYLIGHT')
+                        elif i % 2 == 0: line(*a, *b, 'A-SKYLIGHT')      # a curve: every other piece of it
     for h in m.hoods:
         a, b, c, e = h.at
         rect(a, b, c, e, 'A-EXT-FEATURE')
@@ -158,6 +179,7 @@ def draw(m, out, stem, scale=None):
     for st in m.stairs + m.below:
         for q in stairs.symbol(st):
             line(*q, 'A-STAIR')
+    for q in floorlevels.symbol(m) if m.uneven else (): line(*q, 'A-STAIR')
     for l in m.lifts:
         for q in lifts.symbol(l): line(*q, 'A-STAIR')
     for v in m.voids:
@@ -168,11 +190,13 @@ def draw(m, out, stem, scale=None):
             for p, q in zip(r, r[1:] + r[:1]): line(*p, *q, 'A-STAIR')
             if len(r) == 4: line(*r[0], *r[2], 'A-STAIR'); line(*r[1], *r[3], 'A-STAIR')
     looks = {}                                             # the symbol of each block
+    away = {id(i) for i in beyond(m, scale)}
     for i in m.items:
-        if i.added:
+        if i.added or id(i) in away:
             continue
         name = f'{i.type}_{i.w:g}x{i.l:g}' + (f'_{i.opts["seats"]}' if 'seats' in i.opts else '') + ('_ends' if i.opts.get('ends') else '') + (f'_m_{i.model}' + ('_flipped' if i.opts.get('flipped') else '') if i.model in LIBRARY else named(i.opts, 'units')) + named(i.opts, 'above')     # dxf.py reads these names back
         if i.type == 'shower' and not i.model: name += showers.mark(i.opts)
+        if i.type in ('tub', 'basin') and not i.model: name += tubs.mark(i.opts)
         note = cabinets.note(i.opts) if cabinets.joined(i.opts) else ''
         if note: name = f'{i.type}_{i.w:g}x{i.l:g}_J{hashlib.sha256(note.encode()).hexdigest()[:8]}'
         name = name.upper().replace('.', '_')
@@ -230,7 +254,7 @@ def draw(m, out, stem, scale=None):
         msp.add_arc(P(x, d), r, s, t, dxfattribs={'layer': 'A-CONTEXT'})
 
     def text(s, x, d, h):
-        msp.add_text(s, height=h, dxfattribs={'layer': 'A-TEXT', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
+        msp.add_text(say(s), height=h, dxfattribs={'layer': 'A-TEXT', 'style': 'PLAN'}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
     marks = []
     for mark, kind, x, d, r in openinglist.spots(m, K):    # as in the door and window schedule
         ring(openinglist.shape(kind, x, d, r), 'A-OPENING-MARK')
@@ -251,10 +275,10 @@ def draw(m, out, stem, scale=None):
             msp.add_text(f'WF{f.n}', height=70 * K, dxfattribs={'layer': 'A-WALL-FINISH', 'style': 'PLAN', 'rotation': turn}).set_placement(P(x, d), align=TA.MIDDLE_CENTER)
     for r, at in zip(m.rooms, roomnames.places(m, K)):
         if r.label:
-            text(r.label, *at, r.label_height * K)
+            text(r.label, *at, r.name_height * K)
     for t in m.labels:
         h = t.height * K
-        text(t.text, *t.at, h)
+        text(own(t.text), *t.at, h)
         if not t.to: continue
         # an arrow from the edge of the text to what the note is about; none while that point lies under the text
         (x, d), (u, v) = t.at, t.to
@@ -268,6 +292,9 @@ def draw(m, out, stem, scale=None):
         line(a, b, bx, bd, 'A-TEXT')
         solid([[(u, v), (bx + sx, bd + sd), (bx - sx, bd - sd)]], 'A-TEXT')
     for q in getattr(m, 'pools', []): text('POOL', q.shape.centroid.x, q.shape.centroid.y, 150 * K)
+    for x, d, s in floorlevels.marks(m): text(s, x, d, 130 * K)
+    for q in m.flights:                                    # the way up, at the first step
+        a, b, c, d = q['at']; x, y = levels.WAYS[q['up']]; n = q['long'] / len(q['treads']) / 2; text('UP', (a + c) / 2 - x * ((c - a) / 2 - n), (b + d) / 2 - y * ((d - b) / 2 - n), 90 * K)
     for l in m.lifts: text('LIFT', l.inside[0], (l.inner[1] + l.inside[1]) / 2, min(130 * K, (l.inner[2] - l.inner[0]) / 8))
     for r in m.over:
         p = r.hole.representative_point() if not r.hole.contains(r.hole.centroid) else r.hole.centroid
@@ -336,7 +363,7 @@ def picture(doc, name, m):
     FigureCanvasAgg(fig)
     ax = fig.add_axes((0, 0, 1, 1))
     config = Configuration(background_policy=BackgroundPolicy.WHITE, lineweight_scaling=72 / 25.4, min_lineweight=.14, min_dash_length=.001)
-    Frontend(RenderContext(doc), MatplotlibBackend(ax, adjust_figure=False), config=config).draw_layout(doc.paperspace(name))
+    sheetwords.letters(Frontend(RenderContext(doc), MatplotlibBackend(ax, adjust_figure=False), config=config)).draw_layout(doc.paperspace(name))
     ax.set(xlim=(0, 420), ylim=(0, 297), aspect='auto')
     mark = getattr(m, 'brand', None) or {}
     if mark.get('path'):
@@ -356,27 +383,29 @@ def sheet(doc, m, scale, cx, cy):
         ps.add_line(p[:2], p[2:], dxfattribs={'layer': 'S-TITLE', 'lineweight': lw})
 
     def text(s, x, y, h, color=7):
+        s = say(s)
+        if sheetwords.foreign(): h = min(h, (X + 82 - x) / max(1, sheetwords.width(s)))
         ps.add_text(s, height=h, dxfattribs={'layer': 'S-TITLE', 'style': 'PLAN', 'color': color}).set_placement((x, y), align=TA.LEFT)
 
     ps.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True, dxfattribs={'layer': 'S-TITLE', 'lineweight': 50})
     line(318, 10, 318, 287, lw=50)
     mark = getattr(m, 'brand', None) or {}
-    title = m.name.upper()
+    title = own(m.name.upper())
     if mark.get('firm') or mark.get('path'):
         left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0)     # beside the logo, which only the PDF and PNG show
         if mark.get('firm'):
-            firm = mark['firm']
-            text(firm, left, 277, min(3.4, (X + 82 - left) / max(1, fonts.make_font('arial.ttf', 1).text_width(firm))))
-        text(title, X, 264, min(7, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
+            firm = own(mark['firm'])
+            text(firm, left, 277, min(3.4, (X + 82 - left) / max(1, sheetwords.width(firm))))
+        text(title, X, 264, min(7, 80 / max(1, sheetwords.width(title))))
         text(m.title or 'Floor Plan', X, 255, 4.5)
         line(318, 249, 410, 249)
-        rows = (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 240), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 208))
+        rows = (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 240), ('SCALE', f'1:{scale} at A3', 224), ('DATE', own(m.date), 208))
         rule = 194
     else:
-        text(title, X, 268, min(8, 80 / max(1, fonts.make_font('arial.ttf', 1).text_width(title))))
+        text(title, X, 268, min(8, 80 / max(1, sheetwords.width(title))))
         text(m.title or 'Floor Plan', X, 257, 5)
         line(318, 250, 410, 250)
-        rows = (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', m.date, 207))
+        rows = (('AREA', m.area if not m.title else f'{m.gross:.0f} Sqm / {m.gross * 10.7639:.0f} Sqft', 241), ('SCALE', f'1:{scale} at A3', 224), ('DATE', own(m.date), 207))
         rule = 193
     for label, v, y in rows:
         if v:
@@ -404,15 +433,14 @@ def sheet(doc, m, scale, cx, cy):
             text(ft_in(v), x + (22 if len(vals) <= 16 else 14), 140 - 5.2 * i, 2.7, 150)
     line(318, 56, 410, 56)
     text('NOTES', X, 48, 2.5, 8)
-    notes = ['Dimensions reflect the current plan.', 'Where a source image was used, sizes scaled',
-             'from that image are approximate.'] + brand.site_note(mark)
+    notes = sheetwords.lines(['Dimensions reflect the current plan.'], 44) + sheetwords.lines(['Where a source image was used, sizes scaled', 'from that image are approximate.'], 44) + sheetwords.lines(brand.site_note(mark), 44)
     if mark.get('disclaimer'):
         # the whole disclaimer has to fit, so the notes sit closer together and wide text gets smaller
-        lines = brand.wrap(mark['disclaimer'], 58)
-        size = min(2, *(80 / max(1, fonts.make_font('arial.ttf', 1).text_width(s)) for s in lines))
+        lines = list(map(own, brand.wrap(mark['disclaimer'], 58)))
+        size = min(2, *(80 / max(1, sheetwords.width(s)) for s in lines))
         step = min(3.5, 29 / (len(notes + lines) - 1))
         for i, s in enumerate(notes + lines):
             text(s, X, 42 - step * i, 2.5 if i < len(notes) else size)
     else:
         for i, s in enumerate(notes):
-            text(s, X, 42 - 5 * i, 2.5)
+            text(s, X, 42 - min(5, 29 / (len(notes) - 1 or 1)) * i, 2.5)

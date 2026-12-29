@@ -119,7 +119,8 @@ function tourGlb(T, plan, kit) {
     for (const part of floor.floor || []) sheet(ground, of('floor'), part, 0, 1);
     for (const part of floor.slab?.polys || []) sheet(ground, of('outside'), part, -.012, 1);
     for (const part of floor.slab?.over || []) sheet(ground, of('under'), part, -M(floor.slab.drop), -1);
-    for (const { mat, rings, up } of kit.roomFloors(floor)) for (const ring of rings) sheet(ground, of(mat), [ring], .002 + up, 1);
+    for (const { mat, polys, up } of kit.roomFloors(floor)) for (const part of polys) sheet(ground, of(mat), part, .002 + up, 1);
+    for (const { h, polys } of [...(floor.floorLevels || []), ...(floor.treads || [])]) for (const part of polys) sheet(ground, of('floor'), part, M(h), 1);
     for (const part of floor.roof || []) sheet(ceiling, of('ceil'), part, M(floor.ceil), -1);
     for (const { polys, plane } of floor.tops || []) for (const part of polys) sheet(ceiling, of('ceil'), part, plane, -1);
     for (const { polys, plane } of floor.caps || []) for (const part of polys) sheet(ceiling, of('outside'), part, plane, 1);
@@ -142,7 +143,7 @@ function tourGlb(T, plan, kit) {
   // ---------- what lies around the building: the roof, the garden, the pools, each an object that can be hidden. In the same colours as in the tour, with the photos
   // of the ground and of realistic plants, plan.ground, and a pattern on roof tiles, pool tiles, sand and concrete. Simple plants and fences are plain
   if (O) { const { parts, mats } = kit.outside.buildOutside(T, O, O.planting === 'realistic' && !!plan.ground), objects = new Map(), made = {}, home = node(0, 'Outside'); mats.outerwall.c = O.walls?.color || kit.build(T, { ...plan.floors[0], items: [] }).MATS.wall.c;
-    const look = n => made[n] ||= (() => { const d = mats[n], photo = plan.ground?.[d.t], wide = { rooftile: 1.2, pooltile: 1.2, sand: 2, concrete: 2 }[d.t], name = { plants: 'leaves', bark: 'bark', hedge: 'hedge' }[d.t] || n.replace(/^ground_([a-z]+).*/, '$1').replace(/^pool\d+$/, 'pool');
+    const look = n => made[n] ||= (() => { const d = mats[n], photo = plan.ground?.[d.t], wide = { rooftile: 1.2, thatch: 1.6, pooltile: 1.2, sand: 2, concrete: 2 }[d.t], name = { plants: 'leaves', bark: 'bark', hedge: 'hedge' }[d.t] || n.replace(/^ground_([a-z]+).*/, '$1').replace(/^pool\d+$/, 'pool');
       // a photo says how much lighter or darker each spot is than the colour, times its gain. That goes into the colour of the corners or of the material, and what is more than 1 there into the picture
       if (photo) { const own = linear(d.c).map(v => v * (d.tint ? 1 : photo.gain)), more = Math.max(1, ...own);
         return [material({ name, pbrMetallicRoughness: { baseColorTexture: texture({ src: photo.map, ...(more > 1 && { gain: [more, more, more].map(v => +v.toFixed(4)) }) }), baseColorFactor: [...own.map(v => +(v / more).toFixed(5)), 1], roughnessFactor: d.r, metallicFactor: 0 },

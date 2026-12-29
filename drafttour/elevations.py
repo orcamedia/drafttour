@@ -3,10 +3,10 @@ import math
 
 import ezdxf
 from ezdxf.enums import TextEntityAlignment as TA
-from ezdxf.fonts import fonts
 
-from . import brand, cabinetlist, cad, joinery, schedule
+from . import brand, cabinetlist, cad, joinery, schedule, sheetwords
 from .model import SERVICES
+from .sheetwords import own, say
 
 LAYERS = [('E-CABINET', 7, 35), ('E-FRONT', 8, 18), ('E-HINGE', 8, 13), ('E-WORKTOP', 7, 35), ('E-CORNER', 254, 0), ('E-APPLIANCE', 150, 18), ('E-ROOM', 7, 50), ('A-DIM', 8, 13), ('A-TEXT', 7, 18), ('S-TITLE', 7, 35), ('S-VIEWPORT', 9, 0)]
 PALE = 'E-CABINET', 'E-FRONT', 'E-HINGE', 'E-WORKTOP', 'E-APPLIANCE'      # what stands back on the drawing of the sockets
@@ -79,7 +79,7 @@ class Wall:
         else: self.msp.add_lwpolyline(pts, close=True, dxfattribs={'layer': layer})
 
     def text(self, s, a, b, size=2.5, align=TA.MIDDLE_CENTER, layer='A-TEXT'):
-        self.msp.add_text(s, height=size * self.k, dxfattribs={'layer': layer, 'style': 'PLAN'}).set_placement((self.x + a, self.y + b), align=align)
+        self.msp.add_text(say(s), height=size * self.k, dxfattribs={'layer': layer, 'style': 'PLAN'}).set_placement((self.x + a, self.y + b), align=align)
 
     def bubble(self, s, a, b):
         c, r = (self.x + a, self.y + b), 3.4 * self.k
@@ -232,7 +232,7 @@ def write(m, out, stem, runs, points=False):
 def begin(layers, scale):
     """An empty drawing with these layers, whose sizes are made for this scale."""
     doc = ezdxf.new('R2013'); doc.units = ezdxf.units.MM
-    doc.styles.add('PLAN', font='arial.ttf')
+    doc.styles.add('PLAN', font=sheetwords.CAD.get(sheetwords.NOW.get(), 'arial.ttf'))
     for n, c, lw in layers: doc.layers.add(n, color=c, lineweight=lw)
     doc.layers.get('S-VIEWPORT').dxf.plot = 0
     doc.linetypes.add('HINGE', [3, 2, -1], description='Hinge side __ __ __')       # in mm on the sheet
@@ -266,22 +266,22 @@ def sheet(doc, m, i, many, scale, middle, title, rows, said):
     ps.page_setup(size=(420, 297), margins=(0, 0, 0, 0), units='mm')
     ps.add_viewport(center=(10 + cad.VW / 2, 148.5), size=(cad.VW, cad.VH), view_center_point=middle, view_height=cad.VH * scale, status=2).dxf.layer = 'S-VIEWPORT'
     X, mark = SIDE, getattr(m, 'brand', None) or {}
-    width = lambda s: max(1, fonts.make_font('arial.ttf', 1).text_width(s))
+    width = lambda s: max(1, sheetwords.width(s))
 
     def line(*p, lw=25): ps.add_line(p[:2], p[2:], dxfattribs={'layer': 'S-TITLE', 'lineweight': lw})
 
     def text(s, x, y, h, color=7, most=80):
-        ps.add_text(s, height=min(h, most / width(s)), dxfattribs={'layer': 'S-TITLE', 'style': 'PLAN', 'color': color}).set_placement((x, y), align=TA.LEFT)
+        s = say(s); ps.add_text(s, height=min(h, most / width(s)), dxfattribs={'layer': 'S-TITLE', 'style': 'PLAN', 'color': color}).set_placement((x, y), align=TA.LEFT)
     ps.add_lwpolyline([(10, 10), (410, 10), (410, 287), (10, 287)], close=True, dxfattribs={'layer': 'S-TITLE', 'lineweight': 50})
     line(318, 10, 318, 287, lw=50)
-    if mark.get('firm'): left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0); text(mark['firm'], left, 277, 3.4, most=X + 82 - left)
-    text(m.name.upper(), X, 264, 7); text(title + (f' · sheet {i + 1} of {many}' if many > 1 else ''), X, 255, 4.5); line(318, 249, 410, 249)
+    if mark.get('firm'): left = X + (brand.fit(m, 11, 30)[0] + 3 if mark.get('path') else 0); text(own(mark['firm']), left, 277, 3.4, most=X + 82 - left)
+    text(own(m.name.upper()), X, 264, 7); text(title + (f' · sheet {i + 1} of {many}' if many > 1 else ''), X, 255, 4.5); line(318, 249, 410, 249)
     text('SCALE', X, 240, 2.5, 8); text(f'1:{scale} at A3', X, 233, 4)
-    if m.date: text('DATE', X + 42, 240, 2.5, 8); text(str(m.date), X + 42, 233, 4, most=40)
+    if m.date: text('DATE', X + 42, 240, 2.5, 8); text(own(str(m.date)), X + 42, 233, 4, most=40)
     line(318, 226, 410, 226)
     rows(text)
     line(318, 54, 410, 54); text('NOTES', X, 47, 2.5, 8)
-    notes = said + brand.site_note(mark) + (brand.wrap(mark['disclaimer'], 58) if mark.get('disclaimer') else [])
+    notes = sheetwords.lines(said, 44) + sheetwords.lines(brand.site_note(mark), 44) + (list(map(own, brand.wrap(mark['disclaimer'], 58))) if mark.get('disclaimer') else [])
     gap = min(4.6, 29 / max(1, len(notes) - 1))
     for n, s in enumerate(notes): text(s, X, 41 - gap * n, min(2.4, gap * .7))
     return name

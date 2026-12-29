@@ -98,6 +98,7 @@ function stairInput(){
   const shape=$('stairShape').value, off=$('stairLeave').value;
   if(shape==='lift'){const top=Number($('liftTop').value);return {at:[x,y,x+w,y+d],door:$('stairUp').value,...(top<models.length-1?{floors:top-floor+1}:{})};}
   return {at:[x,y,x+w,y+d],shape,up:$('stairUp').value,turn:$('stairTurn').value,...(shape==='spiral'&&off?{leave:off}:{}),
+    ...(shape!=='spiral'&&$('stairTimber').checked?{color:$('stairColor').value}:{}),
     ...(shape==='l'&&$('flightWidth').value?{width:Number($('flightWidth').value)}:{})};
 }
 function stairPreview(){
@@ -105,7 +106,7 @@ function stairPreview(){
   $('turnField').hidden=lift||$('stairShape').value==='straight';
   $('turnStair').hidden=lift;$('servedField').hidden=!lift;$('upLabel').textContent=lift?'Door on the side':'Climb';
   $('widthField').hidden=$('stairShape').value!=='l';
-  $('leaveField').hidden=$('stairShape').value!=='spiral';
+  $('leaveField').hidden=$('stairShape').value!=='spiral';$('stairWoodRow').hidden=lift||$('stairShape').value==='spiral';
   try{
     if(lift){const l=liftShaft(stairInput(),floor,models.length);$('stairStats').textContent='Cabin '+(l.inner[2]-l.inner[0])+' × '+(l.inner[3]-l.inner[1])+' mm · '+(l.hi-l.lo+1)+' floors';draw();return;}
     const s=staircase(stairInput(),levelRise(floor));
@@ -113,9 +114,15 @@ function stairPreview(){
   }catch(e){$('stairStats').textContent=e.message;}
   draw();
 }
-// Stairs read from a scan that were not placed yet. They are chosen as f0, f1, ...
+// Stairs and lifts read from a drawing or a scan that were not placed yet. They are chosen as f0, f1, ...
+function foundOn(i){
+  const placed=[...(planAt(i).stairs||[]),...liftsOn(i)];
+  return (models[i].found||[]).filter(({at})=>!placed.some(s=>overlaps(s.at,at)));
+}
+const foundWord=list=>['stairs','lift'].map(kind=>[list.filter(s=>(s.shape==='lift')===(kind==='lift')).length,kind]).filter(([n])=>n)
+  .map(([n,kind])=>(n>1?n+' ':'a ')+(kind==='lift'?'lift':'staircase')+(n>1?'s':'')).join(' and ');
 function foundStairs(){
-  return (M.found||[]).filter(({at})=>!(plan.stairs||[]).some(s=>overlaps(s.at,at)));
+  return foundOn(floor);
 }
 const liftChosen=()=>$('stairIndex').value[0]==='l'?Number($('stairIndex').value.slice(1)):-1;
 const stairSlot=()=>$('stairIndex').value[0]==='l'?(plan.stairs||[]).length:$('stairIndex').value[0]==='f'?(plan.stairs||[]).length:Number($('stairIndex').value);
@@ -131,15 +138,16 @@ function chooseStair(index){
   const placed=plan.stairs?.[index], read=String(index)[0]==='f'?foundStairs()[String(index).slice(1)]:null, s=placed||read;
   $('stairIndex').value=String(index);
   $('stairShape').value=s?.shape||'straight';
-  $('stairUp').value=s?.up||'up';
+  $('stairUp').value=s?.up||s?.door||'up';if(s?.shape==='lift') $('liftTop').value=models.length-1;
   $('stairTurn').value=s?.turn||'right';
   $('flightWidth').value=s?.width??'';
-  $('stairLeave').value=s?.leave||'';
+  $('stairLeave').value=s?.leave||'';$('stairTimber').checked=!!s?.color;$('stairColor').value=s?.color||'#8a4a2b';
   const [x,y,b,d]=s?.at||[Math.round(X/2)-500,Math.round(Y/2)-2000,Math.round(X/2)+500,Math.round(Y/2)+2000];
   stairFields.forEach((id,i)=>$(id).value=[x,y,b-x,d-y][i]);
   $('deleteStair').disabled=!placed;
-  $('saveStair').textContent=placed?'Update stairs':'Add stairs';
-  $('floorNote').textContent=read?'Read from the scan. '+(read.sure?'Check the size and direction':'The scan does not show which way is up, so check the direction')+
+  $('saveStair').textContent=placed?'Update stairs':s?.shape==='lift'?'Add lift':'Add stairs';
+  $('floorNote').textContent=read?.shape==='lift'?'Read from the drawing. '+(read.sure?'Check the size and the side of the door':'The drawing does not show the side of the door, so check it')+'. Then choose Add lift.':
+    read?'Read from the scan. '+(read.sure?'Check the size and direction':'The scan does not show which way is up, so check the direction')+
     (read.note?', '+read.note:'')+'. Then choose Add stairs.':'';
   stairPreview();
 }
@@ -293,7 +301,7 @@ function syncLevels(){
   $('levelHeight').value=levelRise(floor);
   $('stairTools').hidden=top;
   $('addAndDraw').hidden=!top;
-  $('floorNote').textContent=top?'Add a floor above this one, then connect them from here.'+(foundStairs().length?' The scan shows '+(foundStairs().length>1?foundStairs().length+' staircases.':'a staircase.'):''):'';
+  $('floorNote').textContent=top?'Add a floor above this one, then connect them from here.'+(foundStairs().length?' The scan shows '+foundWord(foundStairs())+'.':''):'';
   if(!top){
     const stairs=plan.stairs||[], found=foundStairs();
     $('stairTarget').textContent='Stairs or lift to '+models[floor+1].title;
@@ -324,7 +332,7 @@ function setupLevels(){
   $('removeLevel').onclick=action(()=>{if(confirm('Remove this floor and the stairs leading to it? Lifts then stop one floor lower.')) removeLevel();});
   $('saveLevel').onclick=action(floorSettings);
   $('stairIndex').onchange=e=>chooseStair(/^\d/.test(e.target.value)?Number(e.target.value):e.target.value);
-  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','flightWidth']) $(id).oninput=stairPreview;
+  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','flightWidth','stairTimber','stairColor']) $(id).oninput=stairPreview;
   // Supply a usable footprint when changing layout, keeping its centre.
   $('stairShape').oninput=()=>{
     const [x,y,b,d]=stairInput().at,shape=$('stairShape').value,up=$('stairUp').value;

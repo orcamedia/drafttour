@@ -5,8 +5,9 @@
 <title>360° tour</title>
 <style>
 *{box-sizing:border-box}
-:root{--ink:#f7f5ee;--panel:#11191be0;--line:#405052;--on:#90e0c6;--dark:#112321}
-body{margin:0;background:#11191b;color:var(--ink);font:15px/1.4 system-ui,sans-serif;height:100vh;height:100dvh;overflow:hidden;position:relative;-webkit-user-select:none;user-select:none}
+/* fonts */
+:root{--ink:#f3f0ea;--panel:#282522e6;--line:#5b534a;--on:{{ACCENT}};--dark:#221a10}
+body{margin:0;background:#1d1b19;color:var(--ink);font:15px/1.4 "Instrument Sans",system-ui,sans-serif;height:100vh;height:100dvh;overflow:hidden;position:relative;-webkit-user-select:none;user-select:none}
 [hidden]{display:none!important}
 canvas,#photo{position:absolute;inset:0;width:100%;height:100%;display:block}
 canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -14,7 +15,7 @@ canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;max-width:100%}
 button[aria-pressed=true]{background:var(--on);color:var(--dark);border-color:var(--on);font-weight:600}
 :focus-visible{outline:3px solid var(--on);outline-offset:2px}
-header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 28px;background:linear-gradient(#11191bcc,#11191b00);pointer-events:none}
+header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 28px;background:linear-gradient(#1d1b19cc,#1d1b1900);pointer-events:none}
 header>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}.brand img{height:28px;width:auto;max-width:120px;object-fit:contain}
 h1{font-size:18px;margin:0;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
@@ -26,35 +27,40 @@ h1{font-size:18px;margin:0;flex:1;min-width:0;overflow:hidden;white-space:nowrap
 #ways.flat{inset:auto 0 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}#ways.flat button{position:static}
 #map{position:absolute;z-index:2;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(250px,44vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
 #map svg{display:block;width:100%;height:auto;max-height:34vh}
-#map .shell{fill:#223033}#map .walls{fill:#a9b7b5}
-#map .room{fill:#ffffff12;cursor:pointer}#map .room:hover{fill:#90e0c655}#map .room.here{fill:#90e0c640}
-#map .spot{fill:var(--ink);cursor:pointer}#map .spot.here{fill:var(--on)}#map .sight{fill:#90e0c6;opacity:.55;pointer-events:none}
+#map .shell{fill:#38332e}#map .walls{fill:#b9b0a5}
+#map .room{fill:#ffffff12;cursor:pointer}#map .room:hover,#map .room.here{fill:var(--on);fill-opacity:.3}
+#map .spot{fill:var(--ink);cursor:pointer}#map .spot.here{fill:var(--on)}#map .sight{fill:var(--on);opacity:.55;pointer-events:none}
 #floors{display:flex;gap:6px;margin-bottom:8px}#floors button{flex:1;min-width:0;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 #help{position:absolute;z-index:1;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:99px;background:var(--panel);pointer-events:none;transition:opacity .4s;text-align:center}
 #help.gone{opacity:0}
 @media(max-width:620px){
-  header{flex-wrap:wrap;gap:8px;padding-left:12px;padding-right:12px}h1{flex-basis:40%;font-size:16px}#view{flex:1}
+  header{flex-wrap:wrap;gap:8px;padding-left:12px;padding-right:12px}h1{font-size:16px}header label{max-width:42%}#view{order:2;flex:1 1 34%;min-width:0}#light{order:3}#plan{order:4}header::before{content:"";order:1;flex-basis:100%;margin-top:-8px}
   #map{left:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:8px}#help{bottom:auto;top:calc(130px + env(safe-area-inset-top));width:max-content;max-width:92vw;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){#help{transition:none}}
+:root:lang(dv) body{font-family:system-ui,"Noto Sans Thaana","MV Boli","MV Faseyha",Faruma,sans-serif}[dir=rtl] .seg{direction:ltr}
 </style>
 <img id="photo" alt="" hidden>
 <canvas id="sphere" tabindex="0" aria-label="Drag or use the arrow keys to look around."></canvas>
 <div id="ways"></div>
-<header><!--brand--><h1 id="title"></h1><select id="view" aria-label="Room"></select>
+<header><!--brand--><h1 id="title" translate="no"></h1><select id="view" aria-label="Room"></select><label><select id="language" aria-label="Language"></select></label>
 <div id="light" class="seg" role="group" aria-label="Time of day" hidden><button id="day" aria-pressed="true">Day</button><button id="night" aria-pressed="false">Night</button></div>
 <button id="plan" aria-pressed="true" aria-controls="map">Plan</button></header>
 <div id="map"><div id="floors" role="group" aria-label="Floor"></div><svg id="drawing" role="img" aria-label="Floor plan. It shows where you are."></svg></div>
 <p id="help" role="status"></p>
 <script>/* three */</script>
+<script>/* speech */</script>
 <script>
 const TOUR=/* data */null;
 const get=id=>document.getElementById(id),{views,plans}=TOUR,menu=get('view'),ways=get('ways'),help=get('help'),svg=get('drawing');
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),FADE=600,ICON={'':'M5 12h14M13 6l6 6-6 6',up:'M12 19V5M6 11l6-6 6 6',down:'M12 5v14M6 13l6 6 6-6'};
 let canvas=get('sphere'),renderer,camera,scene,balls,front=0,here=-1,night=false,heading=0,pitch=0,fov=75,level=-1,version=0,fading=null,drag=null,flat=false,due=0,hint;
-document.title=TOUR.name+' · 360° tour';
+const tr=SPEECH.say,called=SPEECH.name;
+SPEECH.start(get('language'));
+SPEECH.label(document.querySelector('title'),'textContent','{name} · 360° tour',{name:TOUR.name});
 get('title').textContent=TOUR.name;
-views.forEach((v,i)=>menu.add(new Option([v.floor,v.name].filter(Boolean).join(' · '),i)));
+const list=()=>menu.replaceChildren(...views.map((v,i)=>new Option([v.floor,v.name].filter(Boolean).map(called).join(' · '),i)));
+list();
 get('light').hidden=!views[0].night;
 const facing=(turn,tilt)=>[Math.cos(turn)*Math.cos(tilt),Math.sin(tilt),Math.sin(turn)*Math.cos(tilt)];
 function tell(text,stays){
@@ -118,8 +124,8 @@ function draw(i){                                              // the ways on, a
   ways.replaceChildren(...v.links.map((q,k)=>{
     const b=document.createElement('button'),to=views[q.to];
     b.dataset.i=k;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[q.kind||'']}"/></svg>`;
-    b.append(to.name);
-    b.setAttribute('aria-label',(q.kind==='up'?'Go up to ':q.kind==='down'?'Go down to ':'Go to ')+to.name);
+    b.append(called(to.name));
+    b.setAttribute('aria-label',tr(q.kind==='up'?'Go up to {room}':q.kind==='down'?'Go down to {room}':'Go to {room}',{room:called(to.name)}));
     b.style.visibility=flat?'':'hidden';
     b.onclick=()=>show(q.to,q.turn);
     b.onfocus=()=>{if(b.matches(':focus-visible'))turnTo(q);};
@@ -135,7 +141,7 @@ function floor(k){
   svg.replaceChildren();
   svg.setAttribute('viewBox',p.box.join(' '));
   node('path',{class:'shell',d:p.shell});
-  const go=(e,i)=>{e.onclick=()=>show(i);const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=views[i].name;e.append(t);};
+  const go=(e,i)=>{e.onclick=()=>show(i);const t=document.createElementNS('http://www.w3.org/2000/svg','title');t.textContent=called(views[i].name);e.append(t);};
   for(const q of p.rooms)go(node('path',{class:'room'+(q.i===here?' here':''),d:q.d}),q.i);
   node('path',{class:'walls',d:p.walls,'fill-rule':'evenodd'});
   if(views[here].level===k){const s=r*4.5,c=Math.cos(.6)*s,d=Math.sin(.6)*s;node('path',{class:'sight',d:`M0 0L${c} ${-d}A${s} ${s} 0 0 1 ${c} ${d}Z`});}
@@ -143,10 +149,15 @@ function floor(k){
   for(const b of get('floors').children)b.setAttribute('aria-pressed',+b.dataset.k===k);
   ask();
 }
-if(plans.length>1)get('floors').append(...plans.map((p,k)=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=b.title=p.name;b.onclick=()=>floor(k);return b;}));
+if(plans.length>1)get('floors').append(...plans.map((p,k)=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=b.title=called(p.name);b.onclick=()=>floor(k);return b;}));
 else get('floors').hidden=true;
+SPEECH.heard(()=>{
+  list();
+  for(const b of get('floors').children)b.textContent=b.title=called(plans[+b.dataset.k].name);
+  if(here>=0){draw(here);tell(called(views[here].name));}
+});
 async function show(i,turn){                                   // turn: the way one walks, which one keeps looking
-  const token=++version,v=views[i],moved=i!==here,first=here<0,url=night?v.night:v.day,wait=setTimeout(()=>token===version&&tell('Opening '+v.name+'…',true),300);
+  const token=++version,v=views[i],moved=i!==here,first=here<0,url=night?v.night:v.day,wait=setTimeout(()=>token===version&&tell(tr('Opening {room}…',{room:called(v.name)}),true),300);
   try{
     if(!renderer&&!flat)await (init.once??=init());
     if(!flat){
@@ -167,7 +178,7 @@ async function show(i,turn){                                   // turn: the way 
   }finally{clearTimeout(wait);}
   if(token!==version)return;
   if(flat){
-    canvas.hidden=true;get('photo').hidden=false;get('photo').src=url;get('photo').alt='360° picture of '+v.name;ways.className='flat';
+    canvas.hidden=true;get('photo').hidden=false;get('photo').src=url;get('photo').alt=tr('360° picture of {room}',{room:called(v.name)});ways.className='flat';
   }
   here=i;
   if(moved){
@@ -175,7 +186,7 @@ async function show(i,turn){                                   // turn: the way 
     pitch=0;
     draw(i);
   }
-  tell(flat?'Flat 360° picture. Looking around needs WebGPU or WebGL 2.':first?'Drag to look around. Choose a name to go there.':v.name,flat);
+  tell(flat?tr('Flat 360° picture. Looking around needs WebGPU or WebGL 2.'):first?tr('Drag to look around. Choose a name to go there.'):called(v.name),flat);
   ask();
 }
 function light(dark){

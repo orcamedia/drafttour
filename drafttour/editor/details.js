@@ -1,4 +1,4 @@
-// Name, date, notes and the firm on this project. A project uses the whole firm profile, or has details of its own.
+// Name, date, language, notes and the firm on this project. A project uses the whole firm profile, or has details of its own.
 const sameJson=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function brandNow(){ // what a tour made in this window shows
   if(sameJson(all.brand,raw.brand)) return DATA.brand||{};
@@ -32,6 +32,7 @@ function setupDetails(){
     $('detailError').textContent='';
     $('detailName').value=all.name;
     $('detailDate').value=all.date??'';
+    $('detailLanguage').value=all.language||'en';
     noted=$('detailNotes').value=(all.notes||[]).join('\n');
     $('detailBrand').value=all.brand?'own':'firm';
     // Start from the firm's details, so that only the difference has to be typed.
@@ -39,6 +40,7 @@ function setupDetails(){
     show();
     dialog.showModal();
   };
+  $('detailLanguage').innerHTML=(DATA.languages||[['en','English']]).map(([code,name])=>`<option value="${code}" lang="${code}">${name}</option>`).join('');
   dialog.onkeydown=e=>e.stopPropagation();
   $('detailBrand').onchange=show;
   $('detailPick').onclick=()=>$('detailLogo').click();
@@ -63,6 +65,7 @@ function setupDetails(){
       if(all.brand&&sameJson(mark,markOf(all.brand))) mark=all.brand; // nothing changed, so leave its text alone
     }
     const next={name:name===String(all.name)?all.name:name,date:date===String(all.date??'')?all.date:date||undefined,
+      language:$('detailLanguage').value===(all.language||'en')?all.language:$('detailLanguage').value,
       notes:$('detailNotes').value===noted?all.notes:notes.length?notes:undefined,brand:mark};
     if(Object.keys(next).some(k=>!sameJson(next[k],all[k]))) edit(()=>{
       for(const k in next) if(next[k]===undefined) delete all[k]; else all[k]=next[k];

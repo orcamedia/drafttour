@@ -1,5 +1,5 @@
 {
- "schema": 22,
+ "schema": 32,
  "known": {
   "arches": [
    "corners",
@@ -117,6 +117,10 @@
    "side",
    "to"
   ],
+  "door reliefs": [
+   "arch",
+   "panels"
+  ],
   "fabrics": [
    "boucle",
    "green_marble",
@@ -145,6 +149,7 @@
   ],
   "ids": [
    "areas",
+   "ceiling_openings",
    "cladding",
    "columns",
    "dimensions",
@@ -156,12 +161,15 @@
    "hoods",
    "items",
    "labels",
+   "level_steps",
+   "levels",
    "lifts",
    "lights",
    "low_walls",
    "partitions",
    "plants",
    "pools",
+   "posts",
    "railings",
    "rooms",
    "services",
@@ -196,8 +204,51 @@
    "shower",
    "sofa",
    "table",
+   "tub",
    "wall_light",
    "wc"
+  ],
+  "languages": [
+   "am",
+   "ar",
+   "bn",
+   "de",
+   "dv",
+   "es",
+   "fa",
+   "fr",
+   "gu",
+   "ha",
+   "hi",
+   "id",
+   "it",
+   "ja",
+   "jv",
+   "kn",
+   "ko",
+   "ml",
+   "mr",
+   "ms",
+   "my",
+   "or",
+   "pa",
+   "pl",
+   "ps",
+   "pt",
+   "ru",
+   "si",
+   "sw",
+   "ta",
+   "te",
+   "th",
+   "tl",
+   "tr",
+   "uk",
+   "ur",
+   "vi",
+   "yo",
+   "zh",
+   "zh-Hant"
   ],
   "lifts": [
    "at",
@@ -296,6 +347,7 @@
    "oakP",
    "paper",
    "pot",
+   "rail",
    "rug",
    "screen",
    "shelf",
@@ -312,6 +364,10 @@
    "timber",
    "wall"
   ],
+  "outside gate leaves": [
+   "bars",
+   "boards"
+  ],
   "outside grounds": [
    "concrete",
    "decking",
@@ -319,22 +375,46 @@
    "grass",
    "gravel",
    "paving",
-   "sand"
+   "sand",
+   "water"
   ],
   "outside lights": [
    "path",
    "spot"
   ],
   "outside plants": [
+   "climber",
    "palm",
    "pine",
    "shrub",
    "tree"
   ],
+  "outside pool corners": [
+   "down_left",
+   "down_right",
+   "up_left",
+   "up_right"
+  ],
+  "outside pool steps": [
+   "curved",
+   "ladder",
+   "square",
+   "straight"
+  ],
   "outside pools": [
+   "capsule",
+   "freeform",
    "kidney",
+   "l_shape",
+   "octagon",
    "oval",
-   "rectangle"
+   "rectangle",
+   "roman",
+   "rounded"
+  ],
+  "outside roof covers": [
+   "thatch",
+   "tiles"
   ],
   "outside roofs": [
    "flat",
@@ -369,7 +449,8 @@
    "glass",
    "parapet",
    "parapet_glass",
-   "rails"
+   "rails",
+   "timber"
   ],
   "sales plan units": [
    "both",
@@ -400,6 +481,17 @@
    "lens",
    "look"
   ],
+  "settings of ceiling_opening": [
+   "at",
+   "columns",
+   "frame",
+   "frame_width",
+   "glass",
+   "id",
+   "rows",
+   "shape",
+   "up"
+  ],
   "settings of context": [
    "arcs",
    "lines",
@@ -425,6 +517,8 @@
    "double",
    "finish",
    "fold",
+   "frame",
+   "frame_width",
    "glass",
    "height",
    "hinge",
@@ -434,6 +528,7 @@
    "outside",
    "panels",
    "passage",
+   "relief",
    "rise",
    "slide",
    "swing",
@@ -462,6 +557,7 @@
   ],
   "settings of floor": [
    "ceiling",
+   "ceiling_openings",
    "cladding",
    "columns",
    "context",
@@ -475,6 +571,8 @@
    "id",
    "items",
    "labels",
+   "level_steps",
+   "levels",
    "lifts",
    "name",
    "outline",
@@ -537,6 +635,7 @@
    "splashback",
    "switch",
    "tall_depth",
+   "tint",
    "tone",
    "top_panel",
    "type",
@@ -558,6 +657,17 @@
    "text",
    "to"
   ],
+  "settings of level": [
+   "at",
+   "id",
+   "level",
+   "shape"
+  ],
+  "settings of level_step": [
+   "at",
+   "id",
+   "up"
+  ],
   "settings of outside area": [
    "at",
    "color",
@@ -578,6 +688,7 @@
    "width"
   ],
   "settings of outside fence": [
+   "beach",
    "color",
    "gates",
    "height",
@@ -585,9 +696,16 @@
    "spacing",
    "type"
   ],
+  "settings of outside frame": [
+   "along",
+   "color",
+   "height",
+   "spacing"
+  ],
   "settings of outside gate": [
    "at",
    "id",
+   "leaf",
    "width"
   ],
   "settings of outside light": [
@@ -599,14 +717,17 @@
   "settings of outside low_wall": [
    "at",
    "color",
+   "finish",
    "height",
    "id",
    "shape"
   ],
   "settings of outside outside": [
    "areas",
+   "beyond",
    "drop",
    "fence",
+   "frame",
    "ground",
    "ground_color",
    "lights",
@@ -616,12 +737,17 @@
    "plants",
    "plot",
    "pools",
+   "posts",
    "roof",
+   "shore",
    "steps",
-   "walls"
+   "walls",
+   "water_below",
+   "water_depth"
   ],
   "settings of outside plant": [
    "at",
+   "color",
    "height",
    "id",
    "name",
@@ -629,7 +755,9 @@
   ],
   "settings of outside pool": [
    "at",
+   "bench",
    "color",
+   "corner",
    "deep",
    "depth",
    "edge",
@@ -638,15 +766,41 @@
    "id",
    "light",
    "name",
+   "overflow",
    "shallow",
    "shape",
-   "waist"
+   "shelf",
+   "shelf_depth",
+   "shelf_width",
+   "steps",
+   "waist",
+   "wall_color"
+  ],
+  "settings of outside pool_steps": [
+   "along",
+   "form",
+   "platform",
+   "side",
+   "width"
+  ],
+  "settings of outside post": [
+   "at",
+   "color",
+   "foot",
+   "foot_color",
+   "height",
+   "id",
+   "width"
   ],
   "settings of outside roof": [
    "color",
+   "cover",
    "dormers",
    "eaves",
+   "floor",
    "overhang",
+   "overhang_ends",
+   "overhang_ridge",
    "parapet",
    "pitch",
    "ridge",
@@ -655,6 +809,13 @@
    "type",
    "underside",
    "windows"
+  ],
+  "settings of outside shore": [
+   "beach",
+   "below",
+   "color",
+   "depth",
+   "side"
   ],
   "settings of outside skylight": [
    "at",
@@ -704,6 +865,7 @@
    "id",
    "label",
    "label_height",
+   "level",
    "look",
    "name",
    "photo",
@@ -733,6 +895,7 @@
   ],
   "settings of stairs": [
    "at",
+   "color",
    "id",
    "leave",
    "shape",
@@ -750,6 +913,7 @@
    "area",
    "brand",
    "ceiling",
+   "ceiling_openings",
    "cladding",
    "columns",
    "context",
@@ -765,6 +929,9 @@
    "hoods",
    "items",
    "labels",
+   "language",
+   "level_steps",
+   "levels",
    "lifts",
    "lighting",
    "name",
@@ -832,8 +999,10 @@
    "line",
    "opens",
    "opens_in",
+   "over",
    "rise",
    "rows",
+   "shape",
    "sill",
    "thickness"
   ],
@@ -846,6 +1015,11 @@
    "panel",
    "pocket",
    "wall"
+  ],
+  "tub metals": [
+   "black",
+   "brass",
+   "chrome"
   ],
   "wall finish corners": [
    "bottom_left",

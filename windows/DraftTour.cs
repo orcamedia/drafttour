@@ -114,14 +114,15 @@ partial class App : Form {
 
     void Heard(Process process, string line) {
         Note(line);
-        var found = Regex.Match(line, @"^Open (http://127\.0\.0\.1:\d+/) ");
+        var found = Regex.Match(line, @"^Open ((http://127\.0\.0\.1:\d+/)\S*) ");
         if (!found.Success && !line.StartsWith("Job: ") && !line.StartsWith("Projects are kept in ")) return;
         Later(delegate {
             if (studio != process) return;
             if (line.StartsWith("Job: ")) job = line.Substring(5);
             if (line.StartsWith("Projects are kept in ")) projects = line.Substring(21);
             if (!found.Success || address != null) return;
-            address = origin = found.Groups[1].Value;
+            address = found.Groups[1].Value;               // with the key that lets this window in
+            origin = found.Groups[2].Value;
             Go();
         });
     }

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from shapely.geometry import Point
 
-from . import brand, cad, photos, pricing, schedule, web
+from . import brand, cad, languages, photos, pricing, schedule, web
 
 HERE = Path(__file__).with_name('packet')
 
@@ -73,7 +73,7 @@ def write(m, dest, tour, sheets, chosen=(), home=None):
     script = (HERE / 'app.js').read_text(encoding='utf-8')
     if estimate is not None:
         script = "'use strict';\n" + (HERE.parent / 'estimate.js').read_text(encoding='utf-8') + script
-    page = (HERE / 'index.html').read_text(encoding='utf-8').replace('/*PACKET_JS*/', script)
+    page = (HERE / 'index.html').read_text(encoding='utf-8').replace('/*SPEECH_JS*/', languages.script('packet')).replace('/*PACKET_JS*/', script)
     data = json.dumps(payload, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
     dest.write_text(page.replace('PACKET_DATA', data), encoding='utf-8')
     return problems

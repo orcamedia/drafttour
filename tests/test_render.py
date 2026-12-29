@@ -86,7 +86,7 @@ def told(m, shots=None):
 class RoomViews(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.house = model.load(ROOT/'projects/reef-house/plan.yaml')
+        cls.house = model.load(ROOT/'tests/projects/reef-house/plan.yaml')
 
     def test_camera_choices(self):
         still, pano = render.cameras(self.house, ['Main bedroom'], True, True, 640, 4)
@@ -135,6 +135,12 @@ class RoomViews(unittest.TestCase):
         with self.assertRaisesRegex(render.RenderError, 'Unknown room'): render.check(self.house, [render.HOUSE], True, False, 640, 4)
 
     @QUICK
+    def test_the_sea_beside_the_plot(self):
+        """The sea on one side goes into a picture with its water, its own colour under it, and green land that leaves the water free."""
+        m = model.parse(outside_shapes.shore('right'), ROOT/'plan.yaml'); said = told(m, render.cameras(m, [render.HOUSE], True, False, 320, 8))[0]; kinds = [o['kind'] for o in said['materials']]
+        self.assertIn('water', kinds); self.assertIn('land', kinds)
+        self.assertTrue(any(o['color'][2] > o['color'][0] * 1.3 for o in said['materials'] if o['kind'] == 'sand'), 'the bottom of the sea has the colour of the water in it')
+
     def test_a_picture_from_outside(self):
         """Sky above, the red roof under it and grass below."""
         m = model.parse(copy.deepcopy(outside_shapes.TERRACE), ROOT/'plan.yaml')

@@ -17,9 +17,9 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{})};
+      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{}),...((floorFinish(r)||roomTiled(r))&&laidOf(r)?{laid:laidOf(r)}:{})};
   });
-  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here);
+  const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here), stands=levelScene(items,doors);
   const used=records().filter(o=>o.key==='items');
   items.forEach((item,i)=>{
     if(item.parametric){
@@ -66,9 +66,9 @@ function tourFloor(){
     return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  const wallFinishes=wallFinishData(), railings=railingData(), curtains=curtainData();
+  const wallFinishes=wallFinishData(), railings=levelRails(railingData()), curtains=curtainData();
   const ends=M.under&&joinRegions([...bands[1].polys,...floorColumns().map(([x,y,w,l])=>[[[x-w/2,y-l/2],[x+w/2,y-l/2],[x+w/2,y+l/2],[x-w/2,y+l/2]]])].map(([r])=>[[leftTurning(r)]]));
-  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
@@ -99,7 +99,8 @@ function modelScript(models){
 }
 // Only the pictures of the ground that this garden shows, as grounds in web.py
 function groundsOf(o){
-  const kinds=[o.ground.type,...o.areas.map(q=>q.type),...(o.pools.length||o.levels||o.low_walls?['paving']:[]),...(o.roof?.type==='flat'?['gravel']:[]),...(o.planting==='realistic'?['plants','bark',...(o.fence?.type==='hedge'?['hedge']:[])]:[])];
+  const hedge=o.fence?.type==='hedge', lush=o.planting==='realistic'&&(hedge||o.plants.length||o.flowers?.length||o.beyond);
+  const kinds=[o.ground.type,...o.areas.map(q=>q.type),...(o.pools.some(p=>p.over)?['gravel']:[]),...(o.pools.length||o.levels||o.low_walls?['paving']:[]),...(o.roof?.type==='flat'?['gravel']:[]),...(lush?['plants','bark',...(hedge?['hedge']:[])]:[])];
   return Object.fromEntries(Object.entries(DATA.ground).filter(([kind])=>kinds.includes(kind)));
 }
 // Only the photos of the finishes that these floors show, as used in photofinish.py
@@ -107,16 +108,18 @@ function photosOf(floors){
   const shown=new Set(floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish),...f.items.flatMap(i=>Object.values(i.cloth||{}))]).map(s=>s?.kind));
   return Object.fromEntries(Object.entries(DATA.photos).filter(([kind])=>shown.has(kind)));
 }
+// A sentence that the tour can say in another language, as says() in web.py
+const tourSays=(text,put={})=>`<span data-say="${escapeText(text)}" data-put="${escapeText(JSON.stringify(put))}">${escapeText(text.replace(/\{(\w+)\}/g,(_,k)=>put[k]))}</span>`;
 function offlineTour(){
   const data=tourData(), modelsUsed={}, shownPhotos=photosOf(data.floors);
   for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) modelsUsed[n]=library[n];
   const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';const REVIEW=null;'+(data.outside?'const GROUND='+JSON.stringify(groundsOf(data.outside))+';':'')+(Object.keys(shownPhotos).length?'const PHOTOS='+JSON.stringify(shownPhotos)+';':''),
     'models.js':'const MODELS='+modelScript(modelsUsed)+';','light.js':'const LIGHT=null;'};
   const mark=brandNow(), firm=escapeText(mark.firm||''), logo=mark.logo||'';
-  const labels={NAME:escapeText(data.name),AREA:escapeText(all.area||'Interactive tour'),ACCENT:data.accent,
-    ACCENT_DARK:all.accent_dark||'#cfa587',NOTES:'<li>Generated from the edited floor plan. Check measurements on site.</li>',
-    BRAND:firm||logo?`<p class="brand">${logo?`<img src="${logo}" alt="">`:''}${firm?`<span>${firm}</span>`:''}</p>`:'',
-    DISCLAIMER:mark.disclaimer?`<p class="disclaimer">${escapeText(mark.disclaimer)}</p>`:''};
+  const labels={NAME:escapeText(data.name),AREA:all.area?tourSays('{area}, to scale from the floor plan',{area:String(all.area).replace('Sqm','sq m').replace('Sqft','sq ft')}):tourSays('Interactive tour, to scale from the floor plan'),ACCENT:data.accent,
+    ACCENT_DARK:all.accent_dark||'#cfa587',NOTES:'<li>'+tourSays('Generated from the edited floor plan. Check measurements on site.')+'</li>',
+    BRAND:firm||logo?`<p class="brand" translate="no">${logo?`<img src="${logo}" alt="">`:''}${firm?`<span>${firm}</span>`:''}</p>`:'',
+    DISCLAIMER:mark.disclaimer?`<p class="disclaimer" translate="no">${escapeText(mark.disclaimer)}</p>`:''};
   // Replace trusted template slots in one pass so user text cannot introduce slots.
   return DATA.viewer.page.replace(/\{\{(\w+)\}\}|<script src="([^"]+)"><\/script>/g,
     (_,key,file)=>key?labels[key]:'<script>'+code[file].replaceAll('</','<\\/').replaceAll('<!--','<\\!--')+'<'+ '/script>');

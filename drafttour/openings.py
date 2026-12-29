@@ -61,26 +61,55 @@ def split(size, parts, wide):
     return [round(q, 1) for q in out]
 
 
-def place(o, q, free):
-    """A window's design in the opening's own directions, as window() of web.py gives it to the tour, or what is wrong with it.
-    free(x, d): is that floor of a room. k: the side of the wall where the room is. As windowDesign in editor/openings.js."""
+def facing(o, inside, free):
+    """The side of the wall where the room is, 1 or -1, or what is wrong with inside."""
     a, b, x1, d1 = o.at
     put = o.pose.out if o.pose else lambda x, d: (x, d)
     mid, half, start, long = ((a + x1) / 2, (x1 - a) / 2, b, d1 - b) if o.v else ((b + d1) / 2, (d1 - b) / 2, a, x1 - a)
     spot = lambda k: put(mid + k * (half + 60), start + long / 2) if o.v else put(start + long / 2, mid + k * (half + 60))
-    if q.inside:
-        t = (-o.pose.s, o.pose.c) if o.pose else (1, 0) if o.v else (0, 1)
-        toward = SIDES[q.inside][0] * t[0] + SIDES[q.inside][1] * t[1]
-        if abs(toward) < .2: return f'inside cannot be {q.inside}, that is along the wall'
-        k = 1 if toward > 0 else -1
-    else: k = 1 if free(*spot(1)) or not free(*spot(-1)) else -1
+    if not inside: return 1 if free(*spot(1)) or not free(*spot(-1)) else -1
+    t = (-o.pose.s, o.pose.c) if o.pose else (1, 0) if o.v else (0, 1)
+    toward = SIDES[inside][0] * t[0] + SIDES[inside][1] * t[1]
+    if abs(toward) < .2: return f'inside cannot be {inside}, that is along the wall'
+    return 1 if toward > 0 else -1
+
+
+DEEP = 30                                                  # half of how deep a frame is, as in the tour
+
+
+def corners(windows):
+    """Where the glass of two windows meets at a corner of the building: {index: ([left out at its start, at its end], the wall under it)}. Both have a design,
+    or no glass, with the same heights and the same frame, and reach over the whole corner. As windowCorners in editor/openings.js."""
+    out = {}
+    plain = lambda w: (w.own or w.hatch) and not w.pose and not w.arch and not w.outline
+    for i, a in enumerate(windows):
+        for j, b in enumerate(windows):
+            if a.v or not b.v or not plain(a) or not plain(b) or (a.sill, a.head, a.hatch, a.own and a.own.wide) != (b.sill, b.head, b.hatch, b.own and b.own.wide): continue
+            (ax0, ay0, ax1, ay1), (bx0, by0, bx1, by1) = a.at, b.at
+            left, top = abs(ax0 - bx0) < 1, abs(ay0 - by0) < 1
+            if not (left or abs(ax1 - bx1) < 1) or not (top or abs(ay1 - by1) < 1) or ax1 - ax0 <= bx1 - bx0 or by1 - by0 <= ay1 - ay0: continue
+            for n, end, gone in ((i, 0 if left else 1, (bx1 - bx0) / 2 - DEEP), (j, 0 if top else 1, max((ay1 - ay0) / 2 + DEEP - (b.own.wide if b.own else 0), (ay1 - ay0) / 2 - DEEP))):
+                out.setdefault(n, ([0, 0], list(windows[n].at)))[0][end] = round(max(0, gone), 1)
+            out[j][1][1 if top else 3] = ay1 if top else ay0
+    return out
+
+
+def place(o, q, free, corner=None):
+    """A window's design in the opening's own directions, as window() of web.py gives it to the tour, or what is wrong with it.
+    free(x, d): is that floor of a room. k: the side of the wall where the room is. As windowDesign in editor/openings.js."""
+    k = facing(o, q.inside, free)
+    if isinstance(k, str): return k
+    a, b, x1, d1 = o.at
+    g0, g1 = corner[0] if corner else (0, 0)
+    whole = d1 - b if o.v else x1 - a
+    long = whole - g0 - g1
     same = (k == 1) != bool(o.v)                           # from inside, does left come first along the wall
     order = (lambda r: list(r)) if same else (lambda r: list(r)[::-1])
     turn = {} if same else dict(left='right', right='left', slide_left='slide_right', slide_right='slide_left')
     high = o.head - o.sill
     if long - q.wide * (len(q.cols) + 1) < 100 * len(q.cols) or high - q.wide * (len(q.rows) + 1) < 100 * len(q.rows): return 'its panes are less than 100 mm. Take fewer, or a thinner frame'
-    us, zs = split(long, order(q.cols), q.wide), [round(high - z, 1) for z in split(high, q.rows, q.wide)]
-    return dict(us=us, zs=zs, opens=[[turn.get(w, w) for w in order(r)] for r in q.opens], wide=q.wide, k=k, **({'inward': 1} if q.inward else {}), **({'frame': q.frame} if q.frame else {}), **({'glass': q.glass} if q.glass != 'clear' else {}))
+    us, zs = [round(u + g0, 1) for u in split(long, order(q.cols), q.wide)], [round(high - z, 1) for z in split(high, q.rows, q.wide)]
+    return dict(us=us, zs=zs, opens=[[turn.get(w, w) for w in order(r)] for r in q.opens], wide=q.wide, k=k, **({'ends': [g0, round(whole - g1, 1)]} if corner else {}), **({'inward': 1} if q.inward else {}), **({'frame': q.frame} if q.frame else {}), **({'glass': q.glass} if q.glass != 'clear' else {}))
 
 
 def lines(w):

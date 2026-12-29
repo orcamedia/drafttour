@@ -26,13 +26,14 @@ function archProblem(o,key){
 }
 function archFields(o){
   if(!['windows','doors'].includes(o.key)) return '';
+  if(o.obj.shape) return ''; // it has an outline of its own
   const a=o.obj, door=o.key==='doors', q=door?doorArch(a):windowArch(a);
   return (door&&!onGlass(a)?`<label class="check"><input id="doorPassage" type="checkbox"${a.passage?' checked':''}> No door, only an opening</label>`:'')+
     (archable(a,o.key)||a.arch?'<div class="numbers"><label>Top<select id="archShape"><option value="">Flat</option>'+Object.entries(ARCHES).map(([k,t])=>`<option value="${k}"${a.arch===k?' selected':''}>${t}</option>`).join('')+'</select></label>'+
       (q?`<label>Rise of the curve<input id="archRise" type="number" data-mm step="any" min="20" value="${q.rise}"></label>`:'')+'</div>':'');
 }
 function wireArches(){
-  if($('doorPassage')) $('doorPassage').onchange=e=>edit(()=>{const a=current().obj;if(e.target.checked){for(const k of ['slide','fold','glass','curtains','inset','panels','tracks','finish','color']) delete a[k];a.passage=true;}else delete a.passage;});
+  if($('doorPassage')) $('doorPassage').onchange=e=>edit(()=>{const a=current().obj;if(e.target.checked){for(const k of ['slide','fold','glass','curtains','inset','panels','tracks','finish','color','frame','frame_width']) delete a[k];a.passage=true;}else delete a.passage;});
   if($('archShape')) $('archShape').onchange=e=>edit(()=>{const a=current().obj;delete a.rise;if(e.target.value)a.arch=e.target.value;else delete a.arch;});
   if($('archRise')) $('archRise').onchange=e=>{
     const v=e.target.valueAsNumber;if(!Number.isFinite(v)){refresh();return;}

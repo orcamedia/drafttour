@@ -314,10 +314,18 @@ def offered(again=False):
     return found
 
 
+@functools.lru_cache(1)
+def _lit():
+    """The light of the lamps that come with DraftTour, by the checksum of their files."""
+    own, pins = (json.loads((HERE / f'{n}.json').read_text(encoding='utf-8')) for n in ('models', 'collections'))
+    return {q['sha256']: {k: own[key][k] for k in ('lampWatts', 'lampAt') if k in own[key]} for c in pins.values() for key, q in c['models'].items() if own.get(key, {}).get('lampWatts')}
+
+
 def _more(m):
     """What a list says of a lamp, and of a sofa with a long seat: its light in watts, how far above its foot the light leaves (mm),
     and the side of that seat, and where a parasol or a pergola stands on the ground, as [x, z, radius] from its middle (mm).
     As in library/models.json. What is not right is left out."""
+    if 'lampWatts' not in m: m = m | _lit().get(m['sha256'], {})      # a list from before lamps said this, with a lamp that DraftTour knows itself
     number = lambda key, most: {key: m[key]} if type(m.get(key)) in (int, float) and 0 < m[key] <= most else {}
     lamp = number('lampWatts', 200)
     if lamp and not m.get('hangs'): lamp |= number('lampAt', m['size'][1]) or dict(lampAt=round(m['size'][1] * .6))       # one that stands, and does not say where its bulb is
@@ -348,8 +356,8 @@ def _checked(raw):
 @functools.lru_cache(32)
 def _described(file, *_):
     try:
-        return _checked(file.read_bytes())
-    except (OSError, ValueError):
+        return _checked(file.read_bytes())                 # an OSError goes on to described(), so that only an answer is remembered
+    except ValueError:
         return None
 
 
@@ -358,9 +366,9 @@ def described(collection):
     file = folder() / collection / 'library.json'
     try:
         s = file.stat()
-    except OSError:
+        return _described(file, s.st_mtime_ns, s.st_size)
+    except OSError:                                        # not there, or another program such as a virus scanner has it open just now
         return None
-    return _described(file, s.st_mtime_ns, s.st_size)
 
 
 def title(collection):
@@ -412,10 +420,10 @@ def _learn(collection):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     try:
-        _put(file, json.dumps(whole, ensure_ascii=False, indent=1).encode())
+        _put(file, content := json.dumps(whole, ensure_ascii=False, indent=1).encode())
     except OSError as error:
         raise Unreachable(f'cannot write to {folder()}: {error.strerror or error}')
-    return described(collection)
+    return _checked(content)                               # not read again: Windows can keep a new file closed for a moment
 
 
 def _bring(collection, key, known):

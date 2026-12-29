@@ -6,9 +6,9 @@ column, door or window on it. The editor finds the same pieces with drafttour/ed
 import math
 
 # what each kind is called in the editor and on the room schedule
-TYPES = {'glass': 'Glass', 'bars': 'Upright bars', 'rails': 'Level rails', 'parapet': 'Low wall', 'parapet_glass': 'Low wall with glass'}
-WORDS = {'glass': 'glass railing', 'bars': 'railing of upright bars', 'rails': 'railing of level rails', 'parapet': 'low wall', 'parapet_glass': 'low wall with glass'}   # in a sentence
-WIDTH = dict(glass=40, bars=50, rails=50, parapet=100, parapet_glass=100)       # as drawn on the plan, in mm
+TYPES = {'glass': 'Glass', 'bars': 'Upright bars', 'rails': 'Level rails', 'timber': 'Timber', 'parapet': 'Low wall', 'parapet_glass': 'Low wall with glass'}
+WORDS = {'glass': 'glass railing', 'bars': 'railing of upright bars', 'rails': 'railing of level rails', 'timber': 'timber railing', 'parapet': 'low wall', 'parapet_glass': 'low wall with glass'}   # in a sentence
+WIDTH = dict(glass=40, bars=50, rails=50, timber=70, parapet=100, parapet_glass=100)       # as drawn on the plan, in mm
 HEIGHT, LOWEST, HIGHEST = 1100, 300, 1500
 INSET, NEAR, SHORT = 60, 250, 300                          # its middle from the edge of the floor, how far a room may stop short of that edge, the shortest piece
 
@@ -80,7 +80,7 @@ def open_sides(outline, edges, blockers):
         for ring in blockers if spans else []:
             cut = clip(c, u, ring)
             if cut: spans = minus(spans, *cut)
-        runs.append([s for s in spans if s[1] - s[0] >= SHORT])
+        runs.append([s for s in spans if s[1] - s[0] >= SHORT or s[0] < 1 and s[1] > L - 1])      # a curved edge has many short sides
 
     def point(i, t):
         a, u, inn, _ = sides[i]
@@ -105,7 +105,7 @@ def open_sides(outline, edges, blockers):
         if paths and len(pieces) > 1 and k and joins(before, piece): paths[-1].append(end)
         else: paths.append([start, end])
     if len(paths) > 1 and joins(pieces[-1], pieces[0]): paths[0] = paths.pop() + paths[0][1:]     # it goes on around the first corner
-    return [[[round(x, 1), round(d, 1)] for x, d in p] for p in paths]
+    return [[[round(x, 1), round(d, 1)] for x, d in p] for p in paths if sum(map(math.dist, p, p[1:])) >= SHORT]
 
 
 def footprint(path, kind):

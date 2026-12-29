@@ -2,7 +2,7 @@
 // position XYZ, shading normal XYZ, UV, material number, all float32.
 const fs = require('fs'), T = require('../vendor/three.min.js');
 const build = require('../viewer/scene.js'), {ownItems, buildThings, cabinetLights, roomFloors, layCloth, panelShape} = require('../viewer/things.js');
-const {buildOutside, outerWalls} = require('../viewer/outside.js');
+const {buildOutside, shoreLand, outerWalls} = require('../viewer/outside.js');
 const {floors, models, outside:around} = JSON.parse(fs.readFileSync('scene.json', 'utf8'));
 const out = fs.openSync('vertices.bin', 'w'), materials = [], lights = [];
 const buffer = new Float32Array(9 * 16384);
@@ -60,12 +60,12 @@ for (const [level, floor] of floors.entries()) {
     for (let k=2;k<cut.length;k++) for (const [a,b] of [cut[0],cut[k-1],cut[k]])
       vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...(bent?bent[0].map((n,i)=>n+(bent[1][i]-n)*a):normal),...(bent?[bent[2]+a*Math.hypot(...u),-o[1]-b*v[1]]:[]));
   }
-  const through = {frosted:'sheer',tinted:'tinted'}, seen = name => through[name] && {color:scene.MATS[name].c,kind:through[name]};    // glass that is not clear
+  const through = {frosted:'sheer',tinted:'tinted'}, seen = name => (through[name] || name.startsWith('tint ')) && {color:scene.MATS[name].c,kind:through[name] || 'tint'};    // glass that is not clear
   // what has a finish of its own (things.js) is laid on along each board, so all the panels in it go together
   const covered = (geo,mat) => geometry(layCloth(T,geo,undefined,scene.MATS[mat].cloth.grain),material(mat),true,-1), boards = {};
   for (const p of scene.panels) if (scene.MATS[p.mat]?.cloth) (boards[p.mat] ||= []).push(p); else panel(p,material(p.mat,seen(p.mat)));
   for (const mat in boards) covered(panelShape(T,boards[mat]),mat);
-  for (const p of scene.parts) if (scene.MATS[p.mat]?.cloth) covered(p.geo,p.mat); else geometry(p.geo,p.mat==='sheer'?material('sheer',{color:scene.MATS.sheer.c,kind:'sheer'}):material(p.mat,undefined,true));
+  for (const p of scene.parts) if (scene.MATS[p.mat]?.cloth) covered(p.geo,p.mat); else geometry(p.geo,p.mat==='sheer'?material('sheer',{color:scene.MATS.sheer.c,kind:'sheer'}):material(p.mat,seen(p.mat)||undefined,true));
   for (const p of scene.lamps) panel(p,material('lamp',{color:'#fff1d9',kind:'lamp'}));
   for (const p of scene.glass) geometry(p.geo,material('glass',{color:'#edf8ff',kind:'glass'}));
   for (const {name,k,p,geo,matrix} of buildThings(T,floor,models)) {
@@ -94,19 +94,20 @@ for (const [level, floor] of floors.entries()) {
   const outside = {color:'#cfc8bc',kind:'plain'};
   for (const {polys,plane} of floor.caps||[]) for (const part of polys) sheet(part,plane,1,'outside',outside);
   for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
-  for (const {mat,rings,up} of roomFloors(floor)) for (const ring of rings) sheet([ring],.002+up,1,mat);
+  for (const {mat,polys,up} of roomFloors(floor)) for (const part of polys) sheet(part,.002+up,1,mat);
   for (const l of [...scene.lights, ...cabinetLights(T, floor.items, models)]) lights.push({...l,p:[l.p[0],l.p[1]+elevation,l.p[2]]});
 }
 // What lies around the building, and the land beyond its plot as far as one can see
 if (around) {
-  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic'), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
+  const {parts, mats} = buildOutside(T, around, around.planting === 'realistic', 1500), ids = {}, green = {leaves:1, needles:1, fronds:1}, photos = {hedge:1, grass:1, paving:1, decking:1, gravel:1, flowerbed:1};      // the other grounds have their pattern from looks.py
   mats.outerwall = {...mats.outerwall, c:face};
+  if (mats.seabed) mats.seabed.c = '#'+new T.Color(mats.seabed.c).lerp(new T.Color((around.shore || around.ground).color), .5).getHexString();      // the water here takes no colour from what lies deep
   const id = name => ids[name] ??= (() => { const d = mats[name], f = name === 'outerwall' && around.walls;
     if (d.t && f) delete d.t;
     if (d.glow) return materials.push({color:'#fff1d9', kind:'lamp'}) - 1;
     if (photos[d.t]) return materials.push({color:d.c, photo:d.t, kind:d.t === 'hedge' ? 'plain' : d.t, r:d.r, dim:d.lies && d.t !== 'hedge' ? .68 : 1}) - 1;      // dim: what lies flat gets the most sun, and is as much darker in the tour
     return materials.push(f ? {color:f.color, kind:f.kind, scale:f.scale, rotation:f.rotation, image:f.image}
-      : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'outerwall' ? 'plaster' : name === 'fence' && d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
+      : {color:green[name] ? '#'+new T.Color(d.c).lerp(new T.Color('#b9cf8a'),.3).getHexString() : d.c, kind:/^water/.test(name) ? 'water' : name === 'outerwall' ? 'plaster' : d.t === 'planks' ? 'grain' : d.t || (green[name] ? 'leafy' : 'plain'), r:d.r, box:green[name]}) - 1; })();
   // Realistic plants have a colour in every corner. Here a material has one, so near shades go together. In real light leaves shade each other, so they are lighter than in the tour. photo: a picture of viewer/ground, which __init__.py adds
   const shades = new Map(), shade = (name, c) => { const near = c.map(v => Math.round(Math.sqrt(Math.max(0, v)) * 14)), key = name+near; if (!shades.has(key)) { const d = mats[name];
     shades.set(key, materials.push({color:'#ffffff', gain:near.map(v => (v / 14) ** 2 * (d.cut ? 1.6 : 1)), photo:d.t, kind:d.cut ? 'leaf' : 'plain', r:d.r, holes:d.cut}) - 1); } return shades.get(key); };
@@ -115,9 +116,10 @@ if (around) {
     for (let k=0;k<p.count;k++) { if (once && k%12 > 5) continue;                                                        // a leaf is there once: a renderer sees both its sides
       if (tint && k%3 === 0) i = shade(mat, [0,1,2].map(j => (c.array[k*3+j] + c.array[k*3+3+j] + c.array[k*3+6+j]) / 3));
       put([n.getX(k),n.getY(k),n.getZ(k)], [p.getX(k),p.getY(k),p.getZ(k)], uv.getX(k), -uv.getY(k), i); } }
-  const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
-  const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
-  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land);
+  if (!around.sea) { const at = ([x,d]) => new T.Vector2(x/1000,d/1000), [a,b,c,d] = around.bounds, far = 1500e3, y = -around.drop/1000 - .01;
+  if (around.shore) { const ring = shoreLand(around, far).ring.map(at), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1; for (const f of T.ShapeUtils.triangulateShape(ring,[])) for (const i of f) put([0,1,0], [ring[i].x,y,ring[i].y], ring[i].x, ring[i].y, land); }
+  else { const edge = [[a-far,b-far],[c+far,b-far],[c+far,d+far],[a-far,d+far]].map(at), hole = around.plot.map(at), all = edge.concat(hole), land = materials.push({color:'#93a878', kind:'land', r:.95}) - 1;
+  for (const f of T.ShapeUtils.triangulateShape(edge,[hole])) for (const i of f) put([0,1,0], [all[i].x,y,all[i].y], all[i].x, all[i].y, land); } }
 }
 flush();
 fs.closeSync(out);

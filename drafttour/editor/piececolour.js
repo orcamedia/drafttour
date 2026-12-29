@@ -22,9 +22,11 @@ const doorMade=a=>typeof a.glass==='string'?a.glass:glassDoor(a)?'clear':a.finis
 const doorColour=a=>a.color||(a.finish?DATA.photos[a.finish].color:all.palette?.door||'#bd9d78');
 function makeDoor(a,kind){
   delete a.glass;delete a.finish;delete a.color;
+  if(kind in GLAZING)delete a.relief;       // glass is not carved
   if(DATA.photos[kind])a.finish=kind;
   if(kind in GLAZING){if(kind!=='clear')a.glass=kind;else if(!glassDoor(a))a.glass=true;}
   else if(glassDoor(a))a.glass=false;
+  if(!glassDoor(a)){delete a.frame;delete a.frame_width;}
 }
 function plainDoor(a){delete a.color;if(glassDoor(a))a.glass=false;} // without its colour it is still no glass door
 const doorChoices=(kind,solid=true)=>{

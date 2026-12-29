@@ -26,7 +26,8 @@ function openPacket(html){
     Option:class{constructor(text,value){this.value=value;}},
     Blob:class{constructor(parts){this.content=parts.join('');}},
     URL:{createObjectURL(blob){ctx.reply=blob.content;return 'blob:local';}}};
-  vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
+  const [languages,app]=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+  vm.runInNewContext(languages+';SPEECH.start=()=>{};'+app,ctx);      // in English: choosing a language needs a real page
   return {get,ctx,nav};
 }
 const original=fs.readFileSync(process.argv[2],'utf8');
@@ -72,7 +73,7 @@ assert.equal(approved.get('composer').hidden,true);
   const loaded=frame.onload();
   await Promise.resolve();
   assert.equal(entered,false);
-  Object.assign(frame.contentWindow,{__kit:{enter(){entered=true;}},__view:{}});
+  Object.assign(frame.contentWindow,{__kit:{enter(){entered=true;},speak(){}},__view:{}});
   ready();
   await loaded;
   await visit;

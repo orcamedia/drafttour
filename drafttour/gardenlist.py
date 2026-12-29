@@ -10,9 +10,11 @@ import re
 
 from matplotlib.patches import Rectangle
 from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
 
 from . import models, outside, schedule
 from .model import ft_in
+from .sheetwords import own
 from .schedule import BAND, IMP, INK, MUTED, RULE, SQFT, plain
 
 STEP, HEAD, TOP, LOW = 9, 21, 246, 44                       # how high a row is and the head of a list, and where a sheet starts and ends, in mm
@@ -31,7 +33,7 @@ COLUMNS = {
 
 def called(name, kind):
     """The everyday name of a plant and its botanical one, which stands behind it in brackets."""
-    if not name: return kind, ''
+    if not name: return kind, ''                           # a name of its own stays as it is: the botanical one is the same everywhere
     got = re.fullmatch(r'\s*(.*?\S)\s*\(([^()]+)\)\s*', name)
     return (got[1], got[2].strip()) if got else (name.strip(), '')
 
@@ -43,7 +45,7 @@ def groups(m):
         same = {}
         for i, (q, name) in enumerate(zip(o.data[key], names)): same.setdefault((q['type'], (name or '').strip().casefold(), q['h']), []).append(i)
         for n, ((kind, _, high), each) in enumerate(same.items(), 1):
-            first, second = called(names[each[0]], words[kind][0])
+            first, second = map(own, called(names[each[0]], words[kind][0])) if names[each[0]] else called('', words[kind][0])
             out.append((f'{letter}{n}', dict(list=key, name=first, botanical=second, kind=words[kind][0], height=high), each))
     return out
 
@@ -66,7 +68,7 @@ def rows(m):
     beds, pieces = {}, {}
     for q in m.outside.lists['planted']:
         if q['kind'] == 'flowerbed' and q['area'] < 5000: continue
-        first, second = called(q['plant'], {'hedge': 'Hedge plant', 'flowerbed': 'Flowers'}[q['kind']])
+        first, second = map(own, called(q['plant'], '')) if q['plant'] else ({'hedge': 'Hedge plant', 'flowerbed': 'Flowers'}[q['kind']], '')
         one = beds.setdefault((q['kind'], first.casefold(), second.casefold(), q['spacing'], q['color'].lower(), q['place']), dict(name=first, botanical=second, kind={'hedge': 'Hedge', 'flowerbed': 'Flowerbed'}[q['kind']], place=q['place'], color=q['color'], spacing=q['spacing'], count=0,
                                                                                                                  **{'length' if q['kind'] == 'hedge' else 'area': 0}))
         one['count'] += plants_for(q)
@@ -79,7 +81,7 @@ def rows(m):
         pieces.setdefault((name, round(k.w), round(k.l), high and round(high)), []).append(k)
     out['furniture'] = [dict(name=name, width=wide, long=long, height=high, count=len(each)) for (name, wide, long, high), each in pieces.items()]
     ground = {}
-    for q in [*o['areas'], o['ground']]:
+    for q in [*o['areas'], *([] if o.get('sea') else [o['ground']]), *([dict(type='sand', color=o['shore']['sand'], polys=o['shore']['polys'], name='Beach')] if o.get('shore') else [])]:
         area = sum(Polygon(r[0], r[1:]).area for r in q['polys']) / 1e6
         if area < .005: continue
         key = q['type'], q['color'].lower(), q.get('name')
@@ -92,17 +94,21 @@ def rows(m):
     for (n, rise, wide, long, colour, curved), each in steps.items(): out['stone'].append(dict(name=f'{n} curved steps up' if curved else f'{n} steps up', color=colour, height=rise, width=wide, length=long, count=len(each)))
     for q in lists['low_walls']:
         a, b, c = list(q['shape'].minimum_rotated_rectangle.exterior.coords)[:3]; thick, long = sorted((math.dist(a, b), math.dist(b, c)))
-        walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color']), []).append(q)
-    for (high, thick, long, colour), each in walls.items(): out['stone'].append(dict(name='Low wall', color=colour, height=high, width=thick, length=long, count=len(each)))
+        walls.setdefault((round(q['height'] + q['foot']), round(thick), round(long), q['color'], q['finish']), []).append(q)
+    for (high, thick, long, colour, finish), each in walls.items(): out['stone'].append(dict(name='Low wall with boards' if finish == 'boards' else 'Low wall', color=colour, height=high, width=thick, length=long, count=len(each)))
     if f := o['fence']:
-        out['fence'].append(dict(name=outside.FENCES[f['type']][0], height=f['height'], length=sum(LineString(p).length for p in f['paths']), width=None, count=None))
+        highs = f.get('highs', [f['height']] * len(f['paths']))
+        for high in sorted({*highs}, reverse=True): out['fence'].append(dict(name=outside.FENCES[f['type']][0], height=high, length=sum(LineString(p).length for p, h in zip(f['paths'], highs) if h == high), width=None, count=None))
         gates = m.outside.lists['gates']
         for wide in sorted({*gates}): out['fence'].append(dict(name='Gate', height=None, length=None, width=wide, count=gates.count(wide)))
     for q in o['pools']:
         g = max((Polygon(r[0], r[1:]) for r in q['water']), key=lambda g: g.area); a, b, c, d = g.bounds; x, y = g.centroid.coords[0]
         deep = -(q['plane'][0] + q['plane'][1] * x + q['plane'][2] * y)      # the floor is flat, so its middle has the usual depth
-        low, high = q['depth']
-        out['pools'].append(dict(name=q['name'] or f'Pool on {m.floors[q["level"]].title or "the floor"}', across=c - a, down=d - b, shallow=low, deep=high, area=g.area / 1e6, volume=g.area / 1e6 * max(0, deep - outside.WATER) / 1e3, edge=sum(Polygon(r[0], r[1:]).area for r in q['edge']) / 1e6, lit=bool(q.get('lit'))))
+        low, high = q['depth']; full, over = g.area / 1e6 * max(0, deep - (top := q.get('fall', outside.WATER))) / 1e3, Polygon()
+        for t in q.get('treads', ()):                       # where a step or a bench stands there is no water
+            k = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in t['polys']]).difference(over); over = over.union(k)
+            if not k.is_empty: full -= k.area / 1e9 * max(0, -(q['plane'][0] + q['plane'][1] * k.centroid.x + q['plane'][2] * k.centroid.y) - max(t['z'], top))
+        out['pools'].append(dict(name=q['name'] or f'Pool on {m.floors[q["level"]].title or "the floor"}', across=c - a, down=d - b, shallow=low, deep=high, area=g.area / 1e6, volume=full, edge=sum(Polygon(r[0], r[1:]).area for r in q['edge']) / 1e6, lit=bool(q.get('lit'))))
     return {k: v for k, v in out.items() if v}
 
 
@@ -115,7 +121,7 @@ def wanted(m):
 def said(key, q):
     """The words of a row on the sheet."""
     n = lambda v, f='{:.0f}': '' if v is None else f.format(v)
-    out = {k: str(v) for k, v in q.items() if isinstance(v, str)} | {k: n(q[k]) for k in ('height', 'width', 'long', 'count') if k in q}
+    out = {k: v for k, v in q.items() if isinstance(v, str)} | {k: n(q[k]) for k in ('height', 'width', 'long', 'count') if k in q}
     if q.get('height') is not None: out['height_ft'] = ft_in(q['height'])
     if q.get('length') is not None: out |= dict(length=f'{q["length"] / 1000:,.1f}', length_ft=ft_in(q['length']))
     if 'area' in q: out |= dict(area=f'{q["area"]:,.2f}', area_ft=f'{q["area"] * SQFT:,.0f}')
@@ -156,7 +162,7 @@ def sheet(m, page, n, pages, total):
         y -= HEAD - 16
     line(18, 36, 402, 36, RULE, .4)
     schedule.foot(text, mark, ['The marks are on the site plan. Heights are those of the drawing: agree the size to plant with the nursery. A hedge is counted as one row, a flowerbed as a grid, with the plants as far apart as it says.',
-                               'Areas are what shows, without the building and what lies on top. The height of a wall is from the lowest ground beside it, without its footing. Water is measured 100 mm under the edge of a pool. Add for cutting and waste.'])
+                               'Areas are what shows, without the building and what lies on top. The height of a wall is from the lowest ground beside it, without its footing. Water is measured 100 mm under the edge of a pool, or 20 mm where it runs over. Add for cutting and waste.'])
     return fig
 
 

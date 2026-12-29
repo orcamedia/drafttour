@@ -229,7 +229,7 @@ function setupPlanGenerator(){
   input.oninput=source.onchange=changed;
   reply.oninput=clear;
   for(const id of ['generateFamily','generateCompact'])$(id).onclick=()=>{
-    input.value=$(id).textContent;changed();
+    input.value=TALK.written($(id));changed();
   };
   $('generateCopy').onclick=async()=>{
     if(!input.value.trim()){status.textContent='Describe your home first.';return;}
@@ -284,7 +284,7 @@ function setupPlanGenerator(){
     let n=1;
     while(existing.has('concept '+n))n++;
     const previous=keepDesign();
-    for(const key of ['name','date','brand','accent','accent_dark','palette','sun','lighting','pricing','north','sales_plan']){
+    for(const key of ['name','language','date','brand','accent','accent_dark','palette','sun','lighting','pricing','north','sales_plan']){
       if(all[key]!==undefined)doc[key]=structuredClone(all[key]);
     }
     mode(false);

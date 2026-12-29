@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 import yaml
 
+import plans
+
 from drafttour import model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -157,8 +159,32 @@ class ReviewSkill(unittest.TestCase):
         self.assertEqual(len({o['key'] for o in self.review(rooms, targets=dict(turn=dict(low=9000, good=9000)))[1] if o['kind'] == 'turn'}), 2)
 
     def test_the_demo_house(self):
-        found = self.tool['review'](model.load(ROOT / 'projects/reef-house/plan.yaml'))[1]
+        found = self.tool['review'](model.load(ROOT / 'tests/projects/reef-house/plan.yaml'))[1]
         self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
+
+    def test_the_samples(self):
+        """Every plan that people start from, and the styled home in each of its eight styles."""
+        text = {p.name: p.read_text(encoding='utf-8') for p in sorted((ROOT / 'examples').glob('*.yaml')) if p.name != 'furniture-pricing.yaml'}
+        text |= {p.parent.name: p.read_text(encoding='utf-8') for p in (ROOT / 'projects').glob('*/plan.yaml')}
+        home = text.pop('styled-home.yaml')
+        text |= {style: home.replace('birch_', style) for style in ('arc_', 'line_', 'forge_', 'birch_', 'reed_', 'cove_', 'atoll_', 'lagoon_')}
+        for name, plan in text.items():
+            with self.subTest(name):
+                found = self.tool['review'](model.parse(yaml.safe_load(plan), ROOT / 'plan.yaml'))[1]
+                self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
+
+    def test_the_chair_of_a_desk(self):
+        """A desk of the library has no chair, so one stands at it. It is not in the way of who sits there, and one further back is."""
+        desk = dict(type='desk', at=[2300, 1500, 3700, 2200], face='down')
+        behind = lambda *chairs: [s['behind'] for s in self.review(office(items=[desk, *(dict(type='chair', model='dining_chair', at=at, face='up') for at in chairs)]))[0]['seats']]
+        self.assertEqual(behind([3000, 2450]), behind())
+        self.assertLess(behind([3000, 2450], [3000, 3300])[0], 900)
+
+    def test_chairs_under_a_library_table(self):
+        """A dining table of the library is a coffee table in the plan. Chairs go under it, but not into a low one."""
+        clash = lambda table: [o['text'] for o in self.review(office(items=[dict(type='coffee_table', model=table, at=[3000, 3000]), dict(type='chair', model='dining_chair', at=[3000, 2700])]))[1] if o['kind'] == 'clash']
+        self.assertEqual(clash('birch_dining_table'), [])
+        self.assertEqual(len(clash('birch_coffee_table')), 1)
 
     def test_odd_plans(self):
         full = office(items=[dict(type='box', at=[100, 100, 6100, 6100])])
@@ -191,7 +217,7 @@ class ReviewSkill(unittest.TestCase):
 
     def test_the_examples_and_the_instructions(self):
         for name in ('_starter', 'lagoon-apartment', 'reef-house'):
-            facts, found = self.tool['review'](model.load(ROOT / 'projects' / name / 'plan.yaml'))
+            facts, found = self.tool['review'](model.load(plans.of(name)))
             self.assertTrue(facts['home'] and found)
         text = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
         self.assertTrue(text.startswith('---\nname: drafttour-review\n'))

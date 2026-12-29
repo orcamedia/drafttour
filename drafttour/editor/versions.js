@@ -1,7 +1,7 @@
 // Earlier versions of the plan, from the project's backups folder: when the plan was like this, how it looked and what is different now.
 // Going back swaps the file and loads the page again. The plan as it is now goes into the list first, so nothing is lost.
 const VERSION_WORDS={walls:'Walls',partitions:'Partitions',doors:'Doors',windows:'Windows',rooms:'Rooms',items:'Furniture',floors:'Floors'};
-const versionTime=seconds=>new Date(seconds*1000).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const versionTime=seconds=>new Date(seconds*1000).toLocaleString(TALK.dates(),{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const versionSays=({same,counts})=>same?'The same as now':
   Object.entries(counts).map(([k,[then,now]])=>VERSION_WORDS[k]+' '+then+', now '+now).join(' · ')||'As many pieces as now, with other places, sizes or settings';
 function versionPicture(s){
