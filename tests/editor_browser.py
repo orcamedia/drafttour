@@ -1502,6 +1502,10 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate("$('cabNew').click()")                              # wood and stone: in the plan, in the model, and there again on the next visit
             page.fill('#cabSplash', '600')
             page.select_option('#cabMade-base', 'walnut_veneer')
+            self.assertEqual(page.evaluate("['base','wall','tall','worktop','splashback','plinth'].filter(k=>$('cabMade-'+k).querySelector('[value=zellige]'))"), ['worktop', 'splashback'])
+            page.select_option('#cabMade-splashback', 'zellige')
+            expect(page.locator('#cab-splashback')).to_have_value(page.evaluate('DATA.photos.zellige.color'))
+            page.select_option('#cabMade-splashback', '')
             page.select_option('#cabMade-worktop', 'green_marble')
             expect(page.locator('#cab-base')).to_have_value(page.evaluate('DATA.photos.walnut_veneer.color'))
             expect(page.locator('#cab-splashback')).to_have_value(page.evaluate('DATA.photos.green_marble.color'))

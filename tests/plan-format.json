@@ -1,5 +1,5 @@
 {
- "schema": 36,
+ "schema": 37,
  "known": {
   "arches": [
    "corners",
@@ -444,7 +444,8 @@
    "walnut_veneer",
    "white_marble",
    "wicker",
-   "woven_linen"
+   "woven_linen",
+   "zellige"
   ],
   "railings": [
    "bars",
@@ -1072,7 +1073,8 @@
    "white_marble",
    "wicker",
    "wood",
-   "woven_linen"
+   "woven_linen",
+   "zellige"
   ],
   "wall light directions": [
    "around",
@@ -1109,6 +1111,14 @@
    "opens",
    "opens_in",
    "rows"
+  ],
+  "worktop and splashback finishes": [
+   "green_marble",
+   "oak_planks",
+   "terrazzo",
+   "walnut_veneer",
+   "white_marble",
+   "zellige"
   ]
  }
 }
