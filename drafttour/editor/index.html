@@ -1094,6 +1094,22 @@ main #rail button{width:100%}
 <p>Floor shading is estimated from walls and furniture in live views. Baked tours use their own shadows.</p>
 <button id="envReset">Reset environment</button>
 </details>
+<details class="lookPanel">
+<summary>Walkthrough camera &amp; glass</summary>
+<button id="filmPreset">Apply cinematic settings</button>
+<p>Open Walk to see the lens, exposure and room reflections.</p>
+<label>Lens<select id="lens-fov"><option value="">Original</option><option value="45">45° · Detail</option><option value="55">55° · Cinema</option><option value="65">65° · Interior</option><option value="80">80° · Wide</option><option id="lensCustom" hidden></option></select></label>
+<label>Tone mapping<select id="lens-tone"><option value="aces">ACES filmic</option><option value="agx">AgX</option><option value="neutral">Neutral</option></select></label>
+<label class="nightToo"><input type="checkbox" id="lens-auto_exposure"> Adapt exposure near windows</label>
+<label class="nightToo"><input type="checkbox" id="lens-reflections"> Live room reflections</label>
+<label>Clear panes<select id="lens-glass"><option value="">Lightweight</option><option value="clear">Clear glass</option><option value="smoke">Smoked glass</option><option value="frosted">Frosted glass</option></select></label>
+<div id="lensPane" hidden>
+<label>Index of refraction <output id="iorValue"></output><input type="range" id="lens-ior" min="1" max="2.4" step=".01"></label>
+<label>Glass thickness <output id="thicknessValue"></output><input type="range" id="lens-thickness" min="1" max="50"></label>
+<p>Fast mode keeps the tint and skips refraction.</p>
+</div>
+<button id="filmReset">Reset camera &amp; glass</button>
+</details>
 <div id="lightControls"></div>
 <label for="ceilingLights">Ceiling lights</label>
 <select id="ceilingLights" aria-describedby="ceilingNote"></select>

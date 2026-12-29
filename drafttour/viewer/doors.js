@@ -1,5 +1,5 @@
 // Moving door leaves for the walkthrough. scene.js still draws the open leaves used by the light bake.
-function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false, frame = '#1d1d1e', skin = null }) {
+function setupDoors(T, FL, scene, { M, posed, lit = m => m, baked = false, frame = '#1d1d1e', skin = null, pane = null }) {
 const group = new T.Group(); scene.add(group);
 const mats = {
   door: lit(new T.MeshStandardMaterial({ color: '#bd9d78', roughness: .55 })),
@@ -8,14 +8,14 @@ const mats = {
   frame: lit(new T.MeshStandardMaterial({ color: frame, roughness: .38, metalness: baked ? .125 : .25 })),          // black unless the palette gives frames a colour: then coated metal
   frosted: lit(new T.MeshStandardMaterial({ color: '#e8eeec', roughness: .6, transparent: true, opacity: .78, depthWrite: false })),
   tinted: lit(new T.MeshStandardMaterial({ color: '#39464a', roughness: .15, transparent: true, opacity: .55, depthWrite: false })),
-  glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
+  glass: pane || new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
 // What a door is made of: wood or stone from a photo, a colour of its own, or the door colour of the plan
 const madeOf = (d, usual) => { const c = d.paint || usual; return d.cloth ? skin(d.cloth) : c ? mats['door ' + c] ||= lit(new T.MeshStandardMaterial({ color: c, roughness: .55 })) : mats.door; };
 // The wooden parts of a leaf. Two leaves side by side do not show the same piece of the photo
 const dress = (g, d, leaf, usual) => { const own = madeOf(d, usual); for (const m of g.children) if (m.material === mats.door) { m.material = own;
   if (d.cloth) { const { light } = m.geometry.attributes, geo = layCloth(T, m.geometry, undefined, d.cloth.grain, [M(leaf.h[0]) * .37, 0, M(leaf.h[1]) * .61]); if (light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); m.geometry = geo; } } return g; };
-const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = !mats[mat].transparent; if (mats[mat].transparent) m.renderOrder = 3;
+const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = !mats[mat].transparent && !mats[mat].transmission; if (!m.castShadow) m.renderOrder = 3;
   if (mat !== 'glass' && baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
 const carved = (g, d, W, DH) => { if (!d.relief) return; const f = M(d.frame), len = M(d.v ? d.hole[3] - d.hole[1] : d.hole[2] - d.hole[0]), arch = d.arch && !d.slide && { shape: d.arch.shape, rise: d.arch.rise - d.frame };
   for (const geo of buildScene.relief(T, d.relief, W, DH - (arch ? f : .05), arch, len - 2 * f)) { if (baked) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); const m = new T.Mesh(geo, mats.door); m.castShadow = m.receiveShadow = true; g.add(m); } };
@@ -124,7 +124,7 @@ function catchLamps(glow, list) {
     if (!item.f.open.some(q => inOpening(q, ...middle) !== null)) continue;
     const t = item.t, parts = []; item.t = 0; place(item);
     for (const leaf of item.leaves) { leaf.updateMatrix(); for (const m of leaf.children) {
-      if (!m.material.isMeshStandardMaterial || m.material.transparent) continue; m.updateMatrix();
+      if (!m.material.isMeshStandardMaterial || m.material.transparent || m.material.transmission) continue; m.updateMatrix();
       const at = new T.Matrix4().multiplyMatrices(leaf.matrix, m.matrix); if (!glow.reach(m.geometry, at)) continue;
       if (!own.has(m.material)) { const s = m.material.clone(); s.lightMap = glow.map; s.lightMapIntensity = 0; own.set(m.material, s); list.push(s); }
       m.material = own.get(m.material); m.geometry = glow.finer(m.geometry, at); parts.push([leaf, m, at]);
@@ -220,7 +220,7 @@ function pick(ray, floor) {
   // Only the active level accepts input. Visible geometry on any level can occlude it.
   for (const f of FL) for (const g of Object.values(f.g)) {
     if (!g.visible) continue;
-    const front = ray.intersectObjects(g.children.filter(m => m.visible && m.material?.visible && !m.material.transparent), false)[0];
+    const front = ray.intersectObjects(g.children.filter(m => m.visible && m.material?.visible && !m.material.transparent && !m.material.transmission), false)[0];
     if (front && front.distance < hit.distance) return null;
   }
   return { item:hit.object.parent.userData.door, point:hit.point };

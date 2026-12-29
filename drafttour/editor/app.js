@@ -674,6 +674,11 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     if(!mats.has(mat)){
       const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
       const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      if(all.environment?.reflections&&!finish&&building.MATS[mat]){
+        const {r,m}=building.MATS[mat];
+        if(r!==undefined)options.roughness=r;
+        if(m!==undefined)options.metalness=m;
+      }
       if(building.MATS[mat]?.clear)Object.assign(options,{transparent:true,opacity:building.MATS[mat].clear,depthWrite:false});
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
@@ -720,7 +725,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
-    const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
+    const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
@@ -753,7 +758,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && (mesh.material.map||mesh.material.normalMap||mesh.material.roughnessMap)) finishUV(T,mesh.geometry);
   }
   for(const mesh of scene.children){
-    if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.isMeshStandardMaterial){
+    if(mesh.isMesh&&!mesh.material.transparent&&!mesh.material.transmission&&mesh.material.isMeshStandardMaterial){
       mesh.castShadow=mesh.receiveShadow=true;
     }
   }
@@ -768,6 +773,13 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
       for(const mesh of scene.children)if(mesh.material?.userData.surface==='floor')shadeFloorMesh(T,mesh,map,X,Y);
     }
     addGarden(scene,live);
+  }
+  if(live&&!only&&!shut){
+    if(all.environment?.auto_exposure)scene.userData.meter=windowMeter(windows);
+    if(all.environment?.reflections){
+      scene.userData.mirrorShapes=building.mirrors;
+      scene.userData.probe=walkProbe(T,renderer,scene,all.environment);
+    }
   }
   updateLighting(scene,live);
   return scene;
@@ -787,6 +799,8 @@ function disposeModel(){
   dropScene(previous);
 }
 function dropScene(previous){
+  previous.userData.probe?.clear();
+  previous.userData.liveMirrors?.dispose();
   previous.userData.daylight.sun.shadow.dispose();
   const materials=new Set();
   previous.traverse(o=>{if(o.userData.garden) return;o.geometry?.dispose();if(o.material) materials.add(o.material);});

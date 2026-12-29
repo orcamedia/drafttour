@@ -495,7 +495,20 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         elif not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v)): bad.append(f'palette: {k} needs a colour such as "#c2a37d"')
     m.environment = raw.get('environment') or {}
     limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1)
+    optics = dict(fov=(40, 90), ior=(1, 2.4), thickness=(1, 50))
+    choices = dict(glass=('clear', 'smoke', 'frosted'), tone=('aces', 'agx', 'neutral'))
     for key, value in m.environment.items():
+        if key in ('reflections', 'auto_exposure'):
+            if not isinstance(value, bool): bad.append(f'environment: {key} must be true or false')
+            continue
+        if key in choices:
+            if value not in choices[key]: bad.append(f'environment: {key} must be one of {", ".join(choices[key])}')
+            continue
+        if key in optics:
+            low, high = optics[key]
+            if not number(value) or not low <= value <= high:
+                bad.append(f'environment: {key} must be between {low} and {high}')
+            continue
         if key == 'preset':
             if value not in ('coast', 'hills') or 'image' in m.environment:
                 bad.append('environment: use coast or hills as the preset, or provide an image')
@@ -504,7 +517,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                     r'data:image/(?:jpeg|vnd\.radiance);base64,[A-Za-z0-9+/]+={0,2}', value):
                 bad.append('environment: use an embedded Radiance HDR or JPEG panorama')
         elif key not in limits:
-            bad.append(f'environment: unknown setting "{key}". Allowed: preset, image, {", ".join(limits)}')
+            bad.append(f'environment: unknown setting "{key}". Allowed: preset, image, reflections, auto_exposure, {", ".join([*limits, *optics, *choices])}')
         elif not number(value) or not 0 <= value <= limits[key]:
             bad.append(f'environment: {key} must be between 0 and {limits[key]}')
     m.lighting = raw.get('lighting') or {}

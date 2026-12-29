@@ -46,12 +46,38 @@ function updateLighting(world,live,recast=true){
     if(scene){updateLighting(scene,walking||!!wallView||outsideOn(),false);paint();}
   });
   if(renderer){
-    renderer.toneMappingExposure=settings.exposure;
+    renderer.toneMapping=walkTone(THREE,all.environment);
+    world.userData.probe?.refresh();
+    if(!world.userData.meter||!walking)renderer.toneMappingExposure=settings.exposure;
     if(recast) renderer.shadowMap.needsUpdate=true;
   }
 }
+const lensDefaults={fov:'',tone:'aces',auto_exposure:false,reflections:false,glass:'',ior:1.5,thickness:10};
+function lensRead(key,value){
+  $(key+'Value').textContent=key==='ior'?Number(value).toFixed(2):value+' mm';
+}
+function changeLens(values,remove=[]){
+  const next={...all.environment,...values};
+  for(const key of remove)delete next[key];
+  for(const key of Object.keys(values))if(next[key]==='')delete next[key];
+  remember();
+  if(Object.keys(next).length)all.environment=next;
+  else delete all.environment;
+  refresh();
+}
 function syncLighting(){
   const env=all.environment||{};
+  const custom=env.fov&&![45,55,65,80].includes(env.fov);
+  $('lensCustom').hidden=!custom;
+  $('lensCustom').value=custom?env.fov:'custom';
+  $('lensCustom').textContent=custom?env.fov+'°':'';
+  $('lensPane').hidden=!env.glass;
+  for(const [key,initial] of Object.entries(lensDefaults)){
+    const input=$('lens-'+key),value=env[key]??initial;
+    if(typeof initial==='boolean')input.checked=value;
+    else input.value=value;
+    if(key==='ior'||key==='thickness')lensRead(key,value);
+  }
   $('envImageControls').hidden=!env.image&&!env.preset;
   $('envCustom').hidden=!env.image;
   $('envRemove').hidden=!env.image;
@@ -154,7 +180,19 @@ function setupLighting(){
     }catch(err){if(all===owner&&ticket===id)$('envNote').textContent=err.message;}
   };
   $('envRemove').onclick=()=>changeLight(()=>{ticket++;const {image,...rest}=all.environment;all.environment=rest;});
-  $('envReset').onclick=()=>{ticket++;remember();delete all.environment;refresh();};
+  $('envReset').onclick=()=>{ticket++;changeLens({},['preset','image',...Object.keys(envDefaults)]);};
+  $('filmReset').onclick=()=>changeLens({},Object.keys(lensDefaults));
+  $('filmPreset').onclick=()=>changeLens({fov:55,tone:'agx',reflections:true,auto_exposure:true,glass:'clear',ior:1.5,thickness:10});
+  for(const [key,initial] of Object.entries(lensDefaults)){
+    const input=$('lens-'+key);
+    if(key==='ior'||key==='thickness')input.oninput=()=>lensRead(key,input.value);
+    input.onchange=()=>{
+      let value=input.value;
+      if(typeof initial==='boolean')value=input.checked;
+      else if(value&&(key==='fov'||typeof initial==='number'))value=Number(value);
+      changeLens({[key]:value});
+    };
+  }
   for(const key of Object.keys(envDefaults)){
     const input=$('env-'+key),shade=key==='contact'||key==='occlusion';
     input.oninput=()=>{

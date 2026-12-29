@@ -98,7 +98,7 @@ function surfaceAt(e){ // {surface, room}: the room only where its floor is what
   camera.updateMatrixWorld();
   const ray=new THREE.Raycaster();
   ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
-  const hit=ray.intersectObjects(scene.children).find(hit=>!hit.object.material.transparent), {surface:on,room:own}=hit?.object.material.userData||{};
+  const hit=ray.intersectObjects(scene.children).find(hit=>!hit.object.material.transparent&&!hit.object.material.transmission), {surface:on,room:own}=hit?.object.material.userData||{};
   if(on!=='floor') return on&&{surface:on};
   // With a room chosen, a finish goes to the room it is dropped on. Otherwise to the whole level, but for a room with a floor of its own.
   const at=[hit.point.x*1000,hit.point.z*1000], under=floorRoom&&plan.rooms.findLast(r=>roomRings(r).some(ring=>insideRing(ring,at)));

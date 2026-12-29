@@ -37,7 +37,7 @@ function modelAt(e){
     if(!hit.object.visible||hit.object.userData.garden) continue;
     const at=[hit.point.x*1000,hit.point.z*1000,hit.point.y*1000],o=thingAround(at);
     if(o) return {o,z:at[2]};
-    if(!hit.object.material.transparent){end=hit;solid=wallAround(at);break;}   // the glass of a table is part of it, other glass is looked through
+    if(!hit.object.material.transparent&&!hit.object.material.transmission){end=hit;solid=wallAround(at);break;}   // the glass of a table is part of it, other glass is looked through
   }
   const far=end?end.distance:Infinity,[pane]=[paneAt(ray.ray,far),glassAt(ray.ray,far)].filter(Boolean).sort((a,b)=>a.way-b.way);
   return pane||solid&&{o:solid,z:end.point.y*1000};

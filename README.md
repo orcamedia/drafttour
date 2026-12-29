@@ -1305,7 +1305,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, and version 32 a fence along the top of a beach and gates with leaves. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, and version 33 HDR environments, surface properties, reflections, walkthrough cameras and glass. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1908,6 +1908,29 @@ plan and every exported tour, so use one you can share.
 **Contact shadows** darken the floor close to wall and furniture footprints. **Ambient occlusion**
 adds a broader fade. These estimates use a floor mask and can shade the space between furniture
 legs. Baked tours retain their own shadows. Both sliders start at zero in existing plans.
+
+### Walkthrough camera and glass
+
+In **Lighting → Walkthrough camera & glass**, choose **Apply cinematic settings**, then open **Walk**.
+The preset selects a 55° vertical field of view, AgX tone mapping, adaptive exposure, room reflections
+and clear refractive glass. **Reset camera & glass** keeps the panorama and floor shading.
+
+- Choose a lens from Detail to Wide. Portrait screens get a wider view. ACES, AgX and Neutral
+  change how highlights and colours appear. Exposure adapts to the estimated daylight from nearby
+  windows as you turn. The estimate does not account for objects blocking the light.
+- Live reflections use a small picture of the room in six directions, refreshed as you change rooms,
+  move about two metres or change the lighting. Mirrors use a separate reflected camera. Polished
+  finishes in baked tours keep their existing room reflections.
+- Clear, smoked and frosted glass apply to ordinary clear panes, including glazed doors. Explicit
+  window finishes keep their own appearance. Refraction uses the rendered scene, so panes behind
+  other panes may be missing. Fast mode and VR skip the extra room capture and refraction.
+
+In `plan.yaml` these choices share the project's `environment` settings. Glass thickness is in mm.
+Existing plans retain their original settings.
+
+```yaml
+environment: {fov: 55, tone: agx, auto_exposure: true, reflections: true, glass: clear, ior: 1.5, thickness: 10}
+```
 
 ### Edit surface materials
 

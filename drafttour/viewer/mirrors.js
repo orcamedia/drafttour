@@ -16,7 +16,7 @@ function setupMirrors({ T, rend, scene, cam }) {
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   // Before each picture. inside: someone walks through the rooms. fast: fewer pixels
   const draw = (inside, fast) => {
-    rest(); if (!inside || !list.length || rend.xr.isPresenting) return;
+    rest(); if (!inside || !list.length || rend.xr?.isPresenting) return;
     view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), rend.coordinateSystem); seen.setFromMatrixPosition(cam.matrixWorld);
     const near = [];
     for (const q of list) {
@@ -42,5 +42,5 @@ function setupMirrors({ T, rend, scene, cam }) {
     const n = at.z + .001; eye.projectionMatrix.makePerspective(at.x - q.x - q.r, at.x - q.x + q.r, q.y1 - at.y, q.y0 - at.y, n, n + 60, rend.coordinateSystem); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     rend.setRenderTarget(q.sheet); rend.render(scene, eye);
   };
-  return { add, draw, rest, warm, count: () => list.filter(q => q.mesh.visible).length };
+  return { add, draw, rest, warm, dispose: () => { for (const q of list) q.sheet?.dispose(); }, count: () => list.filter(q => q.mesh.visible).length };
 }
