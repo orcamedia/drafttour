@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} 附近（圖面位置，單位 mm）的螺旋樓梯已略過：直徑必須至少 {3} mm。",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} 附近（圖面位置，單位 mm）樓梯圖層上的某些內容無法判讀。無法製作斜向樓梯與寬度小於 600 mm 的樓梯。",
 "{1} and {2} lifts": "{1}和{2} 部電梯",
-"{1} and a lift": "{1}和1 部電梯"
+"{1} and a lift": "{1}和1 部電梯",
+"Also make the 360° tour": "同時製作 360° 導覽",
+"Make 360° tour": "製作 360° 導覽",
+"every room as a picture to look around in": "每個房間都是可環顧四周的圖片",
+"Making the 360° tour": "正在製作 360° 導覽",
+"Making the 360° tour of the plan as it was before": "正在製作先前平面圖的 360° 導覽",
+"You can close this window and go on editing.": "您可以關閉此視窗並繼續編輯。",
+"The 360° tour is ready.": "360° 導覽已完成。",
+"It starts when the other files are ready.": "其他檔案完成後開始。"
 }

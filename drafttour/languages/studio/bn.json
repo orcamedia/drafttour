@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2}-এর কাছের স্পাইরাল সিঁড়ি (ড্রয়িংয়ে অবস্থান, mm-এ) বাদ দেওয়া হয়েছে: এটি কমপক্ষে {3} mm চওড়া হতে হবে।",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "সিঁড়ির লেয়ারে {1}-এর কাছে (ড্রয়িংয়ে অবস্থান, mm-এ) কিছু একটা বোঝা যায়নি। কোনাকুনি সিঁড়ি এবং 600 mm-এর চেয়ে সরু সিঁড়ি তৈরি করা যায় না।",
 "{1} and {2} lifts": "{1} ও {2}টি লিফট",
-"{1} and a lift": "{1} ও একটি লিফট"
+"{1} and a lift": "{1} ও একটি লিফট",
+"Also make the 360° tour": "360° ট্যুরও তৈরি করুন",
+"Make 360° tour": "360° ট্যুর তৈরি করুন",
+"every room as a picture to look around in": "প্রতিটি ঘর এমন ছবি হিসেবে যার চারপাশ দেখা যায়",
+"Making the 360° tour": "360° ট্যুর তৈরি হচ্ছে",
+"Making the 360° tour of the plan as it was before": "আগের প্ল্যানের 360° ট্যুর তৈরি হচ্ছে",
+"You can close this window and go on editing.": "আপনি এই উইন্ডো বন্ধ করে সম্পাদনা চালিয়ে যেতে পারেন।",
+"The 360° tour is ready.": "360° ট্যুর তৈরি।",
+"It starts when the other files are ready.": "অন্য ফাইলগুলি তৈরি হলে এটি শুরু হয়।"
 }

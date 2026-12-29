@@ -4072,6 +4072,92 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_build_files_with_the_360_tour(self):
+        """Ticked once and remembered: it starts when the other files are ready, one can edit meanwhile, and it joins the list."""
+        import test_pano
+        go, told, wrong = threading.Event(), [], ['']
+
+        def drawn(*args, **more):
+            told.append(args[5])                                           # the width of its pictures
+            go.wait(60)
+            return test_pano.drawn(*args, **more)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', side_effect=drawn), patch('drafttour.render.missing', side_effect=lambda *a: wrong[0]):
+            projects = Path(folder)
+            (projects / 'flat').mkdir()
+            (projects / 'flat/plan.yaml').write_text(yaml.safe_dump(test_pano.plan()), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            self.addCleanup(go.set)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page, errors = browser.new_page(), []
+            page.set_default_timeout(30000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            ready = lambda: expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            row = page.locator('.built', has_text='flat-360.html')
+
+            page.click('#buildFiles')                                      # not ticked: nothing more is made
+            ready()
+            expect(page.locator('#aroundToo')).not_to_be_checked()
+            expect(page.locator('#aroundNow')).to_be_hidden()
+            self.assertEqual(told, [])
+            page.check('#aroundToo')                                       # ticked when the files are there: it waits for the button
+            page.select_option('#aroundQuality', 'draft')
+            expect(page.locator('#aroundNow')).to_be_visible()
+            self.assertEqual(told, [])
+            page.click('#closeBuild')
+
+            page.reload()
+            page.click('#buildFiles')                                      # remembered, and it starts by itself
+            ready()
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            page.evaluate("TALK.use('de',GERMAN)".replace('GERMAN', (Path(studio.__file__).parent / 'languages/studio/de.json').read_text(encoding='utf-8')))
+            expect(page.locator('#aroundStatus')).to_have_text(re.compile(r'^Der 360°-Rundgang wird erstellt · \d+%.*Sie können dieses Fenster schließen und weiterarbeiten\.$'))
+            expect(page.locator('#buildAround label')).to_have_text('Auch den 360°-Rundgang erstellen')
+            page.evaluate("TALK.use('en',{})")
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            expect(page.locator('#aroundQuality')).to_be_disabled()
+            expect(page.locator('#jobDialog')).to_be_hidden()
+            expect(row).to_have_count(0)
+            go.set()
+            expect(page.locator('#aroundStatus')).to_have_text('The 360° tour is ready.')
+            expect(page.locator('#jobDialog')).to_be_hidden()
+            self.assertEqual(told, [1024])
+            self.assertEqual(page.evaluate("[...document.querySelectorAll('#buildList h3')].findIndex(h=>h.compareDocumentPosition([...document.querySelectorAll('.built')].find(r=>r.textContent.includes('flat-360')))&2)"), 1)      # still under the first heading
+            with page.expect_popup() as tour:
+                row.locator('a', has_text='Open').click()
+            expect(tour.value.locator('#help')).to_contain_text('Drag to look around')
+            tour.value.close()
+            page.click('#closeBuild')
+
+            go.clear()                                                     # closed meanwhile: the window of the work comes when it is ready
+            page.click('#buildFiles')
+            ready()
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            page.click('#closeBuild')
+            expect(page.locator('#jobPill')).to_be_visible()
+            page.click('#buildFiles')                                      # and built again while it is made
+            ready()
+            expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
+            page.wait_for_timeout(1500)                                    # not only until the next word of how far it is
+            expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
+            page.click('#closeBuild')
+            go.set()
+            expect(page.locator('#jobText')).to_contain_text('The 360° tour is ready: 3 rooms.')
+            page.click('#closeJob')
+
+            wrong[0] = 'Install Blender or Node first.'                    # what is missing is said, and the files are there all the same
+            page.click('#buildFiles')
+            ready()
+            expect(page.locator('#aroundStatus')).to_have_text('Install Blender or Node first.')
+            expect(page.locator('#aroundNow')).to_be_visible()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_the_360_tour(self):
         """Made from the dialog, then walked through: the names at the doors, the plan, the arrow keys, and the night."""
         import test_pano

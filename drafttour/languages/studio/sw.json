@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Ngazi za mzunguko zilizo karibu na {1}, {2} (mahali kwenye mchoro kwa mm) zimeachwa nje: lazima ziwe na upana wa angalau {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Kitu kwenye tabaka la ngazi karibu na {1} (mahali kwenye mchoro kwa mm) hakikueleweka. Ngazi zenye pembe na ngazi nyembamba kuliko 600 mm haziwezi kutengenezwa.",
 "{1} and {2} lifts": "{1} na lifti {2}",
-"{1} and a lift": "{1} na lifti moja"
+"{1} and a lift": "{1} na lifti moja",
+"Also make the 360° tour": "Tengeneza pia ziara ya 360°",
+"Make 360° tour": "Tengeneza ziara ya 360°",
+"every room as a picture to look around in": "kila chumba kama picha ya kutazama pande zote",
+"Making the 360° tour": "Ziara ya 360° inatengenezwa",
+"Making the 360° tour of the plan as it was before": "Ziara ya 360° ya ramani ya awali inatengenezwa",
+"You can close this window and go on editing.": "Unaweza kufunga dirisha hili na kuendelea kuhariri.",
+"The 360° tour is ready.": "Ziara ya 360° iko tayari.",
+"It starts when the other files are ready.": "Huanza faili nyingine zikiwa tayari."
 }

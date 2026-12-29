@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} దగ్గర (డ్రాయింగ్‌లో స్థానం mmలో) ఉన్న స్పైరల్ మెట్లను వదిలేశారు: వాటి వెడల్పు కనీసం {3} mm ఉండాలి.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "మెట్ల లేయర్‌పై {1} దగ్గర (డ్రాయింగ్‌లో స్థానం mmలో) ఉన్నదేదో అర్థం కాలేదు. కోణంలో ఉన్న మెట్లను, 600 mm కంటే ఇరుకైన మెట్లను తయారు చేయలేం.",
 "{1} and {2} lifts": "{1} మరియు {2} లిఫ్ట్‌లు",
-"{1} and a lift": "{1} మరియు ఒక లిఫ్ట్"
+"{1} and a lift": "{1} మరియు ఒక లిఫ్ట్",
+"Also make the 360° tour": "360° టూర్‌ను కూడా తయారు చేయండి",
+"Make 360° tour": "360° టూర్‌ను తయారు చేయండి",
+"every room as a picture to look around in": "చుట్టూ చూడగలిగే చిత్రంగా ప్రతి గది",
+"Making the 360° tour": "360° టూర్ తయారవుతోంది",
+"Making the 360° tour of the plan as it was before": "మునుపటి ప్లాన్ 360° టూర్ తయారవుతోంది",
+"You can close this window and go on editing.": "మీరు ఈ విండోను మూసి సవరించడం కొనసాగించవచ్చు.",
+"The 360° tour is ready.": "360° టూర్ సిద్ధం.",
+"It starts when the other files are ready.": "ఇతర ఫైళ్లు సిద్ధమైనప్పుడు ఇది మొదలవుతుంది."
 }

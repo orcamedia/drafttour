@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} අසල සර්පිල පඩිපෙළ (චිත්‍රයේ පිහිටීම mm වලින්) අත්හරින ලදී: එහි පළල අවම වශයෙන් {3} mm විය යුතු ය.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} අසල පඩිපෙළ ස්තරයේ ඇති යමක් (චිත්‍රයේ පිහිටීම mm වලින්) තේරුම් ගත නොහැකි විය. ඇල පඩිපෙළ සහ 600 mm ට වඩා පටු පඩිපෙළ සෑදිය නොහැක.",
 "{1} and {2} lifts": "{1} සහ සෝපාන {2} ක්",
-"{1} and a lift": "{1} සහ සෝපානයක්"
+"{1} and a lift": "{1} සහ සෝපානයක්",
+"Also make the 360° tour": "360° චාරිකාව ද සාදන්න",
+"Make 360° tour": "360° චාරිකාව සාදන්න",
+"every room as a picture to look around in": "වටපිට බැලිය හැකි පින්තූරයක් ලෙස සෑම කාමරයක් ම",
+"Making the 360° tour": "360° චාරිකාව සාදමින්",
+"Making the 360° tour of the plan as it was before": "පෙර තිබූ සැලැස්මේ 360° චාරිකාව සාදමින්",
+"You can close this window and go on editing.": "ඔබට මෙම කවුළුව වසා දිගටම සංස්කරණය කළ හැක.",
+"The 360° tour is ready.": "360° චාරිකාව සූදානම්.",
+"It starts when the other files are ready.": "අනෙක් ගොනු සූදානම් වූ විට මෙය ආරම්භ වේ."
 }

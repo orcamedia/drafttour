@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} 근처(도면 좌표, mm)의 나선형 계단을 제외했습니다. 지름이 {3} mm 이상이어야 합니다.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} 근처(도면 좌표, mm)의 계단 레이어에 이해할 수 없는 것이 있습니다. 비스듬한 계단, 폭이 600 mm보다 좁은 계단은 만들 수 없습니다.",
 "{1} and {2} lifts": "{1}, 엘리베이터 {2}대",
-"{1} and a lift": "{1}, 엘리베이터 1대"
+"{1} and a lift": "{1}, 엘리베이터 1대",
+"Also make the 360° tour": "360° 투어도 만들기",
+"Make 360° tour": "360° 투어 만들기",
+"every room as a picture to look around in": "방마다 둘러볼 수 있는 사진",
+"Making the 360° tour": "360° 투어를 만드는 중",
+"Making the 360° tour of the plan as it was before": "이전 도면의 360° 투어를 만드는 중",
+"You can close this window and go on editing.": "이 창을 닫고 편집을 계속할 수 있습니다.",
+"The 360° tour is ready.": "360° 투어가 준비되었습니다.",
+"It starts when the other files are ready.": "다른 파일이 준비되면 시작됩니다."
 }

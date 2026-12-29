@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "An bar matakala mai karkacewa kusa da {1}, {2} (wuri a zane a mm): dole faɗinta ya kai aƙalla {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Ba a gane wani abu a rukunin matakala kusa da {1} (wuri a zane a mm) ba. Ba za a iya yin matakala mai karkata ko wadda faɗinta bai kai 600 mm ba.",
 "{1} and {2} lifts": "{1} da lif {2}",
-"{1} and a lift": "{1} da lif ɗaya"
+"{1} and a lift": "{1} da lif ɗaya",
+"Also make the 360° tour": "A yi yawon 360° ma",
+"Make 360° tour": "Yi yawon 360°",
+"every room as a picture to look around in": "kowane ɗaki a matsayin hoton da ake duba kewayensa",
+"Making the 360° tour": "Ana yin yawon 360°",
+"Making the 360° tour of the plan as it was before": "Ana yin yawon 360° na zanen kamar yadda yake a da",
+"You can close this window and go on editing.": "Ana iya rufe wannan taga a ci gaba da gyara.",
+"The 360° tour is ready.": "Yawon 360° ya shirya.",
+"It starts when the other files are ready.": "Yana farawa idan sauran fayiloli sun shirya."
 }

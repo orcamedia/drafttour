@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "በ{1}፣ {2} አጠገብ (በሥዕሉ ላይ ያለ ቦታ በ mm) ያለው ጠመዝማዛ ደረጃ አልተካተተም፦ ስፋቱ ቢያንስ {3} mm መሆን አለበት።",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "በደረጃ ንብርብሩ ላይ በ{1} አጠገብ (በሥዕሉ ላይ ያለ ቦታ በ mm) ያለ ነገር አልተለየም። ሰያፍ ደረጃዎችና ከ600 mm የሚጠቡ ደረጃዎች ሊሠሩ አይችሉም።",
 "{1} and {2} lifts": "{1} እና {2} ሊፍቶች",
-"{1} and a lift": "{1} እና አንድ ሊፍት"
+"{1} and a lift": "{1} እና አንድ ሊፍት",
+"Also make the 360° tour": "የ360° ጉብኝቱንም ሥራ",
+"Make 360° tour": "360° ጉብኝት ሥራ",
+"every room as a picture to look around in": "እያንዳንዱ ክፍል ዙሪያውን እንደሚያዩት ሥዕል",
+"Making the 360° tour": "የ360° ጉብኝቱ እየተሠራ ነው",
+"Making the 360° tour of the plan as it was before": "ቀድሞ የነበረው ፕላን 360° ጉብኝት እየተሠራ ነው",
+"You can close this window and go on editing.": "ይህን መስኮት ዘግተው ማስተካከል መቀጠል ይችላሉ።",
+"The 360° tour is ready.": "የ360° ጉብኝቱ ዝግጁ ነው።",
+"It starts when the other files are ready.": "ሌሎቹ ፋይሎች ዝግጁ ሲሆኑ ይጀምራል።"
 }
