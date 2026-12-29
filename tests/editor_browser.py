@@ -5840,7 +5840,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Escape')
             self.assertIsNone(menu())
             page.mouse.click(*at(*middle('items-1')), button='right')
-            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Swap f', 'Mirror', 'Mirror', 'Delete']])
+            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Colour', 'Swap f', 'Mirror', 'Mirror', 'Delete']])
             expect(page.locator('#planMenu button').first).to_be_focused()
             page.keyboard.press('ArrowDown')                # Copy, by the keyboard
             page.keyboard.press('Enter')
@@ -6493,10 +6493,10 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(right(spot, y)[:4], ['doorHere', 'windowHere', 'wallFinish', 'front']); count = value('plan.windows.length'); do('windowHere')
             self.assertEqual(value('[plan.windows.length,selected]'), [count + 1, f'windows-{count}']); self.assertAlmostEqual(value('middle(plan.windows.at(-1).at)[0]'), spot, delta=60); saved()
             # a window and a door
-            self.assertEqual(right(spot, y)[0], 'front'); do('front'); self.assertTrue(value('!!wallView&&wallThings(wallState().w).some(t=>t.o?.id===selected||t.id===selected)')); page.click('#plan')
+            self.assertEqual(right(spot, y)[:2], ['look', 'front']); do('front'); self.assertTrue(value('!!wallView&&wallThings(wallState().w).some(t=>t.o?.id===selected||t.id===selected)')); page.click('#plan')
             page.click('#undo'); self.assertEqual(value('planYaml()'), before)
             door = value('plan.doors.findIndex(d=>d.swing&&!d.passage&&!d.slide)'); swing = value('i=>plan.doors[i].swing', door); dx, dy = value('i=>middle(plan.doors[i].at)', door)
-            self.assertEqual(right(dx, dy)[:4], ['side', 'end', 'doorType', 'front']); do('side'); self.assertNotEqual(value('i=>plan.doors[i].swing', door), swing)
+            self.assertEqual(right(dx, dy)[:5], ['side', 'end', 'doorType', 'look', 'front']); do('side'); self.assertNotEqual(value('i=>plan.doors[i].swing', door), swing)
             right(dx, dy); do('doorType'); expect(page.locator('#opens')).to_be_focused(); page.click('#undo')
             # the finish of a wall: a new one, and the same again the second time
             right(spot, y); do('wallFinish'); self.assertEqual(value('[layer,plan.wall_finishes.length,selected]'), ['wallfinish', 1, 'wf-0']); saved()
@@ -6509,6 +6509,36 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(value('new Set(plan.fittings.map(f=>f.id).filter(Boolean)).size'), value('plan.fittings.filter(f=>f.id).length'))
             right(2400, 4300); do('downlightHere'); self.assertEqual(value('plan.fittings.at(-1).type'), 'downlight'); right(2400, 4300); do('remove'); self.assertEqual(value('plan.fittings.length'), 3)
             page.click('#serviceButtons button'); self.assertTrue(value('!!serviceTool')); right(2400, 4300); self.assertEqual([value('serviceTool'), menu()], [None, None])      # it puts the tool down
+            for _ in range(4): page.click('#undo')
+            self.assertEqual([value('planYaml()'), errors], [before, []]); browser.close()
+
+    def test_right_click_colours(self):
+        """Colour and material in the menu leads to the settings of a sofa, of two together, of a door and of a window."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8')); n = len(raw['items'])
+            raw['windows'][0].update(columns=2, frame='#222222')
+            raw['items'] += [dict(type='sofa', at=[2300, 3900, 3300, 4500]), dict(type='sofa', at=[2300, 4700, 3300, 5300])]
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000); page.goto(html.as_uri()); value = page.evaluate
+            def look(ident):
+                spot = value('id=>{const o=records().find(o=>o.id===id),m=drawing.getScreenCTM();return [m.a*(o.x+o.w/2)+m.e,m.d*(o.y+o.h/2)+m.f];}', ident)
+                page.mouse.click(*spot, button='right'); page.click('#planMenu [data-do="look"]'); return value('document.activeElement.id')
+            def colour(ident, now): value('([id,c])=>{$(id).value=c;$(id).dispatchEvent(new Event("change"));}', [ident, now])
+            saved = lambda: model.parse(yaml.safe_load(value('planYaml()')), plan)
+            before = value('planYaml()')
+            # one sofa, also with the panel closed
+            page.click('#panelToggle'); field = look(f'items-{n}'); self.assertRegex(field, '^p[cm]-'); self.assertEqual(page.get_attribute('#panelToggle', 'aria-expanded'), 'true')
+            colour(field, '#336655'); self.assertEqual(value('i=>Object.values(plan.items[i].colors)', n), ['#336655']); saved()
+            # two of them together
+            value('n=>{pick(["items-"+n,"items-"+(n+1)],"items-"+n);refresh();}', n); field = look(f'items-{n}'); colour(field, '#884422')
+            self.assertEqual(value('n=>[n,n+1].map(i=>Object.values(plan.items[i].colors)[0])', n), ['#884422'] * 2); saved()
+            # a door, a window with a design of its own, and one without
+            door = value('plan.doors.findIndex(d=>d.swing&&!d.passage&&!d.slide)'); self.assertEqual(look(f'doors-{door}'), 'doorGlass')
+            page.select_option('#doorGlass', 'walnut_veneer'); self.assertEqual(value('i=>plan.doors[i].finish', door), 'walnut_veneer'); saved()
+            self.assertEqual(look('windows-0'), 'winFrame'); colour('winFrame', '#aa5533'); self.assertEqual(value('plan.windows[0].frame'), '#aa5533'); saved()
+            self.assertEqual(look('windows-1'), 'winDesign'); expect(page.locator('#hint')).to_contain_text('My own design')
             for _ in range(4): page.click('#undo')
             self.assertEqual([value('planYaml()'), errors], [before, []]); browser.close()
 

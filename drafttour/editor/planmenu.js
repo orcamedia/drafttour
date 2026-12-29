@@ -83,6 +83,14 @@ function roomRows(at){
     ...(outdoors?[]:[['roomSkirting','Skirting…','',false,()=>roomSkirting(String(room.name))],['roomCeiling','Ceiling…','',false,()=>roomField(i,'c-kind')]]),
     ['walkHere','Walk from here','',false,()=>walkFrom(at)]]};
 }
+// Where the colours and materials of what is chosen are set: its fields in the panel, or the dialog of a cabinet. No row where there are none
+function lookRow(){
+  const text='Colour and material…', field=$('pieceColours')?.querySelector('input,select')?.id||['doorGlass','o-made','winFrame','wl-metal','tintKind'].find(id=>$(id));
+  if(field) return [['look',text,'',false,()=>showField(field)]];
+  if($('winDesign')) return [['look',text,'',false,()=>{showField('winDesign');$('hint').textContent='Choose My own design to set the colour of the frame and the glass';}]];
+  const dialog=['cabEdit','pfEdit'].find(id=>$(id));
+  return dialog?[[dialog,text,'']]:[];
+}
 function objectRows(cmd){
   const n=chosen().length, one=n===1?current():null, at=menuAt, press=menuPress, paste=copied?[['paste','Paste here',cmd('V')]]:[];
   const keep=[['duplicate','Duplicate',cmd('D')],['copy','Copy',cmd('C')],['cut','Cut',cmd('X')],...paste], gone=['remove','Delete'+(n>1?' '+countOf(n):''),'Del'];
@@ -90,9 +98,9 @@ function objectRows(cmd){
   const front=()=>{const side=sideAt(at);return ['front','See from the front','',!side,()=>showWall(side)];};
   if(one?.key==='walls') return [['doorHere','Add a door here','',!directFit('door',at,directSizes.door),()=>addInWall('door',at)],['windowHere','Add a window here','',!directFit('window',at,directSizes.window),()=>addInWall('window',at)],
     ['wallFinish','Wall finish…','',false,()=>finishAt(at,press)],front(),null,...keep,gone];
-  if(one?.key==='doors') return [...($('side')?[['side','Open to the other side','']]:[]),...($('end')?[['end','Hinge at the other end','']]:[]),...($('opens')?[['doorType','How it opens…','',false,()=>showField('opens')]]:[]),front(),null,...keep,...turn,gone];
-  if(one?.key==='windows') return [front(),null,...keep,...mirror,gone];
-  return [...keep,...turn,...($('swapPiece')?[['swapPiece','Swap for another…','']]:[]),...mirror,gone];
+  if(one?.key==='doors') return [...($('side')?[['side','Open to the other side','']]:[]),...($('end')?[['end','Hinge at the other end','']]:[]),...($('opens')?[['doorType','How it opens…','',false,()=>showField('opens')]]:[]),...lookRow(),front(),null,...keep,...turn,gone];
+  if(one?.key==='windows') return [...lookRow(),front(),null,...keep,...mirror,gone];
+  return [...keep,...turn,...lookRow(),...($('swapPiece')?[['swapPiece','Swap for another…','']]:[]),...mirror,gone];
 }
 function serviceRows(o){
   const what=serviceTypes[o.obj.type][0].toLowerCase();

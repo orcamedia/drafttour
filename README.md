@@ -1199,10 +1199,10 @@ A right-click on the plan opens a menu for what is under the pointer. The arrow 
 
 | Right-click on | What it offers |
 |---|---|
-| A piece of furniture, or several objects | Duplicate, Copy, Cut, Rotate, Swap for another, Mirror and Delete |
+| A piece of furniture, or several objects | Duplicate, Copy, Cut, Rotate, Colour and material, Swap for another, Mirror and Delete |
 | A wall | Add a door or a window at that place, its finish, and the wall seen from the front |
-| A door | Open to the other side, hinge at the other end, how it opens, and its wall from the front |
-| A window | Its wall from the front |
+| A door | Open to the other side, hinge at the other end, how it opens, its colour and material, and its wall from the front |
+| A window | The colour of its frame and its glass, and its wall from the front |
 | Open floor | For the room there: rename, floor finish, skirting, ceiling, and walk from that place. For the plan: Paste here, Select all, Mirror the floor and Fit plan |
 | A lamp, socket or pipe, under **Building services** | Its light pattern and its switch, Duplicate and Delete. On open floor: add a downlight or a pendant there |
 
