@@ -6543,6 +6543,10 @@ class EditorBrowser(unittest.TestCase):
             turn = "[plan.fittings[0].light_turn,plan.items.at(-1).light_turn]"
             page.evaluate('mirrorFloor(0)'); page.wait_for_function('plan.fittings[0].light_turn===150'); self.assertEqual(page.evaluate(turn), [150, 340]); same()
             page.evaluate('mirrorFloor(1)'); page.wait_for_function('plan.fittings[0].light_turn===210'); self.assertEqual(page.evaluate(turn), [210, 20])
+            choose('fittings-0'); self.assertNotIn('up and down', page.locator('#lightFile option').evaluate_all('q=>q.map(o=>o.value)'))
+            had = page.evaluate('Object.keys(all.light_files)'); page.select_option('#lightFile', 'wall washer'); self.assertEqual(page.input_value('#lightTurn'), '0'); same()
+            page.evaluate("()=>{picked=[];selected='fittings-0';}"); self.assertEqual(page.evaluate('Object.keys(all.light_files)'), had)      # its name is enough
+            self.assertEqual(page.evaluate("keepLight('wall washer',lightFile('wall washer'))"), 'wall washer'); self.assertEqual(page.evaluate("keepLight('scallop',{...lightFile('round'),cd:[[1]]})"), 'scallop 2'); page.evaluate("()=>{delete all.light_files['scallop 2'];}")
             choose('fittings-0'); page.select_option('#lightFile', ''); self.assertNotIn('light_file', page.evaluate('plan.fittings[0]')); same()
             self.assertEqual(errors, []); browser.close()
 
