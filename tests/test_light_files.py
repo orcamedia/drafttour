@@ -42,6 +42,7 @@ FILES = {
     'side': ies(lambda v, h: 100 + abs(180 - h), range(90, 271, 15)), 'open': ies(leans, range(0, 360, 30)), 'scaled': ies(even, scale=2),
     'ldt all': ldt(0, leans, range(0, 360, 15)), 'ldt round': ldt(1, even, [0]), 'ldt half': ldt(2, leans, range(0, 181, 15)), 'ldt side': ldt(3, sideways, [*range(270, 360, 15), *range(0, 91, 15)]), 'sideways': ies(sideways, range(0, 361, 15)), 'ldt quarter': ldt(4, even, range(0, 91, 15)),
     'ldt plain': ldt(1, even, [0], lumens=314, count=-1), 'ldt share': ldt(1, lambda v, h: even(v) * 1000 / 314, [0], lumens=314, count=-1),
+    **{f'ldt lines {i}': ldt(1, even, [0]).replace('\r\n', end) for i, end in enumerate(('\n', '\r'))},      # as Linux and old Macs end a line
     'below zero': ies(lambda v, h: 50 - v), 'type b': ies(even, kind=2), 'cut': ies(even)[:-60], 'words': 'hello', 'dark': ies(lambda v, h: 0), 'tilt': ies(even).replace('NONE', 'other.tlt'),
 }
 
@@ -50,7 +51,7 @@ class LightFiles(unittest.TestCase):
     def setUp(self):
         self.raw = model.read_yaml(START.read_text(encoding='utf-8'))
         self.folder = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.folder)
-        for name in ('even', 'narrow', 'leans'): (self.folder / f'{name}.ies').write_text(FILES[name], encoding='utf-8')
+        for name in ('even', 'narrow', 'leans'): (self.folder / f'{name}.ies').write_bytes(FILES[name].encode())
 
     def load(self, *fittings, files=('even', 'narrow', 'leans'), **more):
         raw = {**self.raw, 'light_files': {n: f'{n}.ies' for n in files}, 'fittings': list(fittings), **more}
@@ -68,6 +69,7 @@ class LightFiles(unittest.TestCase):
     def test_reads_what_makers_write(self):
         lumens = {n: lightfiles.parse(FILES[n])['lumens'] for n in ('even', 'ldt round', 'ldt quarter', 'ldt plain', 'ldt share', 'scaled')}
         self.assertEqual(lumens['scaled'], 2 * lumens['even'])
+        self.assertEqual([lightfiles.parse(FILES[f'ldt lines {i}']) for i in range(2)], [lightfiles.parse(FILES['ldt round'])] * 2)
         for n in ('even', 'ldt round', 'ldt quarter', 'ldt plain', 'ldt share'): self.assertAlmostEqual(lumens[n], 314, delta=3)      # an even lamp of 100 candela gives pi times that
         whole = lightfiles.parse(FILES['leans'])
         self.assertEqual((len(whole['h']), len(lightfiles.parse(FILES['even'])['h'])), (24, 1))
@@ -105,7 +107,7 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.stringif
         self.assertEqual((lamp['file'], lamp['up'], lamp['dir']), ('leans', 0, [0, -1, 0])); self.assertTrue(np.allclose(lamp['c0'], [0, 1], atol=1e-6))      # a quarter clockwise from the right is down on the plan
         self.assertAlmostEqual(lamp['e'], 14 * lightfiles.parse(FILES['leans'])['lumens'] / 800, delta=.02)
         half = lambda q: [(l['up'], [round(v) for v in l['c0']]) for l in q]
-        both = ies(lambda v, h: 100); (self.folder / 'both.ies').write_text(both, encoding='utf-8')
+        both = ies(lambda v, h: 100); (self.folder / 'both.ies').write_bytes(both.encode())
         files = ('both', 'narrow')
         self.assertEqual(half(self.lamps(self.load(dict(type='pendant', at=at, light_file='both'), files=files))), [(0, [0, 1]), (1, [0, 1])])
         self.assertEqual(half(self.lamps(self.load(dict(type='pendant', at=at, light_file='narrow'), files=files))), [(0, [0, 1])])
