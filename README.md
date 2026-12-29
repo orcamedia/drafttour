@@ -2343,7 +2343,10 @@ the last one stay as they were. Files you no longer need, such as the sheet of a
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
 Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
-browser remembers the theme, the units and your saved materials. For publishing, sign in with GitHub CLI
+browser remembers the theme, the units and your saved materials. Other accounts on the computer can reach that address too, so
+Studio opens only for a browser that came in with the link it opens or prints when it starts. To use another browser, open the
+printed link there, or choose **Open in Browser** in the Mac app. The link stops working when Studio stops. This protects Studio, not the files: who can read a
+project folder is decided by the computer, so keep projects in your Documents folder or another private one. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
     .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY

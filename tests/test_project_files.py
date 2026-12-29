@@ -57,7 +57,7 @@ class ProjectFiles(unittest.TestCase):
         h.server = SimpleNamespace(desk=self.desk, host='127.0.0.1:1')
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         h.path, h.rfile, h.respond = path, io.BytesIO(data), Mock()
-        h.headers = {'Host': h.server.host, 'Origin': 'http://127.0.0.1:1', 'X-Studio': token or self.desk.token, 'Content-Length': str(len(data)), **more}
+        h.headers = {'Host': h.server.host, 'Cookie': self.desk.door.cookie(h.server.host).split(';')[0], 'Origin': 'http://127.0.0.1:1', 'X-Studio': token or self.desk.token, 'Content-Length': str(len(data)), **more}
         h.do_POST()
         status, content = h.respond.call_args.args[:2]
         return status, json.loads(content) if status == 200 and content[:1] == b'{' else content if status == 200 else content.decode()
