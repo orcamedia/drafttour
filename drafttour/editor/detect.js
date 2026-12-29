@@ -369,7 +369,7 @@ function reviewDetection(){
   matches.stairs?.forEach((s,i)=>{ // the walking line, with an arrow pointing up
     const [x,y,b,d]=s.at;
     let way='',ring=[[x,y],[b,y],[b,d],[x,d]];
-    if(!s.unknown) try{const made=staircase(s,3000);ring=made.hole;way=made.symbol.slice(s.shape==='straight'?-3:s.shape==='u'?-7:-6).map(([x,y,b,d])=>'M'+x+' '+y+'L'+b+' '+d).join('');}catch{}
+    if(!s.unknown) try{const made=staircase(s,3000);ring=made.hole;way=made.symbol.slice(s.shape==='straight'?-3:s.shape==='u'?-7:s.shape==='three'?-9:-6).map(([x,y,b,d])=>'M'+x+' '+y+'L'+b+' '+d).join('');}catch{}
     overlay.push(`<polygon data-match="s:${i}" points="${ring.join(' ')}" fill="#8b3fc6" fill-opacity="${s.excluded?.06:.3}" stroke="#8b3fc6" stroke-width="2" vector-effect="non-scaling-stroke" ${s.excluded?'stroke-dasharray="3 3"':''}><title>Stairs · ${s.unknown?s.note:(s.sure?'up':'check which way is up:')+' '+s.up}</title></polygon>`+
       (s.excluded?'':`<path d="${way}" fill="none" stroke="#5d1c90" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"/>`));
   });

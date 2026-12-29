@@ -654,7 +654,7 @@ function sceneObjects(live){
   const designs=designsOf(plan.windows||[]), corners=windowCorners(plan.windows||[]), free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,wall:corners[i]?.wall,arch:windowArch(o),form:windowForm(o,free),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1],v:!o.pose&&vertical(o.at)}));
-  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
+  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().flatMap(l=>l.used.map(s=>({...doorGeometry(s.entry),lift:l.id})))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing

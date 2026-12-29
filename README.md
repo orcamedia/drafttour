@@ -144,10 +144,12 @@ from reading the built demos and the calculated light. For another service on th
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
   takes an `angle`, and a room with slanted sides a `shape`.
-- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. Stairs with a `color`, such as `"#8a4a2b"`, are of
+- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U, three flights or spiral) or `lifts`. Stairs with a `color`, such as `"#8a4a2b"`, are of
   timber: steps between two sides, open behind, with a railing of the same wood. The tour gets a button
   for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
+  A lift has a door on one side (`door`), and can have one on another (`second_door`), so people walk through it. Both open on every floor,
+  unless `opens` says for each floor which one does.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
 
 The starter file explains each setting. `projects/reef-house` is a whole house with two floors, a garden and a pool. Its furniture is from
@@ -1077,7 +1079,7 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
-- Straight, L, U and spiral stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
+- Straight, L, U and spiral stairs, and three flights around a well, are read from lines on a stair layer, with their winders. They are written as comments, because a plan with one floor
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
   the direction is a guess marked CHECK. A spiral is known by its steps, which all point at one post. It must be 1200 to 3600 mm
   across. Stairs at an angle and stairs narrower than 600 mm are left out, because a plan cannot have them.
@@ -1344,7 +1346,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, and version 35 the light patterns that come with DraftTour. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, and version 36 stairs with `winders` or three flights and lifts with a `second_door`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1451,13 +1453,13 @@ floor name and floor-to-floor height with **Apply settings**. The height include
 the slab and must exceed the ceiling height by at least 50 mm.
 
 On the lower floor, choose **New stairs or lift** or select an existing one. Pick a
-straight, L-shaped, U-shaped or spiral stair, set the direction of the first flight and
-choose which way to turn. For a spiral, also choose the side where people walk off at the top. Drag the preview into place and drag its corners to change
+straight, L-shaped, U-shaped or spiral stair, or three flights around an open well, set the direction of the first flight and
+choose which way to turn. **Winders in the corners** gives steps that turn, three to a corner, in place of landings. They need flights of 700 mm or more. For a spiral, also choose the side where people walk off at the top. Drag the preview into place and drag its corners to change
 the size, or enter the footprint in millimetres. Leave both landing markers clear on their respective
 floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
 
 For a lift, set the shape to **Lift** on the lowest floor it serves, then choose the side of its door and the floor it goes
-up to. Its shaft stands on the same place on every floor, so keep that place and the front of the door clear on each of them.
+up to. **Second door** opens it on another side too, and below it you can choose which door opens on each floor. Its shaft stands on the same place on every floor, so keep that place and the front of its doors clear on each of them.
 
 In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**, or stand at a lift and choose **Take the lift**,
 to check the other end. The generated tour takes visitors along the steps.
@@ -2579,10 +2581,10 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   sections. Sliding doors are found when the leaf is drawn beside the opening. A single thin dark line from wall to wall is read as a
   glass wall, with its doors; screens with a free end are not. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
   windows, when they are at least 5° off level, 700 mm long and join another wall.
-  Straight, L-shaped and U-shaped stairs are read from evenly spaced step lines, and an arrow tells which way is up.
+  Straight, L-shaped and U-shaped stairs, and three flights around a well, are read from evenly spaced step lines, and an arrow tells which way is up.
   They need a floor to lead to: open **Floors, stairs & lifts**, add a floor, go back down and choose **From the scan**.
   Without an arrow the direction is a guess, and **Reverse** turns the stairs around. The words UP and DOWN are not read.
-  Spiral stairs, stairs with three flights and stairs at an angle are left out.
+  Winders are read as landings, so tick **Winders in the corners** for them. Spiral stairs and stairs at an angle are left out.
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.

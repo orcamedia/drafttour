@@ -170,7 +170,15 @@ function joinFlights(flights,lines,shot){
     const halves=[[a,m],[m,b]].map(s=>({...f,side:s,rect:f.v?[f.lo,s[0],f.hi,s[1]]:[s[0],f.lo,s[1],f.hi]})); // a line down the middle
     return uShape(...halves,[...f.rect])||straight(f);
   }
-  // Three flights around a well cannot be made. Show them, but leave them out.
+  function around(flights){ // two flights side by side, and a third across one end of them, with corners between
+    const mid=flights.find(f=>flights.filter(g=>g.v===f.v).length===1), [f,g]=flights.filter(q=>q!==mid);
+    if(flights.length!==3||!mid||over(f.side,g.side)>-100||over([f.lo,f.hi],[g.lo,g.hi])<.5*Math.min(f.hi-f.lo,g.hi-g.lo)) return null;
+    const width=Math.min(wide(f),wide(g)),far=mid.side[0]>(f.lo+f.hi)/2,at=cover(f.rect,g.rect,mid.rect);
+    if(Math.max(wide(f),wide(g),wide(mid))>1.25*Math.min(width,wide(mid))) return null;
+    if([f,g].some(q=>Math.abs(far?mid.side[0]-q.hi:q.lo-mid.side[1])>200)||mid.lo<Math.min(f.side[1],g.side[1])-200||mid.hi>Math.max(f.side[0],g.side[0])+200) return null;
+    return {shape:'three',v:f.v,at,n:f.n+g.n+mid.n,flights:[f,g,mid],far,width:Math.round(width)};
+  }
+  // More flights than one shape can have. Show them, but leave them out.
   const groups=[];
   for(const f of flights){
     const touch=groups.filter(g=>g.some(({rect:r})=>Math.hypot(Math.max(r[0]-f.rect[2],f.rect[0]-r[2],0),Math.max(r[1]-f.rect[3],f.rect[1]-r[3],0))<300));
@@ -179,7 +187,7 @@ function joinFlights(flights,lines,shot){
   }
   const well=groups.filter(g=>g.length>2&&new Set(g.map(f=>f.v)).size>1);
   const left=flights.filter(f=>!well.some(g=>g.includes(f)));
-  const out=well.map(g=>({shape:'straight',v:g[0].v,at:cover(...g.map(f=>f.rect)),n:g.reduce((n,f)=>n+f.n,0),flights:g,note:'stairs with '+g.length+' flights cannot be made',excluded:true}));
+  const out=well.map(g=>around(g)||({shape:'straight',v:g[0].v,at:cover(...g.map(f=>f.rect)),n:g.reduce((n,f)=>n+f.n,0),flights:g,note:'stairs with '+g.length+' flights cannot be made',excluded:true}));
   while(left.length){
     const f=left.shift(), k=left.findIndex(g=>pair(f,g));
     const st=k<0?single(f):pair(f,left.splice(k,1)[0]);
@@ -242,15 +250,16 @@ function orientStairs(st,lines,shot,walls){
     return {...st,up:name(unitOf(way,i))};
   }
   const [f,g]=st.flights, mid=q=>middle(q.rect);
-  const goal=q=>st.shape==='u'?unitOf(st.far?1:-1,i):unitOf(st.corner[1-q.v]>mid(q)[1-q.v]?1:-1,1-q.v); // towards the landing
+  const goal=q=>st.shape!=='l'?unitOf(st.far?1:-1,i):unitOf(st.corner[1-q.v]>mid(q)[1-q.v]?1:-1,1-q.v); // towards the landing
   let first=f;
   if(arrows.length){
     const {f:q,arrow}=arrows[0], on=dot(unitOf(arrow.way,1-q.v),goal(q))>0;
-    first=on?q:q===f?g:f;
+    if(q!==f&&q!==g) first=(mid(g)[i?0:1]>mid(f)[i?0:1])===arrow.way>0?f:g; // on the flight between them
+    else first=on?q:q===f?g:f;
   }
   const second=first===f?g:f, ahead=goal(first), [a,b]=[mid(first),mid(second)];
   const side=(b[0]-a[0])*-ahead[1]+(b[1]-a[1])*ahead[0];
-  return {...st,up:name(ahead),turn:side>0?'right':'left',...(st.shape==='l'?{width:Math.round(Math.min(...st.flights.map(q=>q.side[1]-q.side[0])))}:{})};
+  return {...st,up:name(ahead),turn:side>0?'right':'left',...(st.shape==='three'?{width:st.width}:st.shape==='l'?{width:Math.round(Math.min(...st.flights.map(q=>q.side[1]-q.side[0])))}:{})};
 }
 
 // Returns the stairs, and the picture without their steps, which would look like walls drawn as two lines.
@@ -299,7 +308,7 @@ function scanStairs(ink,w,h,sx,sy,faint){
 function reversedStair(s){
   const back={up:'down',down:'up',left:'right',right:'left'}, other={left:'right',right:'left'}, turn=s.turn||'right';
   if((s.shape||'straight')==='straight') return {...s,up:back[s.up]};
-  if(s.shape==='u') return {...s,turn:other[turn]};
+  if(s.shape==='u'||s.shape==='three') return {...s,turn:other[turn]};
   const [x,y]=unit[s.up], k=turn==='right'?1:-1, cross=['up','down','left','right'].find(n=>dot(unit[n],[-y*k,x*k])>.5);
   return {...s,up:back[cross],turn:other[turn]};
 }

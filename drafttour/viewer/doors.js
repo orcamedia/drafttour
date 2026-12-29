@@ -251,6 +251,6 @@ function reach(cam, floor, visitor, yaw) {
   return true;
 }
 show(false);
-const ofLift = (f, id) => doors.find(item => item.f === f && item.d.lift === id);
+const ofLift = (f, id) => doors.filter(item => item.f === f && item.d.lift === id);
 return { doors, light, catchLamps, ofLift, show, shown, step, walkable, clearPath, routeFloor, advance, pick, toggle, tap, reach };
 }

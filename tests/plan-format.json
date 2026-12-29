@@ -1,5 +1,5 @@
 {
- "schema": 35,
+ "schema": 36,
  "known": {
   "arches": [
    "corners",
@@ -255,6 +255,8 @@
    "door",
    "floors",
    "id",
+   "opens",
+   "second_door",
    "width"
   ],
   "light directions": [
@@ -906,7 +908,8 @@
    "shape",
    "turn",
    "up",
-   "width"
+   "width",
+   "winders"
   ],
   "settings of start": [
    "at",

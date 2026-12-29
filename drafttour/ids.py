@@ -46,6 +46,7 @@ VERSIONS = {
     33: 'skirting along the foot of the walls',
     34: 'light files, with the light of a lamp as its maker measured it',
     35: 'light patterns that come with DraftTour',
+    36: 'stairs with winders or with three flights, and lifts with a door on two sides',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
