@@ -45,6 +45,7 @@ VERSIONS = {
     32: 'a fence along the top of a beach, and gates with leaves',
     33: 'skirting along the foot of the walls',
     34: 'light files, with the light of a lamp as its maker measured it',
+    35: 'light patterns that come with DraftTour',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
