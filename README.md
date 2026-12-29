@@ -101,6 +101,11 @@ This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to 
 project file, build it and check the result. Clone it to `~/.claude/skills/drafttour`, install it as above, then
 give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
 
+**To let an AI work on the code**, such as Claude, Codex, Cursor, Copilot or Gemini, give it this repository. [AGENTS.md](AGENTS.md) tells
+it where things are, which test to run and what to leave alone; `CLAUDE.md` and `GEMINI.md` only load that file. `tools/setup.sh` installs what the
+work needs on a Mac or Linux. In Claude's web sessions it runs by itself, from `.claude/settings.json`, which also keeps Claude
+from reading the built demos and the calculated light. For another service on the web, name `tools/setup.sh` as its setup script.
+
 ## Make a new tour
 
 1. **Start a project**
