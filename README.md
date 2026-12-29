@@ -3259,6 +3259,14 @@ The same script as on the Mac tries the window as a person would. It needs an ap
     python tests/app_window.py "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour-check.exe"
 
 `windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
+
+Where the Windows SDK is installed, the build also makes `DraftTour-<version>-store.msix`, the package for the Microsoft Store
+(`windows/store.ps1`). It has the same app in it, and `windows/AppxManifest.xml` says what the Store has to know. The package is not signed, because
+the Store signs it when it publishes it, so Windows does not install it by a double click. On GitHub, `windows/try-store.ps1` signs a copy with a
+certificate made for that one trial, installs it and tries it. To publish a version, download **DraftTour-store** from the finished run of the
+release, and upload the file in Partner Center. What this app keeps is in
+`%LOCALAPPDATA%\Packages\<the package>\LocalCache\Local\DraftTour`, and goes when the app is removed. Projects stay in Documents.
+The [privacy policy](docs/privacy.html) is the page the Store links to: keep it true when the app starts to use the internet for something new.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
 
 ## Make a release

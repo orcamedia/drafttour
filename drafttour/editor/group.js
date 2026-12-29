@@ -262,10 +262,10 @@ function pickBox(){
   drag.hint=n?countOf(n)+' selected'+(n>1?' · Drag one to move them all':''):'Nothing in the box · Drag to the left to take what it touches';
 }
 function groupInk(g){
-  const frame=o=>`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+  const frame=o=>`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#c97f4e33" stroke="#96532c" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
   if(!drag?.box) return g.map(frame).join('');
   const [a,b,c,d]=drag.box;
-  return g.map(frame).join('')+`<rect id="pickBox" pointer-events="none" x="${Math.min(a,c)}" y="${Math.min(b,d)}" width="${Math.abs(c-a)}" height="${Math.abs(d-b)}" fill="#8a523618" stroke="#8a5236" stroke-width="1.5" ${c<a?'stroke-dasharray="6 4" ':''}vector-effect="non-scaling-stroke"/>`;
+  return g.map(frame).join('')+`<rect id="pickBox" pointer-events="none" x="${Math.min(a,c)}" y="${Math.min(b,d)}" width="${Math.abs(c-a)}" height="${Math.abs(d-b)}" fill="#96532c18" stroke="#96532c" stroke-width="1.5" ${c<a?'stroke-dasharray="6 4" ':''}vector-effect="non-scaling-stroke"/>`;
 }
 // Keys for the plan. True when the key was used.
 function planKey(e){
