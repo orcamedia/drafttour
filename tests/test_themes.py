@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
+import plans
+
 from drafttour import editor, model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @unittest.skipUnless(shutil.which('node'), 'Node needed for editor')
 class InteriorThemes(unittest.TestCase):
     def check_themes(self, project):
-        path = ROOT / 'projects' / project / 'plan.yaml'
+        path = plans.of(project)
         with tempfile.TemporaryDirectory() as folder:
             page = Path(folder) / 'editor.html'
             editor.write(model.load(path), page)

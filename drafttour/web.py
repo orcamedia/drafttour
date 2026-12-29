@@ -37,15 +37,19 @@ def says(text, **put):
     return f'<span data-say="{html.escape(text)}" data-put="{html.escape(json.dumps(put, ensure_ascii=False))}">{html.escape(text.format(**{k: plain(v) for k, v in put.items()}))}</span>'
 
 
-def template():
-    """The viewer's page with its font inside, so that opening a tour asks no other website for anything."""
+def fonts():
+    """The font of a tour as styles with the font inside, so that opening a tour asks no other website for anything."""
     face = lambda file, letters: ('@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,'
                                   + base64.b64encode((FONT / file).read_bytes()).decode() + f') format("woff2");unicode-range:{letters}}}')
-    fonts = face('latin-ext.woff2', 'U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+304,U+308,U+329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF') \
+    return face('latin-ext.woff2', 'U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+304,U+308,U+329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF') \
         + face('latin.woff2', 'U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+304,U+308,U+329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD')
+
+
+def template():
+    """The viewer's page with its font inside."""
     page = (VIEWER / 'index.html').read_text(encoding='utf-8')
     assert '/* fonts */' in page
-    return page.replace('/* fonts */', fonts)
+    return page.replace('/* fonts */', fonts())
 
 
 def whole(m):
@@ -212,6 +216,11 @@ def things(m):
     return dict(things=out) if seen else {}
 
 
+def plain_cloth(pieces):
+    """Whether a model has bedding or cushions that the tour shows as linen: see plainCloth in things.js."""
+    return any(p.get('dye') in ('linen', 'white') and p.get('map') and not p.get('bump') and not p.get('shade') and not p.get('diffuser') for q in pieces.values() for p in q['prims'])
+
+
 def write(m, out, light=None, review=False):
     """One page with everything inside it: data, light, the 3D library and the viewer. With review, clients can comment on it."""
     page = template()
@@ -232,8 +241,9 @@ def write(m, out, light=None, review=False):
     for k, v in words.items():
         page = page.replace('{{' + k + '}}', v)
     said = whole(m)
-    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']))
-    shapes = models.script(models.used(m.floors))
+    pieces = models.used(m.floors)
+    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']) | ({'woven_linen'} if plain_cloth(pieces) else set()))
+    shapes = models.script(pieces)
     plain = {k: re.sub(r'<span data-say="[^"]*" data-put="[^"]*">(.*?)</span>', r'\1', v).replace(' translate="no"', '') for k, v in words.items()} | {'AREA': html.escape(area)}     # as these were before the tour had languages, so that an approval given then still counts
     version = hashlib.sha256(json.dumps([plan, plain, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models
     code = {'plan-data.js': f'const PLAN={plan};const REVIEW=' + (json.dumps(dict(version=version, **things(m))) if review else 'null') + ';' + (f'const GROUND={json.dumps(ground(grounds(m.outside.data)))};' if getattr(m, 'outside', None) else '')

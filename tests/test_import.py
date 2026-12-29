@@ -18,7 +18,7 @@ class DrawingImport(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
-            project = root / 'projects/reef-house/plan.yaml'
+            project = root / 'tests/projects/reef-house/plan.yaml'
             editor.write(model.load(project), base / 'editor.html')
             starter = model.load(root / 'projects/_starter/plan.yaml')
             cad.draw(starter.floors[0], base, 'studio')

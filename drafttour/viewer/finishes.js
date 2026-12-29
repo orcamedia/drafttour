@@ -104,6 +104,22 @@ function finishRepeat(map,width){
   const image=map.image,ratio=image?.height?image.width/image.height:1;
   map.repeat.set(1/width,ratio/width);
 }
+// Linen as bedding and cushions have it, from the photo of the weave (map and relief): a metre of it, with threads that are thicker and thinner along
+// their length, both ways, as linen has them. A weave alone is one even colour from across a room. Returns [colour, relief] as canvases that repeat
+function threadedLinen(map,bumps){
+  const n=1024,k=4,sheet=()=>{const c=document.createElement('canvas');c.width=c.height=n;return [c,c.getContext('2d',{willReadFrequently:true})];},[a,g]=sheet(),[b,h]=sheet();
+  for(let y=0;y<k;y++)for(let x=0;x<k;x++){g.drawImage(map,x*n/k,y*n/k,n/k,n/k);h.drawImage(bumps,x*n/k,y*n/k,n/k,n/k);}
+  let seed=91;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  // how thick each thread is along its length: threads lie side by side, wide pixels each, and change parts times over the sheet
+  const threads=(wide,parts)=>{const many=n/wide,v=Float32Array.from({length:many*parts},()=>rnd()+rnd()-1);return(across,along)=>{const r=along*parts/n,i=Math.floor(r),f=r-i,t=f*f*(3-2*f),q=Math.floor(across/wide)*parts;return v[q+i]*(1-t)+v[q+(i+1)%parts]*t;};};
+  const [warp,weft,warp2,weft2]=[threads(4,7),threads(4,7),threads(16,5),threads(16,5)];
+  const A=g.getImageData(0,0,n,n),B=h.getImageData(0,0,n,n),H=new Float32Array(n*n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)H[y*n+x]=warp(x,y)+weft(y,x)+.5*(warp2(x,y)+weft2(y,x));
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,q=1+.085*H[y*n+x],dx=H[y*n+(x+2)%n]-H[y*n+(x+n-2)%n],dy=H[((y+2)%n)*n+x]-H[((y+n-2)%n)*n+x];
+    for(let c=0;c<3;c++)A.data[i+c]*=q;
+    B.data[i]+=-dx*16;B.data[i+1]+=dy*16;}
+  g.putImageData(A,0,0);h.putImageData(B,0,0);return[a,b];
+}
 function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s;
   const options={color,roughness:kind==='handmade'?.16:finishPresets[kind]?.[3]??.75};

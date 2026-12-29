@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 import yaml
 
+import plans
+
 from drafttour import model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -157,7 +159,7 @@ class ReviewSkill(unittest.TestCase):
         self.assertEqual(len({o['key'] for o in self.review(rooms, targets=dict(turn=dict(low=9000, good=9000)))[1] if o['kind'] == 'turn'}), 2)
 
     def test_the_demo_house(self):
-        found = self.tool['review'](model.load(ROOT / 'projects/reef-house/plan.yaml'))[1]
+        found = self.tool['review'](model.load(ROOT / 'tests/projects/reef-house/plan.yaml'))[1]
         self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
 
     def test_the_samples(self):
@@ -170,6 +172,13 @@ class ReviewSkill(unittest.TestCase):
             with self.subTest(name):
                 found = self.tool['review'](model.parse(yaml.safe_load(plan), ROOT / 'plan.yaml'))[1]
                 self.assertEqual([o['text'] for o in found if o['level'] == 'problem'], [])
+
+    def test_the_chair_of_a_desk(self):
+        """A desk of the library has no chair, so one stands at it. It is not in the way of who sits there, and one further back is."""
+        desk = dict(type='desk', at=[2300, 1500, 3700, 2200], face='down')
+        behind = lambda *chairs: [s['behind'] for s in self.review(office(items=[desk, *(dict(type='chair', model='dining_chair', at=at, face='up') for at in chairs)]))[0]['seats']]
+        self.assertEqual(behind([3000, 2450]), behind())
+        self.assertLess(behind([3000, 2450], [3000, 3300])[0], 900)
 
     def test_chairs_under_a_library_table(self):
         """A dining table of the library is a coffee table in the plan. Chairs go under it, but not into a low one."""
@@ -208,7 +217,7 @@ class ReviewSkill(unittest.TestCase):
 
     def test_the_examples_and_the_instructions(self):
         for name in ('_starter', 'lagoon-apartment', 'reef-house'):
-            facts, found = self.tool['review'](model.load(ROOT / 'projects' / name / 'plan.yaml'))
+            facts, found = self.tool['review'](model.load(plans.of(name)))
             self.assertTrue(facts['home'] and found)
         text = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
         self.assertTrue(text.startswith('---\nname: drafttour-review\n'))

@@ -72,7 +72,7 @@ class Firm(unittest.TestCase):
         home = self.plan('\nbrand: {firm: Other}\n')
         m = firm.use(model.load(home / 'plan.yaml'), profile)
         self.assertEqual(m.brand, dict(firm='Other'))
-        m = firm.use(model.load(ROOT / 'projects/reef-house/plan.yaml'), profile)
+        m = firm.use(model.load(ROOT / 'tests/projects/reef-house/plan.yaml'), profile)
         self.assertEqual({f.brand['firm'] for f in m.floors}, {'Acme'})
 
     def test_the_line_about_sizes(self):

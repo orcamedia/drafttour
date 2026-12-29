@@ -9,10 +9,12 @@ from pathlib import Path
 
 import yaml
 
+import plans
+
 from drafttour import editor, lights, model
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLES = [ROOT / 'projects' / n / 'plan.yaml' for n in ('_starter', 'reef-house', 'lagoon-apartment')] + [p for p in sorted((ROOT / 'examples').glob('*.yaml')) if p.stem != 'furniture-pricing']
+SAMPLES = [plans.of(n) for n in ('_starter', 'reef-house', 'lagoon-apartment')] + [p for p in sorted((ROOT / 'examples').glob('*.yaml')) if p.stem != 'furniture-pricing']
 
 
 def room(w=6000, d=5000, style=None, **more):

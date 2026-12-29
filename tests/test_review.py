@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from drafttour import model, web
 from test_ids import full, house, named
 
-HOUSE = ROOT / 'projects/reef-house/plan.yaml'
+HOUSE = ROOT / 'tests/projects/reef-house/plan.yaml'
 SAYS = 'Please move the sofa and add a wide window, 2-3 m'
 COMMENT = dict(floor=0, x=5500, d=4500, y=0, room='Hall', wall=False, text='Ok')
 

@@ -129,7 +129,7 @@ let busy = false; const start = async () => { if (busy || rend.xr.isPresenting) 
     let space = 'local-floor';
     try { await s.requestReferenceSpace(space); }
     catch { space = 'local'; }
-    begin(); rend.xr.enabled = true; rend.xr.setReferenceSpaceType(space); rend.xr.setFoveation(1); fresh = true; held = turned = false; page = 0; last = 0; was = {}; stop = -1; panel.visible = dots.visible = spot.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); scene.add(extra); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); cam.near = .05; cam.far = 300; rig.add(cam);
+    begin(); rend.xr.enabled = true; rend.xr.setReferenceSpaceType(space); rend.xr.setFoveation(1); fresh = true; held = turned = false; page = 0; last = 0; was = {}; stop = -1; panel.visible = dots.visible = spot.visible = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); scene.add(extra); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); cam.near = .05; rig.add(cam);
     await rend.xr.setSession(s);
     if (rend.xr.getSession() === s && rig.children.includes(cam)) rend.setAnimationLoop(tick); } catch (e) { console.warn('VR did not start', e); await s?.end().catch(() => {}); leave(); say(SPEECH.say('VR could not start. Check that the headset is on and allows this page to use VR.')); } finally { busy = false; } };
 return { state: () => ({ at: [Math.round(me.x), Math.round(me.d)], rig: rig.position.toArray(), yaw: head().yaw, eye: head().p.y, list: panel.visible, teleportOnly, page, hover, aim: aim && { kind: aim.kind, good: aim.good, i: aim.i }, presenting: rend.xr.isPresenting }) };
