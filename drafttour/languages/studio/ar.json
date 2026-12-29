@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "استُبعد السلّم الحلزوني قرب {1}, {2} (الموضع في الرسم بوحدة mm): يجب ألا يقل عرضه الكلي عن {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "لم يُفهم عنصر على طبقة السلالم قرب {1} (الموضع في الرسم بوحدة mm). لا يمكن إنشاء السلالم المائلة أو التي يقل عرضها عن 600 mm.",
 "{1} and {2} lifts": "{1} ومصاعد ({2})",
-"{1} and a lift": "{1} ومصعد واحد"
+"{1} and a lift": "{1} ومصعد واحد",
+"Also make the 360° tour": "إنشاء جولة 360° أيضًا",
+"Make 360° tour": "إنشاء جولة 360°",
+"every room as a picture to look around in": "كل غرفة كصورة يمكن النظر حولها",
+"Making the 360° tour": "جارٍ إنشاء جولة 360°",
+"Making the 360° tour of the plan as it was before": "جارٍ إنشاء جولة 360° للمخطط كما كان من قبل",
+"You can close this window and go on editing.": "يمكنك إغلاق هذه النافذة ومتابعة التحرير.",
+"The 360° tour is ready.": "جولة 360° جاهزة.",
+"It starts when the other files are ready.": "تبدأ عندما تصبح الملفات الأخرى جاهزة."
 }

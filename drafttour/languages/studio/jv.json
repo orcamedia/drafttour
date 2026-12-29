@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Undhak-undhakan spiral ing cedhake {1}, {2} (posisi gambar nganggo mm) ora dilebokake: ambane kudu paling ora {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Ana barang ing layer undhak-undhakan ing cedhake {1} (posisi gambar nganggo mm) sing ora dimangerteni. Undhak-undhakan sing miring lan sing luwih ciut saka 600 mm ora bisa digawe.",
 "{1} and {2} lifts": "{1} lan {2} lift",
-"{1} and a lift": "{1} lan siji lift"
+"{1} and a lift": "{1} lan siji lift",
+"Also make the 360° tour": "Gawe uga tur 360°",
+"Make 360° tour": "Gawe tur 360°",
+"every room as a picture to look around in": "saben ruangan dadi gambar sing bisa dideleng mubeng",
+"Making the 360° tour": "Lagi nggawe tur 360°",
+"Making the 360° tour of the plan as it was before": "Lagi nggawe tur 360° saka denah sadurunge",
+"You can close this window and go on editing.": "Panjenengan bisa nutup jendhela iki lan terus nyunting.",
+"The 360° tour is ready.": "Tur 360° wis dadi.",
+"It starts when the other files are ready.": "Diwiwiti nalika file liyane wis siap."
 }

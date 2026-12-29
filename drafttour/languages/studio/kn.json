@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} ಹತ್ತಿರದ ಸುರುಳಿ ಮೆಟ್ಟಿಲು (ಡ್ರಾಯಿಂಗ್ ಸ್ಥಾನ mm ನಲ್ಲಿ) ಬಿಡಲಾಗಿದೆ: ಅದರ ಅಗಲ ಕನಿಷ್ಠ {3} mm ಇರಬೇಕು.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} ಹತ್ತಿರ ಮೆಟ್ಟಿಲು ಪದರದಲ್ಲಿರುವ ಏನೋ ಒಂದು (ಡ್ರಾಯಿಂಗ್ ಸ್ಥಾನ mm ನಲ್ಲಿ) ಅರ್ಥವಾಗಲಿಲ್ಲ. ಕೋನದಲ್ಲಿರುವ ಮೆಟ್ಟಿಲು ಮತ್ತು 600 mm ಗಿಂತ ಕಿರಿದಾದ ಮೆಟ್ಟಿಲುಗಳನ್ನು ಮಾಡಲಾಗದು.",
 "{1} and {2} lifts": "{1} ಮತ್ತು {2} ಲಿಫ್ಟ್‌ಗಳು",
-"{1} and a lift": "{1} ಮತ್ತು ಒಂದು ಲಿಫ್ಟ್"
+"{1} and a lift": "{1} ಮತ್ತು ಒಂದು ಲಿಫ್ಟ್",
+"Also make the 360° tour": "360° ಟೂರ್ ಅನ್ನೂ ಮಾಡಿ",
+"Make 360° tour": "360° ಟೂರ್ ಮಾಡಿ",
+"every room as a picture to look around in": "ಸುತ್ತಲೂ ನೋಡಬಹುದಾದ ಚಿತ್ರವಾಗಿ ಪ್ರತಿ ಕೋಣೆ",
+"Making the 360° tour": "360° ಟೂರ್ ತಯಾರಾಗುತ್ತಿದೆ",
+"Making the 360° tour of the plan as it was before": "ಹಿಂದಿನ ಪ್ಲಾನ್‌ನ 360° ಟೂರ್ ತಯಾರಾಗುತ್ತಿದೆ",
+"You can close this window and go on editing.": "ನೀವು ಈ ವಿಂಡೋ ಮುಚ್ಚಿ ಎಡಿಟ್ ಮಾಡುವುದನ್ನು ಮುಂದುವರಿಸಬಹುದು.",
+"The 360° tour is ready.": "360° ಟೂರ್ ಸಿದ್ಧವಾಗಿದೆ.",
+"It starts when the other files are ready.": "ಇತರ ಫೈಲ್‌ಗಳು ಸಿದ್ಧವಾದಾಗ ಇದು ಆರಂಭವಾಗುತ್ತದೆ."
 }

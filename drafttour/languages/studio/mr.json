@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} जवळील गोलाकार जिना (ड्रॉइंगमधील जागा mm मध्ये) वगळला: तो किमान {3} mm रुंद असावा.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} जवळ जिन्याच्या लेयरवरील काहीतरी (ड्रॉइंगमधील जागा mm मध्ये) समजले नाही. तिरके जिने आणि 600 mm पेक्षा अरुंद जिने तयार करता येत नाहीत.",
 "{1} and {2} lifts": "{1} आणि {2} लिफ्ट",
-"{1} and a lift": "{1} आणि एक लिफ्ट"
+"{1} and a lift": "{1} आणि एक लिफ्ट",
+"Also make the 360° tour": "360° टूरही तयार करा",
+"Make 360° tour": "360° टूर तयार करा",
+"every room as a picture to look around in": "आजूबाजूला पाहता येईल अशा चित्रात प्रत्येक खोली",
+"Making the 360° tour": "360° टूर तयार होत आहे",
+"Making the 360° tour of the plan as it was before": "आधीच्या प्लॅनची 360° टूर तयार होत आहे",
+"You can close this window and go on editing.": "तुम्ही ही विंडो बंद करून संपादन सुरू ठेवू शकता.",
+"The 360° tour is ready.": "360° टूर तयार आहे.",
+"It starts when the other files are ready.": "इतर फाइल्स तयार झाल्यावर ही सुरू होते."
 }

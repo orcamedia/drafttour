@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "A fi àtẹ̀gùn yíyípo nítòsí {1}, {2} (ipò inú àwòrán ní mm) sílẹ̀: fífẹ̀ rẹ̀ gbọ́dọ̀ tó {3} mm ó kéré tán.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Ohun kan ní ìpele àtẹ̀gùn nítòsí {1} (ipò inú àwòrán ní mm) kò yé wa. A kò lè ṣe àtẹ̀gùn tó dagun àti àtẹ̀gùn tó tóóró ju 600 mm lọ.",
 "{1} and {2} lifts": "{1} àti lífítì {2}",
-"{1} and a lift": "{1} àti lífítì kan"
+"{1} and a lift": "{1} àti lífítì kan",
+"Also make the 360° tour": "Ṣe ìrìn-yíká 360° pẹ̀lú",
+"Make 360° tour": "Ṣe ìrìn-yíká 360°",
+"every room as a picture to look around in": "yàrá kọ̀ọ̀kan bí àwòrán tí a lè wò yíká",
+"Making the 360° tour": "A ń ṣe ìrìn-yíká 360°",
+"Making the 360° tour of the plan as it was before": "A ń ṣe ìrìn-yíká 360° ti pílánù bó ṣe wà tẹ́lẹ̀",
+"You can close this window and go on editing.": "O lè ti fèrèsé yìí kí o sì máa ṣàtúnṣe lọ.",
+"The 360° tour is ready.": "Ìrìn-yíká 360° ti ṣetán.",
+"It starts when the other files are ready.": "Ó máa bẹ̀rẹ̀ nígbà tí àwọn fáìlì yòókù bá ṣetán."
 }

@@ -842,6 +842,7 @@ function paint(){
 }
 bindOrbit();
 function bindOrbit(){
+  setupPinch(canvas);
   canvas.onpointerdown=e=>{
     if(orbit||(!view&&walking)) return;
     if(piece) return dropPiece(e);
@@ -1036,6 +1037,7 @@ setupWalk();
 setupWallView();
 setupWallDrawing();
 setupModelEdit();
+setupMobile();
 $('floor').onchange=e=>{floor=+e.target.value;selected='';tracing=false;firstPoint=null;show();};
 $('floor').replaceChildren(...models.map((m,i)=>new Option(m.title||'Floor '+(i+1),i)));
 $('floor').hidden=models.length<2;

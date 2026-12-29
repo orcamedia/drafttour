@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} அருகே உள்ள சுருள் படிக்கட்டு (வரைபடத்தில் உள்ள இடம், mm-இல்) விடப்பட்டது: அதன் அகலம் குறைந்தது {3} mm இருக்க வேண்டும்.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} அருகே படிக்கட்டு அடுக்கில் உள்ள ஒன்று (வரைபடத்தில் உள்ள இடம், mm-இல்) புரியவில்லை. சாய்ந்த கோணப் படிக்கட்டு, 600 mm-க்குக் குறுகிய படிக்கட்டு ஆகியவற்றை உருவாக்க முடியாது.",
 "{1} and {2} lifts": "{1} மற்றும் {2} லிஃப்ட்டுகள்",
-"{1} and a lift": "{1} மற்றும் ஒரு லிஃப்ட்"
+"{1} and a lift": "{1} மற்றும் ஒரு லிஃப்ட்",
+"Also make the 360° tour": "360° டூரையும் உருவாக்கு",
+"Make 360° tour": "360° டூரை உருவாக்கு",
+"every room as a picture to look around in": "சுற்றிப் பார்க்கக்கூடிய படமாக ஒவ்வொரு அறையும்",
+"Making the 360° tour": "360° டூர் உருவாகிறது",
+"Making the 360° tour of the plan as it was before": "முந்தைய வரைபடத்தின் 360° டூர் உருவாகிறது",
+"You can close this window and go on editing.": "இந்தச் சாளரத்தை மூடிவிட்டு நீங்கள் தொடர்ந்து திருத்தலாம்.",
+"The 360° tour is ready.": "360° டூர் தயார்.",
+"It starts when the other files are ready.": "மற்ற கோப்புகள் தயாரானதும் இது தொடங்கும்."
 }

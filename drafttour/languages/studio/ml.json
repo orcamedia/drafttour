@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} എന്നിടത്തിനടുത്തുള്ള പിരിയൻ പടികൾ (ഡ്രോയിങ്ങിലെ സ്ഥാനം mm-ൽ) ഒഴിവാക്കി: കുറഞ്ഞത് {3} mm വീതി വേണം.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "പടികളുടെ ലെയറിൽ {1} എന്നിടത്തിനടുത്തുള്ള ഒരു കാര്യം (ഡ്രോയിങ്ങിലെ സ്ഥാനം mm-ൽ) മനസ്സിലായില്ല. ചരിഞ്ഞ പടികളും 600 mm-ൽ താഴെ വീതിയുള്ള പടികളും ഉണ്ടാക്കാനാവില്ല.",
 "{1} and {2} lifts": "{1}, {2} ലിഫ്റ്റുകൾ",
-"{1} and a lift": "{1}, ഒരു ലിഫ്റ്റ്"
+"{1} and a lift": "{1}, ഒരു ലിഫ്റ്റ്",
+"Also make the 360° tour": "360° ടൂറും ഉണ്ടാക്കുക",
+"Make 360° tour": "360° ടൂർ ഉണ്ടാക്കുക",
+"every room as a picture to look around in": "ചുറ്റും നോക്കാവുന്ന ചിത്രമായി ഓരോ മുറിയും",
+"Making the 360° tour": "360° ടൂർ ഉണ്ടാക്കുന്നു",
+"Making the 360° tour of the plan as it was before": "മുമ്പത്തെ പ്ലാനിന്റെ 360° ടൂർ ഉണ്ടാക്കുന്നു",
+"You can close this window and go on editing.": "നിങ്ങൾക്ക് ഈ വിൻഡോ അടച്ച് എഡിറ്റിങ് തുടരാം.",
+"The 360° tour is ready.": "360° ടൂർ തയ്യാറായി.",
+"It starts when the other files are ready.": "മറ്റ് ഫയലുകൾ തയ്യാറാകുമ്പോൾ ഇത് തുടങ്ങും."
 }

@@ -425,7 +425,7 @@ class Studio:
                 for file in made.iterdir():
                     shutil.copyfile(file, kept / file.name)
                 return dict(count=len(shots), folder=short(kept))
-        return self.begin('render', f'Pictures of {room or "every room"}', work, render.RenderError)
+        return self.begin('render', f'Pictures · {room or "Every room"}', work, render.RenderError)
 
     def around_tour(self, job, width, samples):
         """The 360° tour of the draft: every room, and the night as well when the plan has it."""
@@ -443,12 +443,14 @@ class Studio:
                 with self.lock:
                     self.around = dict(key=key, page=task.data, url=None)
                 night = bool(m.lighting.get('night'))
-                said = dict(count=len(shots) // (2 if night else 1), night=night, tour=key, file=made.name)
+                said = dict(count=len(shots) // (2 if night else 1), night=night, tour=key, file=made.name, size=len(task.data))
                 if workspace.is_example(project):
                     return said
                 kept = project / 'output'
                 kept.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(made, kept / made.name)
+                with self.lock:                            # offered with the files of the build, until the next one
+                    self.files = [*(n for n in self.files if n != made.name), made.name]
                 return said | dict(folder=short(kept))
         return self.begin('render', '360° tour', work, render.RenderError)
 

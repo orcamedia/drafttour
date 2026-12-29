@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--install-->
 <title>DraftTour · Drafting studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='0' y='0' width='100' height='100' rx='22' fill='%231d1b19'/%3E%3Cpath fill='%23f8f7f4' d='M18.9 17H31.91V56.53L18.9 69.54ZM41.43 17H49.37A33 33 0 0 1 81.4 57.93H41.43Z'/%3E%3Cpath fill='%23c97f4e' d='M34.45 67.45H77.37A33 33 0 0 1 49.37 83H18.9Z'/%3E%3C/svg%3E">
 <script>try{const t=localStorage.getItem("drafttour-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -63,6 +64,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #planMenu[hidden]{display:none}
 #planMenu button{display:flex;justify-content:space-between;gap:18px;align-items:center;min-height:32px;padding:4px 10px;border:0;border-radius:5px;background:none;text-align:left;font-weight:500}
 #planMenu button:hover:not(:disabled),#planMenu button:focus-visible{background:var(--sand-93);color:var(--sand-11);outline:none}
+#planMenu strong{padding:4px 10px 2px;font-size:12px;color:var(--sand-40);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#planMenu hr{width:100%;margin:4px 0;border:0;border-top:1px solid var(--sand-75)}
 #planMenu kbd{font:12px Menlo,monospace;color:var(--sand-40)}
 #selection{color:var(--sand-11);font:12px/1.5 Menlo,monospace}
 #selection:empty{display:none}
@@ -498,6 +501,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 .nightToo{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;font-size:13px}.nightToo input{flex:none;width:auto;margin:2px 0 0}
 #makeLight:not([hidden]){width:100%;margin-bottom:8px;background:var(--sand-11);color:var(--sand-100)}#bakeDialog select{display:block;width:100%;margin:5px 0 12px}
 #buildDialog h3{font-size:14px;margin:14px 0 2px}
+#buildAround{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:10px 12px;border:1px solid var(--sand-91);border-radius:8px}#buildAround[hidden]{display:none}#aroundStatus span{display:block}#buildAround label{display:flex;align-items:center;gap:8px;margin:0;font-family:inherit;font-size:14px;font-weight:600;white-space:nowrap}#buildAround input{flex:none;width:auto;margin:0}#buildAround select{width:auto;margin:0}#aroundStatus{flex-basis:100%;margin:0;font-size:13px}#aroundStatus:empty{display:none}
 .built{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--sand-91)}
 .built span{flex:1;min-width:0;overflow-wrap:anywhere}.built small{display:block;color:var(--sand-40)}
 .built a{flex:none;color:var(--sand-11);font-weight:600}
@@ -732,9 +736,70 @@ main #rail button{width:100%}
 #roomCount{margin-right:auto;font-variant-numeric:tabular-nums}
 #roomFinder #useRooms{background:var(--ink);color:var(--sand-100)}
 @media(max-width:700px){#roomFinder .roomReview{grid-template-columns:1fr;gap:8px}#roomMap{height:24dvh}#roomChoices{max-height:30dvh}#roomCount{width:100%}}
+#tourMenu,#cameraButton,main #rail #dockToggle,main #rail #mobileFurniture{display:none}
+#projectsDialog .row>*{flex:1;min-width:0}
+#projectsDialog summary{padding:12px 0;cursor:pointer;font-weight:600}
+#saveProject,#installApp{background:var(--ink);color:var(--sand-100)}
+#projectList{list-style:none;padding:0}
+#projectList li{display:flex;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#projectList span{flex:1;min-width:0;overflow-wrap:anywhere}
+#projectList small{display:block;color:var(--soft);margin-top:4px}
+#projectError{color:var(--walnut-50)}
+@media(pointer:coarse){#cameraButton{display:inline-block}}
+@media(max-width:750px),(max-width:950px) and (max-height:500px){
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{position:relative;padding:5px 7px;gap:5px}
+header button,header #importFile{min-height:40px;padding:6px 8px;font-size:13px}
+#title{display:none}
+header .logo{width:26px;overflow:hidden;direction:ltr}header .logo svg{height:28px}   /* the sign alone, without the name */
+#saveAs{margin-left:0}
+header #export,header #save,header #deviceProjects{padding-inline:6px}
+#projectsDialog{max-width:96vw}
+#projectsDialog .row{flex-wrap:wrap}
+#tourMenu{display:block;margin-inline-start:auto;white-space:nowrap;background:var(--sand-15);border:1px solid var(--sand-40);color:var(--sand-100)}
+#tourMenu[aria-expanded=true]{background:var(--sand-30)}
+#tourActions{display:none;position:absolute;z-index:25;right:6px;top:100%;width:min(240px,92vw);padding:8px;border-radius:0 0 12px 12px;background:var(--ink);box-shadow:0 10px 22px #0003}
+#tourMenu[aria-expanded=true]+#tourActions{display:grid}
+#tourActions button,#projectsDialog button{min-height:44px}
+#projectsDialog input{font-size:16px}
+main #rail #mobileFurniture{display:flex}
+#rail{scroll-padding-inline-start:max(68px,19vw)}
+main #rail #dockToggle{display:flex;position:sticky;left:0;top:0;z-index:2;background:var(--sand-100);border:1px solid var(--line)}
+main #rail #dockToggle[aria-expanded=false]{background:var(--ink);color:var(--sand-100)}
+#dock.folded{display:none}
+main:has(>#dock.folded){grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"stage" "rail"}
+}
+@media(max-height:500px) and (min-width:550px) and (max-width:950px){
+#rail{scroll-padding:42px 0 0}
+main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage"}
+}
+@media(max-width:365px){header .logo{display:none}header button,header #importFile{padding:5px;font-size:12px}}
+/* with more than one floor the list of floors has a line of its own with Undo and Redo, so that its name can be read */
+@media(max-width:520px){
+header:has(#home:not([hidden])) .logo{display:none}      /* in Studio the bar is full, and Projects leads home */
+main>article>nav:has(#floor:not([hidden])){flex-wrap:wrap}
+main>article>nav #floor{flex:1 1 0;min-width:110px}
+main>article>nav #floor:not([hidden])~.seg{order:3;flex:1 1 100%;display:flex}
+main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
+}
 </style>
-<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
-<button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
+<button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="tourMenu" aria-expanded="false" aria-controls="tourActions">Tour ▾</button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="projectsDialog" aria-labelledby="projectsTitle">
+<h2 id="projectsTitle">Device projects</h2>
+<p id="deviceStatus" role="status"></p>
+<p id="installHelp"></p><button id="installApp" hidden>Install DraftTour</button>
+<label>Project copy name<input id="projectName" maxlength="80" autocomplete="off"></label>
+<div class="row"><button id="saveProject">Save a copy</button><button id="backupProject">Export YAML</button></div>
+<p>Copies stay in this browser on this device. Export a backup before clearing site data.</p>
+<details><summary>Start a blank plan</summary>
+<div class="row"><label>Width (mm)<input id="blankWidth" type="number" data-mm value="8000"></label>
+<label>Depth (mm)<input id="blankDepth" type="number" data-mm value="6000"></label></div>
+<button id="blankProject">Create blank plan</button></details>
+<p id="projectError" role="alert"></p>
+<h3>Saved copies</h3><ul id="projectList" aria-live="polite"></ul>
+<button id="closeProjects">Close</button>
+</dialog>
 <dialog id="modelDialog" aria-labelledby="modelTitle">
 <form id="modelForm" novalidate>
 <div class="modelBar"><h2 id="modelTitle">Configure furniture</h2><button type="button" id="modelReset">Original size</button></div>
@@ -923,6 +988,10 @@ main #rail button{width:100%}
 <dialog id="buildDialog" aria-labelledby="buildHeading">
 <h2 id="buildHeading">Build files</h2>
 <p id="buildStatus" role="status"></p>
+<div id="buildAround" hidden><label><input type="checkbox" id="aroundToo"> Also make the 360° tour</label>
+<select id="aroundQuality" aria-label="Quality"><option value="draft">Preview</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
+<button id="aroundNow" hidden>Make 360° tour</button>
+<p id="aroundStatus" role="status"></p></div>
 <div id="buildTests" class="row" hidden><button id="buildCheck">Check every room</button><button id="buildHeadset">View on headset</button></div>
 <div id="buildChecks" hidden><h3>Worth checking</h3><ul></ul></div>
 <div id="buildList"></div>
@@ -979,6 +1048,8 @@ main #rail button{width:100%}
 <footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label class="footChoice" id="talkChoice"><span>Language</span><select id="talk" aria-label="Language" title="The language of this screen. The drawings have their own, under Project details." translate="no"></select></label><label class="footChoice" id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span><span class="zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></span></footer>
 </article>
 <div id="rail">
+<button id="dockToggle" aria-controls="dock" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg>Panel</button>
+<button id="mobileFurniture" aria-controls="catalog" title="Furniture library"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 18v3m14-3v3M2 12a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg>Furniture</button>
 <div class="layers" role="group" aria-label="Edit layer" data-name="Edit">
 <button id="layer-objects" title="Select, move and change walls, openings and furniture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l13.5 7.5-5.8 1.8-1.9 5.9z"/></svg>Objects</button><button id="layer-rooms" title="Change the rooms: their edges, names and floors"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5h17v17h-17zM3.5 12H12v8.5M12 12V8"/></svg>Rooms</button><button id="layer-dimensions" title="Dimension lines, areas and notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7v10M20 7v10M4 12h16M7.5 9.5l-3 2.5 3 2.5M16.5 9.5l3 2.5-3 2.5"/></svg>Dimensions</button><button id="layer-outline" title="Change the outer footprint of the building"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v9h-6v7H4z"/></svg>Footprint</button>
 <button id="layer-services" title="Sockets, switches, lights and other services"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5L5.5 13.5H11l-1 8 7.5-11H12z"/></svg>Services</button><button id="layer-wallfinish" title="Paint, wallpaper and panels on walls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h12v5H4zM16 7h3.5v5.5H11v3M9.5 15.5h3V21h-3z"/></svg>Wall finishes</button><button id="layer-railings" title="Balconies and their railings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h18M3 19.5h18M5.5 8.5v11M9.8 8.5v11M14.2 8.5v11M18.5 8.5v11"/></svg>Balconies</button><button id="layer-structure" title="Columns, wall openings, window surrounds, cladding and the surroundings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M5 20h14M8 4v16M16 4v16M8 9h8M8 15h8"/></svg>Structure</button>
@@ -1508,6 +1579,8 @@ main #rail button{width:100%}
 </dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">Import floor plan</h2>
+<input type="file" id="planCamera" accept="image/*" capture="environment" hidden>
+<button id="cameraButton">Photograph a plan</button>
 <button id="scanStart">Scan a room · Camera or LiDAR</button>
 <input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.dxf,.dwg,.pdf" hidden>
 <button id="drop">Drop a drawing here or choose a file</button>
