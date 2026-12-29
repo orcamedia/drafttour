@@ -137,7 +137,8 @@ def finishes(o):
     """What is wrong with what the parts of a run are made of, or nothing. By the names that fronts has for its colours."""
     c = o['finishes']
     if not isinstance(c, dict) or not c or set(c) - set(COLOURS): return f'finishes of cabinets are for {", ".join(COLOURS)}, such as {{base: walnut_veneer}}'
-    return next((f'finishes: {k} must be one of {", ".join(photofinish.CABINETS)}' for k, v in c.items() if v not in photofinish.CABINETS), None)
+    of = lambda k: photofinish.TOPS if k in photofinish.TILED else photofinish.CABINETS
+    return next((f'finishes: {k} must be one of {", ".join(of(k))}' for k, v in c.items() if v not in of(k)), None)
 
 
 def finished(opts):

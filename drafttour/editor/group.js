@@ -89,7 +89,7 @@ function copyChosen(){
   const list=chosen();
   if(!list.length) return false;
   const parts=list.map(o=>({key:o.key,obj:structuredClone(o.obj)}));
-  keepCopy('objects',{parts,box:spanOf(list),models:carriedModels(parts)}); // for every project, see copying.js
+  keepCopy('objects',{parts,box:spanOf(list),models:carriedModels(parts),lights:Object.fromEntries(parts.filter(q=>lightFile(q.obj.light_file)).map(q=>[q.obj.light_file,lightFile(q.obj.light_file)]))}); // for every project, see copying.js
   $('hint').textContent=countOf(list.length)+' copied · Paste here, on another floor or in another project';
   return true;
 }
@@ -105,7 +105,7 @@ function pasteCopied(){
 function placeCopied(from,to){
   const [x0,y0,x1,y1]=from.box, step=+$('snap').value, d=[to[0]-(x0+x1)/2,to[1]-(y0+y1)/2].map(v=>Math.round(v/step)*step), parts=copiedParts(from);
   let ids;
-  edit(()=>{ids=addCopies(parts,...d);pick(ids);});
+  edit(()=>{for(const q of parts) if(from.lights?.[q.obj.light_file]) q.obj={...q.obj,light_file:keepLight(q.obj.light_file,from.lights[q.obj.light_file])};ids=addCopies(parts,...d);pick(ids);});
   $('hint').textContent=countOf(parts.length)+' pasted'+copySource(from)+aboveCeiling(ids);
 }
 // An object turned a quarter about a point: counter-clockwise on the screen, as Rotate turns one object.
@@ -262,10 +262,10 @@ function pickBox(){
   drag.hint=n?countOf(n)+' selected'+(n>1?' · Drag one to move them all':''):'Nothing in the box · Drag to the left to take what it touches';
 }
 function groupInk(g){
-  const frame=o=>`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+  const frame=o=>`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#c97f4e33" stroke="#96532c" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
   if(!drag?.box) return g.map(frame).join('');
   const [a,b,c,d]=drag.box;
-  return g.map(frame).join('')+`<rect id="pickBox" pointer-events="none" x="${Math.min(a,c)}" y="${Math.min(b,d)}" width="${Math.abs(c-a)}" height="${Math.abs(d-b)}" fill="#8a523618" stroke="#8a5236" stroke-width="1.5" ${c<a?'stroke-dasharray="6 4" ':''}vector-effect="non-scaling-stroke"/>`;
+  return g.map(frame).join('')+`<rect id="pickBox" pointer-events="none" x="${Math.min(a,c)}" y="${Math.min(b,d)}" width="${Math.abs(c-a)}" height="${Math.abs(d-b)}" fill="#96532c18" stroke="#96532c" stroke-width="1.5" ${c<a?'stroke-dasharray="6 4" ':''}vector-effect="non-scaling-stroke"/>`;
 }
 // Keys for the plan. True when the key was used.
 function planKey(e){

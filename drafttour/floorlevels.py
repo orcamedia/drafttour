@@ -82,8 +82,8 @@ def read(m, raw, shell, walls, slab, keys, bad, warn):
             if q['foot'].difference(same).area > 2e4: bad.append(f'{w}: they must stand on the lower floor, with their high end against the higher one')
     for st, where, p in [(q, 'top', q.head) for q in m.below] + [(q, 'foot', q.foot) for q in m.stairs]:
         if land(*p): bad.append(f'the {where} of the stairs near {p[0]:.0f}, {p[1]:.0f} lies on a floor with a level of its own. Stairs and lifts start on the floor of the storey')
-    for l in m.lifts:
-        if land(*l.front): bad.append(f'the front of the lift near {l.front[0]:.0f}, {l.front[1]:.0f} lies on a floor with a level of its own. Stairs and lifts start on the floor of the storey')
+    for front in [s.front for l in m.lifts for s in l.used]:
+        if land(*front): bad.append(f'the front of the lift near {front[0]:.0f}, {front[1]:.0f} lies on a floor with a level of its own. Stairs and lifts start on the floor of the storey')
     around = unary_union([walls.difference(unary_union([d.cut for d in m.doors])), *(q.hole for q in m.below)]).buffer(1)
     m.brinks = [g for line in levels.edges([g for _, g in m.uneven] + [q['foot'] for q in m.flights], lambda x, d: at(m, x, d), levels.STEP) for g in getattr(line.difference(around), 'geoms', [line.difference(around)]) if g.length > 1]
 

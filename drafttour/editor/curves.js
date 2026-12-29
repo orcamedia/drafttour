@@ -48,7 +48,20 @@ function bentRing(ring,curve){
       return [put(u,a[2]+(b[2]-a[2])*s),u,0];
     };
     const ends=[cut(lo),cut(hi)];
-    face=[ends[0],...face.filter(f=>f[1]>lo+.5&&f[1]<hi-.5),ends[1]].filter(Boolean).map(f=>f[0].map(tenth));
+    const line=side*t/2, back=list=>{                          // where the edge goes on past the curve, it goes back to the straight face first
+      const over=f=>f[2]-line, k=list.findIndex((f,i)=>i&&over(list[i-1])*over(f)<=0&&over(list[i-1])!==over(f));
+      if(k<1){                                             // the face ends before it: on in its own direction, as the two walls are joined
+        if(!list.length) return list;
+        const [a,b]=list, go=b&&over(b)!==over(a)?over(a)/(over(a)-over(b)):1, u=a[1]+(b?b[1]-a[1]:0)*go;
+        return [[put(go<0&&Math.abs(u-a[1])<=t?u:a[1],line)],...list];
+      }
+      const [a,b]=[list[k-1],list[k]], s=over(a)/(over(a)-over(b));
+      return [[put(a[1]+(b[1]-a[1])*s,line)],...list.slice(k)];
+    };
+    face=face.filter(f=>f[1]>lo+.5&&f[1]<hi-.5).sort((a,b)=>a[1]-b[1]);
+    if(!ends[0]) face=back(face);
+    if(!ends[1]) face=back(face.reverse()).reverse();
+    face=[ends[0],...face,ends[1]].filter(Boolean).map(f=>f[0].map(tenth));
     if(u0>u1) face.reverse();
     return [...(ends[u0>u1?1:0]?[]:[p]),...face,...(ends[u0>u1?0:1]?[]:[q])];
   }).filter((p,i,all)=>gapTo(p,all[(i+1)%all.length])>.5);

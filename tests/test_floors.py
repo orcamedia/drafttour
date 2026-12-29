@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import yaml
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -109,6 +109,67 @@ console.log(JSON.stringify(%s.map(s=>staircase(s,3150))));
                 self.assertTrue(Polygon(result['hole']).equals(expected.hole))
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed for editor geometry')
+    def test_editor_winders_and_three_flights_match_build(self):
+        cases = [dict(at=at if up in ('up', 'down') else [at[1], at[0], at[3], at[2]], shape=shape, up=up, turn=turn, winders=winders, **({'width': width} if width else {}))
+                 for shape, at, width in (('l', [100, 200, 3300, 3500], 900), ('u', [100, 200, 2300, 3700], None), ('three', [100, 200, 3200, 3400], 950), ('three', [100, 200, 3200, 3400], None))
+                 for up in stairs.AHEAD for turn in ('left', 'right') for winders in (False, True)]
+        js = ROOT / 'drafttour/editor'
+        code = ''.join((js / f'{n}.js').read_text(encoding='utf-8') for n in ('angles', 'shape', 'measure', 'stairs')) + """
+const faces=['up','down','left','right'];
+console.log(JSON.stringify(JSON.parse(%s).map(s=>{const t=staircase(s,3150);return {...t,winders:t.winders||[],opening:stairOpening(t)};})));
+""" % json.dumps(json.dumps(cases))
+        flat = lambda v: [n for q in v for n in flat(q)] if isinstance(v, (list, tuple)) else [v]
+        ways = lambda rails: sorted(sorted([[round(v) for v in r[:len(r) // 2]], [round(v) for v in r[len(r) // 2:]]]) for r in rails)
+        for case, result in zip(cases, json.loads(subprocess.check_output(['node', '-'], input=code, text=True, encoding='utf-8'))):
+            with self.subTest(**case):
+                st = stairs.build(**{'width': None, **case}, rise=3150)
+                stairs.rails(st, Polygon())
+                self.assertEqual([f['dir'] for f in result['flights']], [f.dir for f in st.flights])
+                expected = dict(line=st.line, foot=st.foot, head=st.head, going=[st.going], flights=[[*f.rect, f.h0, f.h1, f.n] for f in st.flights],
+                                landings=[[*g.rect, g.h] for g in st.landings], winders=[[g.ring, g.h] for g in st.winders])
+                got = {**result, 'going': [result['going']], 'flights': [[*f['rect'], f['h0'], f['h1'], f['n']] for f in result['flights']],
+                       'landings': [[*g['rect'], g['h']] for g in result['landings']], 'winders': [[g['ring'], g['h']] for g in result['winders']]}
+                for k, v in expected.items():
+                    self.assertEqual(len(flat(v)), len(flat(got[k])), k)
+                    for x, y in zip(flat(v), flat(got[k])): self.assertAlmostEqual(x, y, delta=.01, msg=k)
+                self.assertLess(Polygon(result['hole']).symmetric_difference(st.hole).area, 1)
+                if case['winders'] or case['shape'] == 'three': self.assertEqual(ways(result['rails']), ways(st.rails))
+                here, there = (unary_union([LineString([r[:2], r[2:]]) for r in rails]) for rails in (result['opening']['rails'], stairs.edge(st, Polygon())))
+                self.assertLess(here.hausdorff_distance(there), 12)
+
+    def test_winders_and_three_flights(self):
+        """The steps fill the stairs without gaps or overlaps, each is as high as the next, and the way up stays on them."""
+        for up in stairs.AHEAD:
+            for shape, at in (('l', [0, 0, 3200, 3200]), ('u', [0, 0, 2100, 3600]), ('three', [0, 0, 3200, 3400])):
+                if up in ('left', 'right'): at = [0, 0, at[3], at[2]]
+                for turn in ('left', 'right'):
+                    for winders in (False, True):
+                        with self.subTest(up=up, shape=shape, turn=turn, winders=winders):
+                            st = stairs.build(at, up, shape, turn, None, 3000, None, winders)
+                            parts = [box(*q.rect) for q in st.flights + st.landings] + [Polygon(g.ring) for g in st.winders]
+                            whole = unary_union(parts)
+                            self.assertEqual((len(st.flights), len(st.landings), len(st.winders)), (3 if shape == 'three' else 2, 0 if winders else 2 if shape == 'three' else 1, (3 if shape == 'l' else 6) * winders))
+                            self.assertEqual(sum(f.n for f in st.flights) + len(st.winders), st.steps)
+                            self.assertAlmostEqual(sum(p.area for p in parts), whole.area, delta=5)
+                            tops = sorted([f.h0 + (f.h1 - f.h0) * (i + 1) / f.n for f in st.flights for i in range(f.n)] + [g.h for g in st.winders])
+                            for i, h in enumerate(tops): self.assertAlmostEqual(h, 3000 * (i + 1) / st.steps, delta=.01)
+                            heights = [p[2] for p in st.line]
+                            self.assertEqual((heights, heights[0], heights[-1]), (sorted(heights), 0, 3000))
+                            self.assertTrue(whole.buffer(1).contains(LineString([p[:2] for p in st.line])))
+                            for p in (st.foot, st.head): self.assertGreater(st.hole.distance(Point(p)), 300)
+
+    def test_mistakes_in_stairs_that_turn(self):
+        stair = self.raw['floors'][0]['stairs'][0]
+        def load(**more):
+            stair.clear(); stair.update(at=[8700, 200, 10800, 3400], up='up', **more)
+            return self.load(self.raw)
+        self.assertEqual(len(load(shape='u', winders=True).floors[0].stairs[0].winders), 6)
+        self.assertIn('winders', web.data(load(shape='u', winders=True).floors[0])['stairs'][0])
+        self.assertNotIn('winders', web.data(load(shape='u').floors[0])['stairs'][0])        # plans without them keep their baked light
+        for more, text in ((dict(winders=True), 'for stairs that turn'), (dict(shape='u', winders='yes'), 'true or false'), (dict(shape='l', width=650, winders=True), 'at least 700 mm wide'), (dict(shape='three', width=1200), 'too small for its flights')):
+            with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): load(**more)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is needed for editor geometry')
     def test_editor_spirals_match_build(self):
         cases = [dict(at=[100, 200, 1900, 2100], shape='spiral', up=up, turn=turn, **({'leave': leave} if leave else {}))
                  for up in stairs.AHEAD for turn in ('left', 'right') for leave in (None, *stairs.AHEAD)]
@@ -177,6 +238,17 @@ console.log(JSON.stringify(JSON.parse(process.argv.at(-1)).map(s=>{const t=stair
                 (good, 2, {}, 'no floor above'), (dict(good, at=[6100, 3000, 8400, 4700]), 0, {}, 'outside the outline'),
                 (good, 0, dict(stairs=[dict(at=[5500, 1000, 6500, 5000], up='up')]), 'overlaps the stairs')]:
             with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): house(lift, on, **more)
+        # a door on two sides: both open on every floor, unless opens names one of them, the lowest floor first
+        through = dict(at=[3000, 3000, 4800, 4800], door='left', second_door='right')
+        m = house(dict(through, opens=['left', 'both', 'right']))
+        self.assertEqual(m.warnings, [])
+        self.assertEqual([[s.door for s in f.lifts[0].used] for f in m.floors], [['left'], ['left', 'right'], ['right']])
+        self.assertEqual([len([d for d in web.data(f, m.floors)['doors'] if d.get('lift') == 0]) for f in m.floors], [1, 2, 1])
+        self.assertEqual([(q['door'], q.get('also', {}).get('door')) for q in (web.data(f, m.floors)['lifts'][0] for f in m.floors)], [('left', None), ('left', 'right'), ('right', None)])
+        self.assertEqual([f.wall_shape.intersects(Point(4750, 3900)) for f in m.floors], [True, False, False])
+        self.assertEqual([len(f.lifts[0].used) for f in house(through).floors], [2, 2, 2])
+        for lift, text in ((dict(through, second_door='left'), 'another side than door'), (dict(good, opens=['left']), 'opens needs a second_door'), (dict(through, opens=['up']), 'left, right or both'), (dict(through, opens=['left'] * 4), 'left, right or both')):
+            with self.subTest(text=text), self.assertRaisesRegex(model.PlanError, text): house(lift)
         with self.assertRaisesRegex(model.PlanError, 'several floors'):
             self.load(dict(name='T', outline=shell, walls=walls, lifts=[good], rooms=[dict(name='A', rects=[[200, 200, 7800, 7800]])]))
 
