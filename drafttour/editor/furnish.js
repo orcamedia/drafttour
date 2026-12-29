@@ -26,7 +26,7 @@ function inferUse(name){
 }
 
 // Where people arrive on this floor: the start of the tour, the stairs and the lifts.
-const arrivals=()=>[startOf(floor)?.at,...M.stairs.map(s=>s.foot),...(models[floor-1]?.stairs||[]).map(s=>s.head),...liftsOn().map(l=>l.front)].filter(Boolean);
+const arrivals=()=>[startOf(floor)?.at,...M.stairs.map(s=>s.foot),...(models[floor-1]?.stairs||[]).map(s=>s.head),...liftsOn().flatMap(l=>l.used.map(s=>s.front))].filter(Boolean);
 
 function furnishingBlocks(room){
   const blocks=[...walkObstacles(true),...liftsOn().map(l=>l.at)];
@@ -215,7 +215,7 @@ function setupFurnishing(){
     preview.innerHTML=rings.map(r=>'<polygon fill="white" points="'+r.join(' ')+'"/>').join('')+
       structureSymbols()+liftSymbols()+records().filter(o=>overlaps([x-200,y-200,b+200,d+200],[o.x,o.y,o.x+o.w,o.y+o.h])).map(symbol).join('')+
       pieces.map(({item,box:[x,y,b,d]})=>symbol({key:'items',obj:item,x,y,w:b-x,h:d-y})+
-        '<rect fill="#b98a6c4d" stroke="#8a5236" stroke-width="24" x="'+x+'" y="'+y+'" width="'+(b-x)+'" height="'+(d-y)+'"/>').join('');
+        '<rect fill="#c97f4e4d" stroke="#96532c" stroke-width="24" x="'+x+'" y="'+y+'" width="'+(b-x)+'" height="'+(d-y)+'"/>').join('');
     $('furnishSummary').textContent=pieces.length?
       'Option '+(index+1)+' of '+choices.length+' · '+pieces.map(p=>pieceLabel(p.item.model)).join(', '):
       use.value?'No clear layout fits. Try another use or move existing pieces.':'Choose how you want to use this room.';

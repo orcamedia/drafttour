@@ -1,5 +1,5 @@
 {
- "schema": 33,
+ "schema": 37,
  "known": {
   "arches": [
    "corners",
@@ -255,6 +255,8 @@
    "door",
    "floors",
    "id",
+   "opens",
+   "second_door",
    "width"
   ],
   "light directions": [
@@ -547,6 +549,8 @@
    "height",
    "id",
    "length",
+   "light_file",
+   "light_turn",
    "line",
    "material",
    "shine",
@@ -620,6 +624,8 @@
    "island",
    "lamp",
    "left",
+   "light_file",
+   "light_turn",
    "material",
    "metal",
    "mirror",
@@ -876,6 +882,7 @@
    "shape",
    "short",
    "size",
+   "skirting",
    "stand"
   ],
   "settings of sales_plan": [
@@ -902,7 +909,8 @@
    "shape",
    "turn",
    "up",
-   "width"
+   "width",
+   "winders"
   ],
   "settings of start": [
    "at",
@@ -934,6 +942,7 @@
    "level_steps",
    "levels",
    "lifts",
+   "light_files",
    "lighting",
    "name",
    "north",
@@ -950,6 +959,7 @@
    "scale",
    "schema",
    "services",
+   "skirting",
    "stairs",
    "start",
    "sun",

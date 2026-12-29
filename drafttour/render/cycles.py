@@ -143,6 +143,29 @@ class Graph:
         return '\n'.join(self.lines + self.links)
 
 
+def lamp(l, to):
+    """The shader of a lamp with a light file: how strong it is in the direction that the ray leaves in. to: turns a direction from y up to z up."""
+    g = Graph()
+    way, vector, ies, glow = g.new('geometry'), g.new('combine_xyz'), g.new('ies_light', filename=l['ies']), g.new('emission', color=[1, 1, 1])
+    for k, a in zip('xyz', (l['a90'], l['a0'], l['dir'])):
+        n = g.new('vector_math', math_type='dot_product', vector2=-unit(to(np.array(a, float))))
+        g.link(f'{way} incoming', f'{n} vector1')
+        g.link(f'{n} value', f'{vector} {k}')
+    g.link(f'{vector} vector', f'{ies} vector')
+    g.link(f'{ies} fac', f'{glow} strength')
+    g.link(f'{glow} emission', 'output surface')
+    return g
+
+
+def lamp_shaders(lamps, to, parts):
+    """Put the shaders of lamps with a light file into parts. Returns the name of the one for each lamp."""
+    names = []
+    for i, l in enumerate(lamps):
+        names.append(f'light{i}' if l.get('ies') else 'light')
+        if l.get('ies'): parts.append(tag('shader', lamp(l, to), name=names[-1]))
+    return names
+
+
 def land(near):
     """The ground around the building, fading into the haze far away."""
     g = Graph()
@@ -270,11 +293,12 @@ def write_scene(folder, J):
     g.link(g.new('emission', color=[1, 1, 1], strength=1) + ' emission', 'output surface')
     parts.append(tag('shader', g, name='light'))
     parts += shapes(folder, J['materials'])
-    lamps = []
-    for l in J['lights']:
+    lamps, names = [], lamp_shaders(J['lights'], turned, parts)
+    for l, look in zip(J['lights'], names):
         z, a = -unit(turned(l['dir'])), turned(l['ax'])
         a = unit(a - z * (a @ z))
-        lamps.append(placed(a, np.cross(z, a), z, turned(l['p']), tag('light', light_type='area', sizeu=l['w'], sizev=l['l'], strength=np.array(l['c']) * l['e'] * lighting['lamps'], spread=l.get('spread', math.pi), use_mis=True)))
+        made = placed(a, np.cross(z, a), z, turned(l['p']), tag('light', light_type='area', sizeu=l['w'], sizev=l['l'], strength=np.array(l['c']) * l['e'] * lighting['lamps'], spread=l.get('spread', math.pi), use_mis=True))
+        parts.append(tag('state', made, shader=look)) if look != 'light' else lamps.append(made)
     warm = lighting['warmth']
     lamps.append(placed(*facing(np.array([x, -depth, up], float)), [0, 0, 0],
                         tag('light', light_type='sun', angle=.004 + .04 * lighting['softness'], strength=np.array([1, 1 - .45 * warm, 1 - .8 * warm]) * sun * lighting['direct'], use_mis=True)))

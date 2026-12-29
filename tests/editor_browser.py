@@ -2362,6 +2362,103 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_stairs_that_turn_and_a_lift_with_two_doors(self):
+        """Three flights, winders and a second door for a lift are set in the panel, built the same as from the plan, and used in the tour."""
+        shell = [[0, 0], [12000, 0], [12000, 8000], [0, 8000]]
+        walls = [[0, 0, 12000, 200], [0, 7800, 12000, 8000], [0, 0, 200, 8000], [11800, 0, 12000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 11800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Turns', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
+            editor.write(model.load(src), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#windersField')).to_be_hidden()
+            page.select_option('#stairShape', 'three')
+            expect(page.locator('#widthField')).to_be_visible()
+            page.check('#stairWinders')
+            self.assertEqual(page.locator('#stairWinders').bounding_box()['width'], 18)
+            for key, value in dict(X=200, Y=200, W=3000, D=2700).items(): page.fill(f'#stair{key}', str(value))
+            expect(page.locator('#stairStats')).to_contain_text('17 steps')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('Connected to Middle.')
+            expect(page.locator('#stairIndex')).to_contain_text('Stair 1 · Three flights')
+            before = page.evaluate('staircase(stairInput(),3000).line')
+            page.click('#turnStair')                           # from the other end: the same way backwards
+            after = page.evaluate('staircase(stairInput(),3000).line')
+            for a, b in zip(before, after[::-1]): self.assertLess(math.dist(a[:2], b[:2]), 1)
+            page.click('#turnStair')
+            page.select_option('#stairIndex', '1')
+            page.select_option('#stairShape', 'lift')
+            page.select_option('#stairUp', 'left')
+            expect(page.locator('#liftOpens')).to_be_hidden()
+            page.select_option('#liftSecond', 'left')
+            expect(page.locator('#stairStats')).to_have_text('Choose another side for the second door.')
+            page.select_option('#liftSecond', 'right')
+            for key, value in dict(X=6000, Y=3000, W=1800, D=1800).items(): page.fill(f'#stair{key}', str(value))
+            self.assertEqual(page.locator('#liftOpens label span').all_text_contents(), ['Low', 'Middle', 'High'])
+            page.locator('#liftOpens select').nth(0).select_option('left')
+            page.locator('#liftOpens select').nth(2).select_option('right')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle, High.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(bare(raw['floors'][0]['lifts']), [dict(at=[6000, 3000, 7800, 4800], door='left', second_door='right', opens=['left', 'both', 'right'])])
+            self.assertEqual(bare(raw['floors'][0]['stairs']), [dict(at=[200, 200, 3200, 2900], shape='three', up='up', turn='right', winders=True)])
+            self.assertEqual(page.evaluate("[$('liftSecond').value,...[...document.querySelectorAll('#liftOpens select')].map(s=>s.value)]"), ['right', 'left', 'both', 'right'])
+            turned = page.evaluate('mirroredPlan(plan,mirrorOf(M.X,0)).lifts[0]')
+            self.assertEqual((turned['door'], turned['second_door'], turned['opens']), ('right', 'left', ['right', 'both', 'left']))
+            built = model.parse(copy.deepcopy(raw), src)
+            self.assertEqual(built.warnings, [])
+            made = page.evaluate('tourData().floors.map(f=>({lifts:f.lifts,doors:f.doors.map(d=>d.lift),steps:f.stairs.map(s=>s.winders.map(w=>w.h))}))')
+            for a, f in zip(made, built.floors):
+                self.assertEqual(a['lifts'], [lifts.data(l) for l in f.lifts])
+                self.assertEqual(a['doors'], [0] * len(f.lifts[0].used))
+                self.assertEqual([[round(h) for h in s] for s in a['steps']], [[round(g.h) for g in s.winders] for s in f.stairs])
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView([5500,3900])'))
+            page.evaluate('updateWalk()')
+            page.click('#crossLevel')                          # up in the lift, and out on the first side that opens there
+            self.assertEqual(page.evaluate('floor'), 1)
+            self.assertTrue(page.evaluate('setView([8300,3900])'))
+            page.evaluate('updateWalk()')
+            expect(page.locator('#crossLevel')).to_have_text('Take the lift to High')       # from its other side
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('[floor,Math.round(view.x)>7800]'), [2, True])
+            page.evaluate('mode(false)')
+            page.click('#browseLevels')                        # without its top floor, the lift says nothing of it
+            page.on('dialog', lambda d: d.accept())
+            page.click('#removeLevel')
+            self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['opens'], ['left', 'both'])
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_a_lift_with_two_doors_in_the_tour(self):
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [9000, 0], [9000, 8000], [0, 8000]]
+        walls = [[0, 0, 9000, 150], [0, 7850, 9000, 8000], [0, 150, 150, 7850], [8850, 150, 9000, 7850]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[150, 150, 8850, 7850]])]) for n in ('Low', 'Middle', 'High')]
+        floors[0] |= dict(lifts=[dict(at=[5000, 5000, 6800, 6800], door='left', second_door='right', opens=['left', 'both', 'right'])],
+                          stairs=[dict(at=[150, 150, 3150, 2850], up='up', shape='three', winders=True), dict(at=[5000, 150, 7100, 3150], up='up', shape='u', winders=True, color='#8a4a2b')])
+        floors[1]['stairs'] = [dict(at=[150, 4900, 3050, 7800], up='down', shape='three')]
+        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src)) as page:
+            for i in range(3):
+                for up in (True, False):
+                    walked = page.evaluate('([i,up])=>__kit.climb(i,up)', [i, up])
+                    self.assertTrue(walked['free'])
+                    self.assertEqual(walked['floor'], (i == 2) + up)
+                    self.assertLess(max(abs(a - b) for a, b in zip(walked['ys'], walked['ys'][1:])), .1)
+            for a, b, right in ((0, 1, False), (1, 2, True), (2, 0, False), (0, 2, True)):
+                with self.subTest(a=a, b=b):
+                    self.assertEqual(page.evaluate('([a,b])=>__kit.ride(0,a,b)', [a, b]), dict(floor=b, free=True, out=True))
+                    self.assertEqual(page.evaluate('__kit.at()[0]>5900'), right)       # out on the side that opens there
+
     def test_footprint_walls_and_partitions(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
@@ -4589,7 +4686,7 @@ class EditorBrowser(unittest.TestCase):
                 page.click('#detect')
                 expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')   # steps are not walls
                 return page.evaluate('pendingFile.matches.stairs')
-            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000)):
+            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000), ('three', [3000, 2000, 6100, 4600], 1000)):
                 for up in stairs.AHEAD:
                     for turn in ('left', 'right') if shape != 'straight' else (None,):
                         box = at if up in ('up', 'down') else [at[1], at[0], at[3], at[2]]
@@ -5199,7 +5296,7 @@ class EditorBrowser(unittest.TestCase):
             press(4100, 5200, shift=True)
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 0])
             expect(page.locator('#selection')).to_have_text('2 objects selected')
-            expect(page.locator('#drawing rect[fill="#b98a6c33"]')).to_have_count(2)
+            expect(page.locator('#drawing rect[fill="#c97f4e33"]')).to_have_count(2)
             pull((4100, 5200), (4300, 4900))                # drag one: both move, in one step to undo
             self.assertEqual([at(0), at(2)], [[500, 300, 1400, 2300], [3700, 4600, 4950, 5230]])
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 1])
@@ -5715,7 +5812,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.type('Sliding door')
             page.keyboard.press('Enter')
             self.assertEqual([notes()[1], page.evaluate('[selected,past.length]')], [dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600]), ['note-1', 4]])
-            self.assertEqual(page.locator('#drawing polygon[fill="#8a5236"]').count(), 1)       # its arrowhead, in the colour of the selection
+            self.assertEqual(page.locator('#drawing polygon[fill="#96532c"]').count(), 1)       # its arrowhead, in the colour of the selection
             # the text is dragged and the arrow keeps its point; the point is dragged by its handle; the arrow keys move the text
             dragged((6400, 2500), (6600, 2300))
             self.assertEqual([notes()[1], page.evaluate('past.length')], [dict(text='Sliding door', at=[6600, 2300], to=[4900, 3600]), 5])
@@ -6464,6 +6561,83 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate('mode(true)'); page.wait_for_function('scene')
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_light_files(self):
+        """The file of a lamp's maker, loaded for one lamp and chosen for another, turned, copied and mirrored. What Studio draws is what the build makes."""
+        from test_light_files import FILES
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8'))
+            raw['fittings'] = [dict(type='downlight', at=[2000, 2000], beam='narrow'), dict(type='pendant', at=[3000, 3000])]
+            raw['items'].append(dict(type='wall_light', at=[1000, 150, 1060, 260]))
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            for name, text in (('Leans.ies', FILES['leans']), ('same again.IES', FILES['leans']), ('broken.ies', FILES['cut']), ('round.ldt', FILES['ldt round'])): (base / name).write_bytes(text.encode())
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            choose = lambda name: page.evaluate("id=>{layer=id.startsWith('items')?'objects':'services';selected=id;refresh();}", name)
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), plan); made = json.loads(json.dumps(web.data(m, m.floors)))
+                got = page.evaluate('({files:lightFileData()||null,hung:hangFittings().map(f=>[f.type,f.light_file,f.light_turn||0,f.beam].map(v=>v??null))})')
+                self.assertEqual(got['hung'], [[f['type'], f.get('light_file'), f.get('light_turn', 0), f.get('beam')] for f in m.fittings])
+                self.assertEqual(got['files'], made.get('lightFiles'))
+            choose('fittings-0'); page.set_input_files('#lightFilePick', base / 'broken.ies'); expect(page.locator('#hint')).to_contain_text('it stops too early')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.set_input_files('#lightFilePick', base / 'Leans.ies'); expect(page.locator('#lightFileNote')).to_contain_text('188 lumens')
+            self.assertEqual(page.evaluate('(({id,...f})=>f)(plan.fittings[0])'), dict(type='downlight', at=[2000, 2000], light_file='Leans')); self.assertEqual(page.locator('#svcBeam').count(), 0)
+            page.fill('#lightTurn', '30'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            page.fill('#lightTurn', '400'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            choose('fittings-1'); page.set_input_files('#lightFilePick', base / 'same again.IES'); expect(page.locator('#lightFile')).to_have_value('Leans')      # not kept twice
+            wall = page.evaluate("'items-'+(plan.items.length-1)"); choose(wall); page.set_input_files('#lightFilePick', base / 'round.ldt'); expect(page.locator('#lightFile')).to_have_value('round')
+            self.assertEqual(page.locator('#lightTurn').count(), 0); page.select_option('#lightFile', 'Leans'); page.fill('#lightTurn', '20'); page.press('#lightTurn', 'Tab')
+            self.assertEqual(page.evaluate('Object.keys(all.light_files)'), ['Leans', 'round']); same()
+            self.assertEqual(page.evaluate("buildScene(THREE,{...M,items:[],lightFiles:lightFileData(),fittings:hangFittings()}).lights.filter(l=>l.file).map(l=>l.file)"), ['Leans', 'Leans'])
+            page.evaluate("edit(()=>{const had=all.light_files;picked=['"+wall+"'];selected='"+wall+"';copyChosen();all.light_files={round:had.round};plan.items.pop();plan.fittings=plan.fittings.map(({light_file,light_turn,...f})=>f);pasteCopied();})")
+            self.assertEqual(page.evaluate('[Object.keys(all.light_files),plan.items.at(-1).light_file]'), [['round', 'Leans'], 'Leans'])      # as in another project
+            page.evaluate("edit(()=>{plan.fittings[0]={type:'downlight',at:[2000,2000],light_file:'Leans',light_turn:30};})")
+            turn = "[plan.fittings[0].light_turn,plan.items.at(-1).light_turn]"
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function('plan.fittings[0].light_turn===150'); self.assertEqual(page.evaluate(turn), [150, 340]); same()
+            page.evaluate('mirrorFloor(1)'); page.wait_for_function('plan.fittings[0].light_turn===210'); self.assertEqual(page.evaluate(turn), [210, 20])
+            choose('fittings-0'); self.assertNotIn('up and down', page.locator('#lightFile option').evaluate_all('q=>q.map(o=>o.value)'))
+            had = page.evaluate('Object.keys(all.light_files)'); page.select_option('#lightFile', 'wall washer'); self.assertEqual(page.input_value('#lightTurn'), '0'); same()
+            page.evaluate("()=>{picked=[];selected='fittings-0';}"); self.assertEqual(page.evaluate('Object.keys(all.light_files)'), had)      # its name is enough
+            self.assertEqual(page.evaluate("keepLight('wall washer',lightFile('wall washer'))"), 'wall washer'); self.assertEqual(page.evaluate("keepLight('scallop',{...lightFile('round'),cd:[[1]]})"), 'scallop 2'); page.evaluate("()=>{delete all.light_files['scallop 2'];}")
+            choose('fittings-0'); page.select_option('#lightFile', ''); self.assertNotIn('light_file', page.evaluate('plan.fittings[0]')); same()
+            self.assertEqual(errors, []); browser.close()
+
+    def test_skirting(self):
+        """Skirting for the home and for one room, set in the panel. What Studio draws is what the build makes, also past the end of a curved wall."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        flat = lambda data: sorted((q['style'], q['color'], q['deep'], *(round(v) for v in r)) for q in data or [] for r in q['runs'])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(5000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            def same(source=start):
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), source)
+                got, made = flat(page.evaluate('skirtingData()')), flat(web.data(m, m.floors).get('skirting'))
+                self.assertEqual(len(got), len(made)); self.assertTrue(got)
+                for a, b in zip(got, made): self.assertEqual(a[:3], b[:3]); self.assertTrue(all(abs(u - v) <= 1 for u, v in zip(a[3:], b[3:])), (a, b))
+            page.click('#browseMaterials', timeout=30000); page.set_default_timeout(20000); page.click('#skirting summary')      # each change draws the 3D view again, without a graphics card
+            self.assertEqual(page.input_value('#skirtingStyle'), 'none'); self.assertFalse(page.is_visible('#skirtingHeight'))
+            page.select_option('#skirtingStyle', 'classic'); self.assertEqual(page.evaluate('all.skirting'), dict(height=100, style='classic', color='#f4f2ee', depth=15))
+            page.fill('#skirtingHeight', '150'); page.press('#skirtingHeight', 'Tab'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            page.fill('#skirtingHeight', '10'); page.press('#skirtingHeight', 'Tab'); expect(page.locator('#skirtingNote')).to_contain_text('40 to 400'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            same()
+            page.select_option('#skirtingRoom', 'Bathroom'); self.assertEqual(page.input_value('#skirtingStyle'), 'home')
+            page.select_option('#skirtingStyle', 'none'); page.select_option('#skirtingRoom', 'Bedroom'); page.select_option('#skirtingStyle', 'rounded')
+            self.assertEqual(page.evaluate("plan.rooms.map(r=>[r.name,r.skirting?.style??r.skirting??null])"), [['Living room', None], ['Bathroom', False], ['Bedroom', 'rounded']])
+            same()
+            page.evaluate('mode(true)'); page.wait_for_function('scene'); self.assertTrue(page.evaluate("makeModel(true).children.length>0"))
+            page.evaluate('mode(false)')
+            for _ in range(4): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            curved = root / 'examples/curved-wall.yaml'; raw = model.read_yaml(curved.read_text(encoding='utf-8'))
+            editor.write(model.load(curved), html); page.goto(html.as_uri()); page.evaluate('()=>{all.skirting=true;}')
+            made = flat(web.data(model.parse(dict(raw, skirting=True), curved), None)['skirting']); got = flat(page.evaluate('skirtingData()'))
+            self.assertEqual(len(got), len(made)); self.assertTrue(all(abs(u - v) <= 50 for a, b in zip(got, made) for u, v in zip(a[3:], b[3:])))
+            self.assertEqual(errors, []); browser.close()
 
     def test_wall_finishes_layer(self):
         """A finish is put on one wall and on a whole room, changed, cut to part of the wall, and it goes where its wall goes."""
@@ -8292,7 +8466,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
 
             page.uncheck('#magnet')
             page.evaluate("pick(['items-0','items-2'],'items-2');refresh()")
-            expect(page.locator('#modelInk path[fill="#b98a6c"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
+            expect(page.locator('#modelInk path[fill="#c97f4e"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
             middle = lambda i: page.evaluate("i=>{const o=records().find(o=>o.id==='items-'+i);return [o.x+o.w/2,o.y+o.h/2,thingBox(o).z1];}", i)
             sofa, was = middle(0), at(0, 2)
             drag(spot(sofa), spot([sofa[0] + 200, sofa[1] + 100, sofa[2]]))
