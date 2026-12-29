@@ -239,7 +239,7 @@ items:
         h.server = SimpleNamespace(desk=desk, host='127.0.0.1:1')
         data = json.dumps(job).encode()
         h.path, h.rfile, h.respond = path, io.BytesIO(data), Mock()
-        h.headers = {'Host': h.server.host, 'Origin': 'http://127.0.0.1:1', 'X-Studio': token, 'Content-Length': str(len(data))}
+        h.headers = {'Host': h.server.host, 'Cookie': desk.door.cookie(h.server.host).split(';')[0], 'Origin': 'http://127.0.0.1:1', 'X-Studio': token, 'Content-Length': str(len(data))}
         h.do_POST()
         return h.respond.call_args.args
 

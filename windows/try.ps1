@@ -7,7 +7,7 @@ function Inside { @(Get-Process python -ErrorAction SilentlyContinue | Where-Obj
 function Address {
     foreach ($i in 1..120) {
         Start-Sleep 1
-        if ((Test-Path $log) -and ((Get-Content $log -Raw -Encoding utf8) -match 'Open (http://127\.0\.0\.1:\d+/) ')) { return $Matches[1] }
+        if ((Test-Path $log) -and ((Get-Content $log -Raw -Encoding utf8) -match 'Open (http://127\.0\.0\.1:\d+/\S*) ')) { return $Matches[1] }
     }
     throw 'Studio did not start'
 }
@@ -54,6 +54,9 @@ function Answer($button) { [Win]::PostMessage((Window 'Quit DraftTour?'), 0x111,
 $app = Start-Process $exe -PassThru
 $url = Address
 if ((Invoke-WebRequest $url -UseBasicParsing).StatusCode -ne 200) { throw 'No answer' }
+$refused = $false                                           # without the key, as from another account of this PC
+try { Invoke-WebRequest ($url -replace '\?.*$') -UseBasicParsing | Out-Null } catch { $refused = [int]$_.Exception.Response.StatusCode -eq 403 }
+if (-not $refused) { throw 'Studio opens without its key' }
 $window = Main $app $projects                               # Studio's page is in the window
 Start-Sleep 3
 Picture $window 'window'

@@ -36,6 +36,11 @@ expect.set_options(timeout=30000)                          # a slow computer nee
 ENGINE = os.environ.get('DRAFTTOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
 
 
+def setUpModule():
+    patched = patch.object(studio.Door, 'knows', return_value=True)          # these browsers are let in. tests/test_door.py tries the door itself
+    patched.start(); unittest.addModuleCleanup(patched.stop)
+
+
 def launch(runtime, drawn=False, autosave=False):
     """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture.
     Autosave is off, so that a test decides when a plan is saved."""
