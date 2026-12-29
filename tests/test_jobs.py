@@ -221,7 +221,7 @@ class StudioJobs(unittest.TestCase):
     def test_the_mac_app(self):
         with subprocess.Popen([sys.executable, '-u', 'build.py', '--studio', '--app', '--projects', str(self.shelf)], cwd=ROOT, env=os.environ | dict(BROWSER='false'),
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8') as process:
-            self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/ ')     # mac/DraftTour.swift looks for this
+            self.assertRegex(process.stdout.readline(), r'^Open http://127\.0\.0\.1:\d+/\?key=[\w-]{40,} ')     # mac/DraftTour.swift and windows/DraftTour.cs look for this
             self.assertRegex(process.stdout.readline(), r'^Projects are kept in .')             # and for this, to show the folder in Finder
             self.assertIsNone(process.poll())
             process.stdin.close()                          # the app quit or crashed

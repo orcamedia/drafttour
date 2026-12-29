@@ -31,7 +31,7 @@ class OutputTests(unittest.TestCase):
         handler = studio.Handler.__new__(studio.Handler)
         handler.server = SimpleNamespace(desk=self.desk, host='127.0.0.1:7890')
         handler.path, handler.rfile, handler.respond = path, io.BytesIO(body), Mock()
-        handler.headers = {'Host': handler.server.host, 'Origin': 'http://' + handler.server.host, 'X-Studio': self.session.token, 'Content-Length': str(len(body)), **headers}
+        handler.headers = {'Host': handler.server.host, 'Cookie': self.desk.door.cookie(handler.server.host).split(';')[0], 'Origin': 'http://' + handler.server.host, 'X-Studio': self.session.token, 'Content-Length': str(len(body)), **headers}
         getattr(handler, 'do_' + method)()
         return handler.respond.call_args.args
 

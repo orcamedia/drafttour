@@ -509,7 +509,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     }
 
     @objc func inBrowser() {
-        if let url = web.url ?? address { NSWorkspace.shared.open(url) }
+        guard let address, var page = URLComponents(url: web.url ?? address, resolvingAgainstBaseURL: false) else { return }
+        page.query = address.query                         // the key: the browser has not been let in yet
+        if let url = page.url { NSWorkspace.shared.open(url) }
     }
 
     @objc func reload() { front.reload() }

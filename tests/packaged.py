@@ -97,7 +97,8 @@ def use(url, photo):
         page = runtime.chromium.launch().new_page()
         page.set_default_timeout(180000)
         page.on('dialog', lambda dialog: dialog.accept())
-        page.goto(url + 'p/_house/')
+        page.goto(url)                                     # the key in it lets this browser in
+        page.goto(url.split('?')[0] + 'p/_house/')
         page.click('#save')
         page.fill('#saveName', 'Villa “Büro”')
         page.click('#saveGo')

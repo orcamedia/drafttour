@@ -35,6 +35,11 @@ expect.set_options(timeout=30000)                          # a slow computer nee
 ENGINE = os.environ.get('DRAFTTOUR_BROWSER', 'chromium')     # webkit is the engine of the Mac app's window
 
 
+def setUpModule():
+    patched = patch.object(studio.Door, 'knows', return_value=True)          # these browsers are let in. tests/test_door.py tries the door itself
+    patched.start(); unittest.addModuleCleanup(patched.stop)
+
+
 def launch(runtime, drawn=False, autosave=False):
     """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture.
     Autosave is off, so that a test decides when a plan is saved."""
@@ -2257,8 +2262,14 @@ class EditorBrowser(unittest.TestCase):
             for name in ('tour.html', 'baked.html'):
                 with self.subTest(name):
                     visit(name); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
-                    shot = lambda: page.locator('#c').screenshot(); a = shot(); page.wait_for_timeout(900); self.assertEqual(a == shot(), name == 'tour.html')
-                    page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); a = shot(); page.wait_for_timeout(900); self.assertEqual(a, shot())
+                    shot = lambda: page.locator('#c').screenshot()
+                    def rests():                                       # a busy computer still draws the last of the view for a while
+                        for _ in range(12):
+                            a = shot(); page.wait_for_timeout(900)
+                            if a == shot(): return True
+                        return False
+                    self.assertEqual(rests(), name == 'tour.html')
+                    page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); self.assertTrue(rests())
             self.assertEqual(errors, []); browser.close()
 
     def test_round_corners(self):

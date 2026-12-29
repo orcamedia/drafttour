@@ -32,10 +32,11 @@ UNITS['in'] = 25.4
 INSUNITS = {1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 14: 'dm'}
 KINDS = 'wall door window column partition stair furniture ignore'.split()
 WORDS = [('ignore', r'\bclad|insul|dim|anno|text|title|ttlb|note|grid|ax[ie]s|symb|sect|elev|iden|north|label|area|room|roof|ceil|elec|light|power|hvac|ovhd|shad|scale|legend|defpoints|viewport|context|\bprop\b|\bquot[ea]\b|\bcotas?\b|maatv|\btesti\b|tekst|cartigl|carimbo|\bkader\b|stramien|\bassi\b|\beixos?\b|\bejes\b|retino|arcering|hachur'),
-         ('stair', r'stair|strs|trepp|escal|lift|escada|\btrap(?:pen)?\b'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan|finestr|janela|\braam|\bramen\b|kozijn|vindue|f[oö]nster'), ('door', r'door|\bdr\b|\bt(?:u|ü|ue)r|porte|puerta|\bportas?\b|\bdeur'),
-         ('partition', r'partition|glass'), ('wall', r'wall|w(?:a|ä|ae)nd|\bmurs?\b|muros?|pared|\bmur[io]\b|muratur|tramezz|\bparet[ei]\b|\balvenaria'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
+         ('stair', r'stair|strs|trepp|escal|lift|escada|\btrap(?:pen)?\b'), ('window', r'\bwin|glaz|fenst|fen[eê]t|ventan|finestr|janela|\braam|\bramen\b|kozijn|vindue|f[oö]nster|(?:binnen|buiten)ramen|\bglas\b|\bvidros?\b|\bvetr[io]\b'), ('door', r'door|\bdr\b|\bt(?:u|ü|ue)r|porte|puerta|\bportas?\b|\bdeur|infiss|serrament|esquadri|caixilh'),
+         ('partition', r'partition|glass'), ('wall', r'wall|w(?:a|ä|ae)nd|\bmurs?\b|muros?|pared|\bmur[io]\b|muratur|tramezz|\bparet[ei]\b|\balvenaria|muur|muren\b'), ('column', r'\bcols?\b|column|pillar|st[uü]tz|pilar'),
          ('furniture', r'furn|fixt|joinery|sanit|plumb|interior|applian|casew|millw|workst|equip|kitchen|m[oö]bel|mobili|arred|meubil')]
 THIN, THICK = 40, 500                                      # a wall is between these, in mm
+STONE = 1000                                               # and in an old house of stone up to this, see deep()
 # block names: first match wins. None: known, but left out on purpose
 THINGS = [(None, r'door|window|chair|stool|light|lamp|socket|switch|north|axis|level|tag|shaft|stair|car\b'), ('coffee_table', r'coffee|side.?table'), ('wc', r'\bwc|toilet|water.?closet'), ('sofa', r'sofa|couch|settee|armchair|loveseat'),
           ('bed', r'\bbed'), ('desk', r'desk|workstation'), ('shower', r'shower'), ('tub', r'bath|tub'), ('basin', r'sink|basin|lav|vanity'), ('fridge', r'fridge|refrig'),
@@ -490,6 +491,30 @@ def find_curved(raw):
     return out
 
 
+def deep(across, down, rects):
+    """Walls of more than THICK, as in old houses of stone. A closet, a worktop or a table has two such lines too, so this looks at faces that
+    no other line is near enough to, and only in a drawing where such walls stand on its outside or are a good part of all."""
+    found = []
+    ends = [{f(g) for f in (min, max)} if g else set() for g in (across, down)]           # the outermost lines
+    for v, lines in enumerate((across, down)):
+        cuts, strips = sorted({u for spans in lines.values() for s in spans for u in s}), defaultdict(list)
+        for a, b in zip(cuts, cuts[1:]):
+            if b - a < 2: continue
+            on = sorted(p for p, spans in lines.items() if any(s[0] <= a + 1 and s[1] >= b - 1 for s in spans))
+            free = [q for i, q in enumerate(on) if (not i or q - on[i - 1] > THICK) and (i == len(on) - 1 or on[i + 1] - q > THICK)]
+            for p, q in zip(on, on[1:]):
+                if p in free and q in free and q - p <= STONE: strips[p, q].append((a, b))
+        for (p, q), spans in strips.items():
+            spans = join(spans)
+            longest = max(b - a for a, b in spans)         # a desk is twice as long as it is deep
+            if longest > (1.5 if {p, q} & ends[v] else 3) * (q - p): found += [(p, a, q, b, 1) if v else (a, p, b, q, 0) for a, b in spans]      # not the two sides of a doorway
+    size = lambda rs: sum(max(r[2] - r[0], r[3] - r[1]) for r in rs)
+    if not found: return []
+    total = sum(b - a for g in (across, down) for spans in g.values() for a, b in spans)
+    outside = sum(any(r[4] == v and u in (r[1 - v], r[3 - v]) for r in found) for v in (0, 1) for u in ends[v])
+    return found if size(found + rects) > .3 * total and (outside > 1 or size(found) > .2 * size(found + rects)) else []
+
+
 def strip(w, more=0):
     """The shape on the plan of something found by find_slanted or find_curved."""
     return LineString(w.path if hasattr(w, 'path') else [w.line[:2], w.line[2:]]).buffer(w.thick / 2 + more, cap_style='flat', join_style='mitre')
@@ -525,6 +550,7 @@ def find_walls(raw, warn, read=0, single=True):
     segs = [s for s in raw.segs if s.kind == 'wall']
     (across, down), skew = axis_lines(segs)
     rects = [(a, p, b, q, 0) for a, b, p, q in paired(across)] + [(p, a, q, b, 1) for a, b, p, q in paired(down)]
+    rects += deep(across, down, rects)
     for s in raw.wide:                                     # walls drawn as one thick line
         (x0, x1), (y0, y1), v = sorted((s.a[0], s.b[0])), sorted((s.a[1], s.b[1])), int(abs(s.a[1] - s.b[1]) > abs(s.a[0] - s.b[0]))
         if level(s) and THIN <= s.w <= THICK:              # it ends where its line ends. Corners are filled below
@@ -659,7 +685,7 @@ def find_windows(raw, walls, gaps, warn):
         hit = place(b, walls, gaps)
         if not hit:
             w, l = b[2] - b[0], b[3] - b[1]                # glass that runs from corner to corner has no wall beside it
-            if THIN <= min(w, l) <= THICK and max(w, l) > 500 and any(box(*b).buffer(80).intersects(box(*w[:4])) for w in walls):
+            if THIN <= min(w, l) <= max(THICK, *(min(r[2] - r[0], r[3] - r[1]) for r in walls)) and max(w, l) > 500 and any(box(*b).buffer(80).intersects(box(*w[:4])) for w in walls):
                 out.append(NS(at=[round(u) for u in b], v=int(l > w)))
             else:
                 lost += 1
@@ -842,24 +868,32 @@ def leaves_alone(raw, gaps, taken):
 
 
 def glass_among_walls(raw):
-    """Windows on the layer of the walls: lines along the middle of a wall, between two ends of it. Beside them the wall has no such lines."""
+    """Windows on the layer of the walls: lines along the middle of a wall, between two ends of it. Beside them the wall has no such lines,
+    or the lines of its layers, such as brick and insulation, which are the same at both ends of the wall and stop at the window."""
     segs = [s for s in raw.segs if s.kind == 'wall']
     both, _ = axis_lines(segs)
     marks = ([], [])
+    pairs = [paired(lines) for lines in both]
+    thick = deep(*both, [(a, p, b, q, 0) for a, b, p, q in pairs[0]] + [(p, a, q, b, 1) for a, b, p, q in pairs[1]])
     for v, (lines, cross) in enumerate((both, both[::-1])):
         spots = sorted(lines)
         on = lambda p, x, y: any(a <= x + 3 and b >= y - 3 for a, b in lines.get(p, ()))
         whole = defaultdict(list)                          # the parts of each wall with only its two faces
-        for a, b, p, q in paired(lines): whole[p, q].append((a, b))
+        for a, b, p, q in pairs[v] + [(r[v], r[v + 2], r[1 - v], r[3 - v]) for r in thick if r[4] == v]: whole[p, q].append((a, b))
         for (p, q), spans in whole.items():
             if q - p < 60: continue
             inner = [(t, a, b) for t in spots[bisect.bisect(spots, p + .1 * (q - p)):bisect.bisect(spots, q - .1 * (q - p))] for a, b in lines[t]]
+            layers = lambda a, b: {t for t, c, d in inner if c <= a + 3 and d >= b - 3}
+            first, last, deepest = min(a for a, _ in spans), max(b for _, b in spans), 1.2 * (q - p)
+            built = [k for k in (layers(first + deepest, first + deepest + 1), layers(last - deepest - 1, last - deepest)) if k]
             for x, y in {(a, b) for _, a, b in inner if 350 <= b - a <= 7000}:
                 beside = lambda a, b: on(p, a, b) and on(q, a, b) and not any(c < b - 3 and d > a + 3 for _, c, d in inner)
                 capped = all(any(abs(u - w) < 4 and any(a <= p + .1 * (q - p) and b >= q - .1 * (q - p) for a, b in cross[w]) for w in cross) for u in (x, y))
                 faced = on(p, x, y) and on(q, x, y)
                 bare = not any(a < y - 3 and b > x + 3 for f in (p, q) for a, b in lines.get(f, ()))
-                if beside(x - 100, x) and beside(y, y + 100) and capped and (faced or bare):    # not closed off: a thinner wall between two thick ends
+                stops = lambda: layers(x - 100, x) in built and layers(x - 100, x) == layers(y, y + 100) != layers(x, y) and not any(c < u - 3 and d > u + 3 for _, c, d in inner for u in (x, y))
+                layered = built and all(on(f, *e) for f in (p, q) for e in ((x - 100, x), (y, y + 100))) and stops()
+                if (beside(x - 100, x) and beside(y, y + 100) or layered) and capped and (faced or bare):    # not closed off: a thinner wall between two thick ends
                     marks[v].append((x, y, p + .05 * (q - p), q - .05 * (q - p)))
     n = 0
     for s in segs:
@@ -1067,6 +1101,7 @@ def room_name(s):
 # The second line of a name, such as Room under Living. A finish or a size under a name is none
 SECOND = re.compile(r'(and|&|room|area|space|hall|kitchen|bedroom|bathroom|bath|suite|office|closet|wardrobe|toilet|lobby|terrace|balcony|store|dining)\b', re.I)
 NUMBER = re.compile(r'\d{1,3}[a-z]?', re.I)
+PLAIN = re.compile(r'room|area|space', re.I)                 # no name by itself, so also under Dining or Kitchen
 
 
 def continues(a, b):
@@ -1075,7 +1110,7 @@ def continues(a, b):
     if not ROOMY.search(a) or re.search(r'\d', a): return False
     if NUMBER.fullmatch(b): return bool(room_name(a))
     if not room_name(b): return False
-    return bool(re.search(r'(\band|&|/|-)$', a, re.I)) or bool(SECOND.match(b)) and not SECOND.fullmatch(a.split()[-1])
+    return bool(re.search(r'(\band|&|/|-)$', a, re.I)) or bool(PLAIN.fullmatch(b)) and not PLAIN.fullmatch(a.split()[-1]) or bool(SECOND.match(b)) and not SECOND.fullmatch(a.split()[-1])
 
 
 def name_of(lines):
@@ -1307,9 +1342,9 @@ def close(whole, d):
     return max(getattr(g, 'geoms', [g]), key=lambda p: p.area)
 
 
-def closed_shapes(whole):
+def closed_shapes(whole, least=2.5):
     tries = [(d, close(whole, d)) for d in (0, 400, 1000, 2000)]
-    return [(d, big) for d, big in tries if big.area > 2.5 * whole.intersection(big).area]
+    return [(d, big) for d, big in tries if big.area > least * whole.intersection(big).area]
 
 
 def without_site(whole, windows, names):
@@ -1436,7 +1471,7 @@ def read(path, units=None, override=None, doc=None):
         warn.append('A wall without windows runs around the building, such as a garden wall. It was left out.')
         near = house.buffer(5)
         whole, walls = house, [w for w in walls if near.contains(box(*w[:4]))]
-    tries = closed_shapes(whole)
+    tries = closed_shapes(whole) or any(min(w[2] - w[0], w[3] - w[1]) > THICK for w in walls) and closed_shapes(whole, 1.5)      # thick walls fill much of a small house
     if tries:
         tries = closed_shapes(without_samples(whole, *pick_shape(tries))) or tries
     if not tries:

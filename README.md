@@ -1047,11 +1047,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`. In a drawing with everything on one layer it tells walls, doors
   and windows apart by their shape. Furniture on that layer can then be taken for walls.
 - Walls are read from pairs of parallel lines (lines between the two, such as brick and insulation, belong to the wall), doors from their swing arcs, sliding doors from panels drawn beside, in or
-  along an opening (check these), windows from anything on a window layer.
+  along an opening (check these), windows from anything on a window layer. A straight wall can be up to 500 mm thick, or 1 m in an old
+  house where the outside walls are that thick. Walls at an angle and curved walls stop at 500 mm.
 - Swings can be drawn as short lines, and doors half open or wide open. A door drawn as a
   leaf without a swing is read as a swinging door and mentioned, so check it.
 - In a drawing without a window layer, lines along the middle of a wall or an opening are read as a window. Check these. Where the wall itself is
-  drawn in layers, such as brick and insulation, windows on the wall layer are not found.
+  drawn in layers, such as brick and insulation, windows on the wall layer are found when those layers stop at the window, and
+  the lines of the glass stand elsewhere in the wall than theirs.
 - A wall that runs around the building at a distance and has no windows, such as a garden wall, is left out.
 - A room name can stand on two lines, with a number above it or an area below it.
 - Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
@@ -2343,7 +2345,10 @@ the last one stay as they were. Files you no longer need, such as the sheet of a
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
 Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
-browser remembers the theme, the units and your saved materials. For publishing, sign in with GitHub CLI
+browser remembers the theme, the units and your saved materials. Other accounts on the computer can reach that address too, so
+Studio opens only for a browser that came in with the link it opens or prints when it starts. To use another browser, open the
+printed link there, or choose **Open in Browser** in the Mac app. The link stops working when Studio stops. This protects Studio, not the files: who can read a
+project folder is decided by the computer, so keep projects in your Documents folder or another private one. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
     .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY
