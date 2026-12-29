@@ -156,7 +156,7 @@
   "No door in reach.": "ކައިރީގައި ދޮރެއް ނެތް.",
   "No motion readings. Drag to look around.": "ފޯނުގެ ހަރަކާތް ނުކިޔޭ. ވަށައިގެން ބެއްލެވުމަށް ދަމާލައްވާ.",
   "No walking route here.": "މިތަނަށް ހިނގައިގެން ދެވޭނެ މަގެއް ނެތް.",
-  "No walking route to {room}. Check the doors, furniture and stairs.": "ހިނގައިގެން ދެވޭނެ މަގެއް ނެތް: {room}. ދޮރުތަކާއި ފަރުނީޗަރާއި ސިޑި ބައްލަވާ.",
+  "No walking route to {room}. Check the doors, furniture and stairs.": "ހިނގައިގެން ދެވޭނެ މަގެއް ނެތް: {room}. ދޮރުތަކާއި ފަރުނީޗަރާއި ސިޑި ޗެކްކުރައްވާ.",
   "Open to the sky: {list}.": "އުޑުމަތި ހުޅުވިފައިވާ ތަންތަން: {list}.",
   "Other ceilings: {list}.": "އެހެން ސީލިންގތައް: {list}.",
   "Outside": "ބޭރު",
@@ -238,7 +238,7 @@
   "{room} {size}": "{room} {size}",
   ", ": "، ",
   "Interactive tour, to scale from the floor plan": "އިންޓަރެކްޓިވް ޓުއަރ، ފްލޯ ޕްލޭންގެ ސްކޭލުން",
-  "Generated from the edited floor plan. Check measurements on site.": "ބަދަލުގެނެވިފައިވާ ފްލޯ ޕްލޭނުން އުފައްދާފައި. މިންތައް ސައިޓުގައި ބައްލަވާ."
+  "Generated from the edited floor plan. Check measurements on site.": "ބަދަލުގެނެވިފައިވާ ފްލޯ ޕްލޭނުން އުފައްދާފައި. މިންތައް ސައިޓުގައި ޗެކްކޮށް ޔަގީންކުރައްވާ."
  },
  "packet": {
   "3D is unavailable in this browser. The plans and review still work offline.": "މި ބްރައުޒަރުގައި 3D އެއް ނުފެންނާނެ. ޕްލޭންތަކާއި މުރާޖަޢާ އިންޓަރނެޓް ނެތަސް ބޭނުންކުރެވޭނެ.",
@@ -409,7 +409,7 @@
   "{n} mm lower": "{n} mm ތިރި",
   "Dimensions reflect the current plan.": "މިންތަކަކީ މިހާރުގެ ޕްލޭނުގައިވާ މިންތަކެވެ.",
   "Where a source image was used, sizes scaled from that image are approximate.": "ފޮޓޯއެއް ބޭނުންކޮށްފައިވާނަމަ، އޭގެ ސްކޭލުން ނެގި މިންތަކަކީ ގާތްގަނޑު މިންތަކެކެވެ.",
-  "Check all sizes on site before building or ordering.": "އިމާރާތްކުރުމުގެ ކުރިން ނުވަތަ އޯޑަރުކުރުމުގެ ކުރިން ހުރިހާ މިންތަކެއް ސައިޓުގައި ބައްލަވާ.",
+  "Check all sizes on site before building or ordering.": "އިމާރާތްކުރުމުގެ ކުރިން ނުވަތަ އޯޑަރުކުރުމުގެ ކުރިން ހުރިހާ މިންތަކެއް ސައިޓުގައި ޗެކްކޮށް ޔަގީންކުރައްވާ.",
   "Furniture and finishes are shown for illustration.": "ފަރުނީޗަރާއި ފިނިޝް ދައްކާފައިވަނީ މިސާލަކަށެވެ.",
   "Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.": "~ ޖަހާފައިވާ މިންތަކަކީ ފޮޓޯއިން ނަގާފައިވާ މިންތަކެކެވެ. ނުވަތަ މިން ލިޔެފައިނުވާ ކޮޓަރީގެ އެންމެ ބޮޑު މިންތަކެވެ.",
   "Room areas are measured inside the walls.": "ކޮޓަރިތަކުގެ އަކަމިން ނަގާފައިވަނީ ފާރުގެ އެތެރެއިންނެވެ.",
@@ -446,7 +446,7 @@
   "Arrows point down the slope of the roof.": "އެރޯތަކުން ދައްކަނީ ފުރާޅު ތިރިއަށްވާ ދިމާއެވެ.",
   "P and L: see the garden schedule.": "P އާއި L: ބަގީޗާގެ ޝެޑިއުލް ބައްލަވާ.",
   "Arrows on steps point up.": "ހަރުފަތުގައިވާ އެރޯތަކުން ދައްކަނީ މައްޗަށްވާ ދިމާއެވެ.",
-  "Not a survey: check the edge of the plot.": "މިއީ ސަރވޭއެއް ނޫނެވެ. ގޯތީގެ އިން ބައްލަވާ.",
+  "Not a survey: check the edge of the plot.": "މިއީ ސަރވޭއެއް ނޫނެވެ. ގޯތީގެ އިން ޗެކްކުރައްވާ.",
   "Door": "ދޮރު",
   "Double door": "ދެފަތު ދޮރު",
   "Sliding door": "ސްލައިޑިންގ ދޮރު",

@@ -143,7 +143,7 @@ def take(code, path):
                 for p in have: p[key] = better
                 done += 1
     for f, before, data in zip(where, raw, (main, studio)):
-        step = re.search(r'\n( +)"', before); f.write_text(json.dumps(data, ensure_ascii=False, indent=len(step[1]) if step else 0) + ('\n' if before.endswith('\n') else ''), encoding='utf-8')
+        step = re.search(r'\n( +)"', before); f.write_text(json.dumps(data, ensure_ascii=False, indent=len(step[1]) if step else 0) + ('\n' if before.endswith('\n') else ''), encoding='utf-8', newline='\n')
     return done, bad, notes
 
 
