@@ -1307,7 +1307,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, and version 35 stairs with `winders` or three flights and lifts with a `second_door`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, and version 36 stairs with `winders` or three flights and lifts with a `second_door`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2122,17 +2122,37 @@ fittings:
   - {type: track, line: [500, 2100, 3000, 2100], beam: even}      # as without a beam, whatever the plan says
 ```
 
+**Light patterns.** A downlight, track, pendant or wall light can also have one of the patterns that come with DraftTour. In Studio, select
+it and choose **Light pattern**. In a plan, give its name as `light_file`:
+
+```yaml
+fittings:
+  - {type: downlight, at: [1400, 600], light_file: scallop}
+  - {type: downlight, at: [900, 2000], light_file: wall washer, light_turn: 180}      # to the wall on the left
+```
+
+| Pattern | What it does |
+|---|---|
+| `narrow spot` | A tight pool of light, for a picture or a vase |
+| `soft spot` | A wider pool that fades out |
+| `scallop` | A bright middle with a ring around it: clear arcs on a wall close by |
+| `even floor` | Lights the floor evenly to the edge of a wide circle |
+| `wall washer` | Leans to one side and lights a wall evenly from top to bottom. Put it about 900 mm from the wall and turn it there with `light_turn` |
+| `up and down` | A beam each way, for a wall light or a pendant |
+
+Each is as bright as an ordinary lamp. They are our own, so a plan with them can be published freely.
+
 **Light files.** Makers of lamps measure how the light of each lamp spreads and give it away as a file: IES (`.ies`, LM-63) or
-EULUMDAT (`.ldt`). A downlight, track, pendant or wall light can have the light of such a file, with its scallops on the wall, its
-dark edge or its lean to one side. In Studio, select the lamp and choose **Light file > Load a file from the maker…**. Studio keeps
+EULUMDAT (`.ldt`). The same lamps can have the light of such a file, with its scallops on the wall, its
+dark edge or its lean to one side. In Studio, select the lamp and choose **Light pattern > Load a file from the maker…**. Studio keeps
 what it read inside the plan, so the file is not needed again, and other lamps can choose the same light. In a plan you write
 yourself, name files that are in the folder of the plan:
 
 ```yaml
-light_files: {spot: lamps/spot-24.ies, wall washer: lamps/washer.ldt}
+light_files: {spot: lamps/spot-24.ies, washer: lamps/washer.ldt}
 fittings:
   - {type: downlight, at: [1400, 600], light_file: spot}
-  - {type: track, line: [500, 2100, 3000, 2100], light_file: wall washer, light_turn: 90}
+  - {type: track, line: [500, 2100, 3000, 2100], light_file: washer, light_turn: 90}
 ```
 
 - The brightness comes from the file too: a lamp of 800 lumens is as bright as an ordinary lamp of DraftTour.

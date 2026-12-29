@@ -81,8 +81,9 @@ function lightCone({cd}){                                    // how wide it is b
   const even=Array.from({length:91},(_,i)=>cd.reduce((n,r)=>n+r[i],0)/cd.length), top=Math.max(...even);
   return Math.min(120,Math.max(8,2*even.findLastIndex(x=>x>=top/2)));
 }
-// The light files of the plan. One that is a file beside the plan was read when Studio opened it.
-const lightFile=name=>{const q=all.light_files?.[name];return typeof q==='string'?DATA.lightFiles?.[name]:q;};
+// The light files of the plan, and the patterns that come with DraftTour. One that is a file beside the plan was read when Studio opened it.
+const lightPatterns=()=>DATA.lightPatterns||{};
+const lightFile=name=>{const q=all.light_files&&Object.hasOwn(all.light_files,name)?all.light_files[name]:lightPatterns()[name];return typeof q==='string'?DATA.lightFiles?.[name]:q;};
 const lightRound=x=>Math.round(x*10)/10;
 function lightFileData(level=plan){                          // what the 3D view and a tour made here draw, as data() in lightfiles.py
   const used=[...new Set([...(level.fittings||[]),...(level.items||[]).filter(o=>o.type==='wall_light')].map(o=>o.light_file).filter(name=>name&&lightFile(name)))].sort();
@@ -91,8 +92,9 @@ function lightFileData(level=plan){                          // what the 3D view
 
 // ---------- the fields of a lamp that can have one. now: the lamp
 function lightFileField(now){
-  const names=Object.keys(all.light_files||{}), q=now.light_file&&lightFile(now.light_file);
-  return '<label data-sense="light">Light file<select id="lightFile"><option value="">None</option>'+names.map(n=>'<option'+(n===now.light_file?' selected':'')+' value="'+escapeText(n)+'">'+escapeText(n)+'</option>').join('')+'<option value="+">Load a file from the maker…</option></select></label>'+
+  const own=Object.keys(all.light_files||{}), ready=Object.keys(lightPatterns()).filter(n=>!own.includes(n)&&(n!=='up and down'||n===now.light_file||['pendant','wall_light'].includes(now.type))), q=now.light_file&&lightFile(now.light_file);
+  const list=(names,label)=>names.length?'<optgroup label="'+label+'">'+names.map(n=>'<option'+(n===now.light_file?' selected':'')+' value="'+escapeText(n)+'">'+escapeText(own.includes(n)?n:title(n))+'</option>').join('')+'</optgroup>':'';
+  return '<label data-sense="light">Light pattern<select id="lightFile"><option value="">None</option>'+list(ready,'Ready to use')+list(own,'Files of this plan')+'<option value="+">Load a file from the maker…</option></select></label>'+
     '<input type="file" id="lightFilePick" accept=".ies,.ldt" hidden>'+
     (q?(q.h.length>1?'<label>Turned (degrees)<input id="lightTurn" type="number" min="0" max="359" step="1" value="'+(now.light_turn||0)+'"></label>':'')+
       '<small id="lightFileNote">'+q.lumens+' lumens'+(q.h.length>1?', more to one side than to another':'')+'. Pictures and calculated light have its exact pattern, the 3D view a cone like it.</small>':'');
@@ -125,11 +127,11 @@ function wireLightFile(get,put){
 }
 // Put a light in the plan and give its name there. The same one is not kept twice.
 function keepLight(name,q){
-  const same=Object.keys(all.light_files||{}).find(n=>JSON.stringify(lightFile(n)?.cd)===JSON.stringify(q.cd));
+  const names=Object.keys({...all.light_files,...lightPatterns()}), same=[name,...names].find(n=>JSON.stringify(lightFile(n)?.cd)===JSON.stringify(q.cd));
   if(same) return same;
   const stem=name.replace(/[\/\\\n]+/g,' ').trim().slice(0,50)||'Light';
   let fresh=stem;
-  for(let i=2;Object.hasOwn(all.light_files||{},fresh);i++) fresh=stem+' '+i;
+  for(let i=2;names.includes(fresh);i++) fresh=stem+' '+i;
   all.light_files={...all.light_files,[fresh]:q};
   return fresh;
 }

@@ -4,6 +4,7 @@ A plan names them under light_files, and a lamp takes one with light_file. edito
 Kept in the plan as {lumens, v, h, cd}: v are angles up from straight down (0 to 180), h are angles around the lamp (0, or 24 of them), counted
 against the clock as seen from above, and cd has the brightness in candela, one row for each h.
 """
+import functools
 import math
 import re
 from pathlib import Path
@@ -120,6 +121,38 @@ def light(q):
     return out
 
 
+def _shapes():
+    """How strong each of our own patterns is: v degrees up from straight down and h degrees around the lamp."""
+    rad, cos = math.radians, lambda a: math.cos(math.radians(a))
+    spot = lambda v, half: math.exp(-math.log(2) * (v / half) ** 2)                      # half as strong at so many degrees
+    edge = lambda v, at, soft: 1 / (1 + math.exp((v - at) / soft))
+    def washer(v, h):                                                                     # as bright at every height of a wall: 1 / to³, where to is how much of a ray goes to the wall
+        to, along = math.sin(rad(v)) * cos(h), math.sin(rad(v)) * math.sin(rad(h))
+        low = max(0., min(1., to / .36)) ** 2                                             # nearly straight down, where the floor begins
+        return (low / max(to, .36) ** 3 * math.exp(-(along / max(to, .36) / .9) ** 2) + .6 * cos(v)) * edge(v, 78, 2.5)
+    return {
+        'narrow spot': lambda v, h: spot(v, 7.5) + .008 * cos(v),
+        'soft spot': lambda v, h: spot(v, 18) + .02 * cos(v),
+        'scallop': lambda v, h: math.exp(-(v / 17) ** 2) + .17 * math.exp(-((v - 37) / 6) ** 2) + .013 * cos(v),      # a bright middle and a ring around it
+        'even floor': lambda v, h: edge(v, 40, 2.5) / cos(min(v, 60)) ** 3,              # stronger to the sides, so that the floor is as bright there
+        'wall washer': washer,
+        'up and down': lambda v, h: spot(min(v, 180 - v), 13),
+    }
+
+
+@functools.cache
+def patterns():
+    """{name: light} of the patterns that come with DraftTour, each with the 800 lumens of an ordinary lamp. Plans name them, so one that has
+    been in a release never changes: a better one gets a new name."""
+    out = {}
+    for name, f in _shapes().items():
+        hs = [i * 360 / AROUND for i in range(AROUND)] if name == 'wall washer' else [0]
+        cd = [[f(v, h) if v < 90 or name == 'up and down' else 0. for v in V] for h in hs]
+        k = LUMENS / sum(light(dict(v=V, h=hs, cd=cd)))
+        out[name] = _whole(V, hs, [[x * k for x in r] for r in cd])
+    return out
+
+
 def cone(q):
     """How wide the light below the lamp is where it is half as strong as at its strongest, in degrees: for the walking tour, which has cones only."""
     even = [sum(r[i] for r in q['cd']) / len(q['cd']) for i in range(91)]
@@ -128,10 +161,10 @@ def cone(q):
 
 
 def read(raw, home, bad):
-    """{name: light} of the plan. A file beside the plan is given by its name, one that came through Studio is in the plan itself."""
-    if raw is None: return {}
+    """{name: light}: our own patterns and what the plan has, which goes first where the names are the same. A file beside the plan is given by its name, one that came through Studio is in the plan itself."""
+    if raw is None: return {**patterns()}
     if not isinstance(raw, dict): bad.append('light_files: expected name: file, such as spot: lamps/spot.ies'); return {}
-    out = {}
+    out = {**patterns()}
     for name, q in raw.items():
         w = f'light_files: {name}'
         if not isinstance(name, str) or not NAME.fullmatch(name): bad.append(f'{w}: give it a name of up to 60 letters'); continue
@@ -154,7 +187,7 @@ def problem(o, files):
     """What is wrong with the light_file and light_turn of a lamp."""
     if 'light_turn' in o and (type(o['light_turn']) not in (int, float) or not 0 <= o['light_turn'] < 360): return 'light_turn must be from 0 to 359 degrees, clockwise on the plan'
     if 'light_turn' in o and 'light_file' not in o: return 'light_turn goes with light_file'
-    if 'light_file' in o and (not isinstance(o['light_file'], str) or o['light_file'] not in files): return f'there is no light file "{o["light_file"]}". ' + (f'light_files has {", ".join(files)}' if files else 'Add it under light_files')
+    if 'light_file' in o and (not isinstance(o['light_file'], str) or o['light_file'] not in files): return f'there is no light file "{o["light_file"]}". ' + f'There are {", ".join(files)}. Add others under light_files'
     if 'light_file' in o and 'beam' in o: return 'give a beam or a light_file, not both'
 
 
