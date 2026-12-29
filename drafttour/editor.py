@@ -1,4 +1,5 @@
 """Package an offline editor with this project's plan and CAD symbols."""
+import hashlib
 import json
 from pathlib import Path
 
@@ -24,7 +25,9 @@ def scripts():
     return [(name, HERE / 'estimate.js' if name == 'estimate' else EDITOR / f'{name}.js') for name in [*ORDER, *rest, 'app']]
 
 
-def write(m, out, studio=None, home=None, profile=None):
+def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
+    if pwa and studio is not None:
+        raise ValueError("Installable editors must be independent of Studio.")
     raw = yaml.safe_load(m.path.read_text(encoding='utf-8'))
     if studio:
         workspace.embed(raw, home or m.path.parent)
@@ -75,10 +78,17 @@ def write(m, out, studio=None, home=None, profile=None):
         data['studio'] = studio
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
+    if pwa:
+        data['pwa'] = hashlib.sha256(m.path.read_bytes()).hexdigest()[:20]
     parts = [web.three_script(), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(),
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'), (HERE / 'viewer/glb.js').read_text(encoding='utf-8'), (HERE / 'viewer/plants.js').read_text(encoding='utf-8'), (HERE / 'viewer/outside.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]
     page = brand.studio((EDITOR / 'index.html').read_text(encoding='utf-8'))
+    if pwa:
+        page = page.replace('<!--install-->', '<link rel="manifest" href="./manifest.webmanifest">'
+                            '<link rel="apple-touch-icon" href="./icon-180.png">'
+                            '<meta name="theme-color" content="#29221e">'
+                            '<meta name="apple-mobile-web-app-capable" content="yes">')
     page = page.replace('<!--scripts-->', ''.join('<script>' + part.replace('</script', r'<\/script') + '</script>' for part in parts))
     out.write_text(page, encoding='utf-8')

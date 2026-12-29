@@ -1116,6 +1116,36 @@ A scan is turned so that its longest wall is level. Walls that are almost square
 are then straightened, which can change a length by a few centimetres. Walls at a
 clear angle stay angled.
 
+## Edit on a phone or install DraftTour
+
+On a phone, tap **Panel** to give the plan more space. Tap it again to bring back the settings.
+**Furniture** opens the library. Tap an item and then its position on the plan. In selection mode,
+pinch to zoom the plan or 3D model. Move both fingers together to pan the plan.
+Choose **Import → Photograph a plan** to trace a paper plan from the camera. Use **Tour** for
+the tour and 3D export actions.
+
+To build an installable app for a project, run the following command from the repository.
+
+    .venv/bin/python build.py _starter --pwa
+
+Serve the contents of `projects/_starter/output/pwa/` together in a dedicated HTTPS folder.
+The app contains the starting plan and its embedded assets. Anyone who can open that URL can read them.
+Use the example for a public demo. For a local test on the same computer, run
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory projects/_starter/output/pwa`
+and open [the local app](http://127.0.0.1:8000/).
+
+Open the URL on your phone while connected. In **Projects**, wait for **Ready for offline use**.
+Choose **Install DraftTour** where available, or use the browser’s install menu.
+On iPhone, use Safari’s **Share → Add to Home Screen**. Open the installed app once online before going offline.
+
+- Choose **Projects → Save a copy** to keep a named snapshot on this device. Each save adds a copy.
+  Open or delete copies from the same list, or start a blank plan by entering its width and depth.
+- Storage belongs to this browser or installed app, project folder and starting plan. Changing the source
+  plan can start a separate list. Export YAML before updating the app or clearing site data.
+- Editing, image and DXF imports and HTML tour generation work locally. Studio server features such as
+  PDF/DWG conversion, shared project saves and publishing still need Studio. Bring an exported YAML file
+  back to Studio with `--draft`.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.
