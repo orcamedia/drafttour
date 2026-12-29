@@ -1146,6 +1146,28 @@ On iPhone, use Safari’s **Share → Add to Home Screen**. Open the installed a
   PDF/DWG conversion, shared project saves and publishing still need Studio. Bring an exported YAML file
   back to Studio with `--draft`.
 
+### Capture a space or an object
+
+In the installable editor, select **Capture** on the tool rail. Name the session, choose a room on the current floor
+if relevant, and enter an optional measured feature such as a doorway and its length. The measurement is a note
+for later scaling. It does not calibrate the photos automatically.
+
+- **Room**, **Furniture** and **Surroundings** guide you through overlapping passes. Choose **Live camera**,
+  allow camera access, then tap the shutter. **Overlay** shows the previous shot in the current pass.
+  Move between views, keep the same lens and try to keep three quarters of the previous scene in view.
+  The progress bar counts photos against a suggested target. It cannot measure coverage.
+- **Take photo** uses the device camera picker. **Add photos** accepts JPEG, PNG and WebP files up to 64 MB each.
+  **360° panorama** takes already stitched 2:1 images. **Drone photographs** takes existing aerial images.
+  For a drawing, **Photograph a floor plan** opens the usual plan importer instead.
+- Tap a thumbnail to review, replace or remove a shot. An exclamation mark flags a very bright or dark image.
+  Each shot is saved to this browser. **Done** stops the camera. Reopen the session from **Capture** to continue.
+- **Export ZIP** saves numbered files in `images/` and a `capture.json` manifest with project, floor, room, pass,
+  scale reference and image details. Original files may contain location metadata. Back up the ZIP before clearing
+  site data or replacing the starter plan. Photos are separate from project copies, YAML and client tours.
+
+For a Gaussian splat, use overlapping photos in a reconstruction tool such as COLMAP to estimate camera poses,
+then train the scene separately. Capture does not upload photos, generate a 3D model or modify room geometry.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.

@@ -763,9 +763,82 @@ main:has(>#dock.folded){grid-template-rows:minmax(0,1fr) auto;grid-template-area
 main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage"}
 }
 @media(max-width:365px){header button,header #importFile{padding:5px;font-size:12px}}
+#captureDialog{width:min(540px,96vw);padding:16px;overflow-wrap:anywhere}
+#captureDialog [hidden]{display:none!important}
+#captureDialog h2{margin:0;min-width:0}
+#captureDialog input,#captureDialog select{font-size:16px;min-height:44px}
+#captureDialog summary{padding:12px 0;cursor:pointer}
+#captureDialog button{min-height:44px;padding:8px 10px}
+#captureDialog .capPrimary,#capPasses [aria-pressed=true],#capOverlay[aria-pressed=true]{background:var(--ink);color:var(--sand-100)}
+#capHome>button{width:100%;margin-top:8px}
+#captureDialog .capBar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+#capSessions .capBar{border-top:1px solid var(--line);padding-top:8px}
+#capSessions span{flex:1;min-width:0}
+#capSessions small{display:block;color:var(--soft)}
+#capPasses button,#capShoot>.capBar button{flex:1}
+#capProgress{display:block;width:100%;height:7px;accent-color:var(--ink)}
+#capSummary{flex:1;text-align:right;font-size:13px}
+#capMessage:not(:empty){background:var(--paper);padding:10px;border-radius:8px}
+#capFrame{position:relative;background:#141414;border-radius:12px;overflow:hidden}
+#capVideo,#capPreview,#capGhost{display:block;width:100%;height:clamp(185px,38dvh,460px);object-fit:contain}
+#capGhost{position:absolute;inset:0;opacity:.32;pointer-events:none}
+#capLive #capShutter{background:#fff;border-radius:50%;border:4px solid var(--sand-100);outline:2px solid var(--ink);width:58px;height:58px;box-shadow:inset 0 0 0 2px #383532}
+#capDownload{color:inherit;padding:10px 2px}
+#capReview .capBar{flex-wrap:wrap}
+#capStrip{display:flex;overflow:auto;gap:6px;padding:5px 2px}
+#capStrip button{flex:none;padding:0;overflow:hidden;position:relative}
+#capStrip img{display:block;width:62px;height:62px;object-fit:cover}
+#capStrip b{position:absolute;bottom:0;left:0;color:white;background:#161616bf;padding:2px 5px}
+#capStrip [aria-pressed=true]{outline:2px solid var(--ink)}
+#capWork>p:last-child,#capHome>p:last-child{font-size:12px;color:var(--soft)}
+@media(max-width:560px){
+#captureDialog{max-height:96dvh;padding:12px}
+#capWork:has(#capLive:not([hidden])) #capPasses{display:none}
+}
 </style>
 <header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="tourMenu" aria-expanded="false" aria-controls="tourActions">Tour ▾</button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="captureDialog" aria-labelledby="capTitle">
+<div class="capBar"><h2 id="capTitle">Capture</h2><button id="capClose">Done</button></div>
+<p id="capMessage" role="status"></p>
+<section id="capHome">
+<p id="capProject" translate="no"></p>
+<label>What are you capturing?
+<select id="capKind"><option value="room">Room</option><option value="furniture">Furniture</option><option value="outside">Surroundings</option><option value="panorama">360° panorama</option><option value="drone">Drone photographs</option></select></label>
+<label>Session name<input id="capName" autocomplete="off" maxlength="80" placeholder="Living room"></label>
+<label>Room on this floor<select id="capRoom" translate="no"></select></label>
+<details><summary>Scale reference (optional)</summary>
+<label>Measured feature<input id="capFeature" maxlength="100" placeholder="Width of the doorway"></label>
+<label>Length (mm)<input type="number" data-mm id="capLength" min="1" step="any"></label></details>
+<button class="capPrimary" id="capNew">Start session</button>
+<button id="capPlan">Photograph a floor plan</button>
+<h3>On this device</h3><div id="capSessions"></div>
+<p>Photos stay in this browser. Export a ZIP before clearing site data. Original files may include GPS coordinates.</p>
+</section>
+<section id="capWork" hidden>
+<div class="capBar"><button id="capBack">‹ Sessions</button><strong id="capSummary"></strong></div>
+<div id="capPasses" class="capBar"></div>
+<progress id="capProgress" aria-label="Photos in this pass"></progress>
+<p id="capGuide"></p>
+<div id="capFrame" hidden>
+<video id="capVideo" playsinline muted autoplay></video>
+<img id="capGhost" alt="" hidden>
+<img id="capPreview" alt="Selected photograph" hidden>
+</div>
+<div id="capShoot">
+<div class="capBar"><button id="capStart" class="capPrimary">Live camera</button><button id="capNative">Take photo</button><button id="capAdd">Add photos</button></div>
+<input id="capFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<input id="capSingle" type="file" accept="image/*" capture="environment" hidden>
+<div id="capLive" hidden><div class="capBar">
+<button id="capStop">Stop</button><button id="capShutter" aria-label="Take photo"></button><button id="capOverlay" aria-pressed="false">Overlay</button>
+</div></div>
+</div>
+<div id="capReview" hidden><div class="capBar"><button id="capReturn">Back</button><a id="capDownload" download>Save</a><button id="capRetake">Retake</button><button id="capRemove">Remove</button></div></div>
+<div id="capStrip" aria-label="Photos in this pass"></div>
+<div class="capBar"><button id="capNext">Next pass</button><button id="capExport" class="capPrimary">Export ZIP</button></div>
+<p>Shot targets are guides. Export the photos for reconstruction in a separate tool. Imported files retain their metadata.</p>
+</section>
+</dialog>
 <dialog id="projectsDialog" aria-labelledby="projectsTitle">
 <h2 id="projectsTitle">Device projects</h2>
 <p id="deviceStatus" role="status"></p>
@@ -1025,6 +1098,7 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 </article>
 <div id="rail">
 <button id="dockToggle" aria-controls="dock" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg>Panel</button>
+<button id="openCapture" hidden aria-haspopup="dialog" title="Capture photographs"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>Capture</button>
 <button id="mobileFurniture" aria-controls="catalog" title="Furniture library"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 18v3m14-3v3M2 12a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg>Furniture</button>
 <div class="layers" role="group" aria-label="Edit layer" data-name="Edit">
 <button id="layer-objects" title="Select, move and change walls, openings and furniture"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l13.5 7.5-5.8 1.8-1.9 5.9z"/></svg>Objects</button><button id="layer-rooms" title="Change the rooms: their edges, names and floors"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5h17v17h-17zM3.5 12H12v8.5M12 12V8"/></svg>Rooms</button><button id="layer-dimensions" title="Dimension lines, areas and notes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7v10M20 7v10M4 12h16M7.5 9.5l-3 2.5 3 2.5M16.5 9.5l3 2.5-3 2.5"/></svg>Dimensions</button><button id="layer-outline" title="Change the outer footprint of the building"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v9h-6v7H4z"/></svg>Footprint</button>
