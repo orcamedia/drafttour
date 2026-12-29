@@ -6461,6 +6461,40 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_skirting(self):
+        """Skirting for the home and for one room, set in the panel. What Studio draws is what the build makes, also past the end of a curved wall."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        flat = lambda data: sorted((q['style'], q['color'], q['deep'], *(round(v) for v in r)) for q in data or [] for r in q['runs'])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(5000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            def same(source=start):
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), source)
+                got, made = flat(page.evaluate('skirtingData()')), flat(web.data(m, m.floors).get('skirting'))
+                self.assertEqual(len(got), len(made)); self.assertTrue(got)
+                for a, b in zip(got, made): self.assertEqual(a[:3], b[:3]); self.assertTrue(all(abs(u - v) <= 1 for u, v in zip(a[3:], b[3:])), (a, b))
+            page.click('#browseMaterials', timeout=30000); page.set_default_timeout(20000); page.click('#skirting summary')      # each change draws the 3D view again, without a graphics card
+            self.assertEqual(page.input_value('#skirtingStyle'), 'none'); self.assertFalse(page.is_visible('#skirtingHeight'))
+            page.select_option('#skirtingStyle', 'classic'); self.assertEqual(page.evaluate('all.skirting'), dict(height=100, style='classic', color='#f4f2ee', depth=15))
+            page.fill('#skirtingHeight', '150'); page.press('#skirtingHeight', 'Tab'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            page.fill('#skirtingHeight', '10'); page.press('#skirtingHeight', 'Tab'); expect(page.locator('#skirtingNote')).to_contain_text('40 to 400'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            same()
+            page.select_option('#skirtingRoom', 'Bathroom'); self.assertEqual(page.input_value('#skirtingStyle'), 'home')
+            page.select_option('#skirtingStyle', 'none'); page.select_option('#skirtingRoom', 'Bedroom'); page.select_option('#skirtingStyle', 'rounded')
+            self.assertEqual(page.evaluate("plan.rooms.map(r=>[r.name,r.skirting?.style??r.skirting??null])"), [['Living room', None], ['Bathroom', False], ['Bedroom', 'rounded']])
+            same()
+            page.evaluate('mode(true)'); page.wait_for_function('scene'); self.assertTrue(page.evaluate("makeModel(true).children.length>0"))
+            page.evaluate('mode(false)')
+            for _ in range(4): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            curved = root / 'examples/curved-wall.yaml'; raw = model.read_yaml(curved.read_text(encoding='utf-8'))
+            editor.write(model.load(curved), html); page.goto(html.as_uri()); page.evaluate('()=>{all.skirting=true;}')
+            made = flat(web.data(model.parse(dict(raw, skirting=True), curved), None)['skirting']); got = flat(page.evaluate('skirtingData()'))
+            self.assertEqual(len(got), len(made)); self.assertTrue(all(abs(u - v) <= 50 for a, b in zip(got, made) for u, v in zip(a[3:], b[3:])))
+            self.assertEqual(errors, []); browser.close()
+
     def test_wall_finishes_layer(self):
         """A finish is put on one wall and on a whole room, changed, cut to part of the wall, and it goes where its wall goes."""
         root = Path(__file__).resolve().parents[1]

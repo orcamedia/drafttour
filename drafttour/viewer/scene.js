@@ -379,6 +379,23 @@ for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i
     quad('w', [px + ox * .002 + nx * .012, y0, pz + oz * .002 + nz * .012], [nx * w, 0, nz * w], [0, H, 0], lamps); quad('w', [px + ox * .003 + nx * .002, y0, pz + oz * .003 + nz * .002], [ox * .012, 0, oz * .012], [0, H, 0], lamps);
     lights.push({ g: cur, p: [px + ox * .01 + nx * k, y0 + H / 2, pz + oz * .01 + nz * k], w: H, l: .02, e: 5 * H, dir: [(ox - nx) * .7071, 0, (oz - nz) * .7071], ax: [0, 1, 0], c: WARM }); } }
 /*endWallFinish*/
+/*skirting*/// ---------- skirting: a board along the foot of the walls, with a profile, and mitres where two runs meet
+for (const { style, color, deep, runs } of PLAN.skirting || []) { const mat = 'skirting ' + color, D = M(deep), P = [], N = []; MATS[mat] ||= { c: color, r: .45 };
+  const list = runs.map(([x0, d0, x1, d1, lo, hi]) => { const L = Math.hypot(x1 - x0, d1 - d0), t = [(x1 - x0) / L, (d1 - d0) / L]; return { p: [x0, d0], q: [x1, d1], t, n: [-t[1], t[0]], lo, hi }; });
+  for (const a of list) for (const b of list) { if (a === b || a.lo !== b.lo || a.next || b.back || Math.hypot(a.q[0] - b.p[0], a.q[1] - b.p[1]) > 90) continue; // b goes on where a ends: at a corner both run to where their walls meet
+    const cross = a.t[0] * b.t[1] - a.t[1] * b.t[0], dot = a.t[0] * b.t[0] + a.t[1] * b.t[1], e = [b.p[0] - a.q[0], b.p[1] - a.q[1]]; if (dot < -.9) continue;
+    if (Math.abs(cross) > .02) { const u = (e[0] * b.t[1] - e[1] * b.t[0]) / cross, c = [a.q[0] + a.t[0] * u, a.q[1] + a.t[1] * u]; if (Math.hypot(c[0] - a.q[0], c[1] - a.q[1]) > 90 || Math.hypot(c[0] - b.p[0], c[1] - b.p[1]) > 90) continue; a.q = c; b.p = [...c]; } else if (Math.hypot(...e) > 3) continue;
+    a.next = b; b.back = a; }
+  for (const { p, q, t, n, lo, hi, next, back } of list) { const H = M(hi - lo), y0 = M(lo), L = M((q[0] - p[0]) * t[0] + (q[1] - p[1]) * t[1]), o = p.map(M); if (L < .005) continue;
+    const slant = r => r ? (r.n[0] * t[0] + r.n[1] * t[1]) / (1 + r.n[0] * n[0] + r.n[1] * n[1]) : 0, s0 = slant(back), s1 = slant(next); // how far the end moves along the wall for each step away from it
+    const line = style === 'bevelled' ? [[D, 0], [D, H - Math.min(.02, H / 3)], [D * .4, H]] : style === 'rounded' ? [[D, 0], ...[0, 1, 2, 3, 4, 5].map(i => [D * Math.cos(i * PI / 10), H - D + D * Math.sin(i * PI / 10)])]
+      : style === 'classic' ? [[D, 0], [D, H * .66], [D * .8, H * .68], [D * .8, H * .74], [D * .74, H * .82], [D * .52, H * .89], [D * .36, H * .94], [D * .36, H]] : [[D, 0], [D, H - .002], [D - .002, H]];
+    line.push([0, H]); const spot = (u, s, [z, y]) => { const v = u + s * z; return [o[0] + t[0] * v + n[0] * z, y0 + y, o[1] + t[1] * v + n[1] * z]; };
+    const tri = (...c) => { const m = v3(...c[1]).sub(v3(...c[0])).cross(v3(...c[2]).sub(v3(...c[0]))); if (m.length() < 1e-10) return; m.normalize(); for (const k of c) { P.push(...k); N.push(m.x, m.y, m.z); } };
+    line.slice(1).forEach((b, i) => { const a = line[i], A = spot(0, s0, a), B = spot(L, s1, a), C = spot(L, s1, b), E = spot(0, s0, b); tri(A, B, C); tri(A, C, E);
+      if (!back && b[1] > a[1]) { const f = spot(0, 0, [0, a[1]]), g = spot(0, 0, [0, b[1]]); tri(f, E, g); tri(f, A, E); } if (!next && b[1] > a[1]) { const f = spot(L, 0, [0, a[1]]), g = spot(L, 0, [0, b[1]]); tri(f, g, C); tri(f, C, B); } }); }
+  if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); } }
+/*endSkirting*/
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018/*woodStair*/, wood/*endWoodStair*/) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {

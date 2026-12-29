@@ -27,7 +27,7 @@ TOP = 3.2                                                  # brightest light tha
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
 PICTURES = 'floor', 'floor0', 'ceil', 'atlas', 'atlas0', 'small', 'things'      # what a light file holds, see pack
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes under railings curtains curves skyholes'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes skirting under railings curtains curves skyholes'.split()
 
 
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
@@ -151,6 +151,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not plan.get('floorLevels'): drawn = re.sub(r'/\*level\*/.*?/\*endLevel\*/', '', drawn, flags=re.S)      # a floor that is level everywhere
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
+    if not plan.get('skirting'): drawn = re.sub(r'/\*skirting\*/.*?/\*endSkirting\*/\n', '', drawn, flags=re.S)      # no board along the foot of the walls
     if not plan.get('wallFinishes'):                       # no finish on a wall of its own
         drawn = re.sub(r'/\*wallFinish\*/.*?/\*endWallFinish\*/\n', '', drawn, flags=re.S)
     if not any(item.get('computer') == 'laptop' for item in plan['items']):
