@@ -43,7 +43,9 @@ VERSIONS = {
     30: 'windows and openings with a shape of their own, frames for glass doors, openings in ceilings and roofs, and glass that goes on into the ceiling or around a corner, and stairs of timber',
     31: 'the language of the drawings and lists',
     32: 'a fence along the top of a beach, and gates with leaves',
-    33: 'stairs with winders or with three flights, and lifts with a door on two sides',
+    33: 'skirting along the foot of the walls',
+    34: 'light files, with the light of a lamp as its maker measured it',
+    35: 'stairs with winders or with three flights, and lifts with a door on two sides',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

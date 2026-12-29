@@ -107,7 +107,7 @@ function mirroredObject(key,was,m){
   const out=otherHand({...was,at:m.at(was.at)}), face=was.face||'down', now=m.side(face);
   if(now!==face) out.face=now;
   if(was.angle) out.angle=-was.angle;
-  return structuredClone(out);
+  return structuredClone(mirroredLight(out));
 }
 // ---------- everything a floor holds
 const mirroredStart=(s,m)=>({...s,...Object.fromEntries(['at','look'].filter(n=>s[n]).map(n=>[n,m.point(s[n])]))});
@@ -160,7 +160,7 @@ function mirroredPlan(level,m){
   return out;
 }
 function mirroredFitting(o,m){ // their lines are written from left to right and from top to bottom
-  return {...o,...(o.at?{at:m.at(o.at)}:{}),...(o.line?{line:m.box(o.line)}:{})};
+  return mirroredLight({...o,...(o.at?{at:m.at(o.at)}:{}),...(o.line?{line:m.box(o.line)}:{})},m.k===1);
 }
 // What the editor keeps of a floor beside its plan. Stairs and the openings above them are worked out again by rebuildLevels.
 function mirroredModel(level,m){

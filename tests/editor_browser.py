@@ -6558,6 +6558,79 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_light_files(self):
+        """The file of a lamp's maker, loaded for one lamp and chosen for another, turned, copied and mirrored. What Studio draws is what the build makes."""
+        from test_light_files import FILES
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8'))
+            raw['fittings'] = [dict(type='downlight', at=[2000, 2000], beam='narrow'), dict(type='pendant', at=[3000, 3000])]
+            raw['items'].append(dict(type='wall_light', at=[1000, 150, 1060, 260]))
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            for name, text in (('Leans.ies', FILES['leans']), ('same again.IES', FILES['leans']), ('broken.ies', FILES['cut']), ('round.ldt', FILES['ldt round'])): (base / name).write_bytes(text.encode())
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            choose = lambda name: page.evaluate("id=>{layer=id.startsWith('items')?'objects':'services';selected=id;refresh();}", name)
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), plan); made = json.loads(json.dumps(web.data(m, m.floors)))
+                got = page.evaluate('({files:lightFileData()||null,hung:hangFittings().map(f=>[f.type,f.light_file,f.light_turn||0,f.beam].map(v=>v??null))})')
+                self.assertEqual(got['hung'], [[f['type'], f.get('light_file'), f.get('light_turn', 0), f.get('beam')] for f in m.fittings])
+                self.assertEqual(got['files'], made.get('lightFiles'))
+            choose('fittings-0'); page.set_input_files('#lightFilePick', base / 'broken.ies'); expect(page.locator('#hint')).to_contain_text('it stops too early')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.set_input_files('#lightFilePick', base / 'Leans.ies'); expect(page.locator('#lightFileNote')).to_contain_text('188 lumens')
+            self.assertEqual(page.evaluate('(({id,...f})=>f)(plan.fittings[0])'), dict(type='downlight', at=[2000, 2000], light_file='Leans')); self.assertEqual(page.locator('#svcBeam').count(), 0)
+            page.fill('#lightTurn', '30'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            page.fill('#lightTurn', '400'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            choose('fittings-1'); page.set_input_files('#lightFilePick', base / 'same again.IES'); expect(page.locator('#lightFile')).to_have_value('Leans')      # not kept twice
+            wall = page.evaluate("'items-'+(plan.items.length-1)"); choose(wall); page.set_input_files('#lightFilePick', base / 'round.ldt'); expect(page.locator('#lightFile')).to_have_value('round')
+            self.assertEqual(page.locator('#lightTurn').count(), 0); page.select_option('#lightFile', 'Leans'); page.fill('#lightTurn', '20'); page.press('#lightTurn', 'Tab')
+            self.assertEqual(page.evaluate('Object.keys(all.light_files)'), ['Leans', 'round']); same()
+            self.assertEqual(page.evaluate("buildScene(THREE,{...M,items:[],lightFiles:lightFileData(),fittings:hangFittings()}).lights.filter(l=>l.file).map(l=>l.file)"), ['Leans', 'Leans'])
+            page.evaluate("edit(()=>{const had=all.light_files;picked=['"+wall+"'];selected='"+wall+"';copyChosen();all.light_files={round:had.round};plan.items.pop();plan.fittings=plan.fittings.map(({light_file,light_turn,...f})=>f);pasteCopied();})")
+            self.assertEqual(page.evaluate('[Object.keys(all.light_files),plan.items.at(-1).light_file]'), [['round', 'Leans'], 'Leans'])      # as in another project
+            page.evaluate("edit(()=>{plan.fittings[0]={type:'downlight',at:[2000,2000],light_file:'Leans',light_turn:30};})")
+            turn = "[plan.fittings[0].light_turn,plan.items.at(-1).light_turn]"
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function('plan.fittings[0].light_turn===150'); self.assertEqual(page.evaluate(turn), [150, 340]); same()
+            page.evaluate('mirrorFloor(1)'); page.wait_for_function('plan.fittings[0].light_turn===210'); self.assertEqual(page.evaluate(turn), [210, 20])
+            choose('fittings-0'); page.select_option('#lightFile', ''); self.assertNotIn('light_file', page.evaluate('plan.fittings[0]')); same()
+            self.assertEqual(errors, []); browser.close()
+
+    def test_skirting(self):
+        """Skirting for the home and for one room, set in the panel. What Studio draws is what the build makes, also past the end of a curved wall."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        flat = lambda data: sorted((q['style'], q['color'], q['deep'], *(round(v) for v in r)) for q in data or [] for r in q['runs'])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(5000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            def same(source=start):
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), source)
+                got, made = flat(page.evaluate('skirtingData()')), flat(web.data(m, m.floors).get('skirting'))
+                self.assertEqual(len(got), len(made)); self.assertTrue(got)
+                for a, b in zip(got, made): self.assertEqual(a[:3], b[:3]); self.assertTrue(all(abs(u - v) <= 1 for u, v in zip(a[3:], b[3:])), (a, b))
+            page.click('#browseMaterials', timeout=30000); page.set_default_timeout(20000); page.click('#skirting summary')      # each change draws the 3D view again, without a graphics card
+            self.assertEqual(page.input_value('#skirtingStyle'), 'none'); self.assertFalse(page.is_visible('#skirtingHeight'))
+            page.select_option('#skirtingStyle', 'classic'); self.assertEqual(page.evaluate('all.skirting'), dict(height=100, style='classic', color='#f4f2ee', depth=15))
+            page.fill('#skirtingHeight', '150'); page.press('#skirtingHeight', 'Tab'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            page.fill('#skirtingHeight', '10'); page.press('#skirtingHeight', 'Tab'); expect(page.locator('#skirtingNote')).to_contain_text('40 to 400'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            same()
+            page.select_option('#skirtingRoom', 'Bathroom'); self.assertEqual(page.input_value('#skirtingStyle'), 'home')
+            page.select_option('#skirtingStyle', 'none'); page.select_option('#skirtingRoom', 'Bedroom'); page.select_option('#skirtingStyle', 'rounded')
+            self.assertEqual(page.evaluate("plan.rooms.map(r=>[r.name,r.skirting?.style??r.skirting??null])"), [['Living room', None], ['Bathroom', False], ['Bedroom', 'rounded']])
+            same()
+            page.evaluate('mode(true)'); page.wait_for_function('scene'); self.assertTrue(page.evaluate("makeModel(true).children.length>0"))
+            page.evaluate('mode(false)')
+            for _ in range(4): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            curved = root / 'examples/curved-wall.yaml'; raw = model.read_yaml(curved.read_text(encoding='utf-8'))
+            editor.write(model.load(curved), html); page.goto(html.as_uri()); page.evaluate('()=>{all.skirting=true;}')
+            made = flat(web.data(model.parse(dict(raw, skirting=True), curved), None)['skirting']); got = flat(page.evaluate('skirtingData()'))
+            self.assertEqual(len(got), len(made)); self.assertTrue(all(abs(u - v) <= 50 for a, b in zip(got, made) for u, v in zip(a[3:], b[3:])))
+            self.assertEqual(errors, []); browser.close()
+
     def test_wall_finishes_layer(self):
         """A finish is put on one wall and on a whole room, changed, cut to part of the wall, and it goes where its wall goes."""
         root = Path(__file__).resolve().parents[1]

@@ -376,6 +376,12 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #swapPiece{margin-bottom:8px}#basicSettings{display:grid;gap:10px;margin:12px 0}#basicSettings label{margin:0}#pieceColours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}#pieceColours small,#pieceColours button{grid-column:1/-1}#pieceColours label,#pieceColours button{margin:0}#finishWhere{margin-top:12px}#r-finish{width:100%;margin-bottom:12px}
 #materials button{font-size:12px;padding:7px 4px}
 #materials button[aria-pressed=true]{border-color:var(--sand-15);box-shadow:inset 0 0 0 1px var(--sand-15);background:var(--sand-97)}
+#skirting{margin-bottom:14px;border-bottom:1px solid var(--sand-88);padding-bottom:10px}
+#skirting summary{cursor:pointer;font-weight:600;color:var(--sand-11);padding:12px;background:var(--sand-95);border-radius:8px}
+#skirting label{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;font:13px system-ui}
+#skirting select{width:auto;flex:1;min-width:0;max-width:65%;margin:4px 0}
+#skirting input[data-mm]{width:90px;margin:4px 0}
+#skirtingNote{font-size:12px;margin:6px 0 0}
 #styles{margin-bottom:14px;border-bottom:1px solid var(--sand-88);padding-bottom:10px}
 #styles summary{cursor:pointer;font-weight:600;color:var(--sand-11);padding:12px;background:var(--sand-95);border-radius:8px}
 #styles label{display:flex;align-items:center;gap:6px;min-height:34px;font:13px system-ui}
@@ -1015,6 +1021,17 @@ main #rail button{width:100%}
 <label><input type="checkbox" id="styleLight" checked>Lighting · all floors</label>
 <p id="styleHint" role="status"></p>
 <div id="styleCards" role="group" aria-label="Interior style presets"></div>
+</details>
+<details id="skirting">
+<summary>Skirting</summary>
+<label>Where<select id="skirtingRoom"></select></label>
+<label>Style<select id="skirtingStyle"></select></label>
+<div id="skirtingMore">
+<label>Height (mm)<input id="skirtingHeight" type="number" min="40" max="400" step="5" data-mm></label>
+<label>Thickness (mm)<input id="skirtingDepth" type="number" min="6" max="40" step="1" data-mm></label>
+<label>Colour<input type="color" id="skirtingColor"></label>
+</div>
+<p id="skirtingNote" role="status"></p>
 </details>
 <div id="finishTargets" aria-label="Surface on this level">
 <button id="targetFloor" data-sense="surface">Floor</button><button id="targetWalls">Walls</button><button id="targetCeiling">Ceiling</button>
