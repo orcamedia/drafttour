@@ -1195,9 +1195,18 @@ The drawings show a corner sofa as an L, with its long seat on the side it has i
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
 
-A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate, Mirror and Delete on an
-object or on the selection, and Paste here, Select all, Mirror the floor and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
-closes it.
+A right-click on the plan opens a menu for what is under the pointer. The arrow keys and Enter work in it, and Escape closes it.
+
+| Right-click on | What it offers |
+|---|---|
+| A piece of furniture, or several objects | Duplicate, Copy, Cut, Rotate, Colour and material, Swap for another, Mirror and Delete |
+| A wall | Add a door or a window at that place, its finish, and the wall seen from the front |
+| A door | Open to the other side, hinge at the other end, how it opens, its colour and material, and its wall from the front |
+| A window | The colour of its frame and its glass, and its wall from the front |
+| Open floor | For the room there: rename, floor finish, skirting, ceiling, and walk from that place. For the plan: Paste here, Select all, Mirror the floor and Fit plan |
+| A lamp, socket or pipe, under **Building services** | Its light pattern and its switch, Duplicate and Delete. On open floor: add a downlight or a pendant there |
+
+Everything in the menu is also in a panel or on a button, for a tablet or a phone.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
