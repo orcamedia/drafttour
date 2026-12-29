@@ -597,9 +597,11 @@ function yaml(includeOptions=true){
     return Object.entries(doc).filter(([,v])=>v!==undefined).map(([k,v])=>k+': '+JSON.stringify(v)+'\n').join('')+
       placedModels([all,...plans.map(p=>p.plan)]);
   }
-  const notes=models.flatMap((m,i)=>(m.found||[]).filter(({at})=>!(planAt(i).stairs||[]).some(s=>overlaps(s.at,at))).map(({sure,steps,note,...s})=>
-    '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:'')));
-  return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
+  const found=models.flatMap((m,i)=>foundOn(i)), notes=found.filter(s=>s.shape!=='lift').map(({sure,steps,note,...s})=>
+    '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:''));
+  const shafts=found.filter(s=>s.shape==='lift').map(({at,door,sure})=>'#   - '+JSON.stringify({at,door})+(sure?'':'  # check the side of the door'));
+  return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'')+
+    (shafts.length?'\n# Lifts found in the drawing. They need several floors: put these lines in the lowest floor that the lift serves.\n# lifts:\n'+shafts.join('\n')+'\n':'');
 }
 const planAt=i=>all.floors?.[i]||all;
 let saved=yaml();
