@@ -16,6 +16,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 partial class App : Form {
     static readonly string data = Folder();                // the log, where the window was, and what the pages keep
+    static readonly string asideFile = Path.Combine(data, "open.txt");
     readonly string home = AppDomain.CurrentDomain.BaseDirectory;
     readonly string logFile = Path.Combine(data, "log.txt");
     readonly string placeFile = Path.Combine(data, "window.txt");
@@ -28,6 +29,7 @@ partial class App : Form {
     CoreWebView2Environment edge;
     StreamWriter log;                                      // what Studio says since its last start
     Process studio;                                        // it stops when its input closes, also if this app crashes
+    string file;                                           // a project file that was double-clicked, until Studio knows it
     string address, origin, projects, job = "";            // origin: the address also after Studio stopped. job: the long task Studio is busy with
     bool inBrowser;                                        // WebView2 is missing, so the browser shows Studio
     bool ready, shown, asking, agreed, quitting;
@@ -115,16 +117,41 @@ partial class App : Form {
     void Heard(Process process, string line) {
         Note(line);
         var found = Regex.Match(line, @"^Open ((http://127\.0\.0\.1:\d+/)\S*) ");
-        if (!found.Success && !line.StartsWith("Job: ") && !line.StartsWith("Projects are kept in ")) return;
+        if (!found.Success && line != "Offered" && !line.StartsWith("Job: ") && !line.StartsWith("Projects are kept in ")) return;
         Later(delegate {
             if (studio != process) return;
             if (line.StartsWith("Job: ")) job = line.Substring(5);
             if (line.StartsWith("Projects are kept in ")) projects = line.Substring(21);
+            if (line == "Offered") Go();                   // the start screen shows what is in the file
             if (!found.Success || address != null) return;
             address = found.Groups[1].Value;               // with the key that lets this window in
             origin = found.Groups[2].Value;
-            Go();
+            if (file == null) Go(); else Offer();
         });
+    }
+
+    /// A project file that was double-clicked. A second start leaves its name in a file for the one that is running.
+    void Offer() {
+        if (file == null || address == null || studio == null) return;
+        var line = Encoding.UTF8.GetBytes("Open " + file + "\n");
+        file = null;
+        try {
+            studio.StandardInput.BaseStream.Write(line, 0, line.Length);
+            studio.StandardInput.BaseStream.Flush();
+        } catch (IOException) { }
+    }
+
+    static string Given(string[] args) {
+        try { return args.Length > 0 && File.Exists(args[0]) ? Path.GetFullPath(args[0]) : null; } catch (Exception) { return null; }
+    }
+
+    void TakeFile() {
+        try {
+            if (!File.Exists(asideFile)) return;
+            file = File.ReadAllText(asideFile);
+            File.Delete(asideFile);
+            Offer();
+        } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     async void Ended() {
@@ -468,7 +495,7 @@ partial class App : Form {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
     [STAThread]
-    static void Main() {
+    static void Main(string[] args) {
         bool first;
         // A second start only shows the one that is running.
         var name = @"Local\DraftTour.Studio";
@@ -476,13 +503,18 @@ partial class App : Form {
         if (Environment.GetEnvironmentVariable("DRAFTTOUR_CHECK") != null) name += ".Trial";      // beside the app the person has open
 #endif
         using (var again = new EventWaitHandle(false, EventResetMode.AutoReset, name, out first)) {
-            if (!first) { again.Set(); return; }
+            if (!first) {
+                if (Given(args) != null) try { Directory.CreateDirectory(data); File.WriteAllText(asideFile, Given(args)); } catch (IOException) { }
+                again.Set();
+                return;
+            }
             SetProcessDPIAware();
             Application.EnableVisualStyles();
-            var app = new App();
+            var app = new App { file = Given(args) };
             ThreadPool.RegisterWaitForSingleObject(again, delegate { app.Later(delegate {
                 if (app.WindowState == FormWindowState.Minimized) app.WindowState = FormWindowState.Normal;
                 app.Activate();
+                app.TakeFile();
                 if (app.inBrowser || app.studio == null && !app.shown) app.Again();     // not over a plan that still has to be exported
             }); }, null, -1, false);
             Application.Run(app);

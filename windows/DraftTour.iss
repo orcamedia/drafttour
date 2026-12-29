@@ -21,6 +21,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+ChangesAssociations=yes
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -31,6 +32,13 @@ Type: filesandordirs; Name: "{localappdata}\DraftTour\WebView2"
 
 [Tasks]
 Name: desktopicon; Description: "Put an icon on the desktop"
+
+[Registry]
+; Project files get their own icon and open in the app, for this person only
+Root: HKCU; Subkey: "Software\Classes\.drafttour"; ValueType: string; ValueName: ""; ValueData: "DraftTour.Project"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\DraftTour.Project"; ValueType: string; ValueName: ""; ValueData: "DraftTour project"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\DraftTour.Project\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\DraftTourProject.ico"
+Root: HKCU; Subkey: "Software\Classes\DraftTour.Project\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\DraftTour.exe"" ""%1"""
 
 [Icons]
 Name: "{autoprograms}\DraftTour"; Filename: "{app}\DraftTour.exe"
