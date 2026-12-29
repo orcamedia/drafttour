@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Tangga spiral di dekat {1}, {2} (posisi gambar dalam mm) tidak disertakan: lebarnya harus sedikitnya {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Sesuatu di layer tangga di dekat {1} (posisi gambar dalam mm) tidak dipahami. Tangga miring dan tangga yang lebih sempit dari 600 mm tidak dapat dibuat.",
 "{1} and {2} lifts": "{1} dan {2} lift",
-"{1} and a lift": "{1} dan satu lift"
+"{1} and a lift": "{1} dan satu lift",
+"Also make the 360° tour": "Buat juga tur 360°",
+"Make 360° tour": "Buat tur 360°",
+"every room as a picture to look around in": "setiap ruangan sebagai gambar yang bisa dilihat ke segala arah",
+"Making the 360° tour": "Membuat tur 360°",
+"Making the 360° tour of the plan as it was before": "Membuat tur 360° dari denah sebelumnya",
+"You can close this window and go on editing.": "Anda dapat menutup jendela ini dan terus mengedit.",
+"The 360° tour is ready.": "Tur 360° siap.",
+"It starts when the other files are ready.": "Dimulai setelah file lainnya siap."
 }

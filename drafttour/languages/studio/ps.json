@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "هغه تاوېدونکې زینې چې {1}، {2} ته نږدې دي (په نقشه کې موقعیت په mm) پرېښودل شوې: پلنوالی یې باید لږ تر لږه {3} mm وي.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "د زینو پر طبقه {1} ته نږدې یو شی (په نقشه کې موقعیت په mm) ونه پېژندل شو. کږې زینې او له 600 mm نرۍ زینې نه شي جوړېدای.",
 "{1} and {2} lifts": "{1} او {2} لیفټونه",
-"{1} and a lift": "{1} او یو لیفټ"
+"{1} and a lift": "{1} او یو لیفټ",
+"Also make the 360° tour": "360° ټور هم جوړ کړئ",
+"Make 360° tour": "360° ټور جوړ کړئ",
+"every room as a picture to look around in": "هره کوټه د داسې انځور په توګه چې شاوخوا پکې کتل کېږي",
+"Making the 360° tour": "360° ټور جوړېږي",
+"Making the 360° tour of the plan as it was before": "د پخواني پلان 360° ټور جوړېږي",
+"You can close this window and go on editing.": "تاسو کولای شئ دا کړکۍ وتړئ او سمولو ته دوام ورکړئ.",
+"The 360° tour is ready.": "360° ټور چمتو دی.",
+"It starts when the other files are ready.": "کله چې نور فایلونه چمتو شي، پیلېږي."
 }

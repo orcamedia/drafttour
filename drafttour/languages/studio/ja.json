@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2}付近（図面上の位置、mm）のらせん階段は除外しました。直径{3} mm以上が必要です。",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "階段レイヤーの{1}付近（図面上の位置、mm）にあるものを認識できませんでした。斜めの階段、幅600 mm未満の階段は作成できません。",
 "{1} and {2} lifts": "{1}とエレベーター{2}基",
-"{1} and a lift": "{1}とエレベーター1基"
+"{1} and a lift": "{1}とエレベーター1基",
+"Also make the 360° tour": "360°ツアーも作成",
+"Make 360° tour": "360°ツアーを作成",
+"every room as a picture to look around in": "各部屋を見回せる画像で収録",
+"Making the 360° tour": "360°ツアーを作成中",
+"Making the 360° tour of the plan as it was before": "変更前の図面の360°ツアーを作成中",
+"You can close this window and go on editing.": "このウィンドウを閉じて編集を続けられます。",
+"The 360° tour is ready.": "360°ツアーができました。",
+"It starts when the other files are ready.": "ほかのファイルができると始まります。"
 }

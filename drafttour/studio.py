@@ -412,7 +412,7 @@ class Studio:
                 for file in made.iterdir():
                     shutil.copyfile(file, kept / file.name)
                 return dict(count=len(shots), folder=short(kept))
-        return self.begin('render', f'Pictures of {room or "every room"}', work, render.RenderError)
+        return self.begin('render', f'Pictures · {room or "Every room"}', work, render.RenderError)
 
     def around_tour(self, job, width, samples):
         """The 360° tour of the draft: every room, and the night as well when the plan has it."""

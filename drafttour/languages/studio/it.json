@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "La scala a chiocciola vicino a {1}, {2} (posizione nel disegno in mm) è stata esclusa: deve misurare almeno {3} mm di diametro.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Qualcosa sul livello delle scale vicino a {1} (posizione nel disegno in mm) non è stato capito. Non si possono creare scale inclinate e scale più strette di 600 mm.",
 "{1} and {2} lifts": "{1} e {2} ascensori",
-"{1} and a lift": "{1} e un ascensore"
+"{1} and a lift": "{1} e un ascensore",
+"Also make the 360° tour": "Crea anche il tour a 360°",
+"Make 360° tour": "Crea tour a 360°",
+"every room as a picture to look around in": "ogni stanza come immagine in cui guardarsi attorno",
+"Making the 360° tour": "Creazione del tour a 360°",
+"Making the 360° tour of the plan as it was before": "Creazione del tour a 360° della pianta com’era prima",
+"You can close this window and go on editing.": "Puoi chiudere questa finestra e continuare a modificare.",
+"The 360° tour is ready.": "Il tour a 360° è pronto.",
+"It starts when the other files are ready.": "Inizia quando gli altri file sono pronti."
 }

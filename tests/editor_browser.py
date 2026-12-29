@@ -4115,6 +4115,11 @@ class EditorBrowser(unittest.TestCase):
             page.click('#buildFiles')                                      # remembered, and it starts by itself
             ready()
             expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            page.evaluate("TALK.use('de',GERMAN)".replace('GERMAN', (Path(studio.__file__).parent / 'languages/studio/de.json').read_text(encoding='utf-8')))
+            expect(page.locator('#aroundStatus')).to_have_text(re.compile(r'^Der 360°-Rundgang wird erstellt · \d+%.*Sie können dieses Fenster schließen und weiterarbeiten\.$'))
+            expect(page.locator('#buildAround label')).to_have_text('Auch den 360°-Rundgang erstellen')
+            page.evaluate("TALK.use('en',{})")
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
             expect(page.locator('#aroundQuality')).to_be_disabled()
             expect(page.locator('#jobDialog')).to_be_hidden()
             expect(row).to_have_count(0)

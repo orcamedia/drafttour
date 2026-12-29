@@ -3919,5 +3919,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} ਦੇ ਨੇੜੇ ਦੀਆਂ ਚੱਕਰਦਾਰ ਪੌੜੀਆਂ (ਡਰਾਇੰਗ ਉੱਤੇ ਥਾਂ mm ਵਿੱਚ) ਛੱਡ ਦਿੱਤੀਆਂ ਗਈਆਂ: ਉਨ੍ਹਾਂ ਦੀ ਚੌੜਾਈ ਘੱਟੋ-ਘੱਟ {3} mm ਹੋਣੀ ਚਾਹੀਦੀ ਹੈ।",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} ਦੇ ਨੇੜੇ ਪੌੜੀਆਂ ਦੀ ਪਰਤ ਉੱਤੇ ਕੁਝ (ਡਰਾਇੰਗ ਉੱਤੇ ਥਾਂ mm ਵਿੱਚ) ਸਮਝ ਨਹੀਂ ਆਇਆ। ਤਿਰਛੀਆਂ ਪੌੜੀਆਂ ਅਤੇ 600 mm ਤੋਂ ਤੰਗ ਪੌੜੀਆਂ ਨਹੀਂ ਬਣ ਸਕਦੀਆਂ।",
 "{1} and {2} lifts": "{1} ਅਤੇ {2} ਲਿਫ਼ਟਾਂ",
-"{1} and a lift": "{1} ਅਤੇ ਇੱਕ ਲਿਫ਼ਟ"
+"{1} and a lift": "{1} ਅਤੇ ਇੱਕ ਲਿਫ਼ਟ",
+"Also make the 360° tour": "360° ਟੂਰ ਵੀ ਬਣਾਓ",
+"Make 360° tour": "360° ਟੂਰ ਬਣਾਓ",
+"every room as a picture to look around in": "ਹਰ ਕਮਰਾ ਅਜਿਹੀ ਤਸਵੀਰ ਵਜੋਂ ਜਿਸ ਵਿੱਚ ਆਲੇ-ਦੁਆਲੇ ਦੇਖ ਸਕੋ",
+"Making the 360° tour": "360° ਟੂਰ ਬਣ ਰਿਹਾ ਹੈ",
+"Making the 360° tour of the plan as it was before": "ਪਹਿਲਾਂ ਵਾਲੇ ਨਕਸ਼ੇ ਦਾ 360° ਟੂਰ ਬਣ ਰਿਹਾ ਹੈ",
+"You can close this window and go on editing.": "ਤੁਸੀਂ ਇਹ ਵਿੰਡੋ ਬੰਦ ਕਰਕੇ ਸੋਧਣਾ ਜਾਰੀ ਰੱਖ ਸਕਦੇ ਹੋ।",
+"The 360° tour is ready.": "360° ਟੂਰ ਤਿਆਰ ਹੈ।",
+"It starts when the other files are ready.": "ਇਹ ਹੋਰ ਫ਼ਾਈਲਾਂ ਤਿਆਰ ਹੋਣ ਉੱਤੇ ਸ਼ੁਰੂ ਹੁੰਦਾ ਹੈ।"
 }

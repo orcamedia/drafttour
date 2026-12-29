@@ -67,8 +67,8 @@ function showBuilt(result){
 // The 360° tour takes minutes, so it is made after the other files, as work that goes on while one edits.
 let aroundHeard=null; // told how that work goes, by the window that shows it
 function setupAround(){ // returns what to do when a build starts, and when its files are there
-  const too=$('aroundToo'),quality=$('aroundQuality'),now=$('aroundNow'),says=text=>{$('aroundStatus').textContent=text;};
-  const slow=DATA.studio.slow?' Without Blender this PC draws it on its processor, which can take minutes for each room.':'';
+  const too=$('aroundToo'),quality=$('aroundQuality'),now=$('aroundNow'),says=(...lines)=>$('aroundStatus').replaceChildren(...lines.filter(Boolean).map(line=>Object.assign(document.createElement('span'),{textContent:line})));
+  const slow=DATA.studio.slow?'Without Blender this PC draws the pictures on its processor, which can take minutes for each. Start with Preview.':'';
   let ready=false,making=false,older=false;               // older: the files were built again since that work started
   $('buildAround').hidden=!!DATA.studio.off?.includes('render');
   too.checked=localStorage.getItem('drafttour-360')==='yes';
@@ -82,15 +82,15 @@ function setupAround(){ // returns what to do when a build starts, and when its 
   async function make(){
     making=true;older=false;shows();
     try{
-      if(jobRuns()) throw Error('Studio is still busy with: '+jobSeen.title+'. Choose Make 360° tour when that is ready.');
+      if(jobRuns()) throw Error('Studio is busy with “'+jobSeen.title+'”. Wait until it is ready.');
       aroundHeard=heard;
       await startJob('render',{draft:yaml(false),room:'',kind:'tour',quality:quality.value},true);
     }catch(error){aroundHeard=null;making=false;says(error.message);shows();}
   }
   function heard(job){
-    if(['running','stopping'].includes(job.state)) return says('Making the 360° tour'+(older?' of the plan as it was before':'')+' · '+Math.floor(job.part*100)+'%'+jobLeft(job)+'. You can close this window and go on editing.');
+    if(['running','stopping'].includes(job.state)) return says((older?'Making the 360° tour of the plan as it was before':'Making the 360° tour')+' · '+Math.floor(job.part*100)+'%'+jobLeft(job),'You can close this window and go on editing.');
     aroundHeard=null;making=false;
-    says(job.state==='done'?'The 360° tour is ready.':job.state==='failed'?job.error:'The 360° tour was stopped.');
+    says(job.state==='done'?'The 360° tour is ready.':job.state==='failed'?job.error:'Stopped.');
     if(job.state==='done'&&ready){
       const row=buildRow({name:job.result.file,size:job.result.size},buildKinds.find(k=>k[2].test(job.result.file))[1]);
       const last=[...$('buildList').children].findIndex((e,i)=>i&&e.tagName==='H3');
@@ -99,17 +99,17 @@ function setupAround(){ // returns what to do when a build starts, and when its 
     shows();
     if(job.state==='done') now.hidden=true;
   }
-  too.onchange=()=>{localStorage.setItem('drafttour-360',too.checked?'yes':'');if(!making) says(too.checked&&!ready?'It starts when the other files are ready.'+slow:too.checked?slow.trim():'');shows();};
+  too.onchange=()=>{localStorage.setItem('drafttour-360',too.checked?'yes':'');if(!making) says(too.checked&&!ready?'It starts when the other files are ready.':'',too.checked?slow:'');shows();};
   quality.onchange=()=>{localStorage.setItem('drafttour-360-quality',quality.value);shows();};
   now.onclick=make;
   return {
-    starts(){ready=false;if(!making) says(too.checked?'It starts when the other files are ready.'+slow:'');shows();},
+    starts(){ready=false;if(!making) says(too.checked?'It starts when the other files are ready.':'',too.checked?slow:'');shows();},
     ends(built){
       ready=built;
       if(!built&&!making) says('');
       shows();
       if(built&&too.checked&&!$('buildAround').hidden){
-        if(making){older=true;says('A 360° tour is still being made, of the plan as it was before.');}
+        if(making){older=true;says('Making the 360° tour of the plan as it was before');}
         else make();
       }
     }
