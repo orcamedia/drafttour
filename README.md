@@ -1300,7 +1300,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, and version 33 `skirting`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, and version 34 `light_files`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2114,6 +2114,29 @@ fittings:
   - {type: downlight, at: [1400, 600], beam: narrow}      # aimed at a picture
   - {type: track, line: [500, 2100, 3000, 2100], beam: even}      # as without a beam, whatever the plan says
 ```
+
+**Light files.** Makers of lamps measure how the light of each lamp spreads and give it away as a file: IES (`.ies`, LM-63) or
+EULUMDAT (`.ldt`). A downlight, track, pendant or wall light can have the light of such a file, with its scallops on the wall, its
+dark edge or its lean to one side. In Studio, select the lamp and choose **Light file > Load a file from the maker…**. Studio keeps
+what it read inside the plan, so the file is not needed again, and other lamps can choose the same light. In a plan you write
+yourself, name files that are in the folder of the plan:
+
+```yaml
+light_files: {spot: lamps/spot-24.ies, wall washer: lamps/washer.ldt}
+fittings:
+  - {type: downlight, at: [1400, 600], light_file: spot}
+  - {type: track, line: [500, 2100, 3000, 2100], light_file: wall washer, light_turn: 90}
+```
+
+- The brightness comes from the file too: a lamp of 800 lumens is as bright as an ordinary lamp of DraftTour.
+- `light_turn` turns a light that is not the same all around, 0 to 359 degrees clockwise on the plan. At 0 the direction that the
+  file calls C0 is to the right for a downlight or a track, across the length of a pendant, and away from the wall for a wall light.
+- A pendant and a wall light also send up what the file measures above the lamp. For a wall light, `shine` still says which ends shine.
+- A lamp has a `beam` or a `light_file`, not both.
+- Pictures and calculated light have the measured pattern. The 3D view and a tour without calculated light show a plain cone as wide
+  as the file's light, or an even light when that is wide.
+- Files for floodlights (type A or B) are not read, and lamps that are models, floating lights and LED coves cannot have a file.
+- The light of a maker's file is the maker's. Look at their terms before you publish a plan that contains it.
 
 The angle is where the light is half as strong as in its middle. A lamp gives the same light with any beam, so a narrow one is
 brighter in its middle and leaves more of the room dark. Room pictures and realistic light show this as it is. The simple live light of

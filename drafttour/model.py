@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -26,11 +26,11 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting schema',
+        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id color',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
-    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
+    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam light_file light_turn flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam light_file light_turn flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level skirting id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge id')
@@ -424,6 +424,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append(str(e))
         mark = {}
     stop()
+    light_files = lightfiles.read(raw.get('light_files'), home or path.parent, bad)
     if not raw['rooms']: bad.append('rooms: add at least one room')
     if len(raw['outline']) < 3: bad.append('outline: give at least three points')
     for key in ('ceiling', 'door_height'):
@@ -837,10 +838,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'switch' in o and (t != 'wall_light' or not switches.good(o['switch'])): bad.append(f'{w} ({t}): switch is for a wall_light, the name of the switch that works it: {switches.WORDS}'); continue
         if t == 'wall_light':
             if got: bad.append(f'{w} ({t}): leave model out. The lamps of the library are type: decor'); continue
-            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', 'switch', *walllights.USUAL}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
+            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', 'switch', *walllights.USUAL, 'light_file', 'light_turn'}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
             if error := walllights.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling): bad.append(f'{w} ({t}): {error}'); continue
-            opts = walllights.settings(o)
-        elif lost := [k for k in ('shine', 'tone', 'beam') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
+            if error := lightfiles.problem(o, light_files): bad.append(f'{w} ({t}): {error}'); continue
+            opts = walllights.settings(o) | {k: o[k] for k in ('light_file', 'light_turn') if o.get(k)}
+        elif lost := [k for k in ('shine', 'tone', 'beam', 'light_file', 'light_turn') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
         elif (lost := [k for k in ('glass', 'opening', 'metal') if k in o and not (k == 'metal' and t == 'tub')]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
         if wrong := tubs.problem(o, t, b if r % 2 else a, a if r % 2 else b, not got): bad.append(f'{w} ({t}): {wrong}'); continue
         if t == 'tub' and opts.get('metal') == 'chrome': del opts['metal']      # what its tap is anyway
@@ -1432,6 +1434,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if t not in lights.AIMED: bad.append(f'{w} ({t}): beam is for a downlight or a track')
             elif o['beam'] not in lights.BEAMS: bad.append(f'{w} ({t}): beam must be {", ".join(lights.BEAMS[:-1])} or {lights.BEAMS[-1]}')
             hangs['beam'] = o['beam']
+        if 'light_file' in o or 'light_turn' in o:
+            if t not in lightfiles.TAKES: bad.append(f'{w} ({t}): light_file is for {", ".join(lightfiles.TAKES[:-1])} and {lightfiles.TAKES[-1]}'); continue
+            if error := lightfiles.problem(o, light_files): bad.append(f'{w} ({t}): {error}'); continue
+            hangs |= {k: o[k] for k in ('light_file', 'light_turn') if o.get(k)}
         if 'surface' in o:                                 # a downlight that sits on the ceiling, as under a slab: the height of its can
             if t != 'downlight' or not number(o['surface']) or not 20 <= o['surface'] <= 300: bad.append(f'{w} ({t}): surface is for a downlight, the height of its can from 20 to 300 mm')
             hangs['surface'] = o['surface']
@@ -1449,7 +1455,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if raw.get('fittings') is None: m.fittings = [f for f in m.fittings if not at_of(f).intersects(holes)]
         else: warn += [f'fitting {i + 1}: it hangs in an opening of the ceiling' for i, f in enumerate(m.fittings) if f['type'] != 'aircon' and at_of(f).intersects(holes)]
     for f in m.fittings:
-        if f['type'] not in lights.AIMED: continue
+        if f['type'] not in lights.AIMED or 'light_file' in f: continue
         beam = f.pop('beam', m.lighting.get('beam', 'even'))
         if beam != 'even': f['beam'] = beam
     # extents including dimension lines, for the sheet and the top view
@@ -1472,6 +1478,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     xs = [0, m.width] + [d.line for d in m.dims if d.v] + [p[0] for p in tilted + written]
     ds = [0, m.depth] + [d.line for d in m.dims if not d.v and not d.free] + [p[1] for p in tilted + written]
     m.extent = [min(xs), min(ds), max(xs), max(ds)]
+    m.light_files, m.lights_used = light_files, {q for q in [*(f.get('light_file') for f in m.fittings), *((i.opts or {}).get('light_file') for i in m.items if i.type == 'wall_light')] if q}
     m.notes = notes_of(raw)
     return m
 

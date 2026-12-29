@@ -6461,6 +6461,45 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_light_files(self):
+        """The file of a lamp's maker, loaded for one lamp and chosen for another, turned, copied and mirrored. What Studio draws is what the build makes."""
+        from test_light_files import FILES
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8'))
+            raw['fittings'] = [dict(type='downlight', at=[2000, 2000], beam='narrow'), dict(type='pendant', at=[3000, 3000])]
+            raw['items'].append(dict(type='wall_light', at=[1000, 150, 1060, 260]))
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            for name, text in (('Leans.ies', FILES['leans']), ('same again.IES', FILES['leans']), ('broken.ies', FILES['cut']), ('round.ldt', FILES['ldt round'])): (base / name).write_text(text, encoding='utf-8')
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            choose = lambda name: page.evaluate("id=>{layer=id.startsWith('items')?'objects':'services';selected=id;refresh();}", name)
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), plan); made = json.loads(json.dumps(web.data(m, m.floors)))
+                got = page.evaluate('({files:lightFileData()||null,hung:hangFittings().map(f=>[f.type,f.light_file,f.light_turn||0,f.beam].map(v=>v??null))})')
+                self.assertEqual(got['hung'], [[f['type'], f.get('light_file'), f.get('light_turn', 0), f.get('beam')] for f in m.fittings])
+                self.assertEqual(got['files'], made.get('lightFiles'))
+            choose('fittings-0'); page.set_input_files('#lightFilePick', base / 'broken.ies'); expect(page.locator('#hint')).to_contain_text('it stops too early')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.set_input_files('#lightFilePick', base / 'Leans.ies'); expect(page.locator('#lightFileNote')).to_contain_text('188 lumens')
+            self.assertEqual(page.evaluate('(({id,...f})=>f)(plan.fittings[0])'), dict(type='downlight', at=[2000, 2000], light_file='Leans')); self.assertEqual(page.locator('#svcBeam').count(), 0)
+            page.fill('#lightTurn', '30'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            page.fill('#lightTurn', '400'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            choose('fittings-1'); page.set_input_files('#lightFilePick', base / 'same again.IES'); expect(page.locator('#lightFile')).to_have_value('Leans')      # not kept twice
+            wall = page.evaluate("'items-'+(plan.items.length-1)"); choose(wall); page.set_input_files('#lightFilePick', base / 'round.ldt'); expect(page.locator('#lightFile')).to_have_value('round')
+            self.assertEqual(page.locator('#lightTurn').count(), 0); page.select_option('#lightFile', 'Leans'); page.fill('#lightTurn', '20'); page.press('#lightTurn', 'Tab')
+            self.assertEqual(page.evaluate('Object.keys(all.light_files)'), ['Leans', 'round']); same()
+            self.assertEqual(page.evaluate("buildScene(THREE,{...M,items:[],lightFiles:lightFileData(),fittings:hangFittings()}).lights.filter(l=>l.file).map(l=>l.file)"), ['Leans', 'Leans'])
+            page.evaluate("edit(()=>{const had=all.light_files;picked=['"+wall+"'];selected='"+wall+"';copyChosen();all.light_files={round:had.round};plan.items.pop();plan.fittings=plan.fittings.map(({light_file,light_turn,...f})=>f);pasteCopied();})")
+            self.assertEqual(page.evaluate('[Object.keys(all.light_files),plan.items.at(-1).light_file]'), [['round', 'Leans'], 'Leans'])      # as in another project
+            page.evaluate("edit(()=>{plan.fittings[0]={type:'downlight',at:[2000,2000],light_file:'Leans',light_turn:30};})")
+            turn = "[plan.fittings[0].light_turn,plan.items.at(-1).light_turn]"
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function('plan.fittings[0].light_turn===150'); self.assertEqual(page.evaluate(turn), [150, 340]); same()
+            page.evaluate('mirrorFloor(1)'); page.wait_for_function('plan.fittings[0].light_turn===210'); self.assertEqual(page.evaluate(turn), [210, 20])
+            choose('fittings-0'); page.select_option('#lightFile', ''); self.assertNotIn('light_file', page.evaluate('plan.fittings[0]')); same()
+            self.assertEqual(errors, []); browser.close()
+
     def test_skirting(self):
         """Skirting for the home and for one room, set in the panel. What Studio draws is what the build makes, also past the end of a curved wall."""
         root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'

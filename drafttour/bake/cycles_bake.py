@@ -12,7 +12,7 @@ import shapely
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
-from ..render.cycles import Graph, facing, kept, placed, tag, unit
+from ..render.cycles import Graph, facing, kept, lamp_shaders, placed, tag, unit
 from .blender_lighting import daylight
 from .shapes import GARDEN, W, Scene
 
@@ -114,12 +114,13 @@ def write(folder, scene, name, style=True):
         solid(q).tofile(folder / f'at-{q.name}.bin')
         parts.append(tag('state', tag('mesh', corners=f'at-{q.name}.bin', measured=q.name), shader='measured', interpolation='smooth'))
     shader('light', 'emission', 'emission', color=[1, 1, 1], strength=1)
-    lamps = []
-    for l in scene.lamps:
+    lamps, names = [], lamp_shaders(scene.lamps, W, parts)
+    for l, look in zip(scene.lamps, names):
         if not style and l['g'] == 'style': continue
         z, a = -unit(W(np.array(l['dir'], float))), W(np.array(l['ax'], float))
         a = unit(a - z * (a @ z))
-        lamps.append(placed(a, np.cross(z, a), z, W(np.array(l['p'], float)), tag('light', light_type='area', sizeu=l['w'], sizev=l['l'], strength=np.array(l['c']) * l['e'] * lighting['lamps'], spread=l.get('spread', math.pi), use_mis=True)))
+        made = placed(a, np.cross(z, a), z, W(np.array(l['p'], float)), tag('light', light_type='area', sizeu=l['w'], sizev=l['l'], strength=np.array(l['c']) * l['e'] * lighting['lamps'], spread=l.get('spread', math.pi), use_mis=True))
+        parts.append(tag('state', made, shader=look)) if look != 'light' else lamps.append(made)
     for at in scene.points:                                # the lamps of the garden
         lamps.append(placed([1, 0, 0], [0, 1, 0], [0, 0, 1], at, tag('light', light_type='point', radius=GARDEN['radius'], is_sphere=True, strength=np.array(GARDEN['color']) * GARDEN['watts'] * lighting['lamps'], use_mis=True)))
     lamps.append(placed(*facing(np.array(sun['toward'], float)), [0, 0, 0], tag('light', light_type='sun', angle=sun['angle'], strength=np.array(sun['sunlight']) * sun['sun'], use_mis=True)))
