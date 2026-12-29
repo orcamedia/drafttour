@@ -57,7 +57,7 @@ def walk(segs, c, r):
         n = math.dist(p, q)
         if not 40 <= n <= 600 or math.dist(p, c) > r + 700: continue
         for p2, q2, two in ends[i + 1:]:
-            if math.dist(p, p2) > 5 or abs(math.dist(p2, q2) - n) > .1 * n: continue
+            if math.dist(p, p2) > 5 or abs(math.dist(p2, q2) - n) > .3 * n: continue      # beside a curve one is longer
             turn = ((q[0] - p[0]) * (q2[0] - p[0]) + (q[1] - p[1]) * (q2[1] - p[1])) / n / math.dist(p2, q2)
             if not 0 < turn < .97: continue                # the two strokes of an arrow are 15 to 90 degrees apart
             for first in ends:

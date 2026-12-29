@@ -13,6 +13,7 @@ MOST = 3500                                                # inside, either way.
 KIND = r'lifts?\b|elevators?\b|evtr|aufzug|aufz[uü]ge|fahrstuhl|ascens|elevador|\bhiss\b'
 NAMED = re.compile(rf'\b(?:{KIND})', re.I)                 # of a layer or a block
 WORD = re.compile(rf'^\W*(?:(?:passenger|service|goods|fire|fireman\S*)\s+)?(?:{KIND}\w*)(?!.*\b(?:lobby|hall|room|machine|motor|pit|over)\b)', re.I)
+SHORT = re.compile(r'^\W*elev\W*\d{0,2}\W*$', re.I)          # also a height, so it counts only in a shaft
 
 
 def crosses(segs):
@@ -28,25 +29,34 @@ def crosses(segs):
 
 def find(raw, walls, gaps, doors):
     """Returns the lifts and what to tell the person. The doors of the lifts are taken out of doors: a lift brings its own."""
-    called = [n.at for n in raw.names if WORD.search(n.text)]
+    called, short = [n.at for n in raw.names if WORD.search(n.text)], [n.at for n in raw.names if SHORT.search(n.text)]
     drawn = [((x0 + x1) / 2, (d0 + d1) / 2) for x0, d0, x1, d1 in crosses([s for s in raw.drawn if NAMED.search(re.sub(r'[-_.$|*]+', ' ', s.layer))])]
     for b in raw.blocks + raw.marked:
         if NAMED.search(re.sub(r'[-_.$|*]+', ' ', b.name)) and b.pts:
             drawn.append(tuple((min(p[i] for p in b.pts) + max(p[i] for p in b.pts)) / 2 for i in (0, 1)))
-    if not called and not drawn: return [], []
+    if not called and not drawn and not short: return [], []
     every = crosses(raw.drawn)
     firm = unary_union([box(*w[:4]) if isinstance(w, tuple) else w for w in walls] + [box(*g[:4]) for g in gaps])
     free = box(*firm.bounds).buffer(1000).difference(firm)
     rooms = [g for g in getattr(free, 'geoms', [free]) if max(g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1]) <= MOST and g.area > .85 * box(*g.bounds).area]
     out, notes = [], []
-    for p in drawn + called:
+    for p in drawn + called + short:
         if any(box(*l.inner).buffer(WALL).contains(Point(p)) for l in out): continue
         at = next((g.bounds for g in rooms if g.contains(Point(p))), None)
         inner = next((q for q in every if box(*q).buffer(100).contains(Point(p)) and max(q[2] - q[0], q[3] - q[1]) <= MOST), None)
         if at and inner and sum(box(*at).contains(box(*q).centroid) for q in every) > 1: at = None       # several lifts side by side in one shaft
+        if p in short and not at: continue
         if not (at or inner):
+            if not firm.convex_hull.contains(Point(p)): continue      # in a list of signs, or in another drawing
             notes.append(f'The lift near {p[0]:.0f}, {p[1]:.0f} (drawing position in mm) has no closed shaft around it, so it was left out.')
             continue
+        if at:                                             # names side by side share a shaft without a wall between them
+            same = [q for q in called + short if box(*at).contains(Point(q))]
+            k = 0 if at[2] - at[0] > at[3] - at[1] else 1
+            wide = (at[k + 2] - at[k]) / max(1, len(same))
+            if len(same) > 1 and wide >= LEAST[0] - 2 * WALL and len({int((q[k] - at[k]) / wide) for q in same}) == len(same):
+                n = int((p[k] - at[k]) / wide)
+                at = [at[k] + n * wide if i == k else at[k] + (n + 1) * wide if i == k + 2 else v for i, v in enumerate(at)]
         inner = [round(v) for v in at or inner]
         l = NS(inner=inner, at=[inner[0] - WALL, inner[1] - WALL, inner[2] + WALL, inner[3] + WALL], sure=True)
         door(l, gaps, doors)

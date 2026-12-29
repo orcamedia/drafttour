@@ -90,6 +90,24 @@ class Spirals(unittest.TestCase):
             q = self.read(rows, [NS(text='DN', at=P(300, 1200))])
             self.assertEqual((q.up, q.turn, q.sure, q.down), ('up', turn, True, True))
 
+    def test_circles_arcs_and_arrowheads(self):
+        P = lambda t, q: (6300 + q * math.cos(math.radians(t)), 3400 + q * math.sin(math.radians(t)))
+        for way, turn in (-1, 'right'), (1, 'left'):          # y runs up in a drawing
+            for head in 'strokes', 'filled', 'leader':
+                doc = drawing()
+                m, on = doc.modelspace(), dict(layer='STAIRS')
+                for r in (900, 80): m.add_circle(P(0, 0), r, dxfattribs=on)
+                for i in range(13): m.add_line(P(-90 + way * 25 * i, 80), P(-90 + way * 25 * i, 900), dxfattribs=on)
+                a, b = -90 + way * 12, -90 + way * 288
+                if head == 'leader': m.add_leader([P(b - way * 15 * i, 550) for i in range(18)], dxfattribs=on)
+                else: m.add_arc(P(0, 0), 550, min(a, b), max(a, b), dxfattribs=on)
+                if head == 'strokes':
+                    for r in (480, 620): m.add_line(P(b, 550), P(b - way * 15, r), dxfattribs=on)
+                if head == 'filled': m.add_lwpolyline([(*P(b - way * 15, 550), 100, 0), (*P(b, 550), 0, 0)], format='xyse', dxfattribs=on)
+                with self.subTest(turn=turn, head=head):
+                    [q] = dxf.read(Path('spiral.dxf'), doc=doc).stairs
+                    self.assertEqual((q.shape, q.up, q.turn, q.leave, q.sure), ('spiral', 'up', turn, turn, True))
+
     def test_only_a_word_or_nothing(self):
         for way, turn in (1, 'right'), (-1, 'left'):
             rows, P = spiral(way=way, sweep=270, arrow=False)
@@ -117,7 +135,7 @@ class Lifts(unittest.TestCase):
     draw = staticmethod(lambda **how: dxf.read(Path('lift.dxf'), doc=drawing(**how)))
 
     def test_ways_to_draw_one(self):
-        for how in (dict(), dict(word='Elevator'), dict(word='Aufzug'), dict(word=None, cross='A-FLOR-EVTR'), dict(cross='A-FLOR-EVTR'), dict(panel=True), dict(panel=True, cross='A-FLOR-EVTR'), dict(word=None, block=True)):
+        for how in (dict(), dict(word='Elevator'), dict(word='Aufzug'), dict(word='ELEV'), dict(word=None, cross='A-FLOR-EVTR'), dict(cross='A-FLOR-EVTR'), dict(panel=True), dict(panel=True, cross='A-FLOR-EVTR'), dict(word=None, block=True)):
             with self.subTest(**how):
                 m = self.draw(**how)
                 self.assertEqual([([v - m.origin[i % 2] for i, v in enumerate(q.at)], q.door, q.sure) for q in m.lifts], [([2900, 2200, 4700, 4100], 'down', True)])
@@ -161,8 +179,17 @@ class Lifts(unittest.TestCase):
         m = self.draw(shafts=2, cross='A-FLOR-EVTR')
         self.assertEqual([([v - m.origin[i % 2] for i, v in enumerate(q.at)], q.door, q.sure) for q in m.lifts], [([2900, 2200, 4600, 4100], 'down', True), ([4600, 2200, 6300, 4100], 'down', True)])
 
+    def test_two_names_in_one_shaft(self):
+        m = self.draw(shafts=2)
+        self.assertEqual([([v - m.origin[i % 2] for i, v in enumerate(q.at)], q.door, q.sure) for q in m.lifts], [([2900, 2200, 4600, 4100], 'down', True), ([4600, 2200, 6300, 4100], 'down', True)])
+
+    def test_the_shaft_is_no_room(self):
+        m = self.draw()
+        self.assertEqual([r.name for r in m.rooms], ['Hall'])
+        self.assertFalse(any('open space' in w for w in m.warn), m.warn)
+
     def test_what_is_no_lift(self):
-        for how in dict(word='LIFT LOBBY'), dict(word='SHAFT'), dict(word=None, cross='A-WALL'), dict(word='STORE', cross='A-FLOR'):
+        for how in dict(word='LIFT LOBBY'), dict(word='SHAFT'), dict(word='ELEV. +3.00'), dict(word=None, cross='A-WALL'), dict(word='STORE', cross='A-FLOR'):
             with self.subTest(**how): self.assertEqual(self.draw(**how).lifts, [])
         m = self.draw(size=1000)
         self.assertEqual(m.lifts, [])

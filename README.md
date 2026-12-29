@@ -1078,7 +1078,7 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   across. Stairs at an angle and stairs narrower than 600 mm are left out, because a plan cannot have them.
 - Lifts are read from a shaft with the word Lift or Elevator in it, or from a cross on a layer or in a block with such a name. They are
   written as comments too, for the lowest floor that the lift serves. The door is on the side where the shaft has a door or an
-  opening. The door drawn there is left out, because a lift brings its own.
+  opening. The door drawn there is left out, because a lift brings its own, and the shaft is not listed as a room.
 
 The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
 

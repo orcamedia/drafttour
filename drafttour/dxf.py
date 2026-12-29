@@ -1537,7 +1537,9 @@ def read(path, units=None, override=None, doc=None):
     if climbs:
         guess = sum(not q.sure for q in climbs)
         warn.append(f'{len(climbs)} staircase(s) were read. Stairs need a floor to lead to, so they are written as comments. Join the floors under floors: and take the # away.' + (f' For {guess} of them the drawing does not say which way is up.' if guess else ''))
-    rooms = find_rooms(raw, outline, solid, warn, glass)
+    names, raw.names = raw.names, [n for n in raw.names if not cabins.contains(Point(n.at))]
+    rooms = find_rooms(raw, outline, unary_union([solid] + [box(*l.at) for l in shafts]), warn, glass)      # a shaft is no room, and no part of the hall
+    raw.names = names
     items, unknown = find_items(raw, outline, solid)
     dims = find_dims(raw, outline, warn)
     ends = [(d, 1 if d.swing in ('down', 'right') else -1) for d in doors]
