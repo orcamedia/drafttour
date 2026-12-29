@@ -57,10 +57,11 @@ set PYTHONUTF8=1
 echo %errorlevel%> "$done"
 "@
 Invoke-CommandInDesktopPackage -PackageFamilyName $app.PackageFamilyName -AppId DraftTour -Command "$env:WINDIR\System32\cmd.exe" -Args "/c `"$env:RUNNER_TEMP\trial.cmd`"" -PreventBreakaway
-foreach ($i in 1..2700) { if (Test-Path $done) { break }; Start-Sleep 1 }
+$end = ''                                                    # Windows makes the file first and writes the number a moment later
+foreach ($i in 1..2700) { if (Test-Path $done) { $end = "$(Get-Content $done -Raw)".Trim() }; if ($end) { break }; Start-Sleep 1 }
 if (Test-Path $said) { Get-Content $said -Encoding utf8 }
-if (-not (Test-Path $done)) { throw 'The trial of the package did not end' }
-if ((Get-Content $done -Raw).Trim() -ne '0') { throw 'The trial of the package failed' }
+if (-not $end) { throw 'The trial of the package did not end' }
+if ($end -ne '0') { throw 'The trial of the package failed' }
 
 Remove-AppxPackage -Package $app.PackageFullName
 Start-Sleep 5
