@@ -30,7 +30,7 @@ Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!DraftTour"
 $url = $null
 foreach ($i in 1..120) {
     Start-Sleep 1
-    if ((Test-Path $log) -and ((Get-Content $log -Raw -Encoding utf8) -match 'Open (http://127\.0\.0\.1:\d+/) ')) { $url = $Matches[1]; break }
+    if ((Test-Path $log) -and ((Get-Content $log -Raw -Encoding utf8) -match 'Open (http://127\.0\.0\.1:\d+/\S*) ')) { $url = $Matches[1]; break }
 }
 if (-not $url) { throw "Studio did not start, or its log is not in $log" }
 if ((Invoke-WebRequest $url -UseBasicParsing).StatusCode -ne 200) { throw 'No answer' }

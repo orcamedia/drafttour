@@ -105,7 +105,7 @@ class Brand(unittest.TestCase):
         self.addCleanup(sys.path.remove, str(ROOT / 'tools'))
         import retone
         icons = set()
-        for name in ('index', 'home', 'library', 'login'):
+        for name in ('index', 'home', 'library', 'login', 'closed'):
             page = (ROOT / f'drafttour/editor/{name}.html').read_text(encoding='utf-8')
             icons.add(re.search(r'<link rel="icon" href="([^"]+)">', page)[1])
             for step, light, dark in re.findall(r'--walnut-(\d+):light-dark\((#\w+),(#\w+)\)', page):
