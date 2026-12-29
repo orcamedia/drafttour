@@ -44,6 +44,7 @@ VERSIONS = {
     31: 'the language of the drawings and lists',
     32: 'a fence along the top of a beach, and gates with leaves',
     33: 'HDR environments, surface properties, room reflections, walkthrough cameras and glass',
+    34: 'sun shafts, atmospheric haze, wind and moving water',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

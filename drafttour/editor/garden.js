@@ -134,6 +134,24 @@ function outsideSummary(){
   const o=all.outside, kind=typeof o?.roof==='string'?o.roof:o?.roof?.type||'flat';
   $('outsideBadge').textContent=o?[kind==='none'?outsideNames()[0]:DATA.outsideRules.roofs[kind]+' roof',o.pools?.length&&(o.pools.length>1?o.pools.length+' pools':'Pool')].filter(Boolean).join(' · '):'Off';
 }
+// Fill gaps around a new specimen with independently editable shrubs. Keep
+// clear of buildings, pool edges, paths, hard landscaping and existing plants.
+function aroundPlant(o,outline,at){
+  const plot=outsidePlot(o,outline),dry=onDeck(o),coast=shoreOf(o,plot),added=[];
+  const clear=(ring,p,gap)=>!insideRing(ring,p)&&edgeDistance(ring,p)>gap;
+  const hard=[...(o.steps||[]),...(o.low_walls||[]),...(o.areas||[]).filter(a=>!['grass','sand','soil','flowerbed'].includes(a.type))];
+  const nearby=[...(o.plants||[]),...(o.lights||[]),...(o.posts||[])];
+  for(let i=0;i<8&&added.length<5;i++){
+    const angle=2.4*i,r=1050+150*(i%3);
+    const p=[Math.cos(angle),Math.sin(angle)].map((v,k)=>Math.round((at[k]+v*r)/50)*50);
+    if(!insideRing(plot,p)||edgeDistance(plot,p)<450||!clear(outline,p,800)||!dry(...p)||coast?.fall(...p)<0)continue;
+    if(hard.some(q=>!clear(q.shape||boxRing(q.at),p,450)))continue;
+    if((o.pools||[]).some(q=>!q.floor&&!clear(poolRing(q),p,poolEdge(q)+450)))continue;
+    if([...nearby,...added].some(q=>Math.hypot(q.at[0]-p[0],q.at[1]-p[1])<850))continue;
+    added.push({type:'shrub',at:p,height:650+(i*3%5)*100});
+  }
+  return added;
+}
 function setupOutside(){
   const rules=DATA.outsideRules, dialog=$('outsideDialog'), board=$('ouBoard'), copy=v=>JSON.parse(JSON.stringify(v)), LISTS={area:'areas',steps:'steps',low:'low_walls',pool:'pools',plant:'plants',light:'lights',post:'posts',gate:'gates',dormer:'dormers',window:'windows'}, UP=['dormer','window'];
   const choices=(id,list)=>{$(id).innerHTML=Object.entries(list).map(([k,v])=>`<option value="${k}">${Array.isArray(v)?v[0]:v}</option>`).join('');};
@@ -211,7 +229,7 @@ function setupOutside(){
     for(const kind of Object.keys(words)) $('ouDraw-'+kind).setAttribute('aria-pressed',String(tool===kind));
     $('ouDraw-gate').disabled=!o.fence;for(const kind of UP) $('ouDraw-'+kind).disabled=!sloped();
     $('ouUndo').disabled=!undone.length;$('ouDelete').disabled=!chosen||!!tool||chosen.kind==='plot'&&!o.plot;
-    $('ouNewRow').hidden=!['area','plant','light'].includes(tool);$('ouNewNameRow').hidden=tool!=='plant';if(tool==='plant') species($('ouNew').value);
+    $('ouNewRow').hidden=!['area','plant','light'].includes(tool);$('ouNewNameRow').hidden=$('ouClusterRow').hidden=tool!=='plant';if(tool==='plant') species($('ouNew').value);
     if(!on) return check();
     board.setAttribute('viewBox',view.join(' '));                 // first, because the lines are as thick as the view says
     const u=px(), path=r=>'M'+r.map(p=>p.join(' ')).join('L')+'Z', is=(kind,i)=>chosen?.kind===kind&&chosen.i===i, mark=(kind,i)=>`data-kind="${kind}"${i===undefined?'':` data-i="${i}"`} style="cursor:${tool?'crosshair':'move'}"`;
@@ -407,7 +425,18 @@ function setupOutside(){
     if(e.button!==0||held) return;
     e.preventDefault();board.focus({preventScroll:true});board.setPointerCapture(e.pointerId);
     const p=under(e), d=e.target.dataset||{};
-    if(tool==='plant'||tool==='light'){const type=$('ouNew').value, name=tool==='plant'?$('ouNewName').value.trim():'';if(tool==='plant') planted={type,name};add(tool,{type,at:p.map(near),...(name&&{name})});tool=null;return paint();}
+    if(tool==='plant'||tool==='light'){const type=$('ouNew').value, name=tool==='plant'?$('ouNewName').value.trim():'';if(tool==='plant') planted={type,name};const at=p.map(near);
+      add(tool,{type,at,...(name&&{name})});
+      if(tool==='plant'&&$('ouCluster').checked){
+        const shrubs=aroundPlant(o,outline,at);
+        setList('plant',[...listOf('plant'),...shrubs]);
+        o.planting='realistic';
+        settings();
+        tool=null;paint();
+        $('ouPrompt').textContent=shrubs.length?'Added '+shrubs.length+' shrubs. Select any plant to edit it.':'No clear space for shrubs. Added the selected plant only.';
+        return;
+      }
+      tool=null;return paint();}
     if(tool==='post'){add('post',{at:p.map(near)});tool=null;return paint();}
     if(UP.includes(tool)){add(tool,{at:p.map(near),...(tool==='dormer'&&dormerFits(p.map(near)))});tool=null;return paint();}
     if(tool==='gate'){add('gate',{at:onEdge(p),width:1200});tool=null;return paint();}

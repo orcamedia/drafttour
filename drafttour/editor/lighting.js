@@ -11,7 +11,7 @@ const lightFields={
   softness:['Shadow softness',0,100],lamps:['Lamp intensity',0,200],exposure:['Exposure',50,200]
 };
 const editorPanorama=panoramaView(THREE);
-const envDefaults={rotation:0,intensity:1,brightness:1,contact:0,occlusion:0};
+const envDefaults={rotation:0,intensity:1,brightness:1,contact:0,occlusion:0,rays:0,haze:0,breeze:0,ripples:0};
 let lightingOpen=false,lightGesture=null,nightPreview=false;
 function sunAngles(direction){
   const [x,y,z]=direction||defaultSun;
@@ -42,6 +42,18 @@ function updateLighting(world,live,recast=true){
   if(world.userData.halo)setHalo(world.userData.halo,settings.lamps);
   for(const material of materials) material.envMapIntensity=.55*settings.sky;
   world.background=live?daylightSky(THREE,settings):null;
+  if(live&&all.environment?.haze)airHaze(THREE,world,all.environment.haze,world.background);
+  const data=world.userData;
+  if(data.openings&&data.beamSun!==all.sun){
+    if(data.beam){
+      world.remove(data.beam);
+      data.beam.geometry.dispose();data.beam.material.dispose();
+    }
+    data.beam=windowRays(THREE,...data.openings,all.sun||defaultSun);
+    data.beamSun=all.sun;
+    if(data.beam)world.add(data.beam);
+  }
+  lightRays(data.beam,live&&all.environment?.rays,settings);
   editorPanorama.apply(world,environment?.texture||null,all.environment,live,nightPreview,()=>{
     if(scene){updateLighting(scene,walking||!!wallView||outsideOn(),false);paint();}
   });
@@ -158,6 +170,9 @@ async function panoramaData(file){
   }finally{URL.revokeObjectURL(url);}
 }
 function setupLighting(){
+  setupSolar();
+  $('naturePreset').onclick=()=>changeLens({rays:.48,haze:.32,breeze:.32,ripples:.55});
+  $('natureClear').onclick=()=>changeLens({},['rays','haze','breeze','ripples']);
   let ticket=0;
   $('envPreset').onchange=()=>{
     const preset=$('envPreset').value;
@@ -180,7 +195,7 @@ function setupLighting(){
     }catch(err){if(all===owner&&ticket===id)$('envNote').textContent=err.message;}
   };
   $('envRemove').onclick=()=>changeLight(()=>{ticket++;const {image,...rest}=all.environment;all.environment=rest;});
-  $('envReset').onclick=()=>{ticket++;changeLens({},['preset','image',...Object.keys(envDefaults)]);};
+  $('envReset').onclick=()=>{ticket++;changeLens({},['preset','image','rotation','brightness','intensity','contact','occlusion']);};
   $('filmReset').onclick=()=>changeLens({},Object.keys(lensDefaults));
   $('filmPreset').onclick=()=>changeLens({fov:55,tone:'agx',reflections:true,auto_exposure:true,glass:'clear',ior:1.5,thickness:10});
   for(const [key,initial] of Object.entries(lensDefaults)){
@@ -194,7 +209,7 @@ function setupLighting(){
     };
   }
   for(const key of Object.keys(envDefaults)){
-    const input=$('env-'+key),shade=key==='contact'||key==='occlusion';
+    const input=$('env-'+key),shade=['contact','occlusion','rays','haze','breeze','ripples'].includes(key);
     input.oninput=()=>{
       const value=+input.value/(key==='rotation'?1:100);
       $('env-'+key+'Read').textContent=input.value+(key==='rotation'?'°':'%');
