@@ -6470,7 +6470,7 @@ class EditorBrowser(unittest.TestCase):
             raw['fittings'] = [dict(type='downlight', at=[2000, 2000], beam='narrow'), dict(type='pendant', at=[3000, 3000])]
             raw['items'].append(dict(type='wall_light', at=[1000, 150, 1060, 260]))
             plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
-            for name, text in (('Leans.ies', FILES['leans']), ('same again.IES', FILES['leans']), ('broken.ies', FILES['cut']), ('round.ldt', FILES['ldt round'])): (base / name).write_text(text, encoding='utf-8')
+            for name, text in (('Leans.ies', FILES['leans']), ('same again.IES', FILES['leans']), ('broken.ies', FILES['cut']), ('round.ldt', FILES['ldt round'])): (base / name).write_bytes(text.encode())
             browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
             page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000)
             page.goto(html.as_uri()); before = page.evaluate('yaml()')
