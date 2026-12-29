@@ -45,6 +45,8 @@ FILES = {
     'below zero': ies(lambda v, h: 50 - v), 'type b': ies(even, kind=2), 'cut': ies(even)[:-60], 'words': 'hello', 'dark': ies(lambda v, h: 0), 'tilt': ies(even).replace('NONE', 'other.tlt'),
 }
 
+MARKS = [7845, 115, 47.7, 1632, 710, 76.7, 1873, 486, 270, 344, 415, 383, 68.7, 2281, 484, 1706, 331, 2.4]      # candela of each pattern at 0, 20 and 40 degrees
+
 
 class LightFiles(unittest.TestCase):
     def setUp(self):
@@ -122,6 +124,21 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.stringif
         self.wrong('light_file is for', dict(type='cove', line=[500, 500, 3000, 500], light_file='even'))
         self.wrong('there is no file', lamp, files=('gone',))
         self.wrong('in the folder of the plan', lamp, light_files=dict(a='../a.ies'))
+
+    def test_our_own_patterns(self):
+        """They need no file, shine as much as an ordinary lamp, and never change: a plan only has their name."""
+        own = lightfiles.patterns()
+        self.assertEqual({n: (q['lumens'], lightfiles.cone(q), len(q['h'])) for n, q in own.items()}, {
+            'narrow spot': (800, 14, 1), 'soft spot': (800, 36, 1), 'scallop': (800, 28, 1), 'even floor': (800, 82, 1), 'wall washer': (800, 66, 24), 'up and down': (800, 26, 1)})
+        self.assertEqual([own[n]['cd'][0][a] for n in own for a in (0, 20, 40)], MARKS)
+        floor = own['even floor']['cd'][0]; self.assertLess(max(q := [floor[a] * math.cos(math.radians(a)) ** 3 for a in range(31)]) / min(q), 1.03)      # as bright on the floor at the side as below it
+        wash = [own['wall washer']['cd'][0][round(a)] * math.sin(math.radians(a)) ** 3 for a in (math.degrees(math.atan2(900, z)) for z in (400, 800, 1200, 1600, 2000))]
+        self.assertLess(max(wash) / min(wash), 1.25)                                                                       # and on a wall 900 mm away, from high to low
+        lamp, = self.lamps(self.load(dict(type='downlight', at=[2000, 2000], light_file='wall washer', light_turn=180), light_files=None))
+        self.assertEqual((lamp['file'], [round(v) for v in lamp['c0']]), ('wall washer', [-1, 0])); self.assertAlmostEqual(lamp['e'], 14, delta=.02)
+        self.assertEqual([l['up'] for l in self.lamps(self.load(dict(type='pendant', at=[2000, 2000], light_file='up and down')))], [0, 1])
+        mine = self.load(dict(type='downlight', at=[2000, 2000], light_file='scallop'), light_files=dict(scallop='even.ies'))      # the plan's own goes first
+        self.assertEqual(web.data(mine, None)['lightFiles']['scallop']['lumens'], lightfiles.parse(FILES['even'])['lumens'])
 
     def test_a_plan_can_hold_what_was_read(self):
         q = json.loads(json.dumps(lightfiles.parse(FILES['leans'])))
