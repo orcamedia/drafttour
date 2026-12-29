@@ -423,6 +423,12 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #sunGuide svg{flex:none}
 #sunCompass{transform-origin:32px 32px}
 #ceilingLights,#ceilingBeam{width:100%;margin:4px 0 12px}#ceilingNote{margin:-4px 0 12px;font-size:12px}
+.lookPanel{border-block:1px solid currentColor;margin:12px 0;padding:10px 0}
+.lookPanel summary{cursor:pointer;font-weight:650;padding:4px 0}
+.lookPanel p{font-size:12px;line-height:1.45}
+.lookPanel output{float:right;font-variant-numeric:tabular-nums}
+.lookPanel input[type=range]{display:block;width:100%;margin:4px 0 10px;accent-color:var(--hue-b46b17)}
+.lookPanel button{margin:4px 0;min-height:36px}
 #lightControls output{float:right;color:var(--hue-714511);font:600 12px/1.5 Menlo,monospace}
 #lightControls input{display:block;accent-color:var(--hue-b46b17);padding:0;margin:3px 0 12px}
 #browseLevels{background:var(--sand-93);color:var(--hue-264877)}
@@ -1033,6 +1039,17 @@ main #rail button{width:100%}
 <label>Repeat width <output id="scaleRead"></output><input type="range" id="finishScale" min="0.1" max="10" step="0.05"></label>
 <label>Rotation <output id="rotationRead"></output><input type="range" id="finishRotation" min="0" max="360"></label>
 </div>
+<details class="lookPanel">
+<summary>Surface properties</summary>
+<p id="pbrHint">Choose a finish first.</p>
+<div id="pbrControls" hidden>
+<label>Roughness <output id="pbr-roughnessRead" for="pbr-roughness"></output><input type="range" id="pbr-roughness" min="0" max="100"></label><label>Metalness <output id="pbr-metalnessRead" for="pbr-metalness"></output><input type="range" id="pbr-metalness" min="0" max="100"></label><label>Normal strength <output id="pbr-reliefRead" for="pbr-relief"></output><input type="range" id="pbr-relief" min="0" max="200"></label>
+<p>Use a tangent-space normal map (OpenGL) and a grayscale roughness map. Both follow the surface pattern.</p>
+<input type="file" hidden id="pbrFile" accept="image/jpeg,image/png,image/webp">
+<button id="pbr-normal">Add normal map</button>
+<button id="pbr-roughness_map">Add roughness map</button>
+<button id="pbrReset">Reset surface properties</button>
+</div></details>
 <button id="saveSample">Save a copy</button>
 <button id="resetFinish">Restore original</button>
 </section>
@@ -1062,6 +1079,21 @@ main #rail button{width:100%}
 <path d="M32 20l12 12v10H20V32z" fill="#ecf3f6"/>
 <g id="sunCompass"><circle cx="32" cy="8" r="6" fill="#ffca62"/><path d="M32 16v4" stroke="#ffca62" stroke-width="2"/></g>
 </svg><span>All levels · 0° is the top of the plan. Rotate clockwise to move the sun.</span></div>
+<details class="lookPanel">
+<summary>Environment &amp; floor shadows</summary>
+<label>View outside<select id="envPreset"><option value="">Original sky</option><option value="coast">Coastal daylight</option><option value="hills">Hills at dusk</option><option value="custom" id="envCustom" hidden>My panorama</option></select></label>
+<p id="envNote" role="status"></p>
+<input hidden type="file" id="envFile" accept=".hdr,image/jpeg,image/png,image/webp">
+<button id="envUpload">Choose panorama</button>
+<div id="envImageControls" hidden>
+<label>Horizon rotation <output id="env-rotationRead" for="env-rotation"></output><input type="range" id="env-rotation" min="0" max="360"></label><label>Background <output id="env-brightnessRead" for="env-brightness"></output><input type="range" id="env-brightness" min="0" max="300"></label><label>Reflected light <output id="env-intensityRead" for="env-intensity"></output><input type="range" id="env-intensity" min="0" max="300"></label>
+<button id="envRemove">Remove panorama</button>
+</div>
+<p>Use a 2:1 HDR or photo for the view outside in Walk mode. Sun direction stays independent.</p>
+<label>Contact shadows <output id="env-contactRead" for="env-contact"></output><input type="range" id="env-contact" min="0" max="100"></label><label>Ambient occlusion <output id="env-occlusionRead" for="env-occlusion"></output><input type="range" id="env-occlusion" min="0" max="100"></label>
+<p>Floor shading is estimated from walls and furniture in live views. Baked tours use their own shadows.</p>
+<button id="envReset">Reset environment</button>
+</details>
 <div id="lightControls"></div>
 <label for="ceilingLights">Ceiling lights</label>
 <select id="ceilingLights" aria-describedby="ceilingNote"></select>

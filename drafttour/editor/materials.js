@@ -39,8 +39,20 @@ function syncMaterials(){
   }
   $('saveSample').disabled=!s||!storageReady;
   const matched=materialEntries('saved').concat(materialEntries('catalog')).find(row=>sameFinish(row.s,s));
+  $('pbrHint').hidden=!!s;
+  $('pbrControls').hidden=!s;
+  if(s){
+    for(const [key,v] of Object.entries({roughness:finishRoughness(s),metalness:s.metalness??0,relief:s.relief??1})){
+      $('pbr-'+key).value=Math.round(v*100);
+      $('pbr-'+key+'Read').textContent=Math.round(v*100)+'%';
+    }
+    $('pbr-relief').disabled=!(s.normal||finishPhotos[s.kind]?.bumps);
+    for(const key of ['normal','roughness_map']){
+      $('pbr-'+key).textContent=(s[key]?'Remove ':'Add ')+(key==='normal'?'normal':'roughness')+' map';
+    }
+  }
   $('finishColor').value=s?.color||all.palette?.[surface]||({floor:'#c5a984',wall:'#e9e2d6',ceil:'#e9e4db'})[surface];
-  $('patternControls').hidden=!s||s.kind==='paint';
+  $('patternControls').hidden=!s||(s.kind==='paint'&&!s.normal&&!s.roughness_map);
   $('finishScale').value=s?.scale??1;
   $('finishRotation').value=s?.rotation??0;
   $('scaleRead').textContent=(s?.scale??1)+' m';
@@ -67,9 +79,12 @@ function applyFinish(key,s,gesture=null){
       const m=mesh.material;
       if(m?.userData.surface!==key||(m.userData.room||'')!==(room?String(room.name):'')) continue;
       finishColour(m.color,s);
-      if(m.map){
-        m.map.rotation=s.rotation*Math.PI/180;
-        finishRepeat(m.map,s.scale);
+      m.roughness=finishRoughness(s);
+      m.metalness=s.metalness??0;
+      m.normalScale.setScalar(s.relief??1);
+      for(const t of [m.map,m.normalMap,m.roughnessMap])if(t){
+        t.rotation=s.rotation*Math.PI/180;
+        finishRepeat(t,s.scale);
       }
     }
     if(walking) walkVersion=''; // Undo must rebuild even when it restores the last full render.
@@ -101,7 +116,7 @@ const materialVariants=[
 ];
 const savedMaterials=new Map();
 let materialStore,storageReady,uploadId=0,managedId=null;
-const sameFinish=(a,b)=>a===b||!!a&&!!b&&['kind','color','scale','rotation','image'].every(k=>a[k]===b[k]);
+const sameFinish=(a,b)=>a===b||!!a&&!!b&&['kind','color','scale','rotation','image',...finishProperties].every(k=>a[k]===b[k]);
 const materialStatus=text=>{$('libraryNotice').textContent=text;};
 
 function libraryRequest(store,mode,action){
@@ -326,6 +341,36 @@ function showMaterials(open,room){ // room: open on the floor of this one
 const textureDrop=e=>e.dataTransfer.files.length&&
     ![...e.dataTransfer.files].some(f=>/\.(glb|gltf|dxf|pdf)$/i.test(f.name));
 function setupMaterials(){
+  let mapKey;
+  for(const key of ['normal','roughness_map']){
+    $('pbr-'+key).onclick=()=>{
+      const s={...finishNow()};
+      if(s[key]){delete s[key];applyFinish(surface,s);}
+      else{mapKey=key;$('pbrFile').click();}
+    };
+  }
+  $('pbrFile').onchange=async e=>{
+    const file=e.target.files[0],key=mapKey,s=finishNow(),owner=plan,target=surface,where=floorRoom;
+    e.target.value='';
+    if(!s||!file)return;
+    try{
+      const data=await textureData(file);
+      if(owner===plan&&surface===target&&floorRoom===where&&sameFinish(s,finishNow())){
+        applyFinish(target,{...s,[key]:data});
+        materialStatus('Map applied.');
+      }
+    }catch(err){materialStatus(err.message);}
+  };
+  $('pbrReset').onclick=()=>{
+    const s={...finishNow()};
+    for(const key of finishProperties)delete s[key];
+    applyFinish(surface,s);
+  };
+  for(const key of ['roughness','metalness','relief']){
+    const input=$('pbr-'+key);
+    input.oninput=()=>applyFinish(surface,{...finishNow(),[key]:+input.value/100},input);
+    input.onchange=input.onblur=()=>{finishGesture=null;};
+  }
   setupThemes();
   $('browseMaterials').onclick=()=>showMaterials(true);
   $('closeMaterials').onclick=()=>showMaterials(false);

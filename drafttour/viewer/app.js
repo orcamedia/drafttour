@@ -32,6 +32,7 @@ const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, OUT?.shor
 let dirty = true; const redraw = sh => { dirty = true; if (sh) { rend.shadowMap.needsUpdate = true; if (nodes) daylight.sun.shadow.needsUpdate = true; } };
 let lighting = previewLighting(PLAN.lighting, false);
 scene.environment = environment.texture;
+const panorama = panoramaView(T);
 const SKY = skyDome(T, PLAN.sun || defaultSun); SKY.visible = false; scene.add(SKY);
 // three r180 asks the plain material, not the node material it makes of it, whether the graphics card does the cut. A plain material has no answer, so nothing was cut
 // on the WebGL 2 backend, nor with WebGPU on a card without clip distances. With "no" for an answer, the fragment shader cuts on every backend
@@ -130,9 +131,13 @@ for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); f.tLight.push([V, o, a]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
+const shadeStart = f.g.base.children.length;
 sheet('base', whole(P.floor), 0, true, fm); for (const q of [...(P.floorLevels || []), ...(P.treads || [])]) sheet('base', whole(q.polys), M(q.h), true, fm);
 const laid = roomFloors(P), tiled = laid.filter(l => !l.finish && !l.up).flatMap(l => whole(l.polys)); if (tiled.length) sheet('base', tiled, .004, true, tm); for (const l of laid) if (!l.finish && l.up) sheet('base', whole(l.polys), .004 + l.up, true, tm);
 for (const l of laid) if (l.finish) { const m = finish(l.mat, 'floor'); f.swap.push([m, 'floor']); sheet('base', whole(l.polys), .004 + l.up, true, m); }
+if (!BAKED && (PLAN.environment?.contact || PLAN.environment?.occlusion)) {
+  f.shading = tourFloorShade(T, X, Y, f.g.base.children.slice(shadeStart), P, PLAN.environment);
+}
 sheet('ceil', whole(P.roof), M(CEIL), false, finish('ceil', 'ceil', () => std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil'))));
 for (const [list, up] of [[P.tops, false], [P.caps, true]]) for (const { polys, plane: [a, b, c] } of list || []) sheet('ceil', whole(polys), [M(a), b, c], up, up ? plain('#cfc8bc') : finish('ceil', 'ceil', () => std({ map: PAINT.plaster(SC.MATS.ceil.c), roughness: 1 }, lm('ceil')))); // rooms with their own ceiling, and the roof over them
 // clean cut faces: on top of the walls from outside, and at 900 mm for low walls
@@ -200,7 +205,7 @@ const broken = () => { if (dead) return; say(`${tr('The graphics card stopped.')
 if (rend.isWebGPURenderer) { const lost = rend.onDeviceLost; rend.onDeviceLost = info => { lost?.call(rend, info); broken(); }; }
 else { let wait; cv.addEventListener('webglcontextlost', () => { say(tr('The graphics card stopped. Waiting for it.')); clearTimeout(wait); wait = setTimeout(broken, 5000); });
   // three.js sends everything again but the reflections, which only the graphics card held
-  cv.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (dead) return; reflections.lost(); environment = reflectionStudio(T, rend); scene.environment = environment.texture; say(''); redraw(true); }); }
+  cv.addEventListener('webglcontextrestored', () => { clearTimeout(wait); if (dead) return; reflections.lost(); environment = reflectionStudio(T, rend); panorama.clear(); apply(); say(''); redraw(true); }); }
 
 // ---------- dimensions lying on the ground
 const dimG = new T.Group(); building.add(dimG);
@@ -312,10 +317,12 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln; if (mode === 'out') for (const i of ['tDim', 'tLow']) $(i).disabled = true;
   const out = mode === 'out', low = $('tLow').checked && !w && !out, sty = $('tSty').checked; showFloors(); DOORS.show(w || out); for (const f of FL) for (const m of f.leaf) m.visible = !w && !out && f.g.base.visible; document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === F.i)); dimG.visible = $('tDim').checked && !w && !out;
   const level = h => [new T.Plane(new T.Vector3(0, -1, 0), F.y + h)]; clip.clippingPlanes = MANY && !w && !out ? level(M(F.P.ceil) + .15) : []; lower(low ? level(.9) : null); if (bare) bare.intensity = low ? .4 : 0; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
+  for (const f of FL) f.shading?.(sty);
   daylight?.reach(OUT && (out || yard) ? [...OB, HIGH] : null); if (OUT) SITE.light();
   daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w || out ? daylightSky(T,lighting) : null; if (OUT) { const f = scene.fog ||= new T.Fog(0xffffff); if (w || out) f.color.copy(scene.background); const by = OUT.shore ? [90, 390] : [0, 0]; /* a beach goes on for 400 m, beside a sea that stays blue */ f.near = w || out ? Math.max(45, OS * 1.4, by[0]) : 1e5; f.far = w || out ? Math.max(170, OS * 4, by[1]) : 2e5; } SKY.visible = w || out; if (scene.background) SKY.tint(scene.background, rend); // always the same one: another, or none, and every material has to be prepared again
+  if (panorama.apply(scene, environment.texture, PLAN.environment, w || out, lighting.night, apply)) SKY.visible = false;
   redraw(true);
 };
 const card = r => { sel = r; $('go').textContent = tr(r?.out ? 'Walk here' : 'Walk into this room'); $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), size = z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cn').textContent = called(r.name); $('cm').textContent = r.size ? SPEECH.apart(size) : tr('Irregular shape, up to {size}', { size }); $('cf').textContent = SPEECH.apart(z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')); $('ca').textContent = SPEECH.area(r.area); } redraw(); };

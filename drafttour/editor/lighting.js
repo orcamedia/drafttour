@@ -10,6 +10,8 @@ const lightFields={
   direct:['Sunlight',0,200],sky:['Sky fill',0,200],warmth:['Warmth',0,100],
   softness:['Shadow softness',0,100],lamps:['Lamp intensity',0,200],exposure:['Exposure',50,200]
 };
+const editorPanorama=panoramaView(THREE);
+const envDefaults={rotation:0,intensity:1,brightness:1,contact:0,occlusion:0};
 let lightingOpen=false,lightGesture=null,nightPreview=false;
 function sunAngles(direction){
   const [x,y,z]=direction||defaultSun;
@@ -32,7 +34,7 @@ function planLighting(){
 function updateLighting(world,live,recast=true){
   const {daylight,fittings,lamp,shades,materials}=world.userData;
   const settings=previewLighting(planLighting(),nightPreview);
-  world.environmentIntensity=nightPreview ? .16 : 1;
+
   daylight.update(all.sun,settings,live,fittings);
   if(lamp)setLampSurface(lamp,settings.lamps);
   for(const shade of shades||[])setLampShade(shade,settings.lamps);
@@ -40,12 +42,26 @@ function updateLighting(world,live,recast=true){
   if(world.userData.halo)setHalo(world.userData.halo,settings.lamps);
   for(const material of materials) material.envMapIntensity=.55*settings.sky;
   world.background=live?daylightSky(THREE,settings):null;
+  editorPanorama.apply(world,environment?.texture||null,all.environment,live,nightPreview,()=>{
+    if(scene){updateLighting(scene,walking||!!wallView||outsideOn(),false);paint();}
+  });
   if(renderer){
     renderer.toneMappingExposure=settings.exposure;
     if(recast) renderer.shadowMap.needsUpdate=true;
   }
 }
 function syncLighting(){
+  const env=all.environment||{};
+  $('envImageControls').hidden=!env.image&&!env.preset;
+  $('envCustom').hidden=!env.image;
+  $('envRemove').hidden=!env.image;
+  $('envPreset').value=env.image?'custom':env.preset||'';
+  $('envNote').textContent=!env.image?'':env.image.startsWith('data:image/vnd.radiance;')?'Radiance HDR panorama':'Photo panorama';
+  for(const [key,value] of Object.entries(envDefaults)){
+    const degrees=key==='rotation',v=Math.round((env[key]??value)*(degrees?1:100));
+    $('env-'+key).value=v;
+    $('env-'+key+'Read').textContent=v+(degrees?'°':'%');
+  }
   const angles=sunAngles(all.sun),s={...lightDefaults,...planLighting()};
   for(const key of Object.keys(lightFields)){
     const value=angles[key]??Math.round(100*s[key]);
@@ -75,7 +91,7 @@ function changeLight(fn,gesture=null){
   syncLighting();
   if(scene&&!canvas.hidden){
     if(walking) walkVersion=''; // Undo may restore the settings used at the last full redraw.
-    updateLighting(scene,walking||!!wallView,previousSun!==all.sun);
+    updateLighting(scene,walking||!!wallView||outsideOn(),previousSun!==all.sun);
     paint();
   }
 }
@@ -92,13 +108,72 @@ function showLighting(open){
   }
   (open?$('closeLighting'):$('browseLighting')).focus({preventScroll:true});
 }
+async function panoramaData(file){
+  if(file.size>16*1024*1024)throw Error('Choose a file up to 16 MB.');
+  if(/\.hdr$/i.test(file.name)){
+    const source='data:image/vnd.radiance;base64,'+await asBase64(file);
+    radianceMap(THREE,source).dispose();
+    return source;
+  }
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Use HDR, JPEG, PNG or WebP.');
+  const url=URL.createObjectURL(file);
+  try{
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(image.naturalWidth!==2*image.naturalHeight||image.naturalWidth<8)throw Error('Use a full 2:1 panorama.');
+    const c=document.createElement('canvas');
+    c.width=Math.min(4096,image.naturalWidth);
+    c.height=c.width/2;
+    c.getContext('2d').drawImage(image,0,0,c.width,c.height);
+    const data=c.toDataURL('image/jpeg',.92);
+    if(!data.startsWith('data:image/jpeg;')||data.length>24000000)throw Error('Choose a smaller panorama.');
+    return data;
+  }finally{URL.revokeObjectURL(url);}
+}
 function setupLighting(){
+  let ticket=0;
+  $('envPreset').onchange=()=>{
+    const preset=$('envPreset').value;
+    if(preset==='custom')return;
+    ticket++;
+    changeLight(()=>{
+      const {image,preset:old,...rest}=all.environment||{};
+      all.environment=preset?{...rest,preset}:rest;
+    });
+  };
+  $('envUpload').onclick=()=>$('envFile').click();
+  $('envFile').onchange=async e=>{
+    const file=e.target.files[0],owner=all,id=++ticket;
+    e.target.value='';
+    if(!file)return;
+    $('envNote').textContent='Reading panorama…';
+    try{
+      const image=await panoramaData(file);
+      if(all===owner&&ticket===id)changeLight(()=>{const {preset,...rest}=all.environment||{};all.environment={...rest,image};});
+    }catch(err){if(all===owner&&ticket===id)$('envNote').textContent=err.message;}
+  };
+  $('envRemove').onclick=()=>changeLight(()=>{ticket++;const {image,...rest}=all.environment;all.environment=rest;});
+  $('envReset').onclick=()=>{ticket++;remember();delete all.environment;refresh();};
+  for(const key of Object.keys(envDefaults)){
+    const input=$('env-'+key),shade=key==='contact'||key==='occlusion';
+    input.oninput=()=>{
+      const value=+input.value/(key==='rotation'?1:100);
+      $('env-'+key+'Read').textContent=input.value+(key==='rotation'?'°':'%');
+      if(!shade)changeLight(()=>{all.environment={...all.environment,[key]:value};},input);
+    };
+    input.onchange=()=>{
+      lightGesture=null;
+      if(shade){remember();all.environment={...all.environment,[key]:+input.value/100};refresh();}
+    };
+    input.onblur=()=>{lightGesture=null;};
+  }
   bindTimeOfDay($,night=>{
     nightPreview=night;
     $('dayControls').hidden=night;
     $('nightNote').hidden=!night;
     if(scene&&!canvas.hidden){
-      updateLighting(scene,walking||!!wallView);
+      updateLighting(scene,walking||!!wallView||outsideOn());
       paint();
     }
   });

@@ -1892,11 +1892,42 @@ Turn off either checkbox to preserve those settings. Continue editing individual
 finishes or lighting after applying a style. Drafts store ordinary `finishes`,
 `palette` and `lighting` values, so downloaded tours work offline.
 
+### Set the view outside and floor shadows
+
+Open **Lighting → Environment & floor shadows** in the editor. In **Walk**, look through a window.
+Choose **Coastal daylight** or **Hills at dusk** for a generated HDR landscape. Choose **Original sky**
+to restore the usual sky and studio reflections. Rotate the horizon and adjust background brightness
+and reflected light independently. The sun control still determines the direction of cast shadows.
+
+For a view of a real site, choose **Choose panorama** and supply a full 360° × 180° equirectangular
+image up to 16 MB. Radiance RGBE `.hdr` files need standard `-Y +X` orientation and a width up to
+4096 pixels. JPEG, PNG and WebP photos are stored as JPEG up to 4096 × 2048. A photo gives a
+lower dynamic range than HDR. Panoramas stay at a distance as you move. The image travels in the
+plan and every exported tour, so use one you can share.
+
+**Contact shadows** darken the floor close to wall and furniture footprints. **Ambient occlusion**
+adds a broader fade. These estimates use a floor mask and can shade the space between furniture
+legs. Baked tours retain their own shadows. Both sliders start at zero in existing plans.
+
 ### Edit surface materials
 
 Open **Materials & styles** in the panel. Choose **Floor**, **Walls** or **Ceiling** and tap
 a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
 **Ceiling** opens the walkthrough. Drag the view down to look up.
+
+After choosing a finish, expand **Surface properties** to adjust roughness and metalness.
+For polished stone start around 20% roughness and 0% metalness. For brushed steel try 40% and 100%.
+Add an OpenGL tangent-space normal map for surface detail and a grayscale roughness map for varying
+gloss. Use the same aspect ratio as the colour texture. White uses the full roughness setting and
+black gives a smooth surface. Normal strength ranges from 0 to 200%. **Reset surface properties**
+keeps the base finish. These settings affect the interactive editor and tours. Offline Blender
+lighting and still renders keep their existing material settings.
+
+```yaml
+environment: {preset: coast, rotation: 45, intensity: 0.8, brightness: 1, contact: 0.7, occlusion: 0.45}
+finishes:
+  floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0, roughness: 0.2, metalness: 0}
+```
 
 Each choice covers that surface type across the current level. A floor finish also covers
 tiled rooms. For the floor of one room, choose the room under **Where**, or select it under

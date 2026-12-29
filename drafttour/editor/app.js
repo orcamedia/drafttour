@@ -45,9 +45,9 @@ function place(o,x,y,w=o.w,h=o.h) {
 // Reference images are immutable and may be large. Share them across undo states.
 function cloneFloor(fields){
   const own=fields.rooms?.some(floorFinish);
-  if(!fields.reference&&!fields.finishes&&!own) return structuredClone(fields);
+  if(!fields.reference&&!fields.finishes&&!fields.environment&&!own) return structuredClone(fields);
   // Finish settings are replaced on edit, so history can share each embedded image.
-  const {reference,finishes,...rest}=fields;
+  const {reference,finishes,environment,...rest}=fields;
   const copy={...fields,...structuredClone(rest)};
   if(finishes) copy.finishes={...finishes};
   if(own) copy.rooms=fields.rooms.map(room=>{const {floor,...rest}=room;return {...room,...structuredClone(rest)};});
@@ -569,7 +569,7 @@ function planYaml(){
   if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(fileDoc(all)).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
-  for(const key of ['sun','lighting','palette','pricing']){
+  for(const key of ['sun','lighting','environment','palette','pricing']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
@@ -750,7 +750,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   if(live) batchSurfaces(scene);
   if(live&&building.halos.length){const glow=haloMesh(T,building.halos);scene.add(glow);scene.userData.halo=glow.material;}
   for(const mesh of scene.children){
-    if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && mesh.material.map) finishUV(T,mesh.geometry);
+    if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && (mesh.material.map||mesh.material.normalMap||mesh.material.roughnessMap)) finishUV(T,mesh.geometry);
   }
   for(const mesh of scene.children){
     if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.isMeshStandardMaterial){
@@ -762,7 +762,13 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   scene.userData.lamp=mats.get('lamp');
   scene.userData.shades=[...mats].filter(([key])=>String(key).startsWith('shade ')).map(([,material])=>material);
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
-  if(!only&&!shut) addGarden(scene,live);
+  if(!only&&!shut){
+    if(all.environment?.contact||all.environment?.occlusion){
+      const map=floorShade(T,X,Y,boxWalls(),items,all.environment);
+      for(const mesh of scene.children)if(mesh.material?.userData.surface==='floor')shadeFloorMesh(T,mesh,map,X,Y);
+    }
+    addGarden(scene,live);
+  }
   updateLighting(scene,live);
   return scene;
 }
@@ -784,7 +790,12 @@ function dropScene(previous){
   previous.userData.daylight.sun.shadow.dispose();
   const materials=new Set();
   previous.traverse(o=>{if(o.userData.garden) return;o.geometry?.dispose();if(o.material) materials.add(o.material);});
-  for(const material of materials){material.map?.dispose();material.dispose();}
+  const textures=new Set();
+  for(const material of materials){
+    for(const t of [material.map,material.normalMap,material.roughnessMap,material.aoMap])if(t)textures.add(t);
+    material.dispose();
+  }
+  for(const t of textures)t.dispose();
 }
 function recoverPreview(lost,info){
   if(renderer!==lost)return;
@@ -797,7 +808,7 @@ function recoverPreview(lost,info){
   delete next.dataset.renderer;
   canvas.replaceWith(next);
   bindModelCanvas(next);
-  try{disposeModel();environment?.dispose();}
+  try{disposeModel();editorPanorama.clear();environment?.dispose();}
   catch(error){console.warn('Could not release the old scene.',error);}
   environment=null;
   try{lost.dispose();}catch(error){console.warn('Could not release the lost device.',error);}
@@ -819,7 +830,7 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();scene.environment=environment.texture;paint();
+    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();
   }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
 }
 function cutawayCamera(aspect){

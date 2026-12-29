@@ -18,7 +18,7 @@ FONT = VIEWER.parent / 'vendor/instrument-sans'
 
 
 def daylight():
-    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8')
+    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'realism.js').read_text(encoding='utf-8')
 
 
 def three_script():
@@ -56,6 +56,7 @@ def whole(m):
     """Everything the page needs: what the floors share, then each floor."""
     e = [f.extent for f in m.floors]
     around = {'outside': m.outside.data} if getattr(m, 'outside', None) else {}      # only in plans that have it, so that other pages stay as they are
+    if m.environment: around["environment"] = m.environment
     return dict(**around, name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 

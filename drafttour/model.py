@@ -26,7 +26,7 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside schema',
+        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting environment notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id color',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
@@ -407,7 +407,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for key in 'outline walls rooms columns doors windows hoods partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
-    for key in 'start context reference palette finishes lighting brand sales_plan'.split():
+    for key in 'start context reference palette finishes lighting environment brand sales_plan'.split():
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
@@ -471,7 +471,14 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         for key, low, high in [('scale', .1, 10), ('rotation', 0, 360)]:
             if not number(spec.get(key)) or not low <= spec[key] <= high:
                 bad.append(f'{w}: {key} must be between {low} and {high}')
-        if set(spec) - {'kind', 'color', 'scale', 'rotation', 'image'}:
+        for key, high in [('roughness', 1), ('metalness', 1), ('relief', 2)]:
+            if key in spec and (not number(spec[key]) or not 0 <= spec[key] <= high):
+                bad.append(f'{w}: {key} must be between 0 and {high}')
+        for key in ('normal', 'roughness_map'):
+            if key in spec and (not isinstance(spec[key], str) or len(spec[key]) > 2_000_000 or
+                                not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', spec[key])):
+                bad.append(f'{w}: {key} needs an embedded JPEG texture')
+        if set(spec) - {'kind', 'color', 'scale', 'rotation', 'image', 'roughness', 'metalness', 'relief', 'normal', 'roughness_map'}:
             bad.append(f'{w}: unexpected setting')
         if spec.get('kind') == 'custom':
             image = spec.get('image')
@@ -486,6 +493,20 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for k, v in m.palette.items() if isinstance(m.palette, dict) else [(m.palette, '')]:
         if k not in MATERIALS: bad.append(f'palette: unknown material "{k}". Available: {", ".join(MATERIALS)}')
         elif not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v)): bad.append(f'palette: {k} needs a colour such as "#c2a37d"')
+    m.environment = raw.get('environment') or {}
+    limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1)
+    for key, value in m.environment.items():
+        if key == 'preset':
+            if value not in ('coast', 'hills') or 'image' in m.environment:
+                bad.append('environment: use coast or hills as the preset, or provide an image')
+        elif key == 'image':
+            if not isinstance(value, str) or len(value) > 24_000_000 or not re.fullmatch(
+                    r'data:image/(?:jpeg|vnd\.radiance);base64,[A-Za-z0-9+/]+={0,2}', value):
+                bad.append('environment: use an embedded Radiance HDR or JPEG panorama')
+        elif key not in limits:
+            bad.append(f'environment: unknown setting "{key}". Allowed: preset, image, {", ".join(limits)}')
+        elif not number(value) or not 0 <= value <= limits[key]:
+            bad.append(f'environment: {key} must be between 0 and {limits[key]}')
     m.lighting = raw.get('lighting') or {}
     limits = dict(direct=(0, 2), sky=(0, 2), warmth=(0, 1), softness=(0, 1), lamps=(0, 2), exposure=(.5, 2))
     for key, value in m.lighting.items():
