@@ -435,7 +435,7 @@ See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](e
     fronts: {wall: "#efe9dd"}
 
 - **Parts:** `base`, `wall`, `tall`, `worktop`, `splashback` and `plinth`.
-- **Materials:** `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` and `terrazzo`.
+- **Materials:** `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` and `terrazzo`. A `worktop` and a `splashback` can also have `zellige` tiles.
 - **Joins:** the pattern goes on from one unit to the next. The grain stands upright on fronts and runs along a worktop.
 - **Colour:** a material has the colour of its photo, unless `fronts` gives that part another.
 - **Splashback:** it goes with the worktop, unless it has a finish or a colour of its own.
@@ -1305,7 +1305,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, and version 32 a fence along the top of a beach and gates with leaves. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, and version 33 `zellige` tiles. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1918,20 +1918,25 @@ export, the sales plan and the room schedule all show it.
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
-**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave:
+**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave, and one is drawn to match them:
 
 | `kind` | What it is |
 |---|---|
 | `herringbone`, `oak_planks`, `walnut_veneer` | Oak parquet, oak boards, a sheet of walnut |
 | `white_marble`, `green_marble`, `terrazzo` | Polished stone |
 | `limewash` | Brushed plaster |
+| `zellige` | Small glazed tiles with a handmade look, for kitchens and bathrooms |
 | `woven_linen`, `boucle`, `saddle_leather`, `wicker`, `loop_rug` | Linen, bouclé, leather, rattan, thick wool |
 
 They work on floors, walls, ceilings and as wall finishes (below), in the tour, the room images and the 3D export. Most of them also go on [furniture](#realistic-furniture). They take any colour: the photo
-only says how each spot differs from it. A tour carries only the photos it shows. All are CC0, from
+only says how each spot differs from it. A tour carries only the photos it shows. The photos are CC0, from
 [Poly Haven](https://polyhaven.com) and [3D Textures](https://3dtextures.me). `drafttour/viewer/photos/photos.json` names each one and who made it.
 
-The **Material library** includes 33 swatches. Search by name or type, such as
+**Zellige** tiles are 100 mm wide with narrow joints. Each one has a tone of its own, chipped edges and a slight slant, so light catches some and
+not others. Give them the colour of any glaze. `scale: 0.5` makes them 50 mm wide. For a wall behind a sink or a bath, use a
+[wall finish](#finish-one-room-one-wall-or-part-of-a-wall) with two heights. See the [zellige kitchen](examples/zellige.yaml).
+
+The **Material library** includes 34 swatches. Search by name or type, such as
 wood, paint or tile. **Used in this project** lists finishes from every level.
 Select a swatch to copy that finish onto the current target. After adjusting
 the tint, repeat width or rotation, choose **Save a copy** and give it a name.
@@ -1976,6 +1981,7 @@ wall_finishes:
 - Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
   embedded JPEG in its place, as the Materials panel writes one for a level.
 - Tiles are square. `pattern: handmade` makes them tall and narrow, about 60 by 250 mm, with a glaze that differs a little from tile to tile.
+  For small square ones that look handmade, choose the kind `zellige`.
 - `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
   It needs a line. The light on the wall beside it shows in a tour with baked light.
 - `corners` makes corners round: `top_left`, `top_right`, `bottom_left`, `bottom_right`, one or a list, as you look at the wall from the

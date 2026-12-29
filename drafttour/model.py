@@ -822,7 +822,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if not isinstance(c, dict) or not c: bad.append(f'{w} ({t}): finishes needs one for each material, such as {{fabric: boucle}}'); continue
             if wrong := [k for k in c if not row and k not in MATERIALS and not (got and re.fullmatch(r'part[1-9]\d?', str(k)))]:
                 bad.append(f'{w} ({t}): finishes: unknown material "{wrong[0]}". Available: {", ".join(MATERIALS)}' + (', or part1, part2 and so on for the parts of a model' if got else '')); continue
-            if wrong := [k for k, v in c.items() if v not in photofinish.COVERS]: bad.append(f'{w} ({t}): finishes: {wrong[0]} must be one of {", ".join(photofinish.COVERS)}'); continue
+            if wrong := [k for k, v in c.items() if not row and v not in photofinish.COVERS]: bad.append(f'{w} ({t}): finishes: {wrong[0]} must be one of {", ".join(photofinish.COVERS)}'); continue
             opts['finishes'] = dict(c)
         if wrong := basics.problem(o, t, not got and not row and 'parametric' not in o, m.ceiling): bad.append(f'{w} ({t}): {wrong}'); continue
         if not got and not row and 'parametric' not in o: basics.settle(opts, t)
