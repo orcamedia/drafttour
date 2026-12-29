@@ -1072,9 +1072,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
-- Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
+- Straight, L, U and spiral stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
-  the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
+  the direction is a guess marked CHECK. A spiral is known by its steps, which all point at one post. It must be 1200 to 3600 mm
+  across. Stairs at an angle and stairs narrower than 600 mm are left out, because a plan cannot have them.
+- Lifts are read from a shaft with the word Lift or Elevator in it, or from a cross on a layer or in a block with such a name. They are
+  written as comments too, for the lowest floor that the lift serves. The door is on the side where the shaft has a door or an
+  opening. The door drawn there is left out, because a lift brings its own.
 
 The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
 
@@ -2989,8 +2993,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
-- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
-  are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. Both
+  are read from drawings, not from scans. Folding doors can be written with `fold: true`.
 - Dormers and roof windows open only into rooms with `ceiling: roof`. Nothing checks yet whether tall furniture fits under a slope, so look at it in the walk.
   A pool on a floor stands on it: it is not sunk into it.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is

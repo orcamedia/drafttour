@@ -124,11 +124,12 @@ def read_drawing(body):
     ox, oy = found.origin
     # A single floor cannot have stairs. The editor offers these once there is a floor above.
     stairs = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(q.at)], up=q.up, shape=q.shape or 'straight', sure=q.sure, steps=q.n, note=q.note or '',
-                   **({'turn': q.turn} if q.turn else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
+                   **({'turn': q.turn} if q.turn else {}), **({'leave': q.leave} if q.shape == 'spiral' else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
+    lifts = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(l.at)], shape='lift', door=l.door, sure=l.sure) for l in found.lifts]
     checks = [plain(w) for w in found.warn]
     if len(stairs) < len(found.stairs):
         checks.append(f'{len(found.stairs) - len(stairs)} staircase(s) lead down, so they belong to the floor below. They were left out.')
-    return dict(doc=doc, model=dict(web.data(m, m.floors), start=m.start, **({'found': stairs} if stairs else {})), unit=found.unit, layers=dxf.layers(found.raw, {k.lower(): v for k, v in kinds.items()}),
+    return dict(doc=doc, model=dict(web.data(m, m.floors), start=m.start, **({'found': stairs + lifts} if stairs or lifts else {})), unit=found.unit, layers=dxf.layers(found.raw, {k.lower(): v for k, v in kinds.items()}),
                 unknown=len(found.unknown), checks=checks)
 
 

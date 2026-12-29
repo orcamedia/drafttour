@@ -26,6 +26,7 @@ import yaml
 
 import plans
 import outside_shapes
+import test_dxf_lifts
 from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
@@ -3418,6 +3419,56 @@ class EditorBrowser(unittest.TestCase):
                     expect(page.locator('#comments')).to_contain_text('Move the desk')
                     self.assertEqual(errors, [])
                     context.close()
+            browser.close()
+
+    def test_import_a_spiral_and_a_lift(self):
+        """Both wait for a floor above, are offered then, and are placed as they were drawn."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            shutil.copytree(Path(__file__).resolve().parents[1] / 'projects/_starter', base / 'projects/_starter')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(base / 'projects', None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            test_dxf_lifts.drawing(panel=True, stairs_at=(6300, 2600)).saveas(base / 'both.dxf')
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/_starter/')
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'both.dxf')
+            expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+            expect(page.locator('#summary')).to_contain_text('1 staircase · 1 lift')
+            expect(page.locator('#cadChecks')).to_contain_text('1 lift(s) were read. Lifts need several floors, so add a floor first')
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('All layers imported')
+            waiting = page.evaluate('yaml()')
+            for words in '# stairs:', '"leave":"right"', '# lifts:', '"door":"down"': self.assertIn(words, waiting)
+            turned = page.evaluate('[0,1].map(k=>mirroredModel(M,mirrorOf(k?M.Y:M.X,k)).found.map(s=>[s.up,s.leave,s.turn,s.door].map(v=>v??null)))')
+            self.assertEqual(turned, [[['up', 'left', 'left', None], [None, None, None, 'down']], [['down', 'right', 'left', None], [None, None, None, 'up']]])
+            page.click('#browseLevels')
+            expect(page.locator('#floorNote')).to_contain_text('a staircase and a lift')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            self.assertEqual([page.input_value(q) for q in ('#stairShape', '#stairUp', '#stairTurn', '#stairLeave')], ['spiral', 'up', 'right', 'right'])
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('Connected')
+            page.select_option('#stairIndex', 'f0')
+            self.assertEqual([page.input_value(q) for q in ('#stairShape', '#stairUp')], ['lift', 'down'])
+            expect(page.locator('#saveStair')).to_have_text('Add lift')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('The lift serves')
+            self.assertEqual(page.evaluate('foundOn(0).length'), 0)
+            done = page.evaluate('yaml()')
+            self.assertNotIn('# lifts:', done)
+            (base / 'done.yaml').write_text(done, encoding='utf-8')
+            ground = model.load(base / 'done.yaml').floors[0]
+            self.assertEqual(([q.at for q in ground.stairs], [q.at for q in ground.lifts]), ([[5400, 1700, 7200, 3500]], [[2900, 2200, 4700, 4100]]))
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_import_all_layers(self):
