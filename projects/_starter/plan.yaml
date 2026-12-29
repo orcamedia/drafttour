@@ -148,8 +148,8 @@ items:
 #     height: 3000               # optional: floor to floor. Left out, it is the ceiling plus 300
 #     stairs:                    # up to the next floor. They cut the opening and draw its railing
 #       - {at: [8700, 200, 10800, 3400], up: up, shape: u, turn: right}
-#         # up: the way you walk on the first steps. shape: straight, l or u. turn: left or right, for l and u
-#         # width: of the steps, for l. Leave about 600 mm free at both ends
+#         # up: the way you walk on the first steps. shape: straight, l, u or three (flights around a well). turn: left or right, for l, u and three
+#         # width: of the steps, for l and three. winders: true turns the corners on steps, without landings. Leave about 600 mm free at both ends
 #       - {at: [4000, 3000, 5700, 4700], up: up, shape: spiral, turn: right, leave: down}
 #         # spiral: at is the square around it, 1200 or more. up: the way you walk onto the first step, towards the post.
 #         # turn: right climbs clockwise. leave: the way you walk off at the top. Left out, it is back the way you came
@@ -157,6 +157,7 @@ items:
 #       - {at: [6100, 3000, 7900, 4700], door: left}
 #         # at: the outside of the shaft, 1300 or more along the door and 1200 deep. door: the side it opens on. Leave 800 mm free there
 #         # floors: 2 stops after two floors, counting this one. width: of the door, 900 unless you change it
+#         # second_door: a second side it opens on. opens: [left, both, right] says for each floor, the lowest first, which door opens
 #   - name: First floor          # give every room in the building its own name
 #     outline: [...]
 

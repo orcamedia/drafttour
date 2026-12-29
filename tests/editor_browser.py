@@ -2378,6 +2378,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#stairShape', 'three')
             expect(page.locator('#widthField')).to_be_visible()
             page.check('#stairWinders')
+            self.assertEqual(page.locator('#stairWinders').bounding_box()['width'], 18)
             for key, value in dict(X=200, Y=200, W=3000, D=2700).items(): page.fill(f'#stair{key}', str(value))
             expect(page.locator('#stairStats')).to_contain_text('17 steps')
             page.click('#saveStair')
