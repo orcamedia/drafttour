@@ -574,7 +574,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','schema']){
+  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -661,7 +661,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const stands=levelScene(items,doors);
-  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
   const mats=new Map();
   function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
@@ -995,7 +995,7 @@ setupPricing();
 setupSales();
 setupOutside();
 setupLighting();
-setupMaterials();
+setupMaterials();setupSkirting();
 setupFurniture();
 setupSwap();
 const openCabinetry=setupCabinetry();

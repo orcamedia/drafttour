@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, openings, outside, photofinish, pools, railings, skirting, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -124,6 +124,8 @@ def data(m, floors=()):
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
     if m.doors_open: special['doorsOpen'] = True
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
+    if m.lights_used: special['lightFiles'] = lightfiles.data(m.light_files, m.lights_used)
+    if skirts := skirting.data(m): special['skirting'] = skirts
     return dict(
         **special,
         title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes + [g for _, g in m.uneven]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + m.pierced + (ceilings.lower(m) if 'under' in special else [])))),

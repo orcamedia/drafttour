@@ -1,5 +1,5 @@
 {
- "schema": 32,
+ "schema": 34,
  "known": {
   "arches": [
    "corners",
@@ -546,6 +546,8 @@
    "height",
    "id",
    "length",
+   "light_file",
+   "light_turn",
    "line",
    "material",
    "shine",
@@ -619,6 +621,8 @@
    "island",
    "lamp",
    "left",
+   "light_file",
+   "light_turn",
    "material",
    "metal",
    "mirror",
@@ -875,6 +879,7 @@
    "shape",
    "short",
    "size",
+   "skirting",
    "stand"
   ],
   "settings of sales_plan": [
@@ -933,6 +938,7 @@
    "level_steps",
    "levels",
    "lifts",
+   "light_files",
    "lighting",
    "name",
    "north",
@@ -949,6 +955,7 @@
    "scale",
    "schema",
    "services",
+   "skirting",
    "stairs",
    "start",
    "sun",

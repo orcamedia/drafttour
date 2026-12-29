@@ -89,7 +89,7 @@ function copyChosen(){
   const list=chosen();
   if(!list.length) return false;
   const parts=list.map(o=>({key:o.key,obj:structuredClone(o.obj)}));
-  keepCopy('objects',{parts,box:spanOf(list),models:carriedModels(parts)}); // for every project, see copying.js
+  keepCopy('objects',{parts,box:spanOf(list),models:carriedModels(parts),lights:Object.fromEntries(parts.filter(q=>lightFile(q.obj.light_file)).map(q=>[q.obj.light_file,lightFile(q.obj.light_file)]))}); // for every project, see copying.js
   $('hint').textContent=countOf(list.length)+' copied · Paste here, on another floor or in another project';
   return true;
 }
@@ -105,7 +105,7 @@ function pasteCopied(){
 function placeCopied(from,to){
   const [x0,y0,x1,y1]=from.box, step=+$('snap').value, d=[to[0]-(x0+x1)/2,to[1]-(y0+y1)/2].map(v=>Math.round(v/step)*step), parts=copiedParts(from);
   let ids;
-  edit(()=>{ids=addCopies(parts,...d);pick(ids);});
+  edit(()=>{for(const q of parts) if(from.lights?.[q.obj.light_file]) q.obj={...q.obj,light_file:keepLight(q.obj.light_file,from.lights[q.obj.light_file])};ids=addCopies(parts,...d);pick(ids);});
   $('hint').textContent=countOf(parts.length)+' pasted'+copySource(from)+aboveCeiling(ids);
 }
 // An object turned a quarter about a point: counter-clockwise on the screen, as Rotate turns one object.
