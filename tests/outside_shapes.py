@@ -14,7 +14,7 @@ from drafttour import outside, pools
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / 'drafttour/editor'
-RULES = dict(roofs=outside.ROOFS, wade=outside.WADE, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, dormers=outside.DORMERS, plants=outside.PLANTS, climb=outside.CLIMB, bloom=outside.BLOOM, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS, timber=outside.TIMBER, post=outside.POST, frame=outside.FRAME, along=outside.ALONG)
+RULES = dict(roofs=outside.ROOFS, wade=outside.WADE, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, leaves=outside.LEAVES, gate=outside.GATE, dormers=outside.DORMERS, plants=outside.PLANTS, climb=outside.CLIMB, bloom=outside.BLOOM, lights=outside.LIGHTS, margin=outside.MARGIN, limits=outside.LIMITS, walls=outside.WALLS, timber=outside.TIMBER, post=outside.POST, frame=outside.FRAME, along=outside.ALONG)
 shapes = lambda rings: unary_union([Polygon(a, holes).buffer(0) for a, *holes in rings])     # rounded to a tenth of a millimetre, a curve can touch itself
 polys = lambda g: [[[list(p) for p in r.coords[:-1]] for r in (q.exterior, *q.interiors)] for q in outside.flat(g)]
 
@@ -173,6 +173,10 @@ def apart(a, b, seed=1):
     if a['fence'] and b['fence']:
         for k in ('type', 'height', 'color', 'thick'): same('fence ' + k, a['fence'][k], b['fence'][k])
         x, y = (unary_union([LineString(p) for p in o['fence']['paths']]) for o in (a, b))
+        high = lambda o: {h: round(sum(LineString(p).length for p, k in zip(o['fence']['paths'], o['fence']['highs']) if k == h), -1) for h in {*o['fence'].get('highs', [])}}; same('heights of the fence', high(a), high(b))
+        gates = lambda o: [(g['leaf'], g['height'], g.get('up', 0)) for g in o['fence'].get('gates', [])]; same('gates', gates(a), gates(b))
+        for g, h in zip(a['fence'].get('gates', []), b['fence'].get('gates', [])):
+            for k in ('posts', 'leaves'): same(f'{k} of a gate', [[[round(v) for v in p] for p in r] for r in g[k]], [[[round(v) for v in p] for p in r] for r in h[k]])
         same('parts of the fence', len(a['fence']['paths']), len(b['fence']['paths'])); same('length of the fence', x.length, y.length, 5); same('fence', x.hausdorff_distance(y), 0, 2); same('levels of the fence', *({h: round(sum(LineString(p).length for p, k in zip(o['fence']['paths'], o['fence']['ups']) if k == h), -1) for h in {*o['fence'].get('ups', [])}} for o in (a, b)))
     # the roof: as high everywhere, with the same edges and walls
     r, s = a['roof'], b['roof']

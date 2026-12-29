@@ -1,6 +1,6 @@
 // The levels of a garden: ground that is raised or sunken, the steps between them, and low walls, as drafttour/levels.py works them out.
 // All heights are in mm over the ground of the garden, which itself lies a step or more under the ground floor.
-const LEVEL={step:200,rise:170,tread:250,stone:'#b5aa9a',wall:450};
+const LEVEL={step:200,climb:600,rise:170,tread:250,stone:'#b5aa9a',wall:450};
 const GARDEN_WAYS={right:[1,0],left:[-1,0],down:[0,1],up:[0,-1]};
 function levelTops(areas){                                          // [{level, color, shape}]: the raised ground, none of it over another
   let out=[];
@@ -46,14 +46,14 @@ function gardenFlight(q,land){
   })};
 }
 // The edges that nobody can step over: lines along these rings where the ground on one side lies too high above the other
-function levelEdges(regions,height){
+function levelEdges(regions,height,most=LEVEL.climb){
   const out=[];
   for(const ring of regions.flat(2)) ring.forEach((p,i)=>{
     const [[a,b],[c,d]]=[p,ring[(i+1)%ring.length]].sort((v,w)=>v[0]-w[0]||v[1]-w[1]), l=Math.hypot(c-a,d-b);
     if(l<1) return;
     const n=Math.ceil(l/100), u=(c-a)/l, v=(d-b)/l, at=t=>[a+u*l*t/n,b+v*l*t/n];let start=null;
     for(let k=0;k<=n;k++){
-      const [x,y]=at(k+.5), high=k<n&&Math.abs(height(x-v*20,y+u*20)-height(x+v*20,y-u*20))>LEVEL.step;
+      const [x,y]=at(k+.5), high=k<n&&Math.abs(height(x-v*20,y+u*20)-height(x+v*20,y-u*20))>most;
       if(high&&start===null) start=k;
       if(!high&&start!==null){out.push({ring:[at(start),at(k)]});start=null;}
     }

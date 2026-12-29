@@ -256,6 +256,22 @@ function shoreOf(o,plot){
   r[s>0?k:k+2]=start;const region=[[leftTurning(boxRing(r))]];
   return {region,fall:(...at)=>-tenth(below*Math.min(1,Math.max(0,(at[k]-start)*s/beach)))||0,data:{side:q.side,start,edge,beach,below,depth:q.depth??2500,color:q.color||DATA.outsideRules.grounds.water[1],sand:o.ground==='sand'&&o.ground_color||sand,polys:regionRound(region)}};
 }
+// The top of the beach as a line, and what of the plot lies level before it
+const beachTop=coast=>{if(!coast) return null;const [a,b,c,d]=bounds(coast.region[0][0]), {side,start}=coast.data;return OUTWAY[side][0]?[[start,b],[start,d]]:[[a,start],[c,start]];};
+function flatPart(b,coast){const [x,d]=OUTWAY[coast.data.side], k=x?0:1, r=[...b];r[(x||d)>0?k+2:k]=coast.data.start;return r;}
+// Where a gate stands: the nearest point of the edge of the plot, or of the top of the beach when the fence goes on along it
+function gatePoint(ring,top,p){
+  const at=edgePoint(ring,p), low=top&&edgePoint(top,p), far=q=>Math.hypot(q[0]-p[0],q[1]-p[1]);
+  return low&&far(low)<=far(at)?{at:low,low:true}:{at,low:false};
+}
+// The posts of a gate and its leaves, as gate() in drafttour/outside.py makes them
+function openGate(at,line,land,wide,leaf,high,up){
+  const rules=DATA.outsideRules.gate, {post,thick,side}=rules, off=line.map((a,i)=>{const b=line[(i+1)%line.length], q=edgePoint([a,b],at);return Math.hypot(q[0]-at[0],q[1]-at[1]);}), i=off.indexOf(Math.min(...off)), a=line[i], b=line[(i+1)%line.length], l=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  let u=[(b[0]-a[0])/l,(b[1]-a[1])/l], n=[-u[1],u[0]];if(u[0]<-1e-6||u[0]<1e-6&&u[1]<-1e-6) u=u.map(v=>-v);
+  if(!insideRing(land[0],[at[0]+n[0]*50,at[1]+n[1]*50])) n=n.map(v=>-v);
+  const p=(s,t)=>[tenth(at[0]+u[0]*s+n[0]*t),tenth(at[1]+u[1]*s+n[1]*t)], two=wide>1300, long=(two?wide/2:wide)-side, band=(s,s1,t,t1)=>[p(s,t),p(s,t1),p(s1,t1),p(s1,t)];
+  return {leaf,height:high,posts:[-1,1].map(k=>band(k*wide/2,k*(wide/2+post),-post/2,post/2)),leaves:(two?[-1,1]:[-1]).map(k=>band(k*(wide/2+side),k*(wide/2+side+thick),post/2+side,post/2+side+long)),...up([at[0]+n[0]*50,at[1]+n[1]*50])};
+}
 // Everything around the building. Without a ground there is no steps, grid or place. floors: of each, from below, { shell, covered, outdoor: regions, y, ceil }. ground: { doors: [{ ring, outside, v, turn, wide }], blocks: [box or ring], start }
 function outsideShapes(o,floors,ground){
   const drop=o.drop??150, building=floors[0].shell, shell=building[0][0], plot=[[leftTurning(outsidePlot(o,shell))]], top=floors[roofLevel(o,floors.length)], rules=DATA.outsideRules, sea=o.ground==='water', below=o.water_below??1500, name=o.name||(sea?'Deck':'Garden');      // over water, heights over the ground are heights over the decks
@@ -281,23 +297,30 @@ function outsideShapes(o,floors,ground){
 
   let fence=null;
   if(o.fence){
-    const own=typeof o.fence==='string'?{type:o.fence}:o.fence, kind=own.type||'timber', [,high,color,thick]=rules.fences[kind], ring=plot[0][0], near=growRegion(building,200,true), gates=(own.gates||[]).map(g=>({at:edgePoint(ring,g.at),r:(g.width??1200)/2})), paths=[];
-    ring.forEach((a,i)=>{
-      const b=ring[(i+1)%ring.length], l=Math.hypot(b[0]-a[0],b[1]-a[1]), u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
+    const own=typeof o.fence==='string'?{type:o.fence}:o.fence, kind=own.type||'timber', [,high,color,thick]=rules.fences[kind], ring=plot[0][0], near=growRegion(building,200,true), top=own.beach!==undefined?beachTop(coast):null, along=[], leaves=[];let paths=[];
+    const gates=(own.gates||[]).map(g=>{
+      const {at,low}=gatePoint(ring,top,g.at), wide=g.width??1200;if(g.leaf) leaves.push(openGate(at,low?top:ring,low?[boxRing(flatPart(bounds(ring),coast))]:[ring],wide,g.leaf,low?own.beach:own.height??high,up));
+      return {at,r:wide/2+(g.leaf?rules.gate.post+(kind==='hedge'?thick/2:0):0)};});
+    const walk=(a,b)=>{
+      const l=Math.hypot(b[0]-a[0],b[1]-a[1]), u=[(b[0]-a[0])/l,(b[1]-a[1])/l];
       let free=[[0,1]];const without=([s,e])=>{free=free.flatMap(([p,q])=>s>=q||e<=p?[[p,q]]:[...(s>p?[[p,s]]:[]),...(e<q?[[e,q]]:[])]);};
-      lineIn(near,a,b).forEach(without);if(coast) lineIn(growRegion(coast.region,1,true),a,b).forEach(without);
+      lineIn(near,a,b).forEach(without);if(coast&&!(top&&a===top[0])) lineIn(growRegion(coast.region,1,true),a,b).forEach(without);
       for(const g of gates){const t=(g.at[0]-a[0])*u[0]+(g.at[1]-a[1])*u[1], off=Math.hypot(g.at[0]-a[0]-u[0]*t,g.at[1]-a[1]-u[1]*t), h=Math.sqrt(Math.max(0,g.r**2-off**2));if(h) without([(t-h)/l,(t+h)/l]);}
       for(const [s,e] of free){
         const p=[a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s], q=[a[0]+(b[0]-a[0])*e,a[1]+(b[1]-a[1])*e], last=paths.at(-1);
         if(s<1e-9&&last&&Math.hypot(last.at(-1)[0]-p[0],last.at(-1)[1]-p[1])<.1) last.push(q);else paths.push([p,q]);
       }
-    });
+    };
+    if(top){walk(...top);along.push(...paths);paths=[];}
+    ring.forEach((a,i)=>walk(a,ring[(i+1)%ring.length]));
     if(paths.length>1&&Math.hypot(paths[0][0][0]-paths.at(-1).at(-1)[0],paths[0][0][1]-paths.at(-1).at(-1)[1])<.1) paths[0]=[...paths.pop(),...paths[0].slice(1)];
-    const long=p=>p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0), kept=paths.filter(p=>long(p)>200);
-    fence={type:kind,height:own.height??high,color:own.color||color,thick,paths:kept.map(p=>p.map(q=>q.map(tenth)))};
-    const parts=tops.length?fence.paths.flatMap(p=>levelAlong(p,tops)):[];
-    if(parts.some(p=>p.level)) Object.assign(fence,{paths:parts.map(p=>p.path),ups:parts.map(p=>p.level)}); // it stands on the ground that is there
+    const long=p=>p.slice(1).reduce((n,q,i)=>n+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0), kept=[...paths,...along].filter(p=>long(p)>200), highs=kept.map(p=>along.includes(p)?own.beach:own.height??high);
+    fence={type:kind,height:own.height??high,color:own.color||color,thick,paths:kept.map(p=>p.map(q=>q.map(tenth))),...(leaves.length&&{gates:leaves})};
+    const parts=tops.length?fence.paths.flatMap((p,i)=>levelAlong(p,tops).map(q=>({...q,high:highs[i]}))):[], lifted=parts.some(p=>p.level);
+    if(kept.some(p=>along.includes(p))) fence.highs=lifted?parts.map(p=>p.high):highs;
+    if(lifted) Object.assign(fence,{paths:parts.map(p=>p.path),ups:parts.map(p=>p.level)}); // it stands on the ground that is there
     for(const p of kept) p.slice(1).forEach((b,i)=>{const a=p[i], l=Math.hypot(b[0]-a[0],b[1]-a[1]), n=[-(b[1]-a[1])/l*(thick/2+10),(b[0]-a[0])/l*(thick/2+10)];stuck.push({ring:[[a[0]+n[0],a[1]+n[1]],[b[0]+n[0],b[1]+n[1]],[b[0]-n[0],b[1]-n[1]],[a[0]-n[0],a[1]-n[1]]]});});
+    for(const g of leaves) for(const r of [...g.posts,...g.leaves]) stuck.push({ring:r});
   }
   const plants=(o.plants||[]).map(q=>{const [,usual,r]=rules.plants[q.type], h=q.height??usual;stuck.push({spot:q.at,r:r*(q.type==='shrub'?h/usual:1)});return {type:q.type,x:q.at[0],d:q.at[1],h,...up(q.at),...(q.type==='climber'&&{color:q.color||rules.bloom,...climbsOn(q.at,[building,...lows.map(k=>k.shape)].flat(2))})};});
   const lights=(o.lights||[]).map(q=>{const [,usual,r]=rules.lights[q.type];stuck.push({spot:q.at,r});return {type:q.type,x:q.at[0],d:q.at[1],h:q.height??usual,...up(q.at)};});

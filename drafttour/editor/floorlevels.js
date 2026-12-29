@@ -47,7 +47,7 @@ function makeUneven(){
   const out={base:doors.map(d=>d.base),wrong,floor:regionRound(cutRegion(M.floor,shapes.map(q=>q.region))),
     floorLevels:shapes.map(q=>({h:q.h,polys:regionRound(q.region)})),wells:levelPits(shapes.map(q=>({level:q.h,color:q.color,shape:q.region}))).map(({lo,hi,polys})=>({lo,hi,polys})),
     treads:flights.flatMap(q=>q.treads.map(t=>({h:t.height,lo:q.low,polys:[[t.ring]]})))};
-  out.brinks=levelEdges([...out.floorLevels.map(q=>q.polys),...flights.map(q=>[[q.foot]])],(x,y)=>floorHeight(out,x,y)).map(q=>q.ring);
+  out.brinks=levelEdges([...out.floorLevels.map(q=>q.polys),...flights.map(q=>[[q.foot]])],(x,y)=>floorHeight(out,x,y),LEVEL.step).map(q=>q.ring);
   return out;
 }
 const levelWords=s=>s.replaceAll('ground','floor');

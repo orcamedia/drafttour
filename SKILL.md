@@ -67,7 +67,8 @@ it is the reference for the format. Replace the example's contents, do not add t
 ## 2. Write plan.yaml
 
 - Millimetres from the outer top-left corner: x right, d down. Walls at an angle, rooms with slanted sides and several floors with
-  stairs are supported: the starter file explains them and `SKILL/projects/reef-house/plan.yaml` is a complete example.
+  stairs are supported: the starter file explains them and `SKILL/projects/reef-house/plan.yaml` is a complete
+  example with a garden, a pool and fitted kitchens. `SKILL/tests/projects/reef-house/plan.yaml` is a small one with walls at an angle.
 - With several floors, find what lines up on all of them (stairs, outside walls, columns) and measure every floor from the
   same corner. Read the stairs' direction from the arrow on the plan: it points up unless it says down.
   A circle with lines from its middle is a spiral: `shape: spiral`, `at` the square around it, and `leave` for the side where you walk off at the top.

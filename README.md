@@ -2,17 +2,17 @@
 
 **Turn floor plans into immersive 3D experiences.**
 
-### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [two-storey house](https://orcamedia.github.io/drafttour/house.html)
+### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [house with a pool](https://orcamedia.github.io/drafttour/house.html)
 
-Walk around a made-up apartment, or a house with stairs and angled walls, in your browser. Works on phones, and on VR
-headsets with **View in VR**.
+Walk around a made-up apartment, or a house with four bedrooms, a balcony, a garden and a pool, in your browser. Press the moon to see
+the house at night. Works on phones, and on VR headsets with **View in VR**.
 
 [![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
-| ![The house with both floors, seen from above](docs/house.png) | ![The ground floor of the house, with an angled corner, stairs and sliding garden doors](docs/house-plan.png) |
+| ![The house from its garden, with the pool, the terrace and the balcony](docs/house.png) | ![The ground floor of the house: guest suite, stairs, kitchen with an island, and sliding doors to the terrace](docs/house-plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet, a room schedule and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
@@ -145,7 +145,8 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
 
-The starter file explains each setting. `projects/reef-house` uses them all.
+The starter file explains each setting. `projects/reef-house` is a whole house with two floors, a garden and a pool. Its furniture is from
+the collections, which DraftTour takes from the internet the first time. A [small house](tests/projects/reef-house/plan.yaml) has walls at an angle.
 
 ## Realistic furniture
 
@@ -231,7 +232,7 @@ drain, a rain head, a hand shower and glass:
 the shower from the front. Leave out the sides that are walls. From 1200 mm wide it is a walk-in shower: fixed glass at the
 front, and a way in of 500 to 700 mm beside it, at the `opening`: `right` (the usual one) or `left`. A narrower one has a
 glass door that opens outwards, hinged at that side, and its swing is on the drawing. `metal` is `chrome`, `black` or `brass`. A shower needs
-700 mm or more each way. In Studio, choose shower under Add to plan, then select it for these settings.
+700 mm or more each way. In the tour you can walk into a walk-in shower, but not into one with a door. In Studio, choose shower under Add to plan, then select it for these settings.
 
 See the [bathroom](examples/bathroom.yaml). These mirrors show the room, and what moves in it, to someone who walks up to them in the tour. The two nearest ones
 do so at a time. In a headset, in the overview and beyond 6 m they are plain grey glass.
@@ -500,6 +501,8 @@ items:
   - {type: coffee_table, at: [1500, 2600, 2500, 3200], finishes: {oak: green_marble}}
 ```
 
+In the tour, bedding and cushions with the plain cotton of the collections show the photo of linen without being asked.
+
 A material has the colour of its photo unless `colors` gives that part another one. It lies on at its real size, on stretched pieces too. It works on every
 model of the library, on your own and downloaded ones, and on the simple built-in shapes. Cabinets take wood and stone by the names of their own parts, as above.
 
@@ -739,7 +742,7 @@ tall panel follows the arch. In Studio this is **Carved**.
 
 In Studio, select a window and tick **Glass from floor to ceiling**, or a door and tick **Two leaves**. Hold Shift and select several windows, or several doors, to give them a height or a tick together: a field is empty where they differ. With one door selected, **All doors** at the end of the panel has the **Usual height** of the doors on that floor and **Start open in the tour**.
 
-With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. `projects/reef-house` has all three.
+With `double: true` two doors slide apart. The drawing has an arrow in the direction they open. The build warns when a wall is too short or furniture stands in the way. The [small house](tests/projects/reef-house/plan.yaml) has all three.
 
 ## Folding doors
 
@@ -917,7 +920,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
 - `steps` are a box, `at`, that leads `up` to one side: `up`, `down`, `left` or `right`, as on the plan. How many there are follows from the
   height between both ends, at most 170 mm each. They need a width of 600 mm, and 250 mm of length for each step but the last, which
   is the ground above. `form: curved` makes them half round: each one lies inside the one below, so that one can climb from the front and the
-  sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. Where nothing leads up, visitors cannot walk, and the build says so.
+  sides. The highest must stay 600 mm wide, and they stand in front of the higher ground, not in it. They can also lead to an outer door. In the
+  tour one gets up and down an edge of 600 mm or less without steps. Where the ground is higher and nothing leads up, visitors cannot walk, and the build says so.
 - `low_walls` are a box in `at` or a `shape` of points, to sit on or to hold the ground beside them. `finish: boards` clads one with boards instead of stone. `height` is 450 mm unless you say
   otherwise and up to 3000 mm, over the highest ground beside the wall, and `color` is that of its stone.
 - `posts` are round and stand at a point, `at`. They reach up to the floor above them, so a deck or a balcony stands on them. Where there is none,
@@ -948,9 +952,11 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   There is no `fence`, and plants and lights stand on a deck. What the tour calls the garden is then called Deck, unless `outside` has a `name`.
 - `shore: {side: right}` puts the sea along that side of the plot: `right`, `left`, `down` or `up`. The last 6 m of the plot, or as much as you say with `beach`,
   are sand that falls to the water, 600 mm lower unless `below` says otherwise. The sea gets deeper from there, to `depth`, 2500 mm, and goes on as far as one can see. `color` is
-  that of the water. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
+  that of the water. In a tour with calculated light the sea has waves that break, run up the sand and drain back, and it goes on moving while
+  a visitor stands outside, on devices that are fast enough. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
   pools, areas, steps and low walls have to stay on the level part. Plants, lights and furniture can stand on the slope. A fence ends where the beach begins to fall.
-- `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say.
+- `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say. With `leaf: boards` or `leaf: bars` a gate has posts and leaves, which stand
+  open towards the garden, and `width` is the way between them. By the sea, `beach: 900` lets the fence go on along the top of the beach, 900 mm high there, and a gate can stand in that part too.
 - `plants` are a `tree`, `pine`, `palm`, `shrub` or `climber`, each with its own `height` if you like. A `climber` grows up the wall of the building or the low wall
   within 600 mm of it, about as wide as it is high, with flowers in the `color` you say, such as a bougainvillea.
 - `planting: realistic` gives the plants, the flowerbeds and a hedge real leaves, bark and flowers in the tour and in the
@@ -982,7 +988,7 @@ corners (a low wall is 300 mm thick when you drag along its line), drag a box fo
 The outside is in everything that is made of the plan:
 
 - The build adds a **site plan**, `<name>-site-plan.dxf`, `.pdf` and `.png`: the roof from above on the plot, with the garden, the
-  pools, the fence and the areas, and how high raised ground lies. The sales plan gets a sheet with the garden.
+  pools, the fence and the areas, and how high raised ground lies. The floor plan leaves garden furniture that does not fit on its sheet to this one. The sales plan gets a sheet with the garden.
 - And a **garden schedule**, `<name>-garden-schedule.pdf`, `.png` and `.csv`, for quotes and orders: the plants and lights with their height and
   number, how many plants the hedge and each flowerbed take, the area of each ground, the walls that hold raised ground, the steps and low walls, the length of the
   fence, its gates, the pools with their water, and the furniture that stands in the garden. Plants that are the same share a mark, P1,
@@ -1016,7 +1022,7 @@ change the sharpness in a VR headset.
 In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. In **Overview** and **Top down**, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
-Moving doors update live shadows. Baked lighting retains the open-door lighting.
+Moving doors update live shadows. Realistic light is worked out with every door open, and the open doors throw no shadow in it.
 
 ## Start from a CAD drawing (DXF)
 
@@ -1041,11 +1047,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   layers. Then say which is which: `--layer "XYZ=wall" --layer "ABC=door"`. In a drawing with everything on one layer it tells walls, doors
   and windows apart by their shape. Furniture on that layer can then be taken for walls.
 - Walls are read from pairs of parallel lines (lines between the two, such as brick and insulation, belong to the wall), doors from their swing arcs, sliding doors from panels drawn beside, in or
-  along an opening (check these), windows from anything on a window layer.
+  along an opening (check these), windows from anything on a window layer. A straight wall can be up to 500 mm thick, or 1 m in an old
+  house where the outside walls are that thick. Walls at an angle and curved walls stop at 500 mm.
 - Swings can be drawn as short lines, and doors half open or wide open. A door drawn as a
   leaf without a swing is read as a swinging door and mentioned, so check it.
 - In a drawing without a window layer, lines along the middle of a wall or an opening are read as a window. Check these. Where the wall itself is
-  drawn in layers, such as brick and insulation, windows on the wall layer are not found.
+  drawn in layers, such as brick and insulation, windows on the wall layer are found when those layers stop at the window, and
+  the lines of the glass stand elsewhere in the wall than theirs.
 - A wall that runs around the building at a distance and has no windows, such as a garden wall, is left out.
 - A room name can stand on two lines, with a number above it or an area below it.
 - Room numbers in the drawing are kept. In an open space, rooms end at partitions, and a gap up to 1.1 m counts as a doorway. Where there are
@@ -1288,7 +1296,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, and version 31 the language of the drawings and lists. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, and version 32 a fence along the top of a beach and gates with leaves. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2337,7 +2345,10 @@ the last one stay as they were. Files you no longer need, such as the sheet of a
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
 Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
-browser remembers the theme, the units and your saved materials. For publishing, sign in with GitHub CLI
+browser remembers the theme, the units and your saved materials. Other accounts on the computer can reach that address too, so
+Studio opens only for a browser that came in with the link it opens or prints when it starts. To use another browser, open the
+printed link there, or choose **Open in Browser** in the Mac app. The link stops working when Studio stops. This protects Studio, not the files: who can read a
+project folder is decided by the computer, so keep projects in your Documents folder or another private one. For publishing, sign in with GitHub CLI
 (`gh auth login`) and name the repository when you start Studio:
 
     .venv/bin/python build.py --studio --pages-repo OWNER/REPOSITORY
@@ -2739,7 +2750,7 @@ name of the room; the browser remembers the choice.
 
 The **Person** button in the bar below adds someone 1.70 m tall to compare the rooms with. They walk with the pads, the keys
 and the taps on the floor, and you look from behind them. Where there is no room for that, as in a small bathroom, you
-look through their eyes; a mirror still shows them. The browser remembers this choice too.
+look through their eyes; a mirror still shows them. Every visit starts without them.
 
 **Low walls**, in the same bar, is for looking into the rooms from outside. It lowers the walls, partitions, columns and doors to 900 mm.
 Furniture, cabinets on a wall, windows, curtains, railings and stairs keep their height.
@@ -3232,3 +3243,5 @@ lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/l
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
 [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.
+
+How the waves of the sea come in and run up a beach was written for DraftTour with ideas from [Cozywater](https://github.com/LeanEntropy/cozywater) by Ohad Barzilay (MIT).

@@ -86,7 +86,7 @@ class Glb(unittest.TestCase):
 
     def test_the_surfaces_of_the_tour(self):
         """Nothing is left out and nothing is there twice: each level has the surface that the scene of the tour has, with its furniture."""
-        plans = ['projects/_starter/plan.yaml', 'projects/reef-house/plan.yaml', *(f'examples/{n}.yaml' for n in
+        plans = ['projects/_starter/plan.yaml', 'tests/projects/reef-house/plan.yaml', *(f'examples/{n}.yaml' for n in
                  ('arches', 'balconies', 'bathroom', 'curtains', 'curved-wall', 'fitted-kitchen', 'island-kitchen', 'parametric-furniture', 'styled-home', 'wall-finishes', 'wall-lights'))]
         for plan in plans:
             with self.subTest(plan=plan):
@@ -132,7 +132,7 @@ class Glb(unittest.TestCase):
 
     def test_levels(self):
         """Each floor is an object at its height, and holds its own rooms and furniture."""
-        m = model.load(ROOT / 'projects/reef-house/plan.yaml'); doc, body = self.write(m)
+        m = model.load(ROOT / 'tests/projects/reef-house/plan.yaml'); doc, body = self.write(m)
         levels = children(doc, m.name)
         self.assertEqual([(n['name'], n.get('translation')) for n in levels], [('Ground floor', None), ('First floor', [0, m.floors[1].elevation / 1000, 0])])
         for n in levels:

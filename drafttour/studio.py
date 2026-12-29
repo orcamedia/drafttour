@@ -558,11 +558,49 @@ def short(folder):
     return '~/' + folder.relative_to(home).as_posix() if os.name != 'nt' and folder.is_relative_to(home) else str(folder)
 
 
+class Door:
+    """Who may use the Studio of one person. Every account of a computer can reach its address, so an address alone shows nothing:
+    a browser comes in with a link that holds a key, and is known by a cookie from then on. There are new keys each time Studio starts."""
+
+    def __init__(self):
+        self.key, self.mark, self.once, self.lock = secrets.token_urlsafe(32), secrets.token_urlsafe(32), set(), threading.Lock()
+
+    def link(self, host, path='/', once=False):
+        """once: for a link that goes to another program, where other accounts may be able to see it for a moment. The other one works as long as Studio runs."""
+        key = secrets.token_urlsafe(32) if once else self.key
+        if once:
+            with self.lock: self.once.add(key)
+        return f'http://{host}{path}?key={key}'
+
+    def fits(self, key):
+        with self.lock:
+            if key in self.once:
+                self.once.remove(key)
+                return True
+        return secrets.compare_digest(key.encode(), self.key.encode())
+
+    @staticmethod
+    def name(host):                                        # a browser sends the cookies of one Studio to another at the next port too
+        return 'drafttour-' + host.rsplit(':', 1)[-1]
+
+    def cookie(self, host):
+        return f'{self.name(host)}={self.mark}; Path=/; HttpOnly; SameSite=Lax; Max-Age={team.DAYS * 86400}'
+
+    def knows(self, host, header):
+        pairs = (part.strip().partition('=') for part in (header or '').split(';'))
+        return any(key == self.name(host) and secrets.compare_digest(value.encode(), self.mark.encode()) for key, _, value in pairs)
+
+    @staticmethod
+    def page():
+        return brand.studio((Path(__file__).parent / 'editor/closed.html').read_text(encoding='utf-8')).encode()
+
+
 class Desk:
     """All projects on a shelf, each with its own Studio session."""
 
     def __init__(self, shelf, repo, off=(), members=None):
         self.off, self.team = list(off), members             # members: who may come in, if this serves a team
+        self.door = None if members else Door()
         self.shelf, self.repo = shelf if isinstance(shelf, places.Shelf) else places.Shelf(shelf), repo
         self.token = members.sign('start screen') if members else secrets.token_urlsafe(32)
         self.shelf.elsewhere = not members                 # nobody reaches other folders of a server
@@ -783,8 +821,14 @@ class Desk:
         return dict(moved=moved)
 
 
+PLACE = r'/(p/[^/?\\\x00-\x20]+/)?'                         # the start screen, or a project
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 120                                          # seconds without a byte from the browser
+
+    def log_message(self, form, *args):
+        super().log_message('%s', re.sub(r'([?&]key=)[\w-]+', r'\1***', form % args))     # a log can be shown to others
 
     def respond(self, status, body, mime='text/plain; charset=utf-8', key=None, more=()):
         self.send_response(status)
@@ -817,7 +861,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/logout':
             return self.respond(303, b'', more=[('Location', '/'), ('Set-Cookie', f'{team.COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0')])
         to = form.get('to', '/')
-        to = to if re.fullmatch(r'/(p/[^/?\\\x00-\x20]+/)?', to) else '/'
+        to = to if re.fullmatch(PLACE, to) else '/'
         name = team.person(form.get('name', ''))
         try:
             wrong = '' if name and team_.enter(form.get('password', '')) else 'This password is not right.' if name else 'Enter your name.'
@@ -841,6 +885,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(401, self.server.desk.team.page(self.path), page)
         elif self.headers.get('Host') != self.server.host:
             return self.respond(404, b'Not found')
+        else:
+            path, _, query = self.path.partition('?')
+            known, key = desk.door.knows(self.server.host, self.headers.get('Cookie')), parse_qs(query).get('key', [''])[0]
+            if key and (desk.door.fits(key) or known):     # without the key in the address from here on
+                return self.respond(303, b'', more=[('Location', path if re.fullmatch(PLACE, path) else '/'), ('Set-Cookie', desk.door.cookie(self.server.host))])
+            if not known:
+                return self.respond(403, desk.door.page(), page)
         if words:
             return self.respond(*words)
         if self.path == '/':
@@ -901,6 +952,10 @@ class Handler(BaseHTTPRequestHandler):
             name = self.server.desk.team.who(self.headers.get('Cookie'))
             if not name:
                 return self.respond(403, b'You were signed out. Open this address in another tab and sign in, then try again here.')
+        elif not self.server.desk.door.knows(self.server.host, self.headers.get('Cookie')):
+            length = self.headers.get('Content-Length') or ''
+            if length.isdecimal(): self.rfile.read(min(int(length), 1 << 20))      # Windows drops an answer to a request that was not read
+            return self.respond(403, b'Reopen the editor from your local Studio session.')
         desk, token = self.server.desk, (self.headers.get('X-Studio') or '').encode('ascii', 'replace').decode()
         start = secrets.compare_digest(token, desk.token)   # the start screen and the Library screen: they start projects and keep the library
         studio = desk.holder(token)
@@ -1016,15 +1071,16 @@ def run(shelf, repo, name=None, m=None, app=False):
     with local() as server:
         server.desk = desk
         server.host = '127.0.0.1:' + str(server.server_port)
-        url = 'http://' + server.host + '/' + (f'p/{quote(name)}/' if name else '')
+        path = f'/p/{quote(name)}/' if name else '/'
+        url = desk.door.link(server.host, path)
         threading.Thread(target=packs.prepare, daemon=True).start()          # models that are kept once on this computer and are not here yet
         target = f'Publish target {repo}.' if repo else 'Publishing is off. Add --pages-repo OWNER/REPOSITORY to turn it on.'
-        print(f'Open {url} to edit. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
+        print(f'Open {url} to edit. The link is only for you, until Studio stops. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         if app:
             desk.jobs.tell = lambda title: print('Job: ' + title, flush=True)  # so the app can ask before it quits in the middle of one
             threading.Thread(target=lambda: (sys.stdin.buffer.read(), server.shutdown()), daemon=True).start()
         else:
-            webbrowser.open(url)
+            webbrowser.open(desk.door.link(server.host, path, once=True))
         until_stopped(server)
 
 

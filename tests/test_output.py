@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import plans
+
 from drafttour import model, output, studio
 
 PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
@@ -17,7 +19,7 @@ class OutputTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.project = Path(folder.name) / 'house'
-        shutil.copytree(PROJECTS / 'reef-house', self.project, ignore=shutil.ignore_patterns('output'))
+        shutil.copytree(plans.of('reef-house').parent, self.project, ignore=shutil.ignore_patterns('output'))
         self.out = self.project / 'output'
         self.desk = studio.Desk(self.project.parent, None)
         self.session = self.desk.studio('house')
@@ -29,7 +31,7 @@ class OutputTests(unittest.TestCase):
         handler = studio.Handler.__new__(studio.Handler)
         handler.server = SimpleNamespace(desk=self.desk, host='127.0.0.1:7890')
         handler.path, handler.rfile, handler.respond = path, io.BytesIO(body), Mock()
-        handler.headers = {'Host': handler.server.host, 'Origin': 'http://' + handler.server.host, 'X-Studio': self.session.token, 'Content-Length': str(len(body)), **headers}
+        handler.headers = {'Host': handler.server.host, 'Cookie': self.desk.door.cookie(handler.server.host).split(';')[0], 'Origin': 'http://' + handler.server.host, 'X-Studio': self.session.token, 'Content-Length': str(len(body)), **headers}
         getattr(handler, 'do_' + method)()
         return handler.respond.call_args.args
 

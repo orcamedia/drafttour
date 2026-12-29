@@ -11,6 +11,8 @@ from unittest.mock import patch
 from PIL import Image
 from shapely.geometry import LineString
 
+import plans
+
 from drafttour import jobs, model, render
 from drafttour.render import pano
 
@@ -63,7 +65,7 @@ class PanoTest(unittest.TestCase):
 
     def test_the_way_is_never_behind_a_wall(self):
         for name in ('_starter', 'lagoon-apartment', 'reef-house'):
-            m = model.load(ROOT / 'projects' / name / 'plan.yaml')
+            m = model.load(plans.of(name))
             stops, links = pano.links(m)
             solid = [pano.seen(f) for f in m.floors]
             self.assertTrue(all(links), name)              # one gets out of every room
@@ -73,7 +75,7 @@ class PanoTest(unittest.TestCase):
                     if q['far'] > pano.NEAR: self.assertLess(LineString([s['at'], end]).intersection(solid[s['level']]).length, 5, (name, s['name'], stops[q['to']]['name']))
 
     def test_stairs_lead_up_and_down(self):
-        ways = self.ways(model.load(ROOT / 'projects/reef-house/plan.yaml'))
+        ways = self.ways(model.load(ROOT / 'tests/projects/reef-house/plan.yaml'))
         self.assertEqual((ways[0, 'Hall']['Landing']['kind'], ways[1, 'Landing']['Hall']['kind']), ('up', 'down'))
         self.assertNotIn('kind', ways[0, 'Hall']['Living room'])
         self.assertEqual({a for a, some in ways.items() for q in some.values() if 'kind' in q}, {(0, 'Hall'), (1, 'Landing')})
@@ -141,6 +143,9 @@ class PanoTest(unittest.TestCase):
             said = told(page)
             self.assertEqual((said['name'], said['first'], [v['name'] for v in said['views']]), ('A <b> plan', 1, ['Hall', 'Study', 'Store']))
             self.assertNotIn('A <b>', page)
+            style = page.split('</style>')[0]                                  # it looks like the 3D tour
+            for part in (f'--on:{m.accent_dark}', '@font-face', 'Instrument Sans'): self.assertIn(part, style)
+            for mark in ('{{', '/* fonts */'): self.assertNotIn(mark, style)
             self.assertNotRegex(page, r'<(script|img|link)[^>]+(src|href)=.?https?:')
             for v in said['views']:
                 self.assertTrue(v['day'].startswith('data:image/jpeg;base64,'))

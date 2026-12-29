@@ -380,7 +380,7 @@ class StudioLibraryTests(unittest.TestCase):
         handler.server = SimpleNamespace(desk=self.desk, host='127.0.0.1:7890')
         data = body.encode()
         handler.path = path
-        handler.headers = {'Host': handler.server.host, 'Origin': 'http://' + handler.server.host,
+        handler.headers = {'Host': handler.server.host, 'Cookie': self.desk.door.cookie(handler.server.host).split(';')[0], 'Origin': 'http://' + handler.server.host,
                            'X-Studio': (session or self.session).token, 'Content-Length': str(len(data)), **headers}
         handler.rfile = io.BytesIO(data)
         handler.respond = Mock()

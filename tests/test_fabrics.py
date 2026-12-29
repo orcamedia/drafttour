@@ -23,6 +23,24 @@ def room(*items):
 
 
 class Fabrics(unittest.TestCase):
+    def test_cloth_is_cut_up_for_calculated_light(self):
+        """Light is known at corners only: a mattress gets enough of them, and stays the same shape. Wood keeps its own."""
+        js = """const T=require('%s/drafttour/vendor/three.min.js'),{finerCloth}=require('%s/drafttour/viewer/things.js'),box=new T.BoxGeometry(2,.2,1.5),sum=g=>{let area=0,most=0;const p=g.attributes.position,i=g.index.array,at=k=>new T.Vector3().fromBufferAttribute(p,i[k]);
+          for(let n=0;n<i.length;n+=3){const [a,b,c]=[at(n),at(n+1),at(n+2)];most=Math.max(most,a.distanceTo(b),b.distanceTo(c),c.distanceTo(a));area+=b.sub(a).cross(c.sub(a)).length()/2;}return [area,most];};
+          const q=finerCloth(T,{geo:box,p:{dye:'linen',n:24}});console.log(JSON.stringify([sum(box)[0],...sum(q.geo),q.p.n===q.geo.attributes.position.count,finerCloth(T,{geo:box,p:{dye:'oak',n:24}}).geo===box]));""" % ((ROOT.as_posix(),) * 2)
+        run = subprocess.run([NODE, '-e', js], capture_output=True, text=True, encoding='utf-8'); self.assertEqual(run.returncode, 0, run.stderr[-500:]); before, after, most, counted, wood = json.loads(run.stdout)
+        self.assertAlmostEqual(before, after, 4); self.assertLessEqual(most, .12); self.assertTrue(counted and wood)
+        self.assertIsNotNone(bake.clean('const LIGHT={"key":"0123456789abcdef","top":4,"n":1,"m":2,"fine":1};')[0])
+
+    def test_bedding_is_shown_as_linen(self):
+        """Cushions and sheets with the faint cotton of the library get the photo of linen, and its picture goes along only then."""
+        cotton = dict(dye='linen', map='a picture', tone=1)
+        for prim, is_plain in ((cotton, True), (dict(cotton, dye='white'), True), (dict(cotton, bump='relief'), False), (dict(dye='linen'), False), (dict(cotton, dye='oak'), False), (dict(cotton, shade=1), False)):
+            with self.subTest(prim=prim):
+                self.assertEqual(web.plain_cloth({'a': dict(prims=[prim])}), is_plain)
+                js = f"console.log(require({json.dumps((ROOT / 'drafttour/viewer/things.js').as_posix())}).plainCloth({json.dumps(prim)}))"
+                self.assertEqual(subprocess.run([NODE, '-e', js], capture_output=True, text=True, encoding='utf-8').stdout.strip(), 'true' if is_plain else 'false')      # the tour asks the same
+
     def test_what_a_plan_may_say(self):
         self.assertEqual(photofinish.FABRICS, ['woven_linen', 'boucle', 'saddle_leather', 'wicker', 'loop_rug'])
         m = room(dict(DRAWN, finishes=dict(fabric='boucle', leather='saddle_leather'), colors=dict(leather='#30506a')), dict(LIBRARY, finishes=dict(part2='wicker')), LIBRARY)
