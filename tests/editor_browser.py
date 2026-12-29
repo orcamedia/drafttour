@@ -1789,6 +1789,31 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_the_bars_on_a_phone(self):
+        """The name of the floor can be read, the sign of DraftTour is there, and so is what the button of the menu says."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
+            browser, html = launch(p), Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            wide = lambda at: page.locator(at).bounding_box()['width']
+            line = lambda *ids: {round(page.locator(at).bounding_box()['y'] / 10) for at in ids}
+            for dark in ('light', 'dark'):
+                page = browser.new_context(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True, color_scheme=dark).new_page()
+                page.goto(html.as_uri())
+                self.assertGreater(wide('#floor'), 200)
+                self.assertEqual(len(line('#floor', '#undo', '#redo')), 1)
+                self.assertGreater(page.locator('#plan').bounding_box()['y'], page.locator('#floor').bounding_box()['y'] + 30)
+                self.assertEqual(round(wide('header .logo')), 26)
+                self.assertEqual(len(line('#importFile', '#export', '#tourMenu')), 1)
+                ink, paper = page.evaluate("""(()=>{const s=getComputedStyle(document.querySelector('#tourMenu')),d=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),
+                    light=c=>{d.fillStyle=c;d.fillRect(0,0,1,1);const [r,g,b]=d.getImageData(0,0,1,1).data;return .2126*r+.7152*g+.0722*b;};return [light(s.color),light(s.backgroundColor)];})()""")
+                self.assertGreater(abs(ink - paper), 120)
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+                page.evaluate("for(const i of ['home','save','saveAs'])document.getElementById(i).hidden=false")      # as in Studio
+                expect(page.locator('header .logo')).to_be_hidden()
+                self.assertEqual(len(line('#importFile', '#save', '#export', '#tourMenu')), 1)
+            browser.close()
+
     def test_a_turned_phone_shows_the_whole_plan(self):
         """Turned from wide to upright and back, the tour shows as much as before, also after zooming in."""
         with self.tour_of(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')) as page:
