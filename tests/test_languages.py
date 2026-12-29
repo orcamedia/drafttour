@@ -114,6 +114,31 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual([t for t, said in own.items() if sorted(PLACES.findall(t)) != sorted(PLACES.findall(said)) or not said.strip()], [], code)
             self.assertLess(sum(t not in now for t in own), 100, f'{code}: many texts of Studio have changed. Take the old ones out')
 
+    @unittest.skipUnless(shutil.which('node'), 'Node runs the scripts of the editor')
+    def test_found_stairs_and_lifts_are_said_in_every_language(self):
+        """The editor counts them and builds the phrase, so its words come one inside the other."""
+        editor = HERE / 'editor'
+        count = re.search(r'^function foundWord\(.*?^}', (editor / 'floors.js').read_text(encoding='utf-8'), re.S | re.M)[0]
+        script = """
+          const fs=require('fs'),[speech,folder,count]=JSON.parse(fs.readFileSync(0,'utf8'));
+          globalThis.document={documentElement:null};
+          const TALK=new Function(speech+';return TALK')(),foundWord=new Function(count+';return foundWord')(),all=[];
+          const list=(stairs,lifts)=>[...Array(stairs).fill({shape:'straight'}),...Array(lifts).fill({shape:'lift'})];
+          (async()=>{for(const file of fs.readdirSync(folder)){
+            await TALK.use(file.slice(0,-5),JSON.parse(fs.readFileSync(folder+'/'+file,'utf8')));
+            for(const [n,m] of [[1,0],[2,0],[0,1],[0,2],[1,1],[2,1],[1,3],[2,3]])for(const text of ['The scan shows '+foundWord(list(n,m))+'.',foundWord(list(n,m))+' found, see Floors & stairs'])
+              all.push([file,text,TALK.say(text),TALK.say(foundWord(list(n,0))),n,m]);
+          }process.stdout.write(JSON.stringify(all));})();"""
+        ran = subprocess.run(['node', '-e', script], input=json.dumps([(editor / 'speech.js').read_text(encoding='utf-8'), str(HERE / 'languages/studio'), count]),
+                             capture_output=True, text=True, encoding='utf-8', timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        said = json.loads(ran.stdout)
+        self.assertEqual(len(said), len(languages.CODES) * 16)
+        for file, text, shown, stairs, n, m in said:
+            with self.subTest(file=file, text=text):
+                self.assertNotRegex(shown, r'staircase|\blifts\b|\ba lift|\bfound\b|\bshows\b')
+                if n: self.assertIn(stairs, shown)           # the stairs are counted as stairs, also beside lifts
+
 
 if __name__ == '__main__':
     unittest.main()

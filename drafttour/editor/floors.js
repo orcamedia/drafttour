@@ -119,8 +119,13 @@ function foundOn(i){
   const placed=[...(planAt(i).stairs||[]),...liftsOn(i)];
   return (models[i].found||[]).filter(({at})=>!placed.some(s=>overlaps(s.at,at)));
 }
-const foundWord=list=>['stairs','lift'].map(kind=>[list.filter(s=>(s.shape==='lift')===(kind==='lift')).length,kind]).filter(([n])=>n)
-  .map(([n,kind])=>(n>1?n+' ':'a ')+(kind==='lift'?'lift':'staircase')+(n>1?'s':'')).join(' and ');
+// Whole phrases, so that they can be translated
+function foundWord(list){
+  const lifts=list.filter(s=>s.shape==='lift').length, n=list.length-lifts, stairs=n>1?n+' staircases':'a staircase';
+  if(!lifts) return stairs;
+  if(!n) return lifts>1?lifts+' lifts':'a lift';
+  return lifts>1?stairs+' and '+lifts+' lifts':stairs+' and a lift';
+}
 function foundStairs(){
   return foundOn(floor);
 }
