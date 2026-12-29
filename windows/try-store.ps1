@@ -54,7 +54,7 @@ Set-Content "$env:RUNNER_TEMP\trial.cmd" -Encoding ascii @"
 cd /d "$(Get-Location)"
 set PYTHONUTF8=1
 "$python" -u tests\packaged.py "$($app.InstallLocation)" > "$said" 2>&1
-echo %errorlevel%> "$done"
+> "$done" echo %errorlevel%
 "@
 Invoke-CommandInDesktopPackage -PackageFamilyName $app.PackageFamilyName -AppId DraftTour -Command "$env:WINDIR\System32\cmd.exe" -Args "/c `"$env:RUNNER_TEMP\trial.cmd`"" -PreventBreakaway
 $end = ''                                                    # Windows makes the file first and writes the number a moment later

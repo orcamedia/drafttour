@@ -24,6 +24,11 @@ class StorePackage(unittest.TestCase):
         self.assertEqual((who.get('Name'), who.get('Publisher')), ('OrcaMediaGroup.DraftTour', 'CN=1E76E2ED-D54B-4CA8-B10F-E6E2CED946CE'))
         self.assertEqual(self.manifest.findtext('m:Properties/m:PublisherDisplayName', namespaces=NS), 'Orca Media Group')
 
+    def test_the_trial_can_write_down_that_it_worked(self):
+        """In a command file, echo 0> file sends nothing: a digit before > names a channel. The file stands before the number instead."""
+        for script in (ROOT / 'windows').glob('*.ps1'):
+            self.assertNotRegex(script.read_text(encoding='utf-8'), r'(?i)%errorlevel%\s?>', script.name)
+
     def test_every_picture_of_the_manifest_is_made(self):
         look = self.manifest.find('.//uap:VisualElements', NS)
         wanted = {self.manifest.findtext('m:Properties/m:Logo', namespaces=NS): (50, 50), look.get('Square44x44Logo'): (44, 44), look.get('Square150x150Logo'): (150, 150),
