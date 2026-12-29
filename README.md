@@ -2719,7 +2719,7 @@ The CAD sheet, the wall drawings, the sales plan, the site plan and the schedule
 the garden then use that language. Usual names of rooms and floors are translated here too. These stay as they are:
 
 - what you wrote yourself: the project's name, notes on the plan, your disclaimer, and names that are not usual ones
-- names of furniture from the library, and names of plants. The botanical name beside a plant is the same everywhere
+- names of plants, and names you gave to furniture. The botanical name beside a plant is the same everywhere
 - the headings and words in the `.csv` files, so that a spreadsheet or a program that reads them goes on working
 - which way a table runs: in Arabic, Dhivehi, Pashto, Persian and Urdu the words read from right to left, but the columns stay where they are
 
@@ -2734,12 +2734,15 @@ computer remembers it, and everyone in a team chooses for themselves. It has not
 These stay as they are:
 
 - what you typed: names of projects, your notes, and names of rooms that are not usual ones. Usual names, such as Kitchen, are shown in the language but saved as you wrote them
-- names of plants, and of furniture from a downloaded collection
-- messages about a mistake in `plan.yaml`, because they name its settings, which are English
+- names of plants
+- the names of settings in a message about a mistake in `plan.yaml`, because they are English in the file
 - where the buttons and panels stand, also in languages that are read from right to left
 
 An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
 in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
+
+To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever
+speaks it writes better words in the yellow column, and `python tools/corrections.py take dv dhivehi.xlsx` puts them in. It lists what it could not use.
 
 ## Walk on a phone
 
