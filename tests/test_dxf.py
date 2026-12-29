@@ -98,6 +98,65 @@ class ReadBack(unittest.TestCase):
         self.same(self.back(change, override={'xyz': 'wall'})[1])
 
 
+class OtherOffices(unittest.TestCase):
+    """A small house as other offices draw it: 8 by 6 m, two rooms, two doors and two windows."""
+
+    def house(self, wall='A-WALL', door='A-DOOR', window='A-WINDOW', thick=200, glass=(0, .5, 1), layers=(), tables=(), garden=False, one=False, name=('Living',)):
+        doc = ezdxf.new(units=4); m = doc.modelspace()
+        line = lambda layer, *pts: [m.add_line(a, b, dxfattribs=dict(layer='0' if one else layer)) for a, b in zip(pts, pts[1:])]
+        def bar(a, b, c, d, cavity=layers):
+            line(wall, (a, b), (c, b), (c, d), (a, d), (a, b))
+            for k in cavity: line(wall, *(((a, b + k * (d - b)), (c, b + k * (d - b))) if c - a > d - b else ((a + k * (c - a), b), (a + k * (c - a), d))))
+        t = thick
+        for r in ((0, 0, 1000, t), (2500, 0, 8000, t), (0, 6000 - t, 5000, 6000), (6500, 6000 - t, 8000, 6000), (0, t, t, 6000 - t), (8000 - t, t, 8000, 2000), (8000 - t, 2900, 8000, 6000 - t)): bar(*r)
+        for r in ((3940, t, 4060, 3000), (3940, 3900, 4060, 6000 - t), *tables): bar(*r, ())
+        for a, b, y in ((1000, 2500, 0), (5000, 6500, 6000 - t)):
+            for k in glass: line(window, (a, y + k * t), (b, y + k * t))
+        for x, y, side in ((4000, 3000, 1), (8000 - t, 2000, -1)):
+            line(door, (x, y), (x + side * 900, y)); m.add_arc((x, y), 900, *((0, 90) if side > 0 else (90, 180)), dxfattribs=dict(layer='0' if one else door))
+        for i, s in enumerate(name): m.add_text(s, height=200, dxfattribs=dict(layer='A-TEXT')).set_placement((1200, 3200 - 300 * i))
+        m.add_text('Bedroom', height=200, dxfattribs=dict(layer='A-TEXT')).set_placement((5300, 3600))
+        for r in ((-3000, -3000, 11000, -2850), (-3000, 8850, 2000, 9000), (3500, 8850, 11000, 9000), (-3000, -2850, -2850, 8850), (10850, -2850, 11000, 8850)) if garden else (): bar(*r, ())
+        return doc
+
+    def read(self, **how):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'house.dxf'; self.house(**how).saveas(file)
+            return dxf.read(file)
+
+    def right(self, m, name='Living', walls=5):
+        self.assertEqual((len(m.walls), len(m.doors), len(m.windows), sorted(r.name for r in m.rooms), [round(b) for b in m.bounds]), (walls, 2, 2, sorted([name, 'Bedroom']), [0, -6000, 8000, 0]))
+
+    def test_names_of_layers(self):
+        for wall, door, window in (('MUUR', 'DEUR', 'RAAM'), ('A-MUREN', 'DEUREN', 'GLAS'), ('BUITENMUREN', 'DEUREN', 'BUITENRAMEN'), ('MURI', 'PORTE', 'INFISSI'), ('MURI', 'INFISSI', 'INFISSI'),
+                                   ('PARETI', 'SERRAMENTI', 'SERRAMENTI'), ('PAREDES', 'PORTAS', 'ESQUADRIAS'), ('PAREDES', 'ESQUADRIAS', 'ESQUADRIAS'), ('PAREDES', 'PORTAS', 'VIDROS')):
+            with self.subTest(wall=wall, window=window): self.right(self.read(wall=wall, door=door, window=window))
+
+    def test_windows_on_the_layer_of_a_wall_with_brick_and_insulation(self):
+        for glass in ((0, .5, 1), (.45, .55)):
+            with self.subTest(glass=glass):
+                m = self.read(window='A-WALL', thick=350, layers=(.3, .65), glass=glass)
+                self.right(m); self.assertIn('2 window(s) are drawn on the layer of the walls', ' '.join(m.warn))
+        m = self.read(window='A-WALL', thick=350, layers=(.3, .65), glass=(0, .3, .65, 1))           # drawn as the wall is: nothing tells them apart
+        self.assertEqual(len(m.windows), 0)
+
+    def test_thick_walls_of_stone(self):
+        for thick in (520, 600, 750, 900):
+            for how in (dict(), dict(glass=(.45, .55)), dict(garden=True)):
+                if how.get('garden') and thick != 600: continue
+                with self.subTest(thick=thick, **how): self.right(self.read(thick=thick, **how))
+        self.right(self.read(thick=600, one=True))
+
+    def test_tables_are_no_thick_walls(self):
+        long = (4700, 1500, 7000, 2300)
+        self.right(self.read(tables=[long])); self.right(self.read(tables=[long], one=True))
+        self.right(self.read(tables=[(200, 200, 3900, 800)]), walls=6)              # a worktop at a wall: only its end is taken for one, as before
+
+    def test_a_plain_second_line_belongs_to_the_name(self):
+        for lines, name in ((('Dining', 'Area'), 'Dining Area'), (('Kitchen', 'Room'), 'Kitchen Room'), (('Kitchen', 'Area 12 m2'), 'Kitchen'), (('Dining', 'Kitchen'), 'Dining')):
+            with self.subTest(lines=lines): self.right(self.read(name=lines), name)
+
+
 class Curves(unittest.TestCase):
     """A house of 12 x 9 m with one round corner (a door and a window in it), a curved inner wall and a round room with a door."""
     def house(self):
