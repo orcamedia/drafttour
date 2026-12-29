@@ -440,7 +440,7 @@ function movedModel(m,dx,dy){
   return {...m,X:m.X+dx,Y:m.Y+dy,outline:m.outline.map(by),floor:rings(m.floor),roof:rings(m.roof),shellUnion:rings(m.shellUnion),slab:m.slab&&{...m.slab,polys:rings(m.slab.polys),over:rings(m.slab.over)},
     columns:m.columns.map(by),hoods:m.hoods.map(o=>({...o,at:box(o.at)})),fittings:m.fittings.map(o=>({...o,...(o.at?{at:box(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})})),
     rooms:m.rooms.map(r=>({...r,...Object.fromEntries(['pin','spot','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))})),
-    stairs:m.stairs.map(s=>({...s,at:box(s.at),flights:s.flights.map(f=>({...f,rect:box(f.rect)})),landings:s.landings.map(f=>({...f,rect:box(f.rect)})),rails:s.rails.map(rail),
+    stairs:m.stairs.map(s=>({...s,at:box(s.at),flights:s.flights.map(f=>({...f,rect:box(f.rect)})),landings:s.landings.map(f=>({...f,rect:box(f.rect)})),...(s.winders&&{winders:s.winders.map(f=>({...f,ring:f.ring.map(by)}))}),rails:s.rails.map(rail),
       line:s.line.map(by),foot:by(s.foot),head:by(s.head),hole:s.hole.map(by),...(s.spiral?{spiral:{...s.spiral,c:by(s.spiral.c)}}:{}),symbol:s.symbol.map(q=>slide(q,dx,dy))})),
     voids:m.voids.map(v=>({...v,ring:v.ring.map(by),rails:v.rails.map(rail)})),
     ...(m.found?{found:m.found.map(s=>({...s,at:box(s.at)}))}:{}),start:m.start&&movedStart(m.start,dx,dy)};

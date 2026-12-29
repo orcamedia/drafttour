@@ -88,7 +88,7 @@ const onStairs = (p, Y) => stairs.find(q => { const own = floor(); if (q.lo !== 
 const climb = ({ q, up }) => { const [a, b] = up ? q.head : q.foot, p = up ? q.line.at(-1) : q.line[0]; setFloor((up ? q.hi : q.lo).i); const [x, d] = near(a, b); place(x, d, Math.atan2(-(a - p[0]), -(b - p[1]))); };
 // pointing into a lift takes the visitor to its next floor: up one by one, and from the top down to the lowest
 const onLift = (x, d) => lifts.find(l => l.floors.includes(floor()) && x > l.inner[0] && x < l.inner[2] && d > l.inner[1] && d < l.inner[3]);
-const ride = l => { setFloor(l.floors[(l.floors.indexOf(floor()) + 1) % l.floors.length].i); const [x, d] = near(...l.front); place(x, d, Math.atan2(-(x - l.inside[0]), -(d - l.inside[1]))); };
+const ride = l => { setFloor(l.floors[(l.floors.indexOf(floor()) + 1) % l.floors.length].i); const [x, d] = near(...floor().P.lifts.find(q => q.id === l.id).front); place(x, d, Math.atan2(-(x - l.inside[0]), -(d - l.inside[1]))); };
 // where the pointer lands: the list, a free bit of floor, nowhere, or up at the ceiling
 const point = (h, selecting = false) => { const o = h.getWorldPosition(v3()), dir = v3(0, 0, -1).transformDirection(h.matrixWorld);
   if (panel.visible) { const ray = new T.Raycaster(o, dir), hit = ray.intersectObject(panel)[0]; if (hit) { const x = hit.uv.x * PX, y = (1 - hit.uv.y) * PY, i = buttons.findIndex(b => b.contains(x, y)); return { kind: 'list', i, path: [...Array(DOTS)].map((_, k) => o.clone().lerp(hit.point, k / (DOTS - 1))) }; } }

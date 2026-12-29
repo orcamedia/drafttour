@@ -1095,12 +1095,15 @@ main #rail button{width:100%}
 <select id="stairIndex" aria-label="Choose staircase or lift"></select>
 <p>Drag the stairs or the lift into place and drag a corner to change the size. Leave the landing markers clear. All sizes are in mm.</p>
 <div class="row">
-<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option><option value="spiral">Spiral</option><option value="lift">Lift</option></select></label>
+<label>Shape<select id="stairShape"><option value="straight">Straight</option><option value="l">L-shaped</option><option value="u">U-shaped</option><option value="three">Three flights</option><option value="spiral">Spiral</option><option value="lift">Lift</option></select></label>
 <label><span id="upLabel">Climb</span><select id="stairUp"><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label></div>
 <div class="row"><label id="turnField">Turn<select id="stairTurn"><option value="right">Right</option><option value="left">Left</option></select></label>
 <label id="widthField">Flight width<input id="flightWidth" type="number" data-mm placeholder="Auto"></label></div>
+<label id="windersField" class="magnet" hidden><input type="checkbox" id="stairWinders">Winders in the corners, no landings</label>
 <label id="leaveField" hidden>Walk off at the top<select id="stairLeave"><option value="">On the side you came from</option><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label>
 <label id="servedField" hidden>Goes up to<select id="liftTop"></select></label>
+<label id="secondField" hidden>Second door<select id="liftSecond"><option value="">None</option><option value="up">↑ Up</option><option value="right">→ Right</option><option value="down">↓ Down</option><option value="left">← Left</option></select></label>
+<div id="liftOpens" hidden></div>
 <div class="row"><label>Left<input id="stairX" type="number" data-mm></label><label>Top<input id="stairY" type="number" data-mm></label></div>
 <div class="row"><label>Width<input id="stairW" type="number" data-mm></label><label>Depth<input id="stairD" type="number" data-mm></label></div>
 <div class="row" id="stairWoodRow"><label class="magnet"><input type="checkbox" id="stairTimber">Timber, open behind the steps</label><label>Colour<input type="color" id="stairColor" value="#8a4a2b"></label></div>

@@ -75,7 +75,7 @@ function removeLevel(){
   delete last.stairs;delete last.lifts;
   last.rooms=last.rooms.map(r=>{if(r.ceiling!=='open') return r;const {ceiling,...rest}=r;return rest;}); // there is no floor above to be open to
   levels[levels.length-1]=last;
-  levels.forEach((f,i)=>{if(f.lifts) levels[i]={...f,lifts:f.lifts.map(l=>l.floors>levels.length-i?{...l,floors:levels.length-i}:l)};});
+  levels.forEach((f,i)=>{if(f.lifts) levels[i]={...f,lifts:f.lifts.map(l=>({...l,...(l.floors>levels.length-i&&{floors:levels.length-i}),...(l.opens&&{opens:l.opens.slice(0,levels.length-i)})}))};});
   const doc={...all,floors:levels};
   if(doc.outside?.pools?.some(p=>p.floor>levels.length)){const {pools,...rest}=doc.outside, left=pools.filter(p=>!(p.floor>levels.length));doc.outside={...rest,...(left.length&&{pools:left})};} // the pools that stood on it go too
   if(doc.tour) doc.tour=doc.tour.filter(name=>!plan.rooms.some(r=>r.name===name));
@@ -92,25 +92,51 @@ function floorSettings(){
   changeLevel({name,height:Number($('levelHeight').value)});
 }
 
+// The sides of the doors, and for a lift with two of them which one opens on each floor it serves.
+const doorSides=[['up','↑ Up'],['right','→ Right'],['down','↓ Down'],['left','← Left']];
+let liftOpens=[];
+function liftDoors(){
+  const second=$('liftSecond').value,main=$('stairUp').value,lift=$('stairShape').value==='lift';
+  $('secondField').hidden=!lift;$('liftOpens').hidden=!lift||!second;
+  if(!lift||!second) return;
+  const names=doorSides.filter(([side])=>[main,second].includes(side));
+  $('liftOpens').replaceChildren(Object.assign(document.createElement('p'),{textContent:'Doors that open on each floor'}),
+    ...models.slice(floor,Number($('liftTop').value)+1).map((m,i)=>{
+      const label=document.createElement('label'),name=document.createElement('span'),select=document.createElement('select');
+      name.textContent=m.title;
+      select.replaceChildren(new Option('Both doors','both'),...names.map(([side,text])=>new Option(text,side)));
+      select.value=[main,second].includes(liftOpens[i])?liftOpens[i]:'both';
+      select.oninput=()=>{liftOpens[i]=select.value;stairPreview();};
+      label.append(name,select);
+      return label;
+    }));
+}
 const stairFields=['stairX','stairY','stairW','stairD'];
 function stairInput(){
   const [x,y,w,d]=stairFields.map(id=>Number($(id).value));
   const shape=$('stairShape').value, off=$('stairLeave').value;
-  if(shape==='lift'){const top=Number($('liftTop').value);return {at:[x,y,x+w,y+d],door:$('stairUp').value,...(top<models.length-1?{floors:top-floor+1}:{})};}
+  if(shape==='lift'){
+    const top=Number($('liftTop').value),door=$('stairUp').value,second=$('liftSecond').value;
+    const opens=Array.from({length:top-floor+1},(_,i)=>second&&[door,second].includes(liftOpens[i])?liftOpens[i]:'both');
+    while(opens.at(-1)==='both') opens.pop();
+    return {at:[x,y,x+w,y+d],door,...(second?{second_door:second}:{}),...(opens.length?{opens}:{}),...(top<models.length-1?{floors:top-floor+1}:{})};
+  }
   return {at:[x,y,x+w,y+d],shape,up:$('stairUp').value,turn:$('stairTurn').value,...(shape==='spiral'&&off?{leave:off}:{}),
     ...(shape!=='spiral'&&$('stairTimber').checked?{color:$('stairColor').value}:{}),
-    ...(shape==='l'&&$('flightWidth').value?{width:Number($('flightWidth').value)}:{})};
+    ...(cornered(shape)&&$('stairWinders').checked?{winders:true}:{}),
+    ...(['l','three'].includes(shape)&&$('flightWidth').value?{width:Number($('flightWidth').value)}:{})};
 }
+const cornered=shape=>['l','u','three'].includes(shape); // stairs that turn in a corner
 function stairPreview(){
   const lift=$('stairShape').value==='lift';
   $('turnField').hidden=lift||$('stairShape').value==='straight';
   $('turnStair').hidden=lift;$('servedField').hidden=!lift;$('upLabel').textContent=lift?'Door on the side':'Climb';
-  $('widthField').hidden=$('stairShape').value!=='l';
+  $('widthField').hidden=!['l','three'].includes($('stairShape').value);$('windersField').hidden=!cornered($('stairShape').value);liftDoors();
   $('leaveField').hidden=$('stairShape').value!=='spiral';$('stairWoodRow').hidden=lift||$('stairShape').value==='spiral';
   try{
     if(lift){const l=liftShaft(stairInput(),floor,models.length);$('stairStats').textContent='Cabin '+(l.inner[2]-l.inner[0])+' × '+(l.inner[3]-l.inner[1])+' mm · '+(l.hi-l.lo+1)+' floors';draw();return;}
     const s=staircase(stairInput(),levelRise(floor));
-    $('stairStats').textContent=(s.spiral?.n||s.flights.reduce((n,f)=>n+f.n,0))+' steps · '+Math.round(s.width)+' mm wide · '+Math.round(s.going)+' mm tread'+(s.going<(s.spiral?170:220)?' · Steep':'');
+    $('stairStats').textContent=(s.spiral?.n||s.flights.reduce((n,f)=>n+f.n,s.winders?.length||0))+' steps · '+Math.round(s.width)+' mm wide · '+Math.round(s.going)+' mm tread'+(s.going<(s.spiral?170:220)?' · Steep':'');
   }catch(e){$('stairStats').textContent=e.message;}
   draw();
 }
@@ -129,7 +155,7 @@ const stairSlot=()=>$('stairIndex').value[0]==='l'?(plan.stairs||[]).length:$('s
 function chooseStair(index){
   const lift=String(index)[0]==='l'&&plan.lifts?.[String(index).slice(1)];
   if(lift){
-    $('stairIndex').value=String(index);$('stairShape').value='lift';$('stairUp').value=lift.door;$('liftTop').value=lift.floors?floor+lift.floors-1:models.length-1;
+    $('stairIndex').value=String(index);$('stairShape').value='lift';$('stairUp').value=lift.door;$('liftSecond').value=lift.second_door||'';liftOpens=[...(lift.opens||[])];$('liftTop').value=lift.floors?floor+lift.floors-1:models.length-1;
     const [x,y,b,d]=lift.at;
     stairFields.forEach((id,i)=>$(id).value=[x,y,b-x,d-y][i]);
     $('deleteStair').disabled=false;$('saveStair').textContent='Update lift';$('floorNote').textContent='';
@@ -139,7 +165,7 @@ function chooseStair(index){
   $('stairIndex').value=String(index);
   $('stairShape').value=s?.shape||'straight';
   $('stairUp').value=s?.up||s?.door||'up';if(s?.shape==='lift') $('liftTop').value=models.length-1;
-  $('stairTurn').value=s?.turn||'right';
+  $('stairTurn').value=s?.turn||'right';$('stairWinders').checked=!!s?.winders;$('liftSecond').value='';liftOpens=[];
   $('flightWidth').value=s?.width??'';
   $('stairLeave').value=s?.leave||'';$('stairTimber').checked=!!s?.color;$('stairColor').value=s?.color||'#8a4a2b';
   const [x,y,b,d]=s?.at||[Math.round(X/2)-500,Math.round(Y/2)-2000,Math.round(X/2)+500,Math.round(Y/2)+2000];
@@ -157,7 +183,7 @@ function stairOverlay(){
   try{
     if($('stairShape').value==='lift'){
       const l=liftShaft(stairInput(),floor,models.length),[x,y,b,d]=l.at;
-      return `<g pointer-events="none" stroke="#8a5236" stroke-width="24"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#b98a6c44"/><path fill="none" d="${liftCross(l.inner)}"/><path stroke="white" stroke-width="60" d="M${l.hole[0]} ${l.hole[1]}L${l.hole[2]} ${l.hole[3]}"/><circle fill="white" r="95" cx="${l.front[0]}" cy="${l.front[1]}"/></g>`+handles;
+      return `<g pointer-events="none" stroke="#8a5236" stroke-width="24"><rect x="${x}" y="${y}" width="${b-x}" height="${d-y}" fill="#b98a6c44"/><path fill="none" d="${liftCross(l.inner)}"/>${l.used.map(({hole,front})=>`<path stroke="white" stroke-width="60" d="M${hole[0]} ${hole[1]}L${hole[2]} ${hole[3]}"/><circle fill="white" r="95" cx="${front[0]}" cy="${front[1]}"/>`).join('')}</g>`+handles;
     }
     const s=staircase(stairInput(),levelRise(floor));
     return '<g pointer-events="none" stroke="#8a5236" stroke-width="24"><polygon fill="#b98a6c44" points="'+s.hole.join(' ')+'"/><path fill="none" d="'+
@@ -247,7 +273,7 @@ function validateLanding(s,index){
       const open=base.voids.filter(v=>v.open).map(v=>v.ring); // stairs may come up inside a room that is open to this floor
       const blocks=walkObstacles(true).filter(q=>!open.includes(q)&&!stacked.some((other,i)=>aligned(other)&&q===(upper?other.hole:base.voids[i].ring)));
       const square=q=>{const [x,y]=s.spiral.c,r=s.spiral.r;return q.map(([w,h])=>[x-r*w,y-r*h,x+r*w,y+r*h]);};
-      const footprint=s.spiral?square([[.99,.1],[.9,.43],[.7,.7],[.43,.9],[.1,.99]]):s.hole.length===4?[s.at]:[...s.flights,...s.landings].map(part=>part.rect);
+      const footprint=s.spiral?square([[.99,.1],[.9,.43],[.7,.7],[.43,.9],[.1,.99]]):s.hole.length===4?[s.at]:[...[...s.flights,...s.landings].map(part=>part.rect),...(s.winders?[bounds(s.winders.flatMap(q=>q.ring))]:[])];
       for(const rect of footprint){
         if(!withinOutline(rect)) throw Error('Stairs extend outside the '+where+' floor.');
         if(blocks.some(q=>Array.isArray(q[0])?crossesFootprint(q,rect)||insideRing(q,middle(rect)):overlaps(q,rect)))
@@ -290,6 +316,7 @@ function saveStair(remove){
   if(!remove) chooseStair(i);
   $('floorNote').textContent=remove?'Stairs removed.':'Connected to '+models[floor+1].title+'.';
 }
+const shapeWord=s=>s.shape==='three'?'Three flights':(s.shape||'straight').toUpperCase();
 function syncLevels(){
   const top=floor===models.length-1;
   $('levelTitle').textContent=(M.title||'Ground floor')+' · '+(M.y||0)+' mm';
@@ -305,7 +332,7 @@ function syncLevels(){
   if(!top){
     const stairs=plan.stairs||[], found=foundStairs();
     $('stairTarget').textContent='Stairs or lift to '+models[floor+1].title;
-    $('stairIndex').replaceChildren(...stairs.map((s,i)=>new Option('Stair '+(i+1)+' · '+(s.shape||'straight').toUpperCase(),i)),...found.map((s,i)=>new Option('From the scan · '+s.shape.toUpperCase(),'f'+i)),...(plan.lifts||[]).map((l,i)=>new Option('Lift '+(i+1),'l'+i)),new Option('New stairs or lift',stairs.length));
+    $('stairIndex').replaceChildren(...stairs.map((s,i)=>new Option('Stair '+(i+1)+' · '+shapeWord(s),i)),...found.map((s,i)=>new Option('From the scan · '+shapeWord(s),'f'+i)),...(plan.lifts||[]).map((l,i)=>new Option('Lift '+(i+1),'l'+i)),new Option('New stairs or lift',stairs.length));
     $('liftTop').replaceChildren(...models.slice(floor+1).map((m,i)=>new Option(m.title,floor+1+i)));
     $('liftTop').value=models.length-1;
     chooseStair(stairs.length?0:found.length?'f0':plan.lifts?.length?'l0':0);
@@ -332,12 +359,12 @@ function setupLevels(){
   $('removeLevel').onclick=action(()=>{if(confirm('Remove this floor and the stairs leading to it? Lifts then stop one floor lower.')) removeLevel();});
   $('saveLevel').onclick=action(floorSettings);
   $('stairIndex').onchange=e=>chooseStair(/^\d/.test(e.target.value)?Number(e.target.value):e.target.value);
-  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','flightWidth','stairTimber','stairColor']) $(id).oninput=stairPreview;
+  for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','liftSecond','stairWinders','flightWidth','stairTimber','stairColor']) $(id).oninput=stairPreview;
   // Supply a usable footprint when changing layout, keeping its centre.
   $('stairShape').oninput=()=>{
     const [x,y,b,d]=stairInput().at,shape=$('stairShape').value,up=$('stairUp').value;
     if(liftChosen()<0&&!plan.stairs?.[stairSlot()]) $('saveStair').textContent=shape==='lift'?'Add lift':'Add stairs';
-    const [w,l]={lift:[1800,1800],straight:[1000,4000],u:[2100,3400],l:[3200,3200],spiral:[1700,1700]}[shape];
+    const [w,l]={lift:[1800,1800],straight:[1000,4000],u:[2100,3400],three:[2900,2900],l:[3200,3200],spiral:[1700,1700]}[shape];
     $('stairW').value=unit[up][0]?l:w;
     $('stairD').value=unit[up][0]?w:l;
     centreStair({x:(x+b)/2,y:(y+d)/2});
@@ -361,9 +388,9 @@ function setupLevels(){
 // away from the opening on arrival. The exported viewer animates the climb.
 function nearbyStair(){
   if(!view)return;
-  const links=[...liftsOn().map(l=>({lift:l,to:nextStop(l)})),...M.stairs.map(s=>({s,up:true})),...(models[floor-1]?.stairs||[]).map(s=>({s,up:false}))];
+  const links=[...liftsOn().flatMap(l=>l.used.map(({front})=>({lift:l,front,to:nextStop(l)}))),...M.stairs.map(s=>({s,up:true})),...(models[floor-1]?.stairs||[]).map(s=>({s,up:false}))];
   for(const link of links){
-    const [x,y]=link.lift?link.lift.front:link.up?link.s.foot:link.s.head;
+    const [x,y]=link.lift?link.front:link.up?link.s.foot:link.s.head;
     link.distance=link.lift&&view.x>link.lift.inner[0]&&view.x<link.lift.inner[2]&&view.y>link.lift.inner[1]&&view.y<link.lift.inner[3]?0:Math.hypot(view.x-x,view.y-y);
   }
   return links.filter(l=>l.distance<950).sort((a,b)=>a.distance-b.distance)[0];
@@ -373,7 +400,7 @@ function crossLevel(){
   if(!link)return;
   if(link.lift){
     stopSteps();floor=link.to;selected='';show();syncFloor();
-    const {front,inside}=link.lift;
+    const {front,inside}=liftAt(link.lift,floor);
     setView(front,front.map((v,i)=>2*v-inside[i]));
     return paintWalk();
   }

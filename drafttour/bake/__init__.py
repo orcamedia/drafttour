@@ -140,6 +140,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any(w.get('wall') for w in plan['windows']): drawn = re.sub(r'/\*corner\*/.*?/\*endCorner\*/', '', drawn, flags=re.S)      # no glass around a corner
     if not plan.get('skyholes'): drawn = re.sub(r'/\*skyhole\*/.*?/\*endSkyhole\*/', '', drawn, flags=re.S)      # no opening in a ceiling
     if not any(q.get('color') for q in [*plan['stairs'], *plan['voids']]): drawn = re.sub(r'/\*woodStair\*/.*?/\*endWoodStair\*/', '', drawn, flags=re.S)      # no stairs of timber
+    if not any(q.get('winders') for q in plan['stairs']): drawn = re.sub(r'/\*winder\*/.*?/\*endWinder\*/', '', drawn, flags=re.S)      # no steps that turn
+    if not any('also' in q for q in plan.get('lifts') or []): drawn = re.sub(r'/\*through\*/.*?/\*endThrough\*/', '', drawn, flags=re.S)      # every lift has one door here
     if not any('trim' in d for d in plan['doors']): drawn = re.sub(r'/\*trim\*/.*?/\*endTrim\*/', '', drawn, flags=re.S)      # no glass door with a frame of its own
     if not any('arch' in o or 'form' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
     if not any('board' in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'/\*board\*/.*?/\*endBoard\*/', '', drawn, flags=re.S)     # no round corners

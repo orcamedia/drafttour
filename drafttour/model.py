@@ -28,7 +28,7 @@ KEYS = dict(
     top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
         'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id color',
+          'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn winders width leave id color',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
@@ -291,7 +291,7 @@ def _parse_design(raw, path, home=None):
         if 'height' in f and (type(f['height']) not in (int, float) or not 0 < f['height'] < 1e5):
             raise PlanError(f'{path}: {title}: height must be a number of mm, from this floor to the next')
         try:
-            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [l for l in shafts if l.lo <= i <= l.hi], i == outside.roofed(raw.get('outside'), len(raw['floors'])))
+            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [lifts.on(l, i) for l in shafts if l.lo <= i <= l.hi], i == outside.roofed(raw.get('outside'), len(raw['floors'])))
         except PlanError as e:
             raise PlanError(f'{title}: {e}')
         m.level, m.elevation, m.title = i, up, title
@@ -585,7 +585,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             m.columns.append([*c, c[2]] if len(c) == 3 else list(c))
 
     own = raw.get('doors') or []
-    for i, o in enumerate([*own, *(l.entry for l in m.lifts)] if isinstance(own, list) else own):
+    for i, o in enumerate([*own, *(q for l in m.lifts for q in l.entries)] if isinstance(own, list) else own):
         w = f'door {i + 1}'
         if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in tuple(TURN):
             if isinstance(o, dict) and o.get('swing') not in tuple(TURN): bad.append(f'{w}: swing must be up, down, left or right')
@@ -670,7 +670,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     if m.door_height > m.ceiling and any(d.tall is None for d in m.doors):
         bad.append(f'door_height: the doors are {m.door_height:g} mm high and the ceiling is at {m.ceiling:g}. Give a door_height that fits under it')
-    for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
+    for l, d in zip([l for l in m.lifts for _ in l.entries][::-1], m.doors[::-1] if not bad else ()): d.lift = l
     m.ceiling_holes, m.pierced, m.sky_data = ceilingholes.read(raw.get('ceiling_openings'), keys, bad), [], []
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
@@ -931,16 +931,18 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         w = f'stairs {i + 1}'
         if not keys(o, 'stairs', w, ('at', 'up')) or not rects([o['at']], w): continue
         if o['up'] not in tuple(TURN): bad.append(f'{w}: up is the way you walk on the first steps: up, down, left or right (on the page)'); continue
-        if o.get('shape', 'straight') not in ('straight', 'l', 'u', 'spiral'): bad.append(f'{w}: shape must be straight, l, u or spiral'); continue
+        if o.get('shape', 'straight') not in ('straight', 'l', 'u', 'three', 'spiral'): bad.append(f'{w}: shape must be straight, l, u, three or spiral'); continue
         if o.get('turn', 'right') not in ('left', 'right'): bad.append(f'{w}: turn must be left or right'); continue
         if last: bad.append(f'{w}: there is no floor above to lead to'); continue
         if 'leave' in o and (o.get('shape') != 'spiral' or o['leave'] not in tuple(TURN)): bad.append(f'{w}: leave is for spiral stairs, the way you walk off at the top: up, down, left or right'); continue
+        if 'winders' in o and (type(o['winders']) is not bool or o['winders'] and o.get('shape') not in ('l', 'u', 'three')): bad.append(f'{w}: winders is true or false, for stairs that turn: l, u and three'); continue
         if o.get('shape') == 'spiral' and 'width' in o: bad.append(f'{w}: a spiral takes its width from at, so leave width out'); continue
         if o.get('shape') == 'spiral' and min(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]) < 1200: bad.append(f'{w}: spiral stairs need at least 1200 by 1200 mm'); continue
-        if 'color' in o and (o.get('shape') == 'spiral' or not re.fullmatch(r'#[0-9a-fA-F]{6}', str(o['color']))): bad.append(f'{w}: color is that of timber stairs, such as "#8a4a2b", for straight, l and u'); continue
-        try: st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'))
+        if 'color' in o and (o.get('shape') == 'spiral' or not re.fullmatch(r'#[0-9a-fA-F]{6}', str(o['color']))): bad.append(f'{w}: color is that of timber stairs, such as "#8a4a2b", for straight, l, u and three'); continue
+        try: st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'), bool(o.get('winders')))
         except ValueError as e: bad.append(f'{w}: {e}'); continue
         if st.width < (500 if st.spiral else 600) or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
+        if st.winders and st.width < 700: bad.append(f'{w}: stairs with winders must be at least 700 mm wide, and these are {st.width:.0f}. Make them wider, or leave winders out'); continue
         if st.going < (170 if st.spiral else 220): warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: {"190 mm or more where you walk" if st.spiral else "220 mm or more"} is usual{". Make it wider, or try the other turn or leave" if st.spiral else ""}')
         stairs.rails(st, solid_walls); st.color = o.get('color')
         m.stairs.append(st)
@@ -1300,9 +1302,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'at' in st: warn.append(f"start.at: moved to free floor at {m.start['at']}")
     ways = [(q.head, 'the top') for q in m.below] + [(q.foot, 'the foot') for q in m.stairs]
     arrive = [(l.inside, 'lift') for l in m.lifts if below and l.lo < below.level + 1]      # people can also come from a lift
-    for l in m.lifts:
-        c = near(l.front)
-        if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), l.front) > 250: warn.append(f'the front of the lift near {l.front[0]:.0f}, {l.front[1]:.0f} is blocked. Leave about 800 mm free there')
+    for front in [s.front for l in m.lifts for s in l.used]:
+        c = near(front)
+        if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), front) > 250: warn.append(f'the front of the lift near {front[0]:.0f}, {front[1]:.0f} is blocked. Leave about 800 mm free there')
     m.feet_outside = [] if below or raw.get('outside') is None else [q.foot for q in m.stairs if not shell.contains(Point(q.foot))]      # outside.read() looks whether these are free
     for p, where in ways:
         if p in m.feet_outside: continue
