@@ -198,7 +198,7 @@ function serviceOverlay(px,printing=false){
   const entries=serviceEntries().sort((a,b)=>b.coords.length-a.coords.length);
   const art=entries.map(({id,obj,coords,system,code})=>{
     const [x,y,b,d]=coords,active=!printing&&id===selected;
-    const color=active?'#8a5236':obj.type==='hot'?'#bd3638':serviceColors[system];
+    const color=active?'#96532c':obj.type==='hot'?'#bd3638':serviceColors[system];
     const [u,v]=coords.length===2?coords:middle(coords);
     const radius=(active?14:11)*px;
     let shape='';
@@ -214,7 +214,7 @@ function serviceOverlay(px,printing=false){
     return `<g data-id="${id}" stroke="${color}" stroke-width="${(active?3:2)*px}" fill="none">${shape}</g>`;
   }).join('');
   const start=serviceTool?.start,{lines='',marks=''}=switchOverlay(px,printing);
-  return lines+art+marks+(!printing&&start?`<circle cx="${start[0]}" cy="${start[1]}" r="${6*px}" fill="#8a5236"/>`:'');
+  return lines+art+marks+(!printing&&start?`<circle cx="${start[0]}" cy="${start[1]}" r="${6*px}" fill="#96532c"/>`:'');
 }
 function setupServices(){
   $('serviceExport').onclick=()=>{

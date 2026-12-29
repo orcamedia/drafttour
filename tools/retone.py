@@ -15,7 +15,9 @@ WALNUT = [96, 94, 92, 88, 84, 78, 72, 67, 60, 50, 45, 40, 36, 33, 30, 27]
 # The bright steps, 60 and 67, are the mark in the bar at the top and stay walnut
 INK = {27: 11, 30: 11, 33: 11, 36: 15, 40: 20, 45: 35, 50: 40, 72: 80, 78: 85, 84: 88, 88: 91, 92: 93, 94: 95, 96: 97}
 FIXED = {('sand', 100): ('#ffffff', '#282522'), ('sand', 97): ('#f8f7f4', '#1d1b19'), ('sand', 85): ('#dddbd6', '#443f39'), ('sand', 40): ('#6c6760', '#aaa39a'),
-         ('sand', 11): ('#1d1b19', '#f3f0ea'), ('walnut', 33): ('#6f4a37', '#cfa587')}          # the tour's own values
+         ('sand', 11): ('#1d1b19', '#f3f0ea'), ('walnut', 33): ('#6f4a37', '#cfa587'),
+         # the logo's walnut: 67 fills a button under ink words, 60 on the bar, which is black in both modes, 55 on a page that turns dark, and 50 for the ring, which has to show on a light button too
+         ('walnut', 67): ('#c97f4e', '#7e492a'), ('walnut', 60): ('#c97f4e', '#c97f4e'), ('walnut', 55): ('#b8693a', '#c97f4e'), ('walnut', 50): ('#b8693a', '#b8693a')}          # the tour's own values
 START, END = '/* tokens: made by the palette script */', '/* end of tokens */'
 
 
@@ -80,7 +82,7 @@ def pair(family, step):
         return hexa(38, sat, step), hexa(33, .08, dark_light(step))
     if family == 'walnut':
         if step <= 45: return hexa(20, .34, step), hexa(25, .43, 100 - step)
-        if step <= 80: return hexa(24, .4, step), hexa(25, .35, max(30, min(45, 100 - step)))      # 45 at most: a ring of it shows on a dark panel and on a light button
+        if step <= 80: return hexa(22, .52, step), hexa(22, .5, max(30, min(45, 100 - step)))      # 45 at most: a ring of it shows on a dark panel and on a light button
         return hexa(26, .42, step), hexa(25, .2, 14 + (100 - step) * .9)
     hue, sat, light, chroma, alpha = parts(step)                              # kept: the same colour, as light or as dark as a neutral would be
     turned = dark_light(light)

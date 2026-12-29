@@ -93,10 +93,10 @@ function switchOverlay(px,printing){
     return '<path data-switch="'+escapeText(name)+'" d="'+legs.map(([[x,y],[b,d]])=>{
       const dx=b-x,dy=d-y,k=Math.min(.24,600/(Math.hypot(dx,dy)||1));
       return `M${x} ${y}Q${(x+b)/2-dy*k} ${(y+d)/2+dx*k} ${b} ${d}`;
-    }).join('')+`" fill="none" stroke="${strong?'#8a5236':'#733dac'}" stroke-width="${(strong?2.5:1.5)*px}" stroke-dasharray="${7*px} ${5*px}" pointer-events="none"/>`;
+    }).join('')+`" fill="none" stroke="${strong?'#96532c':'#733dac'}" stroke-width="${(strong?2.5:1.5)*px}" stroke-dasharray="${7*px} ${5*px}" pointer-events="none"/>`;
   }).join('');
   const word=([x,y],s)=>`<text x="${x+15*px}" y="${y+15*px}" fill="#733dac" font-family="sans-serif" font-size="${13*px}" font-weight="bold" font-style="italic" text-anchor="middle" dominant-baseline="central" stroke="white" stroke-width="${3*px}" paint-order="stroke" pointer-events="none">${escapeText(s)}</text>`;
-  const lamps=floorLamps(),marks=lamps.map(q=>(linking?`<circle data-lamp="${q.list}-${q.i}" cx="${q.at[0]}" cy="${q.at[1]}" r="${17*px}" stroke="#8a5236" stroke-width="${2*px}" fill="#c98d5f" fill-opacity="${now&&q.name===now?.6:.08}"/>`:
+  const lamps=floorLamps(),marks=lamps.map(q=>(linking?`<circle data-lamp="${q.list}-${q.i}" cx="${q.at[0]}" cy="${q.at[1]}" r="${17*px}" stroke="#96532c" stroke-width="${2*px}" fill="#c98d5f" fill-opacity="${now&&q.name===now?.6:.08}"/>`:
     q.list==='items'&&q.name?`<circle cx="${q.at[0]}" cy="${q.at[1]}" r="${6*px}" stroke="#733dac" stroke-width="${2*px}" fill="white"/>`:'')+(q.name?word(q.at,q.name):'')).join('');
   const own=(plan.services||[]).map(o=>buttonsOf(o).length?word(o.at,o.lights.join(' ')):'').join('');
   return {lines,marks:marks+own};

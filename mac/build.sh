@@ -61,11 +61,15 @@ py="$inside/python/bin/python3.13"
 echo "App"
 swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/DraftTour.swift -o "$app/Contents/MacOS/DraftTour"
 sed "s/VERSION/$version/" mac/Info.plist > "$app/Contents/Info.plist"
+# up to 32 pixels an icon is the drawing with wider lines, which would close otherwise
 for pair in DraftTour:icon DraftTourProject:project; do      # of the app, and of a project file
-  set="$work/${pair%:*}.iconset"
+  set="$work/${pair%:*}.iconset" from="mac/${pair#*:}"
   for size in 16 32 128 256 512; do
-    sips -z $size $size "mac/${pair#*:}.png" --out "$set/icon_${size}x$size.png" >/dev/null
-    sips -z $((size * 2)) $((size * 2)) "mac/${pair#*:}.png" --out "$set/icon_${size}x$size@2x.png" >/dev/null
+    small=; double=
+    [ $size -le 32 ] && small=-small
+    [ $((size * 2)) -le 32 ] && double=-small
+    sips -z $size $size "$from$small.png" --out "$set/icon_${size}x$size.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) "$from$double.png" --out "$set/icon_${size}x$size@2x.png" >/dev/null
   done
   iconutil -c icns "$set" -o "$inside/${pair%:*}.icns"
 done
