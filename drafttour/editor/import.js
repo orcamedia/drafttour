@@ -176,7 +176,7 @@ function applyImport(spec){
   }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(dims.length?' · '+dims.length+(dims.length>1?' dimensions':' dimension')+' drawn':'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+stairs.length+(stairs.length>1?' staircases':' staircase')+' found, see Floors & stairs':'');
+  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(dims.length?' · '+dims.length+(dims.length>1?' dimensions':' dimension')+' drawn':'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+foundWord(stairs)+' found, see Floors & stairs':'');
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -268,7 +268,7 @@ function previewLayers(){
     all(doc.walls,'#1d1b19')+all((doc.columns||[]).map(([x,y,w,d])=>[x-w/2,y-d/2,x+w/2,y+d/2]),'#5b554d')+
     all(doc.partitions,'#8b3fc6')+all(doc.windows,'#245bff')+all(doc.doors,'#ec6500');
   const counts=[['walls','wall'],['doors','door'],['windows','window'],['columns','column'],['partitions','partition'],['rooms','room'],['items','furniture item'],['dimensions','dimension']]
-    .map(([key,word])=>[(doc[key]||[]).length,word]).concat([[(model.found||[]).length,'staircase']]).filter(([n])=>n).map(([n,word])=>n+' '+word+(n>1?'s':''));
+    .map(([key,word])=>[(doc[key]||[]).length,word]).concat([[(model.found||[]).filter(s=>s.shape!=='lift').length,'staircase'],[(model.found||[]).filter(s=>s.shape==='lift').length,'lift']]).filter(([n])=>n).map(([n,word])=>n+' '+word+(n>1?'s':''));
   $('summary').textContent=dimensionsLabel(model.X,model.Y)+' · '+counts.join(' · ');
   const checks=[...whole.checks,...(whole.unknown?[whole.unknown+' drawn object(s), such as furniture, were not recognised. They stay visible in the tracing image, so you can add them from the library.']:[])];
   $('cadChecks').replaceChildren(...checks.map(text=>{const line=document.createElement('li');line.textContent=text;return line;}));

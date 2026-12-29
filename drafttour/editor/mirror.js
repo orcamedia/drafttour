@@ -167,7 +167,7 @@ function mirroredModel(level,m){
   return {...level,X,Y,outline,floor:rings(level.floor),roof:rings(level.roof),shellUnion:rings(level.shellUnion),slab:level.slab&&{...level.slab,polys:rings(level.slab.polys),over:rings(level.slab.over)},
     columns:level.columns.map(([x,y,...size])=>[...m.point([x,y]),...size]),hoods:level.hoods.map(o=>({...o,at:m.box(o.at)})),fittings:level.fittings.map(o=>mirroredFitting(o,m)),
     rooms:level.rooms.map(r=>({...r,...(r.rects?{rects:r.rects.map(m.box)}:{}),...(r.poly?{poly:r.poly.map(m.point)}:{}),...Object.fromEntries(['pin','spot','look'].filter(n=>r[n]).map(n=>[n,m.point(r[n])]))})),
-    ...(level.found?{found:level.found.map(s=>({...s,at:m.box(s.at)}))}:{}),start:level.start&&mirroredStart(level.start,m)};
+    ...(level.found?{found:level.found.map(s=>({...s,at:m.box(s.at),...Object.fromEntries(['up','leave','door'].filter(n=>s[n]).map(n=>[n,m.side(s[n])])),...(s.turn?{turn:s.turn==='left'?'right':'left'}:{})}))}:{}),start:level.start&&mirroredStart(level.start,m)};
 }
 // The drawing that the plan was traced from, turned around with it. Nothing when it is not a picture that the page holds.
 async function mirroredReference(ref,m){

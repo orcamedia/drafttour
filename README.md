@@ -101,6 +101,11 @@ This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to 
 project file, build it and check the result. Clone it to `~/.claude/skills/drafttour`, install it as above, then
 give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
 
+**To let an AI work on the code**, such as Claude, Codex, Cursor, Copilot or Gemini, give it this repository. [AGENTS.md](AGENTS.md) tells
+it where things are, which test to run and what to leave alone; `CLAUDE.md` and `GEMINI.md` only load that file. `tools/setup.sh` installs what the
+work needs on a Mac or Linux. In Claude's web sessions it runs by itself, from `.claude/settings.json`, which also keeps Claude
+from reading the built demos and the calculated light. For another service on the web, name `tools/setup.sh` as its setup script.
+
 ## Make a new tour
 
 1. **Start a project**
@@ -1072,9 +1077,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
-- Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
+- Straight, L, U and spiral stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
-  the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
+  the direction is a guess marked CHECK. A spiral is known by its steps, which all point at one post. It must be 1200 to 3600 mm
+  across. Stairs at an angle and stairs narrower than 600 mm are left out, because a plan cannot have them.
+- Lifts are read from a shaft with the word Lift or Elevator in it, or from a cross on a layer or in a block with such a name. They are
+  written as comments too, for the lowest floor that the lift serves. The door is on the side where the shaft has a door or an
+  opening. The door drawn there is left out, because a lift brings its own, and the shaft is not listed as a room.
 
 The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
 
@@ -2749,7 +2758,7 @@ The CAD sheet, the wall drawings, the sales plan, the site plan and the schedule
 the garden then use that language. Usual names of rooms and floors are translated here too. These stay as they are:
 
 - what you wrote yourself: the project's name, notes on the plan, your disclaimer, and names that are not usual ones
-- names of furniture from the library, and names of plants. The botanical name beside a plant is the same everywhere
+- names of plants, and names you gave to furniture. The botanical name beside a plant is the same everywhere
 - the headings and words in the `.csv` files, so that a spreadsheet or a program that reads them goes on working
 - which way a table runs: in Arabic, Dhivehi, Pashto, Persian and Urdu the words read from right to left, but the columns stay where they are
 
@@ -2764,12 +2773,15 @@ computer remembers it, and everyone in a team chooses for themselves. It has not
 These stay as they are:
 
 - what you typed: names of projects, your notes, and names of rooms that are not usual ones. Usual names, such as Kitchen, are shown in the language but saved as you wrote them
-- names of plants, and of furniture from a downloaded collection
-- messages about a mistake in `plan.yaml`, because they name its settings, which are English
+- names of plants
+- the names of settings in a message about a mistake in `plan.yaml`, because they are English in the file
 - where the buttons and panels stand, also in languages that are read from right to left
 
 An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
 in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
+
+To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever
+speaks it writes better words in the yellow column, and `python tools/corrections.py take dv dhivehi.xlsx` puts them in. It lists what it could not use.
 
 ## Walk on a phone
 
@@ -3022,8 +3034,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
-- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
-  are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. Both
+  are read from drawings, not from scans. Folding doors can be written with `fold: true`.
 - Dormers and roof windows open only into rooms with `ceiling: roof`. Nothing checks yet whether tall furniture fits under a slope, so look at it in the walk.
   A pool on a floor stands on it: it is not sunk into it.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
