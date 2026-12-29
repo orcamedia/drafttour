@@ -21,7 +21,7 @@ KEYS = dict(
     outside='name roof walls plot ground ground_color water_below water_depth shore drop areas steps low_walls pools fence plants planting beyond lights posts frame',
     roof='type cover eaves pitch overhang overhang_ends overhang_ridge floor thickness ridge rise parapet color underside dormers windows', dormer='at width height type id', skylight='at width length id',
     area='type at shape name color level wall_color plant spacing id', steps='at up form color id', low_wall='at shape height color finish id', pool='at shape form waist corner depth shallow deep steps bench shelf shelf_width shelf_depth overflow edge name color wall_color floor light id', pool_steps='side form along width platform',
-    fence='type height color gates plant spacing', gate='at width id', plant='type at height name color id', light='type at height id', post='at width height color foot foot_color id', frame='color height spacing along', walls='kind color scale rotation image', shore='side beach below depth color')
+    fence='type height color gates plant spacing beach', gate='at width leaf id', plant='type at height name color id', light='type at height id', post='at width height color foot foot_color id', frame='color height spacing along', walls='kind color scale rotation image', shore='side beach below depth color')
 COVERS = {'tiles': 'Tiles', 'thatch': 'Thatch'}               # what lies on a sloped roof
 ROOFS = {'flat': 'Flat', 'gable': 'Gable', 'hip': 'Hip', 'shed': 'One slope', 'none': 'No roof'}
 # ground and areas: name, colour, how rough
@@ -30,6 +30,7 @@ GROUNDS = {'grass': ('Grass', '#7f9a55'), 'paving': ('Paving', '#c9c2b4'), 'deck
            'water': ('Water', '#2f9fae')}            # only around everything: the building and its decks stand over it on posts
 FENCES = {'timber': ('Timber', 1800, '#8a6746', 60), 'wall': ('Wall', 1800, '#e4ddd0', 150), 'bars': ('Upright bars', 1200, '#2b2a28', 50),
           'hedge': ('Hedge', 1500, '#55703c', 500)}         # name, usual height, colour, thickness
+LEAVES = {'boards': 'Boards', 'bars': 'Upright bars'}         # of a gate, which stands open
 PLANTS = {'tree': ('Tree', 5500, 140), 'pine': ('Pine', 7000, 140), 'palm': ('Palm', 6000, 150), 'shrub': ('Shrub', 1000, 350), 'climber': ('Climber', 2600, 120)}    # name, usual height, half of what one cannot walk through
 # Names to choose from in the editor. A plan can have any other. The botanical name stands in brackets, and has a column of its own in the garden schedule
 SPECIES = dict(
@@ -717,37 +718,48 @@ def read(o, m):
     bed = unary_union(beds)
     base = o.get('ground', 'grass')
 
+    standing_on = lambda at: dict(up=h) if (h := round(levels.over(raised_, *at) + fall(*at), 1)) else {}
     # the fence, along the plot where the building does not stand
     fence, stuck = None, []
     lists = dict(gates=[], plants=[], steps=flights, low_walls=low_walls, held={} if sea else levels.held(raised_, building, flights), planted=planted, pieces=[])                       # what only the garden schedule asks for. The tour stays as it is
     if o.get('fence') is not None:
         q = o['fence']
         if isinstance(q, str): q = dict(type=q)
-        if known(q, 'fence', 'fence', dict(height=LIMITS['fence'], spacing=LIMITS['spacing']), dict(type=FENCES)):
+        if known(q, 'fence', 'fence', dict(height=LIMITS['fence'], beach=LIMITS['fence'], spacing=LIMITS['spacing']), dict(type=FENCES)):
             kind = q.get('type', 'timber')
             gates = q.get('gates') or []
             if not isinstance(gates, list) or len(gates) > MOST['gates']: bad.append(f'fence: gates must be a list of up to {MOST["gates"]}'); gates = []
             way = plot.exterior.difference(building.buffer(200))
             if coast: way = way.difference(coast.region.buffer(1))      # it ends where the beach falls to the sea
+            crest = None                                      # or goes on along the top of the beach, with a height of its own
+            if 'beach' in q and not coast: bad.append('fence: beach is how high it is along the top of the beach, and the plan has no shore')
+            elif 'beach' in q: crest = coast.top
+            low, leaves = crest and crest.difference(building.buffer(200)), []
+            thick = FENCES[kind][3]
             for i, k in enumerate(gates):
                 w = f'gate {i + 1}'
-                if not known(k, 'gate', w, dict(width=LIMITS['gate'])): continue
+                if not known(k, 'gate', w, dict(width=LIMITS['gate']), dict(leaf=LEAVES)): continue
                 if not isinstance(k.get('at'), list) or len(k['at']) != 2 or not all(map(number, k['at'])): bad.append(f'{w}: at must be a point [x, d] on the edge of the plot'); continue
-                if plot.exterior.distance(Point(k['at'])) > 1000: bad.append(f'{w}: it is more than a metre from the edge of the plot'); continue
-                near = plot.exterior.interpolate(plot.exterior.project(Point(k['at'])))
-                way = way.difference(near.buffer(k.get('width', 1200) / 2))
+                p = Point(k['at']); line = crest if crest and crest.distance(p) <= plot.exterior.distance(p) else plot.exterior; near = line.interpolate(line.project(p))
+                if near.distance(p) > 1000: bad.append(f'{w}: it is more than a metre from the edge of the plot'); continue
+                wide = k.get('width', 1200); gap = near.buffer(wide / 2 + (GATE['post'] + (thick / 2 if kind == 'hedge' else 0) if 'leaf' in k else 0))      # a hedge grows a little past its end
+                if 'leaf' in k and (low if line is crest else way).distance(near) > 1: bad.append(f'{w}: leaf needs a fence on both sides, and there is none here'); continue
+                if 'leaf' in k: leaves.append(gate(near, line, plot.difference(coast.region) if line is crest else plot, wide, k['leaf'], q['beach'] if line is crest else q.get('height', FENCES[kind][1]), standing_on))
+                way = way.difference(gap); low = low and low.difference(gap)
                 lists['gates'].append(k.get('width', 1200))
-            thick = FENCES[kind][3]
             lines = [[[round(x, 1), round(y, 1)] for x, y in g.coords] for g in getattr(way, 'geoms', [way]) if g.length > 200]
             if len(lines) > 1 and lines[0][0] == lines[-1][-1]: lines[0] = lines.pop() + lines[0][1:]     # the ring starts at a corner, not at an opening
-            fence = dict(type=kind, height=q.get('height', FENCES[kind][1]), color=q.get('color', FENCES[kind][2]), thick=thick, paths=lines)
+            many = len(lines)
+            if low: lines += [[[round(x, 1), round(y, 1)] for x, y in g.coords] for g in getattr(low, 'geoms', [low]) if g.length > 200]
+            fence = dict(type=kind, height=q.get('height', FENCES[kind][1]), color=q.get('color', FENCES[kind][2]), thick=thick, paths=lines) | (dict(gates=leaves) if leaves else {})
+            highs = [q['beach'] if i >= many else fence['height'] for i in range(len(lines))]
             if raised_:                                     # it stands on the ground that is there
-                parts = [k for l in lines for k in levels.along(l, raised_)]
-                if any(h for h, _ in parts): fence |= dict(paths=[l for _, l in parts], ups=[h for h, _ in parts])
+                parts = [(*k, high) for l, high in zip(lines, highs) for k in levels.along(l, raised_)]
+                if any(h for h, *_ in parts): fence |= dict(paths=[l for _, l, _ in parts], ups=[h for h, *_ in parts]); highs = [h for *_, h in parts]
+            if len(lines) > many: fence['highs'] = highs     # of each path, where they differ
             if kind == 'hedge': lists['planted'].insert(0, dict(kind='hedge', plant=q.get('plant'), spacing=q.get('spacing', SPACING['hedge']), color=fence['color'], place='', runs=[LineString(l).length for l in lines]))
-            stuck += [LineString(l).buffer(thick / 2 + 10, cap_style='flat') for l in lines]
+            stuck += [LineString(l).buffer(thick / 2 + 10, cap_style='flat') for l in lines] + [Polygon(r) for g in leaves for r in g['posts'] + g['leaves']]
 
-    standing_on = lambda at: dict(up=h) if (h := round(levels.over(raised_, *at) + fall(*at), 1)) else {}
     plants = []
     for i, q in enumerate(o.get('plants') or []):
         w = f'plant {i + 1}'
@@ -826,7 +838,7 @@ def read(o, m):
             tread = rotate(box(x - wide / 2, y - 400 - 300 * (n - i), x + wide / 2, y + 400 + 300 * (n - i)), turn, (x, y)).difference(building)
             steps += [dict(polys=rings(tread), height=round(up + (sill - up) * (n - i) / (n + 1), 1))] if tread.area > 1e4 else []
 
-    # nobody can climb a wall that holds raised ground, or the side of a flight of steps
+    # one gets up and down a low edge, but not a high wall that holds raised ground, or the high side of a flight of steps
     stuck += [q['shape'] for q in low_walls]
     if raised_ or flights:
         treads = [(q['height'], shapely.MultiPolygon([Polygon(r[0], r[1:]) for r in q['polys']])) for q in steps]
@@ -933,12 +945,26 @@ def framed(q, low, high):
     return dict(y=low.elevation + low.ceiling, top=high.elevation, h=q.get('height', FRAME['height']), color=q.get('color', TIMBER), under=rings(minus(over, holes)), edge=rings(edge), beams=[r for g in beams for r in rings(g)])
 
 
+GATE = dict(post=120, thick=40, side=10)                   # its posts, how thick a leaf is, and how far it stands from the way through
+
+
+def gate(near, line, land, wide, leaf, high, standing_on):
+    """The posts of a gate and its leaves, which stand open towards the garden: one, or two over a wider way. near: its middle, on line."""
+    ring = list(line.coords); a, b = min(zip(ring, ring[1:]), key=lambda q: LineString(q).distance(near)); l = math.dist(a, b); u, n = ((b[0] - a[0]) / l, (b[1] - a[1]) / l), (-(b[1] - a[1]) / l, (b[0] - a[0]) / l)
+    if min(u) < -1e-6 and u[0] < 1e-6 or u[0] < -1e-6: u = (-u[0], -u[1])      # the same whichever way the line runs
+    if not land.contains(Point(near.x + n[0] * 50, near.y + n[1] * 50)): n = (-n[0], -n[1])
+    at = lambda s, t: [round(near.x + u[0] * s + n[0] * t, 1), round(near.y + u[1] * s + n[1] * t, 1)]; post, thick, side = GATE['post'], GATE['thick'], GATE['side']; two = wide > 1300; long = (wide / 2 if two else wide) - side
+    band = lambda s, s1, t, t1: [at(s, t), at(s, t1), at(s1, t1), at(s1, t)]      # the first two corners lie along a leaf
+    return dict(leaf=leaf, height=high, posts=[band(k * wide / 2, k * (wide / 2 + post), -post / 2, post / 2) for k in (-1, 1)], leaves=[band(k * (wide / 2 + side), k * (wide / 2 + side + thick), post / 2 + side, post / 2 + side + long) for k in ((-1, 1) if two else (-1,))]) | standing_on((near.x + n[0] * 50, near.y + n[1] * 50))      # as high as the garden behind it
+
+
 def shore(q, plot, o):
     """The beach along one side of the plot: flat up to start, then down to the water at edge, the side of the plot. fall: how far a point lies under the ground of the garden, in mm, as a height."""
     x, d = SIDES[q['side']]; k, s = (0, x) if x else (1, d); b = plot.bounds; edge = b[k + 2] if s > 0 else b[k]
     beach, below = q.get('beach', 6000), q.get('below', 600); start = edge - s * beach
     region = box(*(start if i % 2 == k and (i < 2) == (s > 0) else v for i, v in enumerate(b)))
-    return NS(region=region, fall=lambda *at: -round(below * min(1, max(0, (at[k] - start) * s / beach)), 1) or 0,
+    a, b, c, d = region.bounds; top = LineString([(a, start), (c, start)] if k else [(start, b), (start, d)])
+    return NS(region=region, top=top, fall=lambda *at: -round(below * min(1, max(0, (at[k] - start) * s / beach)), 1) or 0,
               data=dict(side=q['side'], start=start, edge=edge, beach=beach, below=below, depth=q.get('depth', 2500), color=q.get('color', GROUNDS['water'][1]), sand=o.get('ground_color', GROUNDS['sand'][1]) if o.get('ground') == 'sand' else GROUNDS['sand'][1], polys=rings(region)))
 
 

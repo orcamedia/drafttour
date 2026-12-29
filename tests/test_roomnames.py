@@ -39,7 +39,7 @@ class RoomNames(unittest.TestCase):
         self.assertEqual(self.at(dict(type='box', at=[1300, 200, 5800, 4800]), name='A room with a long name')[1], [3000, 2500])       # nowhere else to go
 
     def test_the_examples(self):
-        for name in ('projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'projects/lagoon-apartment/plan.yaml', 'examples/styled-home.yaml'):
+        for name in ('tests/projects/reef-house/plan.yaml', 'projects/_starter/plan.yaml', 'projects/lagoon-apartment/plan.yaml', 'examples/styled-home.yaml'):
             for f in model.load(ROOT / name).floors:
                 K = cad.fit(f) / 75
                 for r, at in zip(f.rooms, roomnames.places(f, K)):

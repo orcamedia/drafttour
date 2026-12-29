@@ -53,7 +53,7 @@ class LowWalls(unittest.TestCase):
         self.assertGreater(no_curtains[0] - no_windows[0], frame)
 
     def test_stairs_and_railings_keep_theirs(self):
-        house = model.load(ROOT / 'projects/reef-house/plan.yaml'); ground = dict(web.data(house.floors[0], house.floors), items=[])     # without the furniture, which is tested above
+        house = model.load(ROOT / 'tests/projects/reef-house/plan.yaml'); ground = dict(web.data(house.floors[0], house.floors), items=[])     # without the furniture, which is tested above
         whole, bare = counts(ground, ['stairs'])
         self.assertGreater(whole[0] - bare[0], 20)
         self.assertEqual(whole[0] - bare[0], whole[1] - bare[1])

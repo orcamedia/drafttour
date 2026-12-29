@@ -44,6 +44,24 @@ function modelParts(T, m) { // the pieces of one model as three.js geometry, in 
   return m.prims.map(p => { const q = shape(p), g = new T.BufferGeometry(); g.setAttribute('position', open(p.pos, q.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(q.nor, v => v / 127), 3)); if (p.uv) g.setAttribute('uv', open(p.uv, q.uv, 2));
     g.setIndex(new T.BufferAttribute(q.idx.slice(), 1)); return { geo: g, p }; });
 }
+// Bedding and cushions of the library have a picture of cotton that hardly shows. The tour gives them that of linen, with its relief (web.py: plain_cloth)
+const plainCloth = p => (p.dye === 'linen' || p.dye === 'white') && !!p.map && !p.bump && !p.shade && !p.diffuser;
+// Calculated light is known at the corners of a model only. On cloth large faces are cut up, so that the shadow of a pillow stays where the pillow lies.
+// An edge is cut in the middle when it is longer than most, whichever triangle it belongs to, so that no gaps open
+const isCloth = p => (!!p.bump || /^(linen|white|fabric|leather)$/.test(p.dye || '')) && !p.diffuser && !p.holes;
+function finerCloth(T, { geo, p }, most = .12) {
+  if (!isCloth(p)) return { geo, p };
+  const names = Object.keys(geo.attributes), A = Object.fromEntries(names.map(n => [n, Array.from(geo.attributes[n].array)])), P = A.position; let ix = Array.from(geo.index.array);
+  for (let pass = 0; pass < 6 && P.length < 60000; pass++) {
+    const mids = new Map(), next = [], mid = (a, b) => { if (Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) <= most) return -1; const key = a < b ? a + '|' + b : b + '|' + a; let m = mids.get(key);
+      if (m === undefined) { m = P.length / 3; mids.set(key, m); for (const n of names) { const w = geo.attributes[n].itemSize, v = Array.from({ length: w }, (_, j) => (A[n][a * w + j] + A[n][b * w + j]) / 2), l = n === 'normal' ? Math.hypot(...v) || 1 : 1; A[n].push(...v.map(q => q / l)); } } return m; };
+    for (let i = 0; i < ix.length; i += 3) { let [a, b, c] = [ix[i], ix[i + 1], ix[i + 2]], [x, y, z] = [mid(a, b), mid(b, c), mid(c, a)]; const cuts = (x >= 0) + (y >= 0) + (z >= 0);
+      if (!cuts) next.push(a, b, c); else if (cuts === 3) next.push(a, x, z, x, b, y, z, y, c, x, y, z);
+      else { while (cuts === 1 ? x < 0 : z >= 0) [a, b, c, x, y, z] = [b, c, a, y, z, x]; if (cuts === 1) next.push(a, x, c, x, b, c); else next.push(x, b, y, a, x, y, a, y, c); } }
+    ix = next; if (!mids.size) break;
+  }
+  const g = new T.BufferGeometry(), n = P.length / 3; for (const k of names) g.setAttribute(k, new T.BufferAttribute(Float32Array.from(A[k]), geo.attributes[k].itemSize)); g.setIndex(new T.BufferAttribute(n < 65536 ? Uint16Array.from(ix) : Uint32Array.from(ix), 1)); return { geo: g, p: { ...p, n } };
+}
 // The mirror image of a model. The shape itself is turned around, so that light, pictures and other programs need to know nothing of it
 function flippedParts(T, parts) {
   return parts.map(({ geo, p }) => { const g = geo.clone(); for (const n of ['position', 'normal']) { const a = g.attributes[n].array; for (let i = 0; i < a.length; i += 3) a[i] = -a[i]; }
@@ -366,14 +384,16 @@ function runCloth(i, front, cabinet, dye, { x, y, z, r = 0 }) {
   const c = Math.cos(r), n = Math.sin(r), at = [x * c - z * n, y, x * n + z * c].map(v => +v.toFixed(4)), legs = cabinet?.slab && (i.left || i.right) && cabinetLegs(i), edge = legs && (legs.z0 + legs.D) / 1000;
   return { at, way: dye === 'char' ? q => q.high > .06 ? 1 : q.long : dye !== 'stone' ? undefined : cabinet?.boxes ? () => 1 : (q, z) => legs && z > edge ? 2 : 0 };
 }
-function buildThings(T, PLAN, MODELS, ready = {}) {
+// fine: with cloth cut up for calculated light, which the light of older tours does not know
+function buildThings(T, PLAN, MODELS, ready = {}, fine = false) {
+  const made = m => fine ? modelParts(T, m).map(q => finerCloth(T, q)) : modelParts(T, m);
   return PLAN.items.filter(i => i.model || i.units).flatMap(i => placed(i, MODELS).flatMap(({ name, x, y, z, s, front, cabinet, only, bareModel, black, r = 0, bare }) => {
     const a = i.turn * Math.PI / 2 - (i.angle || 0) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const matrix = new T.Matrix4().makeRotationY(a + r).multiply(new T.Matrix4().makeScale(...s)).setPosition(i.x / 1000 + x * c + z * n, ((i.above_floor || 0) + (i.lift || 0)) / 1000 + y, i.d / 1000 - x * n + z * c);
     const covers = i.units && !i.model && i.cloth ? { cloth: { char: i.cloth[front], stone: front === 'splashback' ? i.cloth.splashback : i.cloth.worktop, plinth: i.cloth.plinth } } : i;
     const dress = t => { const p = ownCloth(t.p, t.k, covers); if (!p) return t; const { at, way } = covers === i ? {} : runCloth(i, front, cabinet, t.p.dye, { x, y, z, r }), id = `${t.name} cloth ${s}${at ? ' at ' + at : ''}`, geo = ready[`${id} ${t.k} ${p.cloth.grain || ''}`] ||= layCloth(T, t.geo, s, p.cloth.grain, at, way); return { ...t, name: id, geo, p: { ...p, n: geo.attributes.position.count } }; };
     const mine = (i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '') + (i.cloth ? ' ' + Object.entries(i.cloth).map(([part, q]) => `${part} ${q.kind} ${q.color}`).join(' ') : ''), hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
-    if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= modelParts(T, MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : modelParts(T, MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
+    if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= made(MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : made(MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };
+if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, plainCloth, isCloth, finerCloth, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };

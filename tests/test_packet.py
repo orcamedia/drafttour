@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ClientPacket(unittest.TestCase):
     def test_packet(self):
-        m = model.load(ROOT/'projects/reef-house/plan.yaml')
+        m = model.load(ROOT/'tests/projects/reef-house/plan.yaml')
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
             path = out/'client.html'
@@ -36,7 +36,7 @@ class ClientPacket(unittest.TestCase):
                 subprocess.run(['node', ROOT/'tests/packet.cjs', path], check=True, timeout=25)
 
     def test_same_room_name_on_two_floors(self):
-        m = model.load(ROOT/'projects/reef-house/plan.yaml')
+        m = model.load(ROOT/'tests/projects/reef-house/plan.yaml')
         m.floors[1].rooms[2].name = 'Study'
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)
@@ -53,7 +53,7 @@ class ClientPacket(unittest.TestCase):
             self.assertEqual((payload['rooms'][7]['floor'], payload['rooms'][7]['room']), ('First floor', 'Study'))
 
     def test_floors_share_one_scale(self):
-        m = model.load(ROOT/'projects/reef-house/plan.yaml')
+        m = model.load(ROOT/'tests/projects/reef-house/plan.yaml')
         with patch.object(packet.cad, 'fit', side_effect=[50, 100]), patch.object(packet.cad, 'draw') as draw, \
                 patch.object(packet, 'write', side_effect=lambda m, dest, *rest, **more: dest.write_bytes(b'page')):
             packet.studio_page(m)

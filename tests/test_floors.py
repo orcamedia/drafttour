@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from drafttour import cad, dxf, lifts, model, stairs, web
 
-HOUSE = ROOT / 'projects/reef-house/plan.yaml'
+HOUSE = ROOT / 'tests/projects/reef-house/plan.yaml'
 
 
 class House(unittest.TestCase):

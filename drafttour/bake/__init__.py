@@ -48,6 +48,9 @@ def light(m, project, bake, samples, job=None):
     if bake:                                               # floors that did not change keep their light
         again = [t is None for t, _ in had]
         job = job or jobs.Job()
+        old = [t is not None and '"m":' in t and '"fine":' not in t for t, _ in had]
+        for i, n in enumerate(again):                      # day and night share their shapes, so light from before cloth was cut up goes with the other
+            if any(again[k] or n for k in range(len(views)) if views[k][0] is views[i][0]) and old[i]: again[i] = True
         todo = [i for i, a in enumerate(again) if a or not any(again)]
         for n, i in enumerate(todo):
             f, night = views[i]
@@ -81,7 +84,7 @@ def clean(text):
         light = json.loads(text.strip().removeprefix('const LIGHT=').removesuffix(';'))
         for name, value in light.items():
             if name == 'key': good = isinstance(value, str) and re.fullmatch(r'[0-9a-f]{16}', value)
-            elif name in ('top', 'n', 'm'): good = type(value) in (int, float) and 0 <= value < 1e9
+            elif name in ('top', 'n', 'm', 'fine'): good = type(value) in (int, float) and 0 <= value < 1e9
             else: good = name in PICTURES and isinstance(value, str) and re.fullmatch(r'data:image/(?:webp|png);base64,[A-Za-z0-9+/]+={0,2}', value)
             if not good: return None, None
     except (ValueError, AttributeError, RecursionError):
@@ -318,7 +321,7 @@ def pack(d, key, bright=FLOOR['day']):
         i = np.fromfile(d / 'index.u32', np.uint32)
         n = np.bincount(i, minlength=S['corners'])
         raw['things'] = np.stack([np.bincount(i, small[S['total']:, c], S['corners']) / np.maximum(n, 1) for c in range(3)], -1)
-        out['m'] = S['corners']
+        out['m'], out['fine'] = S['corners'], 1            # fine: with cloth cut up, see finerCloth in things.js
     for n, a in raw.items():
         if n in ('small', 'things'):
             side = int(np.ceil(len(a) ** .5))
@@ -335,18 +338,19 @@ def pack(d, key, bright=FLOOR['day']):
 
 def glaze(a, d, parts):
     """China is white, smooth and measured at many points close together, so the grain of the bake would show as smudges:
-    every point takes the mean of those within a few centimetres that face its way."""
+    every point takes the mean of those within a few centimetres that face its way. Cloth too, where the edge of a shadow would show the triangles as teeth."""
     pos = np.fromfile(d / 'pos.f32', np.float32).reshape(-1, 3)
     nor = np.fromfile(d / 'nor.f32', np.float32).reshape(-1, 3)
     a, first = a.copy(), 0
     for p in parts:
         part = slice(first, first + p['n'])
         first += p['n']
-        if p['mat'] != 'china': continue
+        if p['mat'] != 'china' and not p.get('soft'): continue
+        wide = .065 if p.get('soft') else .03
         _, at, back = np.unique(np.column_stack([np.round(pos[part] * 1000), np.round(nor[part] * 8)]).astype(np.int32), axis=0, return_index=True, return_inverse=True)
         x, n, light = pos[part][at], nor[part][at], a[part][at]
         far, near = cKDTree(x).query(x, k=min(64, len(x)))
-        w = np.exp(-(far / .03) ** 2) * np.clip((n[near] * n[:, None]).sum(2), 0, 1) ** 4
+        w = np.exp(-(far / wide) ** 2) * np.clip((n[near] * n[:, None]).sum(2), 0, 1) ** 4
         a[part] = ((light[near] * w[..., None]).sum(1) / w.sum(1)[:, None])[back.ravel()]
     return a
 

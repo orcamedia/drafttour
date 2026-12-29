@@ -11,7 +11,7 @@ from drafttour import cabinetlist, cad, elevations, gardenlist, joinery, languag
 
 ROOT = Path(__file__).resolve().parents[1]
 # Every kind of sheet, and what these examples say themselves
-SHOWN = {'examples/garden-house.yaml': {'Box'}, 'examples/wall-finishes.yaml': set(), 'examples/windows-and-doors.yaml': set(), 'examples/window-shapes.yaml': set(), 'examples/roof-windows.yaml': set(), 'examples/joined-kitchen.yaml': set(), 'projects/reef-house/plan.yaml': set()}
+SHOWN = {'examples/garden-house.yaml': {'Box'}, 'examples/wall-finishes.yaml': set(), 'examples/windows-and-doors.yaml': set(), 'examples/window-shapes.yaml': set(), 'examples/roof-windows.yaml': set(), 'examples/joined-kitchen.yaml': set(), 'tests/projects/reef-house/plan.yaml': set()}
 
 
 def draw(m, out):
@@ -70,7 +70,7 @@ class SheetWords(unittest.TestCase):
                 done = output.write(m, path.parent, Path(folder), 'a'); self.assertIn('SCALE', words(Path(folder) / 'a-floor-plan.dxf')); self.assertTrue([w for w in done.warnings if 'no font' in w])
 
     def test_a_longer_name_stays_in_its_room(self):
-        m = model.load(ROOT / 'projects/reef-house/plan.yaml').floors[1]; r = next(r for r in m.rooms if r.name == 'Main bedroom')
+        m = model.load(ROOT / 'tests/projects/reef-house/plan.yaml').floors[1]; r = next(r for r in m.rooms if r.name == 'Main bedroom')
         with sheetwords.use('fr'):
             at = roomnames.places(m)[m.rooms.index(r)]
             self.assertTrue(r.U.contains(roomnames.around(r, 1)(*at))); self.assertNotEqual(at, r.pin)
