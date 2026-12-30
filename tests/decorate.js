@@ -53,6 +53,14 @@
   assert.equal(plan.items.length,1);
   assert.ok(inRoom(room,plan.items[0].at));
   assert.equal(past.length,history+1);
+  // A suggestion right over a piece leaves both buttons in reach.
+  const pins=decorating.pins,over=pins.find(p=>p.button.className.endsWith('replace')),from=over.at;
+  over.at=pins[0].at;
+  decorProject(decorCamera(390/412));
+  assert.ok(!over.button.hidden&&!pins[0].button.hidden);
+  assert.ok(Math.hypot(...['left','top'].map(side=>parseFloat(over.button.style[side])-parseFloat(pins[0].button.style[side])))>=42);
+  over.at=from;
+  decorProject(decorCamera(390/412));
   const added=structuredClone(plan.items);
   const extra=decorating.layouts[0]?.[0];
   assert.ok(extra&&extra.item.type==='coffee_table');
