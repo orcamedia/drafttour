@@ -8,6 +8,7 @@ const mats = {
   frame: lit(new T.MeshStandardMaterial({ color: frame, roughness: .38, metalness: baked ? .125 : .25 })),          // black unless the palette gives frames a colour: then coated metal
   frosted: lit(new T.MeshStandardMaterial({ color: '#e8eeec', roughness: .6, transparent: true, opacity: .78, depthWrite: false })),
   tinted: lit(new T.MeshStandardMaterial({ color: '#39464a', roughness: .15, transparent: true, opacity: .55, depthWrite: false })),
+  ribbed: lit(new T.MeshStandardMaterial({ color: '#cddbd6', roughness: .12, transparent: true, opacity: .62, depthWrite: false })),
   glass: new T.MeshBasicMaterial({ color: 0xb9c5c0, transparent: true, opacity: .18, depthWrite: false })
 };
 // What a door is made of: wood or stone from a photo, a colour of its own, or the door colour of the plan
@@ -28,7 +29,7 @@ const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
   }
   if (leaf.glass) {
     const wide = (d?.trim?.w || 45) / 1000, half = wide / 2, trim = d?.trim?.c ? 'trim ' + d.trim.c : 'frame'; if (d?.trim?.c) mats[trim] ||= lit(new T.MeshStandardMaterial({ color: d.trim.c, roughness: .45 }));
-    const pane = box(look, W - .02, DH - .12, .016); pane.position.set(W / 2, DH / 2, 0); g.add(pane);
+    const pane = box(look, W - .02, DH - .12, .016); if (look === 'ribbed') { const geo = buildScene.ribs(T, W - .02, DH - .12), n = geo.attributes.position.count; if (pane.geometry.attributes.light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(n * 3).fill(150), 3, true)); pane.geometry.dispose(); pane.geometry = geo; } pane.position.set(W / 2, DH / 2, 0); g.add(pane);
     for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [half, DH / 2, wide, DH - .16], [W - half, DH / 2, wide, DH - .16]]) {
       const b = box(trim, w, h, .04); b.position.set(x, y, 0); g.add(b);
     }
