@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, shopfront, showers, stairs, switches, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -25,11 +25,11 @@ SEATS = 100                                               # at one table, desk, 
 SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
-    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
+    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods canopies signs '
         'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files schema',
-    floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
+    floor='id name height ceiling door_height reference outline walls columns doors windows hoods canopies signs cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn winders width leave id color',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id', canopy='at face height kind thickness drop color stripe id', sign='text at face height size depth weight color board lit id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam light_file light_turn flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam light_file light_turn flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level skirting id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
@@ -404,7 +404,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
     stop()
-    for key in 'outline walls rooms columns doors windows hoods partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
+    for key in 'outline walls rooms columns doors windows hoods canopies signs partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
     for key in 'start context reference palette finishes lighting brand sales_plan'.split():
@@ -697,6 +697,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             sill, head = o.get('sill', 250), o.get('head', 2400)
             if not 0 <= sill < head: bad.append(f'hood {i + 1}: head {head} must be above sill {sill}, and sill cannot be below the floor'); continue
             m.hoods.append(NS(at=o['at'], sill=sill, head=head))
+    shopfront.read(raw, m, keys, nums, bad)
     m.cladding = raw.get('cladding') or []
     if not isinstance(m.cladding, list): bad.append('cladding: expected a list of shapes'); m.cladding = []
     for i, points in enumerate(m.cladding):

@@ -848,6 +848,18 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#stPrompt')).to_have_text('This window has a surround already.')
             page.click('#stStop')
 
+            page.click('#st-tool-canopy'); tap(2500, 3000)
+            expect(page.locator('#stPrompt')).to_have_text('Tap a door, a window or a straight outer wall.')
+            tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            page.select_option('#st-kind', 'awning'); page.check('#st-hasStripe'); type_in('#st-under', '2600')
+            self.assertEqual(page.evaluate("(({kind,stripe,height,thickness})=>[kind,stripe,height,thickness??null])(plan.canopies[0])"), ['awning', '#f3efe4', 2600, None])
+            page.click('#st-tool-sign'); tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            type_in('#st-text', 'Bread & tea'); page.select_option('#st-lit', 'front'); page.check('#st-hasBoard')
+            type_in('#st-text', 'ކެފޭ')
+            expect(page.locator('#hint')).to_contain_text('There is no letter for')
+            self.assertEqual(page.evaluate("[plan.signs[0].text,plan.signs[0].lit,plan.signs[0].board,$('st-text').value]"), ['Bread & tea', 'front', '#20322a', 'Bread & tea'])
+            self.assertEqual(page.evaluate("[tourData().floors[0].canopies.length,tourData().floors[0].signs[0].text]"), [1, 'Bread & tea'])
+
             page.click('#st-opening')                            # a hole in a wall with a sill, among the doors and windows
             wall = page.evaluate("plan.walls.filter(Array.isArray).map(w=>[w,Math.max(w[2]-w[0],w[3]-w[1])]).filter(([w])=>w[0]>500&&w[1]>500&&w[2]<M.X-500&&w[3]<M.Y-500).sort((a,b)=>b[1]-a[1])[0]?.[0]||null")
             spots = page.evaluate("([a,b,c,d])=>Array.from({length:19},(_,i)=>{const t=(i+1)/20;return [d-b>c-a?(a+c)/2:a+(c-a)*t,d-b>c-a?b+(d-b)*t:(b+d)/2];})", wall or page.evaluate('plan.walls.filter(Array.isArray)[1]'))
@@ -881,12 +893,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('plan.cladding[0].length'), 5)
             page.select_option('#st-out', '1')
             self.assertEqual(page.evaluate('plan.cladding[0].length'), 4)
-            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 piece of cladding · 3 around the building')
+            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 canopy · 1 sign · 1 piece of cladding · 3 around the building')
 
             made = Path(folder) / 'plan.yaml'
             made.write_text(page.evaluate('yaml()'), encoding='utf-8')
             m = model.load(made)
-            self.assertEqual([len(m.columns), len(m.hoods), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1])
+            self.assertEqual([len(m.columns), len(m.hoods), len(m.canopies), len(m.signs), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1, 1, 1])
             self.assertEqual([page.evaluate('floorColumns()'), [w.hatch for w in m.windows][-1]], [m.columns, True])
             for _ in range(100):
                 if page.is_disabled('#undo'): break
