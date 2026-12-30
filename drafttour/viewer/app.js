@@ -331,6 +331,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w || out ? daylightSky(T,lighting) : null; if (OUT) { const f = scene.fog ||= new T.Fog(0xffffff); if (w || out) f.color.copy(scene.background); const by = OUT.shore ? [90, 390] : [0, 0]; /* a beach goes on for 400 m, beside a sea that stays blue */ f.near = w || out ? Math.max(45, OS * 1.4, by[0]) : 1e5; f.far = w || out ? Math.max(170, OS * 4, by[1]) : 2e5; } SKY.visible = w || out; if (scene.background) SKY.tint(scene.background, rend); // always the same one: another, or none, and every material has to be prepared again
   if (panorama.apply(scene, environment.texture, PLAN.environment, w || out, lighting.night, apply)) SKY.visible = false;
+  probe?.refresh();
   redraw(true);
 };
 const card = r => { sel = r; $('go').textContent = tr(r?.out ? 'Walk here' : 'Walk into this room'); $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), size = z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cn').textContent = called(r.name); $('cm').textContent = r.size ? SPEECH.apart(size) : tr('Irregular shape, up to {size}', { size }); $('cf').textContent = SPEECH.apart(z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')); $('ca').textContent = SPEECH.area(r.area); } redraw(); };

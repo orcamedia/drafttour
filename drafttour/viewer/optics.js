@@ -72,10 +72,17 @@ function walkProbe(T,rend,scene,settings){
     const m=o.material;
     if(!m?.isMeshStandardMaterial)return;
     if(m.userData.pane)panes.add(o);
-    if(settings.reflections&&!m.envMap&&(m.userData.pane||!settings.glassOnly&&(m.roughness<.43||m.metalness>.35)))shiny.add(m);
+    if(settings.reflections&&(!m.envMap||m.userData.scenery)&&(m.userData.pane||!settings.glassOnly&&(m.roughness<.43||m.metalness>.35)))shiny.add(m);
   });
   function bind(map){
     for(const m of shiny){
+      // The panorama has its own rotation and strength. Room captures are already oriented.
+      const scenery=m.userData.scenery;
+      if(scenery){
+        if(!map){showScenery(m);continue;}
+        m.envMapRotation.y=0;
+        m.envMapIntensity=scenery.own;
+      }
       if(m.envMap===map)continue;
       m.envMap=map;
       m.needsUpdate=true;
