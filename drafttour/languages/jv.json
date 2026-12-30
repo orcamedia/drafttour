@@ -1003,6 +1003,16 @@
   "eight sides": "sisih wolu",
   "quarter of a circle": "seprapat bunderan",
   "L upside down": "L kuwalik",
-  "own shape": "wujud dhewe"
+  "own shape": "wujud dhewe",
+  "Section": "Potongan",
+  "Sections": "Potongan",
+  "Levels": "Dhuwure",
+  "Eaves": "Pinggir payon",
+  "Ground level": "Lumahing lemah",
+  "Levels in metres over the ground floor.": "Dhuwure nganggo meter saka lantai dhasar.",
+  "Cut parts are grey.": "Perangan sing kapotong wernane abu-abu.",
+  "Thin lines lie behind the cut.": "Garis tipis ana ing mburine potongan.",
+  "Foundations and the layers of walls and roofs are not shown.": "Pondasi sarta lapisan tembok lan payon ora ditampilake.",
+  "The slab on the ground is drawn {n} mm thick.": "Pelat ing dhuwur lemah digambar kandele {n} mm."
  }
 }
