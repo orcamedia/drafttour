@@ -86,6 +86,7 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     if pwa:
         data['pwa'] = hashlib.sha256(m.path.read_bytes()).hexdigest()[:20]
     parts = [web.three_script(), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(), (HERE / 'viewer/mirrors.js').read_text(encoding='utf-8'),
+             (HERE / 'viewer/quality.js').read_text(encoding='utf-8'),
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'), (HERE / 'viewer/glb.js').read_text(encoding='utf-8'), (HERE / 'viewer/plants.js').read_text(encoding='utf-8'), (HERE / 'viewer/outside.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]

@@ -534,13 +534,13 @@ const draw = () => { follow = false; aim(); const own = mode === 'walk';
     mirrors.rest(); person.show(false);
     const room = own && roomAt(me.x, me.d);
     const key = [F.i, ROOMS.indexOf(room), lighting.night, $('tSty').checked].join('|');
-    if (probe.draw(room && !room.out ? cam.position : null, key, quality.state().mode === 'fast')) follow = true;
+    if (probe.draw(room && !room.out ? cam.position : null, key, quality.state().simple)) follow = true;
   }
-  if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); sight.without(own && !climb && !ride && !shadowsDue() ? sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)) : [], () => prepare(() => rend.render(scene, cam))); if (follow) dirty = true; };
+  if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().simple); if (own && person.near()) person.show(false); sight.without(own && !climb && !ride && !shadowsDue() ? sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)) : [], () => prepare(() => rend.render(scene, cam))); if (follow) dirty = true; };
 // The sea goes on while someone stands and looks at it: outside, on a device that has power to spare, and not faster than 30 pictures a second
-let waved = 0, calm = false; const waves = t => { if (dead || still || calm || !SITE || dirty || t - waved < 32) return false;
-  if (SITE.moving() ? mode !== 'walk' && mode !== 'out' : !SITE.sea() || mode !== 'walk' || indoors(me.x, me.d)) return false; const q = quality.state(); if (q.saving) calm = true; return q.mode !== 'fast' && !q.level && !q.plain && !calm; };
-let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } else if (waves(t)) { SITE.flow(Math.min(.1, (t - waved) / 1000)); draw(); } else { requestAnimationFrame(frame); return; } waved = t; requestAnimationFrame(frame); };
+let waved = 0; const waves = t => { if (dead || still || !SITE || dirty || t - waved < 32) return false;
+  if (SITE.moving() ? mode !== 'walk' && mode !== 'out' : !SITE.sea() || mode !== 'walk' || indoors(me.x, me.d)) return false; const q = quality.state(); return !q.simple && !q.level && !q.saving; };
+let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still && !quality.state().simple) SITE?.flow(dt); draw(); overlay(); } else if (waves(t)) { SITE.flow(Math.min(.1, (t - waved) / 1000)); draw(); } else { requestAnimationFrame(frame); return; } waved = t; requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
 const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, me, face, adapt, say, button: $('bVR'), accent: PLAN.accent, tour: PLAN.tour.map(n => ROOMS.find(r => r.name === n)),

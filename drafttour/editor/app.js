@@ -886,8 +886,11 @@ function paint(){
   if(!scene||canvas.hidden) return;
   if(wallView) return paintWall();
   if(walking) return paintWalk();
-  const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const camera=cutawayCamera(w/h);
+  previewGraphics.size(w,h);
+  renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
   modelInk();
 }
@@ -1046,6 +1049,7 @@ setupComments();
 setupPricing();
 setupSales();
 setupOutside();
+const previewGraphics=setupPreviewGraphics();
 setupLighting();
 setupMaterials();setupSkirting();
 setupFurniture();

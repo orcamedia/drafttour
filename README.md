@@ -1043,7 +1043,9 @@ The outside is in everything that is made of the plan:
 
 ## Picture quality
 
-Visitors can set the picture quality with the sliders icon below the picture. The choice is kept in their browser.
+In Studio, open **Lighting → 3D preview quality** for Walk, Cutaway, wall and outside views.
+Visitors use the sliders icon below the tour. The browser remembers the two choices separately.
+They leave the plan, exported settings and offline renders unchanged.
 
 - **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
   sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
@@ -1051,8 +1053,12 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
   starts where the last one ended, and goes up again when the trial is easy.
   No browser says that a phone saves its battery, but it then calls the page less often, 24 or 30 times a second, also while nothing moves. Auto
   notices that and draws somewhat fewer pixels while the picture moves. It stays sharp when it stands still.
-- **High** always stays sharp.
-- **Fast** always draws fewer pixels, with simpler shadows.
+  On large displays, Auto also limits pixels during movement, with a smaller budget on touch devices.
+  After about three seconds of consistently smooth movement it tries one higher level at a time.
+  Studio measures while you work and shows the current resolution and detail under the selector.
+- **High** always stays sharp, up to two pixels per CSS pixel.
+- **Fast** draws fewer pixels, simplifies live shadows, glass and mirrors, and pauses outdoor animation.
+  Auto can make the same adjustments under sustained load.
 
 In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
 A plain door on hinges counts as a wall while it is shut.
