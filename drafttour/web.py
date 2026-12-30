@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, openings, outside, photofinish, pools, railings, shopfront, skirting, stairs, symbols, tilings, wall_finishes
+from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, niches, openings, outside, photofinish, pools, railings, shopfront, skirting, stairs, symbols, tilings, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -124,7 +124,8 @@ def data(m, floors=()):
     if m.lifts: special['lifts'] = [lifts.data(l) for l in m.lifts]
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
     if m.doors_open: special['doorsOpen'] = True
-    if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
+    if m.niches: special['niches'] = niches.data(m)
+    if finished := wall_finishes.data(m.wall_finishes + [q.lining for q in m.niches if q.lining]): special['wallFinishes'] = finished
     if m.lights_used: special['lightFiles'] = lightfiles.data(m.light_files, m.lights_used)
     if skirts := skirting.data(m): special['skirting'] = skirts
     special |= shopfront.data(m)
@@ -133,7 +134,7 @@ def data(m, floors=()):
         title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes + [g for _, g in m.uneven]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + m.pierced + (ceilings.lower(m) if 'under' in special else [])))),
         stairs=[steps(q) for q in m.stairs], voids=m.voids, slab=slab(), leans=[ring(LineString([q[:2], q[2:]]).buffer(t / 2 + 20, cap_style='square')) for q, t in m.slants],
         X=m.width, Y=m.depth, extent=m.extent, ceil=m.ceiling, doorH=m.door_height, outline=m.outline,
-        bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_shape), columns=m.columns,
+        bands=[dict(z0=a, z1=b, polys=p) for a, b, p in m.bands], plan=polys(m.wall_cut), columns=m.columns,
         windows=[window(w) for w in m.windows], hoods=[vars(h) for h in m.hoods],
         doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {}), **({'lift': d.lift.id} if d.lift else {}), **({'screen': 1} if d.screen else {}), **({'height': d.tall} if d.tall else {}), **({'look': d.look} if d.look else {}), **({'relief': d.relief} if getattr(d, 'relief', None) else {}), **photofinish.door(d), **({'trim': d.trim} if d.trim else {}), **({'arch': d.arch} if d.arch else {}), **({'base': d.base} if d.base else {})) for d in m.doors],
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness, **({'shown': p.shown} if p.doors else {}), **({'base': b} if m.uneven and (b := floorlevels.under(m, [p.pose.out(*p.line[:2]), p.pose.out(*p.line[2:])] if p.pose else [p.line[:2], p.line[2:]])) else {})) for p in m.partitions],
@@ -169,7 +170,7 @@ def things(m):
         for kind, i, name, o in f.named:
             if name in seen: continue
             seen.add(name)
-            if kind in ('hoods', 'canopies', 'signs', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
+            if kind in ('hoods', 'canopies', 'signs', 'niches', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
             thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
             elif kind == 'rooms': shape = []

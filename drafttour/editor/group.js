@@ -37,6 +37,7 @@ function shiftGroup(list,by,original){
   const moves=new Map(list.map(o=>[o.id,by(o)])), along=new Map();
   for(const o of list){
     if(o.key==='walls') for(const key of ['doors','windows']) (original[key]||[]).forEach((q,n)=>{if(rides(original.walls[o.i],q,original.walls)) along.set(key+'-'+n,moves.get(o.id));});
+    if(o.key==='walls') ridingNiches(original.walls[o.i],original).forEach(id=>along.set(id,moves.get(o.id)));
     if(o.key==='partitions') for(const {i} of doorsIn(original.partitions[o.i],original)) along.set('doors-'+i,moves.get(o.id));
   }
   for(const [id,d] of along) if(!moves.has(id)) moves.set(id,d);
@@ -121,7 +122,7 @@ function turnedObject(key,was,[px,py]){
   if(key==='doors'){
     out.swing=faces[(faces.indexOf(out.swing)+1)%4];
     if(!out.double&&out.hinge) out.hinge=({left:'bottom',bottom:'right',right:'top',top:'left'})[out.hinge];
-  }else if(key==='items'&&!out.path&&!out.line) out.face=faces[(faces.indexOf(out.face||'down')+1)%4];
+  }else if(key==='niches'||key==='items'&&!out.path&&!out.line) out.face=faces[(faces.indexOf(out.face||'down')+1)%4];
   return out;
 }
 // The group turned a quarter about its middle, each object keeping its place among the others. Doors and windows in
@@ -133,6 +134,7 @@ function rotateGroup(){
   const before=snapshot(), original=planIn(before), ids=new Set(g.map(o=>o.id)), [x0,y0,x1,y1]=spanOf(g);
   for(const o of g){
     if(o.key==='walls') for(const key of ['doors','windows']) (original[key]||[]).forEach((q,n)=>{if(rides(original.walls[o.i],q,original.walls)) ids.add(key+'-'+n);});
+    if(o.key==='walls') ridingNiches(original.walls[o.i],original).forEach(id=>ids.add(id));
     if(o.key==='partitions') for(const {i} of doorsIn(original.partitions[o.i],original)) ids.add('doors-'+i);
   }
   const pivot=turnedAs?.as===JSON.stringify(g.map(o=>o.obj))?turnedAs.pivot:[Math.round((x0+x1)/2),Math.round((y0+y1)/2)];
