@@ -1003,6 +1003,16 @@
   "eight sides": "ఎనిమిది భుజాలు",
   "quarter of a circle": "పావు వృత్తం",
   "L upside down": "తలకిందుల L",
-  "own shape": "సొంత ఆకారం"
+  "own shape": "సొంత ఆకారం",
+  "Section": "సెక్షన్",
+  "Sections": "సెక్షన్లు",
+  "Levels": "ఎత్తు స్థాయిలు",
+  "Eaves": "పైకప్పు అంచు",
+  "Ground level": "నేల స్థాయి",
+  "Levels in metres over the ground floor.": "గ్రౌండ్ ఫ్లోర్ పైన ఎత్తు మీటర్లలో.",
+  "Cut parts are grey.": "కోసిన భాగాలు బూడిద రంగులో ఉన్నాయి.",
+  "Thin lines lie behind the cut.": "సన్నని గీతలు కోత వెనుక ఉన్నాయి.",
+  "Foundations and the layers of walls and roofs are not shown.": "పునాదులు, గోడలు మరియు పైకప్పుల పొరలు చూపబడలేదు.",
+  "The slab on the ground is drawn {n} mm thick.": "నేలపై ఉన్న స్లాబ్ {n} mm మందంగా గీయబడింది."
  }
 }

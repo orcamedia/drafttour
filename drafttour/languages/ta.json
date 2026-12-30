@@ -1003,6 +1003,16 @@
   "eight sides": "எட்டு பக்கங்கள்",
   "quarter of a circle": "கால்வட்டம்",
   "L upside down": "தலைகீழ் L",
-  "own shape": "சொந்த வடிவம்"
+  "own shape": "சொந்த வடிவம்",
+  "Section": "வெட்டுத் தோற்றம்",
+  "Sections": "வெட்டுத் தோற்றங்கள்",
+  "Levels": "உயர மட்டங்கள்",
+  "Eaves": "கூரை விளிம்பு",
+  "Ground level": "தரை மட்டம்",
+  "Levels in metres over the ground floor.": "தரைத் தளத்திற்கு மேல் உயரம் மீட்டரில்.",
+  "Cut parts are grey.": "வெட்டப்பட்ட பகுதிகள் சாம்பல் நிறம்.",
+  "Thin lines lie behind the cut.": "மெல்லிய கோடுகள் வெட்டுக்குப் பின்னால் உள்ளவை.",
+  "Foundations and the layers of walls and roofs are not shown.": "அடித்தளங்களும் சுவர்கள், கூரைகளின் அடுக்குகளும் காட்டப்படவில்லை.",
+  "The slab on the ground is drawn {n} mm thick.": "தரையின் மேல் உள்ள பலகம் {n} mm தடிமனாக வரையப்பட்டுள்ளது."
  }
 }

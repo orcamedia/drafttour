@@ -1004,6 +1004,16 @@
   "eight sides": "هشت‌ضلعی",
   "quarter of a circle": "ربع دایره",
   "L upside down": "شکل L وارونه",
-  "own shape": "شکل دلخواه"
+  "own shape": "شکل دلخواه",
+  "Section": "برش",
+  "Sections": "برش‌ها",
+  "Levels": "ترازها",
+  "Eaves": "لبه بام",
+  "Ground level": "تراز زمین",
+  "Levels in metres over the ground floor.": "ترازها به متر بالاتر از طبقه همکف.",
+  "Cut parts are grey.": "بخش‌های بریده‌شده خاکستری هستند.",
+  "Thin lines lie behind the cut.": "خطوط نازک پشت برش قرار دارند.",
+  "Foundations and the layers of walls and roofs are not shown.": "پی‌ها و لایه‌های دیوارها و سقف‌ها نشان داده نشده‌اند.",
+  "The slab on the ground is drawn {n} mm thick.": "دال روی زمین با ضخامت {n} mm رسم شده است."
  }
 }
