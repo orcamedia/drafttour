@@ -15,6 +15,7 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+import zipfile
 from http.server import ThreadingHTTPServer
 
 import ezdxf
@@ -30,6 +31,11 @@ import test_dxf_lifts
 from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
+
+
+def workspace_files(file):
+    """What is in a project file."""
+    with zipfile.ZipFile(file) as z: return z.namelist()
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
@@ -848,6 +854,18 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#stPrompt')).to_have_text('This window has a surround already.')
             page.click('#stStop')
 
+            page.click('#st-tool-canopy'); tap(2500, 3000)
+            expect(page.locator('#stPrompt')).to_have_text('Tap a door, a window or a straight outer wall.')
+            tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            page.select_option('#st-kind', 'awning'); page.check('#st-hasStripe'); type_in('#st-under', '2600')
+            self.assertEqual(page.evaluate("(({kind,stripe,height,thickness})=>[kind,stripe,height,thickness??null])(plan.canopies[0])"), ['awning', '#f3efe4', 2600, None])
+            page.click('#st-tool-sign'); tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            type_in('#st-text', 'Bread & tea'); page.select_option('#st-lit', 'front'); page.check('#st-hasBoard')
+            type_in('#st-text', 'ކެފޭ')
+            expect(page.locator('#hint')).to_contain_text('There is no letter for')
+            self.assertEqual(page.evaluate("[plan.signs[0].text,plan.signs[0].lit,plan.signs[0].board,$('st-text').value]"), ['Bread & tea', 'front', '#20322a', 'Bread & tea'])
+            self.assertEqual(page.evaluate("[tourData().floors[0].canopies.length,tourData().floors[0].signs[0].text]"), [1, 'Bread & tea'])
+
             page.click('#st-opening')                            # a hole in a wall with a sill, among the doors and windows
             wall = page.evaluate("plan.walls.filter(Array.isArray).map(w=>[w,Math.max(w[2]-w[0],w[3]-w[1])]).filter(([w])=>w[0]>500&&w[1]>500&&w[2]<M.X-500&&w[3]<M.Y-500).sort((a,b)=>b[1]-a[1])[0]?.[0]||null")
             spots = page.evaluate("([a,b,c,d])=>Array.from({length:19},(_,i)=>{const t=(i+1)/20;return [d-b>c-a?(a+c)/2:a+(c-a)*t,d-b>c-a?b+(d-b)*t:(b+d)/2];})", wall or page.evaluate('plan.walls.filter(Array.isArray)[1]'))
@@ -881,12 +899,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('plan.cladding[0].length'), 5)
             page.select_option('#st-out', '1')
             self.assertEqual(page.evaluate('plan.cladding[0].length'), 4)
-            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 piece of cladding · 3 around the building')
+            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 canopy · 1 sign · 1 piece of cladding · 3 around the building')
 
             made = Path(folder) / 'plan.yaml'
             made.write_text(page.evaluate('yaml()'), encoding='utf-8')
             m = model.load(made)
-            self.assertEqual([len(m.columns), len(m.hoods), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1])
+            self.assertEqual([len(m.columns), len(m.hoods), len(m.canopies), len(m.signs), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1, 1, 1])
             self.assertEqual([page.evaluate('floorColumns()'), [w.hatch for w in m.windows][-1]], [m.columns, True])
             for _ in range(100):
                 if page.is_disabled('#undo'): break
@@ -1949,6 +1967,41 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_the_picture_of_a_project(self):
+        """The editor keeps a picture of the project for the start screen, and a file that was double-clicked is shown before it opens."""
+        import test_project_files
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve(); projects = base / 'projects'; (projects / 'flat').mkdir(parents=True)
+            (projects / 'flat/plan.yaml').write_text(test_project_files.PLAN, encoding='utf-8'); seen = projects / 'flat' / workspace.PICTURE
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None); server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True); page, errors = browser.new_page(), []; page.set_default_timeout(60000)
+            page.on('pageerror', lambda error: errors.append(str(error))); home = f'http://{server.host}/'
+            page.goto(home + 'p/flat/'); before = page.evaluate('[floor,nightPreview,selected]')
+            page.evaluate('PICTURE.quiet=300;edit(()=>{all.sun=[1,2,3];});savePlan()')                      # by itself, a while after the plan was saved
+            for _ in range(600):
+                if seen.exists(): break
+                page.wait_for_timeout(100)
+            with Image.open(seen) as im:
+                self.assertEqual((im.format, im.size), ('JPEG', (800, 600))); self.assertGreater(len(im.convert('RGB').getcolors(1 << 20)), 500)     # it is not empty
+            self.assertEqual(page.evaluate('[floor,nightPreview,selected]'), before)
+            page.goto(home); page.wait_for_function('document.querySelector("[data-project=flat] img").naturalWidth===800')
+            page.goto(home + 'p/flat/'); page.click('#saveAs'); page.uncheck('#savePicture')
+            for _ in range(100):
+                if not seen.exists(): break
+                page.wait_for_timeout(50)
+            self.assertFalse(seen.exists()); page.goto(home); expect(page.locator('[data-project=flat] svg')).to_have_count(1)
+            # double-clicked: cancelled, and then opened
+            file = base / 'From Ann.drafttour'; file.write_bytes(workspace.pack(projects / 'flat'))
+            server.desk.offered = file; page.goto(home); expect(page.locator('#seenFile')).to_have_text('From Ann.drafttour'); page.click('#seenClose')
+            for _ in range(100):
+                if not server.desk.offered: break
+                page.wait_for_timeout(50)
+            page.goto(home); expect(page.locator('#seenDialog')).to_be_hidden()
+            server.desk.offered = file; page.goto(home); expect(page.locator('#seenName')).to_have_text('Beach flat'); page.click('#seenGo'); page.wait_for_url('**/p/beach-flat/')
+            self.assertEqual(errors, []); browser.close()
+
     def test_save_as_and_other_places(self):
         """A copy under another name, a project as one file and back, and a project that stays in another folder."""
         import test_project_files
@@ -2000,7 +2053,12 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download() as download:
                 card('flat').get_by_role('button', name='Save as file').click()
             self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
-            page.set_input_files('#projectFile', kept)
+            self.assertIn('drafttour-preview.jpg', workspace_files(kept))
+            page.set_input_files('#projectFile', kept)                    # first what is in it
+            expect(page.locator('#seenName')).to_have_text('Beach flat'); expect(page.locator('#seenText')).to_contain_text('1 floor · ')
+            page.wait_for_function('document.getElementById("seenPicture").naturalWidth===800')
+            page.click('#seenClose'); expect(page.locator('#seenDialog')).to_be_hidden(); self.assertFalse((projects / 'beach-flat').exists())
+            page.set_input_files('#projectFile', kept); page.click('#seenGo')
             page.wait_for_url('**/p/beach-flat/')
             self.assertEqual(sun('beach-flat'), [1, 2, 3])
             page.goto(home)
@@ -2054,6 +2112,14 @@ class EditorBrowser(unittest.TestCase):
             Image.new('RGB', (100, 100), '#bfd7af').save(texture)
             page.set_input_files('#textureFile', texture)
             expect(page.locator('#finishHint')).to_contain_text('Uploaded texture')
+            page.select_option('#materialCollection', 'catalog')
+            page.click('[data-kind="checkerboard"]')
+            expect(page.locator('#finishSecond')).to_have_value('#2b2a28')
+            page.evaluate("$('finishSecond').value='#7a2f2f';$('finishSecond').oninput({target:$('finishSecond')});$('finishSecond').onchange()")
+            self.assertEqual(page.evaluate("[plan.finishes.floor,scene.children.filter(m=>m.material?.userData.surface==='floor').length>0]"),
+                             [dict(kind='checkerboard', color='#ece7dc', second='#7a2f2f', scale=.6, rotation=0), True])
+            page.click('#undo'); page.click('#undo')
+            expect(page.locator('#finishSecondRow')).to_be_hidden()
             page.click('#resetFinish')
             page.click('#undo')
             with page.expect_download() as download:
@@ -6889,6 +6955,11 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#wfPattern', 'leaves')
             page.evaluate("$('wfColor').value='#9fb8a0';$('wfColor').onchange()")
             self.assertEqual(finishes()[1], dict(room='Living room', kind='wallpaper', pattern='leaves', color='#9fb8a0'))
+            page.select_option('#wfKind', 'petal_tiles')
+            page.evaluate("$('wfSecond').value='#224466';$('wfSecond').onchange()")
+            self.assertEqual(finishes()[1], dict(room='Living room', kind='petal_tiles', color='#9fb8a0', second='#224466'))
+            self.assertEqual(page.evaluate('wallFinishData()[1].finish.kind'), 'petal_tiles #9fb8a0 #224466')
+            page.click('#undo'); page.click('#undo')
             expect(page.locator('#wfTop')).to_be_disabled()   # it is the last one: it shows where finishes meet
             expect(page.locator('#wfCount')).to_have_text('2 finishes · 47.5 m²')
             m = built()

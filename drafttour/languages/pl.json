@@ -690,6 +690,12 @@
   "Green marble": "Zielony marmur",
   "Terrazzo": "Lastryko",
   "Zellige": "Zellige",
+  "Checkerboard": "Szachownica",
+  "Petal tiles": "Płytki w płatki",
+  "Star tiles": "Płytki w gwiazdy",
+  "Scallop tiles": "Płytki w rybią łuskę",
+  "Triangle tiles": "Płytki w trójkąty",
+  "Hexagon tiles": "Płytki sześciokątne",
   "Rattan": "Rattan",
   "Loop wool": "Wełna pętelkowa",
   "stripes": "paski",
@@ -997,6 +1003,16 @@
   "eight sides": "ośmiokąt",
   "quarter of a circle": "ćwierć koła",
   "L upside down": "L odwrócone",
-  "own shape": "własny kształt"
+  "own shape": "własny kształt",
+  "Section": "Przekrój",
+  "Sections": "Przekroje",
+  "Levels": "Rzędne",
+  "Eaves": "Okap",
+  "Ground level": "Poziom terenu",
+  "Levels in metres over the ground floor.": "Rzędne w metrach nad podłogą parteru.",
+  "Cut parts are grey.": "Przecięte części są szare.",
+  "Thin lines lie behind the cut.": "Cienkie linie leżą za przekrojem.",
+  "Foundations and the layers of walls and roofs are not shown.": "Fundamenty oraz warstwy ścian i dachów nie są pokazane.",
+  "The slab on the ground is drawn {n} mm thick.": "Płyta na gruncie jest narysowana z grubością {n} mm."
  }
 }

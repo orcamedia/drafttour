@@ -189,6 +189,10 @@ def material(o, lamps):
         clear = g.new('transparent_bsdf', color=[.4 + .6 * c for c in colour] if kind == 'tinted' else [.58 + .42 * c for c in colour] if kind == 'tint' else [.965, .98, .99])
         shine, fresnel = g.new('glossy_bsdf', roughness=.02, color=[.8, .8, .8]), g.new('fresnel', IOR=1.45)
         g.link(g.mix(g.math('multiply', g.math('multiply', f'{fresnel} fac', .6), g.seen()), f'{clear} BSDF', f'{shine} BSDF'), 'output surface')
+    elif kind == 'ribbed':                                 # its ribs bend what the eye sees. Light on its way to the room goes straight through, as through any pane
+        ray, bent = g.new('light_path'), g.new('glass_bsdf', color=[.6 + .4 * c for c in colour], roughness=.03, IOR=1.45)
+        clear = g.new('transparent_bsdf', color=[.7 + .3 * c for c in colour])
+        g.link(g.mix(g.math('maximum', g.seen(), f'{ray} is_transmission_ray'), f'{clear} BSDF', f'{bent} BSDF'), 'output surface')
     elif kind == 'water':                                  # its colour deepens what lies under it, and small waves break what it mirrors
         clear, shine, fresnel = g.new('transparent_bsdf', color=[.78 + .22 * c for c in colour]), g.new('glossy_bsdf', roughness=.03, color=[.8, .8, .8]), g.new('fresnel', IOR=1.33)
         at, wave = g.new('texture_coordinate'), g.new('noise_texture', scale=2.6, detail=3, roughness=.5, lacunarity=2, use_normalize=True)

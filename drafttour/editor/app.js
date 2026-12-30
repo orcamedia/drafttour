@@ -530,7 +530,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','canopies','signs','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
     if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
@@ -574,7 +574,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','schema']){
+  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','sections','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -662,7 +662,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const stands=levelScene(items,doors);
   const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
-    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
+    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],...(live?shopData():{canopies:undefined,signs:undefined}),slab:null});
   const mats=new Map(),textile=textileFinish(T,all.environment?.textile);
   function mesh(geo,mat,cloth=building.MATS[mat]?.cloth,dye=null){
     if(!cloth&&all.environment?.textile){
@@ -685,7 +685,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     }
     if(!mats.has(mat)){
       const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
-      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      const options=finish?finishOptions(T,laidFinish(finish),paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
       if(all.environment?.reflections&&!finish&&building.MATS[mat]){
         const {r,m}=building.MATS[mat];
         if(r!==undefined)options.roughness=r;

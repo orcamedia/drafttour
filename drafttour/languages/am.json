@@ -690,6 +690,12 @@
   "Green marble": "አረንጓዴ እብነ በረድ",
   "Terrazzo": "ቴራዞ",
   "Zellige": "ዘሊጅ",
+  "Checkerboard": "ቼዝ ሰሌዳ ንድፍ",
+  "Petal tiles": "የአበባ ቅጠል ሰቆች",
+  "Star tiles": "የኮከብ ሰቆች",
+  "Scallop tiles": "የዓሣ ቅርፊት ሰቆች",
+  "Triangle tiles": "ባለሦስት ማዕዘን ሰቆች",
+  "Hexagon tiles": "ባለስድስት ማዕዘን ሰቆች",
   "Rattan": "ራታን",
   "Loop wool": "ባለ ቀለበት ሱፍ",
   "stripes": "ባለ መስመር",
@@ -997,6 +1003,16 @@
   "eight sides": "ስምንት ጎን",
   "quarter of a circle": "ሩብ ክብ",
   "L upside down": "የተገለበጠ L",
-  "own shape": "የራስ ቅርጽ"
+  "own shape": "የራስ ቅርጽ",
+  "Section": "ቁርጥ",
+  "Sections": "ቁርጦች",
+  "Levels": "ከፍታዎች",
+  "Eaves": "የጣሪያ ጠርዝ",
+  "Ground level": "የመሬት ከፍታ",
+  "Levels in metres over the ground floor.": "ከፍታዎች ከምድር ወለል በላይ በሜትር።",
+  "Cut parts are grey.": "የተቆረጡ ክፍሎች ግራጫ ናቸው።",
+  "Thin lines lie behind the cut.": "ቀጫጭን መስመሮች ከቁርጡ በስተጀርባ ያሉ ናቸው።",
+  "Foundations and the layers of walls and roofs are not shown.": "መሠረቶች እና የግድግዳና የጣሪያ ንብርብሮች አልታዩም።",
+  "The slab on the ground is drawn {n} mm thick.": "በመሬት ላይ ያለው ወለል {n} mm ውፍረት ተደርጎ ተስሏል።"
  }
 }

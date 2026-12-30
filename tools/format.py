@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from drafttour import arches, brand, cabinets, curtains, doors, ids, languages, lifts, lights, model, openings, outside, parametric, photofinish, pools, railings, showers, symbols, tubs, wall_finishes, walllights
+from drafttour import arches, brand, cabinets, curtains, doors, ids, languages, lifts, lights, model, openings, outside, parametric, photofinish, pools, railings, showers, symbols, tilings, tubs, wall_finishes, walllights
 
 RECORD = ROOT / 'tests/plan-format.json'
 
@@ -33,7 +33,7 @@ def known():
         'window panes': openings.KEYS, 'window opens': openings.OPENS, 'window glass': openings.GLASS,
         'outside roofs': outside.ROOFS, 'outside roof covers': outside.COVERS, 'outside grounds': outside.GROUNDS, 'outside pools': pools.FORMS, 'outside pool corners': pools.CORNERS, 'outside pool steps': pools.ENTRIES, 'outside fences': outside.FENCES, 'outside gate leaves': outside.LEAVES, 'outside plants': outside.PLANTS, 'outside lights': outside.LIGHTS, 'outside walls': outside.WALLS,
         'made to measure': parametric.FAMILIES, **{f'made to measure {name}': settings for name, settings in parametric.FAMILIES.items()}, 'made to measure finishes': parametric.FINISHES, 'made to measure strips': parametric.STRIPS, 'made to measure look': [*parametric.LOOK, *parametric.MADE],
-        'fabrics': photofinish.COVERS, 'cabinet finishes': photofinish.CABINETS, 'worktop and splashback finishes': photofinish.TOPS, 'photo finishes': photofinish.KINDS, 'railings': railings.TYPES, 'shower metals': showers.METALS, 'tub metals': tubs.METALS, 'door reliefs': doors.RELIEFS,
+        'fabrics': photofinish.COVERS, 'cabinet finishes': photofinish.CABINETS, 'worktop and splashback finishes': photofinish.TOPS, 'photo finishes': photofinish.KINDS, 'tiles in two colours': tilings.KINDS, 'railings': railings.TYPES, 'shower metals': showers.METALS, 'tub metals': tubs.METALS, 'door reliefs': doors.RELIEFS,
         'wall finishes': wall_finishes.KINDS, 'wall finish patterns': wall_finishes.PATTERNS, 'wall finish tiles': wall_finishes.TILES, 'wall finish edges': wall_finishes.EDGES, 'wall finish corners': wall_finishes.CORNERS,
         'wall light metals': walllights.METALS, 'wall light directions': walllights.SHINES,
     }

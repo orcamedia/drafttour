@@ -24,8 +24,8 @@
     return {children:[],dataset:{},style:{},focus(){},setAttribute(){},
       append(...items){this.children.push(...items);},replaceChildren(){this.children=[];},
       get firstElementChild(){return this.children[0];},
-      getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){},translate(){},rotate(){},fillRect(){},drawImage(){},strokeRect(){},beginPath(){},moveTo(){},bezierCurveTo(){},stroke(){}};},
-      toDataURL(){assert.equal(this.width,1024);assert.equal(this.height,512);return textures[textureIndex];}};
+      getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},putImageData(){},translate(){},rotate(){},fillRect(){},drawImage(){},strokeRect(){},beginPath(){},moveTo(){},bezierCurveTo(){},stroke(){},lineTo(){},fill(){}};},
+      toDataURL(){if(this.width===512)return 'data:image/png;base64,tiles';assert.equal(this.width,1024);assert.equal(this.height,512);return textures[textureIndex];}};
   }
   Object.assign(grid,element());
   document.createElement=element;
@@ -48,6 +48,13 @@
   if(kept) plan.finishes=kept;else delete plan.finishes;
   if(keptRoom===undefined) delete plan.rooms[0].floor;else plan.rooms[0].floor=keptRoom;
   assert.ok(!offlineTour().includes('const PHOTOS='));
+  // tiles in two colours: a tour gets the picture of those two, and the plan keeps the colours
+  plan.finishes={...plan.finishes,floor:presetFinish('checkerboard')};
+  assert.equal(plan.finishes.floor.second,DATA.tilings.checkerboard.second);
+  const tiles='checkerboard '+plan.finishes.floor.color+' '+plan.finishes.floor.second;
+  assert.equal(tourData().floors[0].finishes.floor.kind,tiles);assert.deepEqual(Object.keys(photosOf(tourData().floors)),[tiles]);
+  assert.equal(sameFinish(plan.finishes.floor,{...plan.finishes.floor,second:'#123456'}),false);
+  if(kept) plan.finishes=kept;else delete plan.finishes;
   materialsOpen=true;canvas.hidden=true;
   await loadMaterials();
   await uploadTextures([file('Oak.png')]);

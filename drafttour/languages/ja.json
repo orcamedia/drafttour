@@ -690,6 +690,12 @@
   "Green marble": "緑大理石",
   "Terrazzo": "テラゾー",
   "Zellige": "ゼリージュ",
+  "Checkerboard": "市松模様",
+  "Petal tiles": "花びら柄タイル",
+  "Star tiles": "星柄タイル",
+  "Scallop tiles": "うろこ形タイル",
+  "Triangle tiles": "三角柄タイル",
+  "Hexagon tiles": "六角形タイル",
   "Rattan": "ラタン",
   "Loop wool": "ウールループ",
   "stripes": "ストライプ",
@@ -997,6 +1003,16 @@
   "eight sides": "八角形",
   "quarter of a circle": "四分円",
   "L upside down": "逆L字形",
-  "own shape": "独自の形"
+  "own shape": "独自の形",
+  "Section": "断面図",
+  "Sections": "断面図",
+  "Levels": "高さ",
+  "Eaves": "軒高",
+  "Ground level": "地盤面",
+  "Levels in metres over the ground floor.": "高さは1階床からのメートルです。",
+  "Cut parts are grey.": "切断部分は灰色です。",
+  "Thin lines lie behind the cut.": "細い線は切断面の奥にあるものです。",
+  "Foundations and the layers of walls and roofs are not shown.": "基礎と、壁や屋根の層は表示していません。",
+  "The slab on the ground is drawn {n} mm thick.": "土間スラブは厚さ {n} mm で描いています。"
  }
 }

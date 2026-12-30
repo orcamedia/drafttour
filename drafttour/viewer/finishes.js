@@ -121,7 +121,7 @@ function threadedLinen(map,bumps){
   g.putImageData(A,0,0);h.putImageData(B,0,0);return[a,b];
 }
 const finishProperties=['roughness','metalness','relief','normal','roughness_map'];
-const finishRoughness=s=>s.roughness??(s.roughness_map?1:s.kind==='handmade' ? .16 : finishPresets[s.kind]?.[3]??.75);
+const finishRoughness=s=>s.roughness??(s.roughness_map?1:s.kind==='handmade' ? .16 : finishPhotos[s.kind]?.rough??finishPresets[s.kind]?.[3]??.75);
 function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s,photo=finishPhotos[kind];
   const options={color,roughness:finishRoughness(s)};

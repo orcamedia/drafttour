@@ -79,6 +79,7 @@ function landscapeMap(T,dusk){
 // so the scenery does not tint them. Everything else keeps the neutral studio, or a green coast would make white walls green.
 const mirrorsScenery=m=>!!m.isMeshStandardMaterial&&(m.metalness>=.5&&m.roughness<.6||m.roughness<.3&&(m.transmission>0||m.transparent||m.color.getHex()===0));
 function showScenery(m){
+  if(m.userData.room)return;                             // it shows the room around it: see walkProbe
   const s=m.userData.scenery,next=s?.map||null;
   if(m.envMap!==next){m.envMap=next;m.needsUpdate=true;}
   if(s){m.envMapRotation.y=s.angle;m.envMapIntensity=s.strength;}
