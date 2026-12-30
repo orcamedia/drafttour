@@ -2,15 +2,15 @@
 // the tour too. Cladding and the surroundings are ink on the plan and the CAD sheet. The plan keeps them under columns,
 // hoods, cladding and context.
 let structTool=null, columnLast=[300,300];
-const structTools={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Window surround',canopy:'Canopy',sign:'Sign',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
-const structWords={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Surround',canopy:'Canopy',sign:'Sign',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
+const structTools={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Window surround',canopy:'Canopy',sign:'Sign',niche:'Niche',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
+const structWords={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Surround',canopy:'Canopy',sign:'Sign',niche:'Niche',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
 const columnSize=c=>c.length===3?[...c,c[2]]:c.slice();          // a size alone is a square
 const floorColumns=()=>(plan.columns||[]).map(columnSize);
 const floorSurrounds=()=>(plan.hoods||[]).map(o=>({at:o.at,sill:o.sill??250,head:o.head??2400}));
 const columnBox=c=>{const [x,y,w,l]=columnSize(c);return [x-w/2,y-l/2,x+w/2,y+l/2];};
 const boxOf=v=>Array.isArray(v)?v:v.text!==undefined?signBox(v):v.at;                          // a list has a method at, so ask what it is first
-const structKeys={column:'columns',surround:'hoods',canopy:'canopies',sign:'signs',sky:'ceiling_openings',cladding:'cladding',level:'levels',steps:'level_steps'};
-const structList=kind=>kind==='level'?plan.levels:kind==='steps'?plan.level_steps:kind==='column'?plan.columns:kind==='surround'?plan.hoods:kind==='canopy'?plan.canopies:kind==='sign'?plan.signs:kind==='sky'?plan.ceiling_openings:kind==='cladding'?plan.cladding:plan.context?.[kind];
+const structKeys={column:'columns',surround:'hoods',canopy:'canopies',sign:'signs',niche:'niches',sky:'ceiling_openings',cladding:'cladding',level:'levels',steps:'level_steps'};
+const structList=kind=>kind==='level'?plan.levels:kind==='steps'?plan.level_steps:kind==='column'?plan.columns:kind==='surround'?plan.hoods:kind==='canopy'?plan.canopies:kind==='sign'?plan.signs:kind==='niche'?plan.niches:kind==='sky'?plan.ceiling_openings:kind==='cladding'?plan.cladding:plan.context?.[kind];
 const structEntries=()=>Object.keys(structTools).flatMap(kind=>(structList(kind)||[]).map((value,i)=>({
   id:'st-'+kind+'-'+i,i,kind,struct:true,value,obj:value,name:structWords[kind]+' '+(i+1)+structSize(kind,value)})));
 function structSize(kind,v){
@@ -25,7 +25,7 @@ function structSize(kind,v){
 function putStruct(kind,i,value){                                 // the list is made when it is the first
   const key=structKeys[kind], list=(structList(kind)||[]).slice();
   if(value===null) list.splice(i,1);else list[i]=keepWallId(list[i],value);
-  if(key){if(list.length||!['level','steps','canopy','sign'].includes(kind)) plan[key]=list;else delete plan[key];}else plan.context={...plan.context,[kind]:list};
+  if(key){if(list.length||!['level','steps','canopy','sign','niche'].includes(kind)) plan[key]=list;else delete plan[key];}else plan.context={...plan.context,[kind]:list};
 }
 const arcPoint=([x,y,r],angle)=>[x+r*Math.cos(angle*Math.PI/180),y-r*Math.sin(angle*Math.PI/180)]; // counter-clockwise, as in the CAD file
 const arcAngle=([x,y],p)=>((Math.round(Math.atan2(y-p[1],p[0]-x)*180/Math.PI)%360)+360)%360;
@@ -35,8 +35,9 @@ function arcPath(v){
   return `M${x} ${y}A${v[2]} ${v[2]} 0 ${turn>180?1:0} 0 ${arcPoint(v,v[4]).join(' ')}`;
 }
 // Why a shape cannot be, or nothing.
-function structProblem(kind,v){
+function structProblem(kind,v,i){                                // i: its place in the list, when it is there already
   if(kind==='sky') return skyFault(v);
+  if(kind==='niche') return nicheProblem(v,i,true);
   if(kind==='canopy'||kind==='sign') return shopProblem(kind,v);
   const numbers=kind==='level'?[v.level,...(v.at||v.shape.flat())]:kind==='steps'?v.at:kind==='surround'?[...v.at,v.sill??250,v.head??2400]:v.flat();
   if(!numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=200000)) return 'Use numbers within 200000 mm';
@@ -67,7 +68,7 @@ function structProblem(kind,v){
 }
 let structWrong='', levelLast=-450;
 function setStruct(o,value){
-  structWrong=structProblem(o.kind,value);
+  structWrong=structProblem(o.kind,value,o.i);
   if(structWrong) return false;
   if(o.kind==='steps') value={...value,...stepsIn(value.at,value.up)};   // they turn where the other way is the one up
   putStruct(o.kind,o.i,value);
@@ -80,11 +81,12 @@ const structRing=o=>o.kind==='cladding'?o.value:o.kind==='level'?o.value.shape:n
 function withBox(o,[a,b,c,d]){
   const box=[a,b,c,d].map(tenth);
   if(o.kind==='column') return [(a+c)/2,(b+d)/2,c-a,d-b].map(tenth);
-  return ['surround','canopy','sky','level','steps'].includes(o.kind)?{...o.value,at:box}:box;
+  return ['surround','canopy','niche','sky','level','steps'].includes(o.kind)?{...o.value,at:box}:box;
 }
 function shiftStruct(o,handle,dx,dy){
   const by=p=>[tenth(p[0]+dx),tenth(p[1]+dy)], v=o.value;
   if(o.kind==='sign') return setStruct(o,{...v,at:by(v.at)});
+  if(o.kind==='niche'&&handle==null) return setStruct(o,nicheSlid(v,dx,dy));
   const ring=structRing(o);
   if(ring){
     const put=r=>setStruct(o,o.kind==='level'?{...v,shape:r}:r);
@@ -111,6 +113,7 @@ const arcMiddle=v=>v[3]+(((v[4]-v[3])%360+360)%360||360)/2;
 function structValues(o){
   const v=o.value;
   if(o.kind==='canopy'||o.kind==='sign') return shopValues(o.kind,v);
+  if(o.kind==='niche') return nicheValues(v);
   if(o.kind==='column'){const [x,y,w,l]=columnSize(v);return {x,y,width:w,depth:l};}
   if(o.kind==='surround'){const [a,b,c,d]=v.at;return {left:a,top:b,width:c-a,depth:d-b,bottom:v.sill??250,high:v.head??2400};}
   if(o.kind==='sky'){const [a,b,c,d]=v.at;return {left:a,top:b,width:c-a,depth:d-b};}
@@ -123,6 +126,7 @@ function structValues(o){
 }
 function structFrom(o,q){
   if(o.kind==='canopy'||o.kind==='sign') return shopFrom(o.kind,o.value,q);
+  if(o.kind==='niche') return nicheFrom(o.value,q);
   if(o.kind==='column') return [q.x,q.y,q.width,q.depth];
   if(o.kind==='surround') return {...o.value,at:[q.left,q.top,q.left+q.width,q.top+q.depth].map(tenth),sill:q.bottom,head:q.high};
   if(o.kind==='sky') return {...o.value,at:[q.left,q.top,q.left+q.width,q.top+q.depth].map(tenth)};
@@ -132,7 +136,7 @@ function structFrom(o,q){
   if(o.kind==='cladding') return o.value.map((_,i)=>[q['x'+i],q['y'+i]]);
   return Object.values(q);
 }
-const structLabels={level:'Level, over the floor',x:'X',y:'Y',endX:'End X',endY:'End Y',bottom:'Bottom, from the floor',high:'Top, from the floor',under:'Under it, from the floor',thick:'Thickness',drop:'Lower at the front',letters:'Height of the letters',from:'From °',to:'To °'};
+const structLabels={level:'Level, over the floor',x:'X',y:'Y',endX:'End X',endY:'End Y',bottom:'Bottom, from the floor',high:'Top, from the floor',under:'Under it, from the floor',thick:'Thickness',drop:'Lower at the front',letters:'Height of the letters',deep:'Depth',rise:'Rise of the curve',from:'From °',to:'To °'};
 const structNotes={sky:'It goes through the ceiling and the roof over it, in the 3D view, the tour and the drawings.',
   level:'A part of the floor that lies higher, or lower with a minus. More than 200 mm needs steps. A door stands on the higher side.',
   steps:'They stand on the lower floor, with their high end against the higher one. Their number follows from the height.',
@@ -146,10 +150,10 @@ function syncStruct(o){
 function structFields(o){
   const values=structValues(o), corners=o.kind==='cladding', shop=o.kind==='canopy'||o.kind==='sign', named=o.kind==='sign'?{...structLabels,high:'Bottom, from the floor'}:structLabels;
   const number=k=>'<label>'+(corners?(k[0]==='x'?'Corner '+(+k.slice(1)+1)+', X':'Y'):named[k]||title(k))+'<input id="st-'+k+'" type="number"'+(k==='from'||k==='to'?'':' data-mm')+' step="any"></label>';
-  $('fields').innerHTML=(shop?shopFields(o.kind,o.value):'')+'<div class="serviceGrid">'+Object.keys(values).map(number).join('')+'</div>'+
+  $('fields').innerHTML=(shop?shopFields(o.kind,o.value):o.kind==='niche'?nicheFields(o.value):'')+'<div class="serviceGrid">'+Object.keys(values).map(number).join('')+'</div>'+
     (o.kind==='steps'?'<label>They go up to the<select id="st-up">'+Object.entries(LEVEL_UPS).map(([k,t])=>'<option value="'+k+'"'+(k===o.value.up?' selected':'')+'>'+t+'</option>').join('')+'</select></label>':'')+
     (corners&&o.value.length>3?'<label>Take out a corner<select id="st-out"><option value="">Choose…</option>'+o.value.map((_,i)=>'<option value="'+i+'">Corner '+(i+1)+'</option>').join('')+'</select></label>':'')+
-    (o.kind==='sky'?skyFields(o.obj):'')+'<p>'+(shop?shopNote(o.kind,o.value):structNotes[o.kind]||structNotes.context)+'</p><div class="row"><button id="st-copy">Duplicate</button><button id="remove">Delete</button></div>';
+    (o.kind==='sky'?skyFields(o.obj):'')+'<p>'+(shop?shopNote(o.kind,o.value):o.kind==='niche'?nicheNote(o.value,o.i):structNotes[o.kind]||structNotes.context)+'</p><div class="row"><button id="st-copy">Duplicate</button><button id="remove">Delete</button></div>';
   syncStruct(o);
   if(o.kind==='sky') wireSky();
   const change=(value,said)=>{
@@ -158,6 +162,7 @@ function structFields(o){
     remember(before);refresh();$('hint').textContent=said+(o.kind==='level'?levelHelp(value.level):'');
   };
   if(shop) wireShop(o.kind,change);
+  if(o.kind==='niche') wireNiche(change);
   for(const k of Object.keys(values)) $('st-'+k).onchange=()=>{
     const now=current(), q=structValues(now), v=$('st-'+k).valueAsNumber;
     if(v===q[k]) return;
@@ -176,6 +181,7 @@ function structFields(o){
     const ways=[[step,0],[-step,0],[0,d-b+200],[0,b-d-200]];
     if(['left','right'].includes(now.value.face)) ways.reverse();       // along its wall
     for(const [dx,dy] of [...ways,[0,0]]) if(shiftStruct({...now,i:n},null,dx,dy)) break;
+    if((structList(o.kind)?.length||0)===n){$('hint').textContent=structWrong;return;}       // no room for another one in this wall
     remember(before);selected='st-'+o.kind+'-'+n;refresh();
     $('hint').textContent='Drag the copy into place, or type where it goes';
   };
@@ -183,14 +189,14 @@ function structFields(o){
 }
 function structStatus(){
   const count=(kind,one,many)=>{const n=structList(kind)?.length||0;return n&&n+' '+(n>1?many:one);}, around=['lines','rects','arcs'].reduce((n,k)=>n+(structList(k)?.length||0),0);
-  $('stCount').textContent=[count('level','part at its own level','parts at their own level'),count('steps','flight of steps','flights of steps'),count('column','column','columns'),count('sky','ceiling opening','ceiling openings'),count('surround','surround','surrounds'),count('canopy','canopy','canopies'),count('sign','sign','signs'),count('cladding','piece of cladding','pieces of cladding'),around&&around+' around the building'].filter(Boolean).join(' · ')||'Nothing here on this floor yet';
+  $('stCount').textContent=[count('level','part at its own level','parts at their own level'),count('steps','flight of steps','flights of steps'),count('column','column','columns'),count('sky','ceiling opening','ceiling openings'),count('surround','surround','surrounds'),count('canopy','canopy','canopies'),count('sign','sign','signs'),count('niche','niche','niches'),count('cladding','piece of cladding','pieces of cladding'),around&&around+' around the building'].filter(Boolean).join(' · ')||'Nothing here on this floor yet';
   for(const k in structTools) $('st-tool-'+k).setAttribute('aria-pressed',String(structTool?.type===k));
   const n=structTool?.points.length||0;
   $('stStop').hidden=!structTool;
   $('stFinish').hidden=!(structTool?.type==='cladding'&&n>2);
   $('stPrompt').textContent=!structTool?'Choose what to draw, or select something on the plan.':{
     level:n?'Tap the opposite corner':'Tap a corner of the part that lies higher or lower',steps:n?'Tap the opposite corner':'Tap a corner of the steps, on the lower floor',
-    column:'Tap where the middle of the column goes',surround:'Tap a window. It gets a frame on the outside',canopy:'Tap a door, a window or an outer wall',sign:'Tap the outer wall where the middle of the sign goes',
+    column:'Tap where the middle of the column goes',surround:'Tap a window. It gets a frame on the outside',canopy:'Tap a door, a window or an outer wall',sign:'Tap the outer wall where the middle of the sign goes',niche:'Tap the side of a wall where the niche opens, inside or outside',
     cladding:!n?'Tap the first corner':n<3?'Tap the next corner':'Tap the next corner, or the first one to finish',
     lines:n?'Tap the other end':'Tap where the line starts',rects:n?'Tap the opposite corner':'Tap a corner',sky:n?'Tap the opposite corner':'Tap a corner of the opening, in a room',
     arcs:['Tap the middle of the circle','Tap where the arc starts','Tap where it ends'][n]}[structTool.type];
@@ -233,8 +239,8 @@ function structPick(e){
     if((plan.hoods||[]).some(o=>overlaps(o.at,made.at))){$('stPrompt').textContent='This window has a surround already.';return;}
     return addStruct(type,made);
   }
-  if(type==='canopy'||type==='sign'){
-    const p=point(e), made=(type==='sign'?signFor:canopyFor)([p.x,p.y]);
+  if(type==='canopy'||type==='sign'||type==='niche'){
+    const p=point(e), made=({sign:signFor,niche:nicheFor,canopy:canopyFor}[type])([p.x,p.y]);
     if(typeof made==='string'){$('stPrompt').textContent=made+'.';return;}
     return addStruct(type,made);
   }
@@ -263,7 +269,7 @@ function structHover(e){structTool.hover=structPoint(e);structPaint();}
 function structPaint(){
   const ink=$('structInk');
   if(!ink||!structTool) return;
-  const {type,points,hover}=structTool, onWall=['surround','canopy','sign'].includes(type), px=1/drawing.getScreenCTM().a, all=hover?[...points,hover]:points;
+  const {type,points,hover}=structTool, onWall=['surround','canopy','sign','niche'].includes(type), px=1/drawing.getScreenCTM().a, all=hover?[...points,hover]:points;
   let shape='', said='';
   if(type==='column'&&hover){const [a,b,c,d]=columnBox([...hover,...columnLast]);shape=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;said=showLength(c-a)+' × '+lengthText(d-b);}
   else if(['rects','sky','level','steps'].includes(type)&&all.length===2){const [a,b,c,d]=bounds(all);shape=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;said=showLength(tenth(c-a))+' × '+lengthText(tenth(d-b));}

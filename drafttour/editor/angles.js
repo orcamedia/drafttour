@@ -80,7 +80,7 @@ function spanOn(p,q,t,o){
   return [Math.min(...ends),Math.max(...ends)];
 }
 // Walls without their openings: boxes, and rings for the parts at an angle. Each opening is {o, grow}, grow leaves room for its frame.
-function openWalls(openings){
+function openWalls(openings,niches=[]){                          // niches: these are cut into a straight wall and leave the rest of it
   let boxes=boxWalls();
   for(const {o,grow=0} of openings){
     const at=flat(o);
@@ -89,6 +89,7 @@ function openWalls(openings){
     const hole=v?[at[0],at[1]-grow,at[2],at[3]+grow]:[at[0]-grow,at[1],at[2]+grow,at[3]];
     boxes=boxes.flatMap(w=>cut(w,hole));
   }
+  for(const {at} of niches) boxes=boxes.flatMap(w=>cut(w,at));
   const parts=[];
   for(const w of plan.walls) for(const [i,[p,q]] of pieces(w).entries()){
     const curve=isCurve(w)&&curveOf(w), last=curve&&i===curve.points.length-2, over=curve?curve.t/2*Math.tan(curve.half/(curve.points.length-1)):0;

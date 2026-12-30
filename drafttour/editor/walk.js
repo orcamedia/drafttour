@@ -184,10 +184,9 @@ function paintWalk(){
   }
   markView();
   if(!renderer||!scene||!w||!h) return;
-  const pixelRatio=Math.min(1.5,devicePixelRatio);
-  if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
-  if(canvas.width!==Math.floor(w*pixelRatio)||canvas.height!==Math.floor(h*pixelRatio)) renderer.setSize(w,h,false);
-  const room=roomAtView(view.x,view.y),data=scene.userData,camera=walkCamera(w/h);
+  const shot=walkMovie.shot();
+  const graphics=shot?previewGraphics.state():previewGraphics.size(w,h);
+  const room=roomAtView(view.x,view.y),data=scene.userData,camera=walkCamera(shot?shot.width/shot.height:w/h);
   let target=.92*(all.lighting?.exposure??1)*(room?.brightness||1),again=false;
   if(data.meter){
     const now=performance.now(),dt=Math.max(.001,Math.min(.1,(now-(data.meterTime??now-16))/1000));
@@ -210,11 +209,11 @@ function paintWalk(){
     }
     data.eye.copy(camera);
     data.liveMirrors.rest();
-    if(data.probe.draw(room?camera.position:null,room?.name))again=true;
-    data.liveMirrors.draw(true,w<700);
+    if(data.probe.draw(room?camera.position:null,room?.name,graphics.simple))again=true;
+    data.liveMirrors.draw(true,graphics.simple||graphics.mode==='auto'&&w<700);
   }
   renderer.render(scene,camera);
-  if(again&&!data.nextPaint)data.nextPaint=requestAnimationFrame(()=>{
+  if(again&&!shot&&!data.nextPaint)data.nextPaint=requestAnimationFrame(()=>{
     data.nextPaint=0;
     if(scene?.userData===data&&walking&&!canvas.hidden)paintWalk();
   });
@@ -222,7 +221,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.canopies,plan.signs,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.canopies,plan.signs,plan.niches,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();
@@ -272,6 +271,7 @@ function stopSteps(){
   frameId=0;
 }
 function newFloor(){ // another floor on screen: its rooms, and a fresh place to stand
+  walkMovie.reset();
   view=null;
   $('jump').replaceChildren(new Option('Go to room…',''),...plan.rooms.map((r,i)=>new Option(r.name,i)));
 }
@@ -291,7 +291,7 @@ function setupWalk(){
     canvas.focus({preventScroll:true});
   };
   window.addEventListener('keydown',e=>{
-    if($('tourDialog').open||$('importDialog').open||!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
+    if($('movieDialog').open||walkMovie.shot()?.guided||$('tourDialog').open||$('importDialog').open||!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
     if(e.key==='Escape'&&placing) togglePlacement(false);
     if(interior?.pointer?.move||!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) return;
     e.preventDefault();held.add(e.code);startSteps();
