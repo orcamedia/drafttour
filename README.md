@@ -1382,7 +1382,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, and version 42 `sections`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, and version 43 sun shafts, atmospheric haze, wind and moving water. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1986,6 +1986,36 @@ plan and every exported tour, so use one you can share.
 **Contact shadows** darken the floor close to wall and furniture footprints. **Ambient occlusion**
 adds a broader fade. These estimates use a floor mask and can shade the space between furniture
 legs. Baked tours retain their own shadows. Both sliders start at zero in existing plans.
+
+### Sunlight at the site
+
+Under **Lighting → Sun by location**, enter latitude, longitude, local date and time. North and east
+are positive. Use the UTC offset for that date, including daylight saving where applicable. **Use Malé,
+Maldives** fills the location and UTC+5. Set north in the sales plan first, measured clockwise from the
+top of the plan. **Apply sun direction** saves only the calculated `sun` vector. Reapply it after changing
+north or the time. Coordinates and dates stay in the editor fields and are excluded from exports.
+
+The [NOAA solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) estimate the geometric
+solar azimuth and elevation. Below the horizon, the previous direction stays in place. Use Night preview
+for an evening view. The sky panorama keeps its own rotation. Rebuild calculated light after moving the sun.
+
+### Atmosphere and outdoor motion
+
+In **Lighting → Atmosphere & motion**, choose **Tropical afternoon** or adjust each slider.
+The preset leaves the sun direction unchanged. In Walk, sun shafts approximate scattered light using
+layers projected through plain exterior windows. They stop at the floor or a rectangular wall and fade
+over distance. They do not trace curtains, furniture or every angled obstruction. Haze fades distant
+geometry toward the sky colour. Night preview hides shafts.
+
+In **Outside**, choose **Plant**, select a tree or palm and check **Surround with shrubs** before
+placing it. The editor switches to realistic planting and adds up to five editable shrubs where space
+allows. Undo removes the group together. Check paths and entrances after planting.
+Breeze moves foliage and water motion keeps ripples moving on pools and the sea. Reduced motion
+suppresses animation. Fast mode avoids additional idle frames. These effects apply to interactive views.
+
+```yaml
+environment: {rays: 0.48, haze: 0.32, breeze: 0.32, ripples: 0.55}
+```
 
 ### Walkthrough camera and glass
 
