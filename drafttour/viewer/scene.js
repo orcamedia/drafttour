@@ -400,6 +400,37 @@ for (const { style, color, deep, runs } of PLAN.skirting || []) { const mat = 's
       if (!back && b[1] > a[1]) { const f = spot(0, 0, [0, a[1]]), g = spot(0, 0, [0, b[1]]); tri(f, E, g); tri(f, A, E); } if (!next && b[1] > a[1]) { const f = spot(L, 0, [0, a[1]]), g = spot(L, 0, [0, b[1]]); tri(f, g, C); tri(f, C, B); } }); }
   if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); } }
 /*endSkirting*/
+/*canopy*/// ---------- what hangs over the front of a shop. Each one is drawn along x with the wall at z = 0 and its front at z = R, then turned to where it looks
+const FRONT = { down: 0, right: PI / 2, up: PI, left: -PI / 2 };
+for (const { at: [a, b, c, e], face, kind, height, thick, drop, color, stripe } of PLAN.canopies || []) { const across = face === 'up' || face === 'down', W = M(across ? c - a : e - b) / 2, R = M(across ? e - b : c - a), H = M(height), t = M(thick), L = Math.hypot(R, M(drop)), lean = Math.atan2(M(drop), R), n = 'canopy ' + color, metal = /*frame*/FRAME || /*endFrame*/'black';
+  MATS[n] ||= { c: color, r: .7 }; MATS[n + ' wood'] ||= { c: color, t: 'wood', r: .6 };
+  at(across ? M(a + c) / 2 : M(face === 'right' ? a : c), 0, across ? M(face === 'down' ? b : e) : M(b + e) / 2, FRONT[face], () => { const old = mx;
+    mx = old.clone().multiply(new T.Matrix4().makeTranslation(0, H, 0)).multiply(new T.Matrix4().makeRotationX(lean)).multiply(new T.Matrix4().makeTranslation(0, -H, 0));      // from here on y is H and up from its underside, and z goes along its slope
+    if (kind === 'slab') pan(n, -W, W, H, H + t, 0, L);
+    if (kind === 'slats') { const k = Math.min(.05, W / 4), many = Math.max(2, Math.ceil(L / .11)), ribs = Math.max(1, Math.ceil(2 * W / 1.4)), wood = n + ' wood';      // a frame, ribs from the wall to the front, and slats along the wall on top
+      for (const z of [0, L - k]) bar(wood, -W, W, H, H + t, z, z + k); for (let i = 0; i <= ribs; i++) { const x = -W + (2 * W - k) * i / ribs; bar(wood, x, x + k, H, H + t * .65, k, L - k); }
+      for (let i = 1; i < many; i++) { const z = L * i / many; if (z > k + .02 && z < L - k - .02) bar(wood, -W + (W > .3 ? .01 : 0), W - (W > .3 ? .01 : 0), H + t * .65, H + t, z - .0225, z + .0225); } }
+    if (kind === 'shutter') { const wood = n + ' wood', many = Math.max(2, Math.round(2 * W / .16)), w = 2 * W / many, k = .02, rib = Math.min(.09, W / 3);      // boards with a gap of 4 mm on a frame, on hinges
+      for (let i = 0; i < many; i++) pan(wood, -W + w * i + .002, -W + w * (i + 1) - .002, H + k, H + k + t, .01, L); for (const z of [.03, L - rib - .03]) bar(wood, -W + .02, W - .02, H, H + k, z, z + rib);
+      for (const x of [-W * .7, W * .7]) bar(metal, x - .02, x + .02, H + k + t, H + k + t + .006, -.004, .16); }
+    if (kind === 'awning') { const many = stripe ? Math.max(3, 2 * Math.round(W / .22) + 1) : Math.max(2, Math.round(2 * W / .22)), w = 2 * W / many, two = 'canopy ' + (stripe || color);      // an even number of stripes would end in two colours
+      MATS[two] ||= { c: stripe || color, r: .7 }; for (let i = 0; i < many; i++) pan(i % 2 ? two : n, -W + w * i, -W + w * (i + 1), H, H + .006, 0, L, 'nsew');
+      bar(metal, -W, W, H - .03, H - .002, L - .035, L - .008); for (const x of [-W + .02, W - .045]) bar(metal, x, x + .025, H - .03, H - .002, .01, L - .03);
+      mx = old; const y = H - M(drop); for (let i = 0; i < many; i++) { const s = new T.Shape(), r = Math.min(w / 2, t * .4), x = -W + w * i; s.moveTo(x, y + .004); s.lineTo(x, y - t + r); s.quadraticCurveTo(x + w / 2, y - t - r * .55, x + w, y - t + r); s.lineTo(x + w, y + .004);      // its lower edge hangs in bows
+        const g = new T.ExtrudeGeometry(s, { depth: .005, bevelEnabled: false, curveSegments: 8 }); g.translate(0, 0, R - .005); part(i % 2 ? two : n, g); } }
+    mx = old; if (kind === 'shutter' || kind === 'awning') { const z = R * .72, y = H - M(drop) * .72 - (kind === 'awning' ? .02 : 0), low = Math.max(H - R * .55, y - R * .6, .3), far = Math.hypot(z, y - low); if (Math.abs(y - low) > .1) for (const x of [-W + .05, W - .05]) box(metal, x, (y + low) / 2, z / 2 + .01, .016, far, .016, { rx: Math.atan2(z, y - low) }); } }); }      // the two stays that hold it up
+/*endCanopy*/
+/*sign*/// ---------- signs in letters of their own, on the wall or on a board. lit: their faces glow, or they stand off the wall and light it from behind
+for (const { text, at: [x, d], face, height, size, depth, weight, color, board, lit, w } of PLAN.signs || []) at(M(x), M(height), M(d), { down: 0, right: PI / 2, up: PI, left: -PI / 2 }[face], () => { const k = size / 1e6, n = 'sign ' + color, W = M(w), S = M(size), D = M(depth), from = (board ? .02 : 0) + (lit === 'behind' ? .04 : board ? 0 : .02); let u = -W / 2;
+  MATS[n] ||= { c: color, r: .45 }; if (board) { const b = 'sign ' + board, e = S * .35; MATS[b] ||= { c: board, r: .45 }; pan(b, -W / 2 - e, W / 2 + e, -S * .4, S * 1.4, 0, .02); }
+  for (const c of text) { const [wide, pieces] = PLAN.letters[weight][c], shapes = pieces.map(rings => { const line = r => { const out = []; for (let i = 0; i < r.length; i += 2) out.push(new T.Vector2(u + r[i] * k, r[i + 1] * k)); return out; }, s = new T.Shape(line(rings[0])); s.holes = rings.slice(1).map(r => new T.Path(line(r))); return s; });
+    if (shapes.length) { const g = new T.ExtrudeGeometry(shapes, { depth: D, bevelEnabled: false }); g.translate(0, 0, from); part(n, g); if (lit === 'front') { const f = new T.ShapeGeometry(shapes); f.translate(0, 0, from + D + .001); part('lamp', f); }
+      if (lit === 'behind') light(u + wide * k / 2, S / 2, from - .004, Math.max(wide * k * .7, S * .7), S * .7, 45 * S * S, [0, 0, -1]); }
+    u += wide * k; }
+  if (lit === 'front') light(0, S / 2, from + D + .02, Math.max(W, S), S, 9 * W * S, [0, 0, 1]);
+  if (lit === 'behind') { const z = (board ? .02 : 0) + .003, r = Math.min(.35, S * .7), high = board ? S * .9 : S / 2 + r, far = board ? S * .35 : r + S / 4, X = W / 2, wash = (...p) => halos.push({ g: cur, p: p.map(([a, b]) => v3(a, b, z).applyMatrix4(mx).toArray()), c: WARM.map(v => v * .5) });      // without baked light: a glow that fades from the middle line of the letters, and around both ends
+    for (const way of [1, -1]) { wash([-X, S / 2], [X, S / 2], [X, S / 2 + way * high], [-X, S / 2 + way * high]); for (const q of [1, -1]) for (let i = 0; i < 4; i++) { const p = j => [q * (X + far * Math.sin(PI * j / 8)), S / 2 + way * high * Math.cos(PI * j / 8)]; wash([q * X, S / 2], [q * X, S / 2], p(i), p(i + 1)); } } } });
+/*endSign*/
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018/*woodStair*/, wood/*endWoodStair*/) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {

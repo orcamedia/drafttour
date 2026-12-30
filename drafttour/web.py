@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, openings, outside, photofinish, pools, railings, skirting, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, openings, outside, photofinish, pools, railings, shopfront, skirting, stairs, symbols, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -127,6 +127,7 @@ def data(m, floors=()):
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
     if m.lights_used: special['lightFiles'] = lightfiles.data(m.light_files, m.lights_used)
     if skirts := skirting.data(m): special['skirting'] = skirts
+    special |= shopfront.data(m)
     return dict(
         **special,
         title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes + [g for _, g in m.uneven]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + m.pierced + (ceilings.lower(m) if 'under' in special else [])))),
@@ -168,7 +169,7 @@ def things(m):
         for kind, i, name, o in f.named:
             if name in seen: continue
             seen.add(name)
-            if kind in ('hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
+            if kind in ('hoods', 'canopies', 'signs', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
             thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
             elif kind == 'rooms': shape = []
