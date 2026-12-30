@@ -48,16 +48,16 @@ function tourFloor(){
     item.detail=exact?source.detail:'';
     if(!exact) item.symbolScale=[item.w/1000,item.l/1000];
   });
-  const rings=(openings,z=0)=>{
-    const {boxes,parts}=openWalls(openings);
+  const rings=(openings,z=0,niches)=>{
+    const {boxes,parts}=openWalls(openings,niches);
     return [...boxes.map(b=>[posedBox([0,0,0],b)]),...parts.filter(p=>!p.height||p.height>z).map(p=>[posedBox(p.pose,p.box)])];
   };
   const openings=[...allDoors().map((o,i)=>({o,grow:doors[i].frame})),...(plan.windows||[]).map(o=>({o}))];
-  const walls=rings(openings);
+  const niches=nicheData(), walls=rings(openings,0,niches);
   const lowWalls=openWalls(openings).parts.filter(p=>p.height&&p.height<M.ceil)
     .map(p=>({height:p.height,polys:[[posedBox(p.pose,p.box)]]}));
-  const fullWalls=lowWalls.length?rings(openings,M.ceil-0.01):undefined;
-  const bands=[{z0:0,z1:900,polys:rings(openings.filter(({o})=>o.swing||(o.sill??(o.glazed?100:900))<900),899.99)},
+  const fullWalls=lowWalls.length?rings(openings,M.ceil-0.01,niches):undefined;
+  const bands=[{z0:0,z1:900,polys:rings(openings.filter(({o})=>o.swing||(o.sill??(o.glazed?100:900))<900),899.99,niches?.filter(v=>v.sill<900&&v.head>=900))},
     {z0:900,z1:M.ceil,polys:rings([],M.ceil-0.01)}];
   const dims=(plan.dimensions||[]).map(o=>{
     const [a,b]=o[dimAxis(o)]||[];
@@ -68,7 +68,7 @@ function tourFloor(){
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
   const skirting=skirtingData(), wallFinishes=wallFinishData(), railings=levelRails(railingData()), curtains=curtainData();
   const ends=M.under&&joinRegions([...bands[1].polys,...floorColumns().map(([x,y,w,l])=>[[[x-w/2,y-l/2],[x+w/2,y-l/2],[x+w/2,y+l/2],[x-w/2,y+l/2]]])].map(([r])=>[[leftTurning(r)]]));
-  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),...shopData(),wallFinishes:wallFinishes.length?wallFinishes:undefined,skirting:skirting.length?skirting:undefined,lightFiles:lightFileData(),railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:Object.fromEntries(Object.entries(plan.finishes||{}).map(([on,s])=>[on,laidFinish(s)])),y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),...shopData(),niches,wallFinishes:wallFinishes.length?wallFinishes:undefined,skirting:skirting.length?skirting:undefined,lightFiles:lightFileData(),railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:Object.fromEntries(Object.entries(plan.finishes||{}).map(([on,s])=>[on,laidFinish(s)])),y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 

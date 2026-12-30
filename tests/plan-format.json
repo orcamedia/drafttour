@@ -1,5 +1,5 @@
 {
- "schema": 39,
+ "schema": 40,
  "known": {
   "arches": [
    "corners",
@@ -167,6 +167,7 @@
    "lifts",
    "lights",
    "low_walls",
+   "niches",
    "partitions",
    "plants",
    "pools",
@@ -594,6 +595,7 @@
    "levels",
    "lifts",
    "name",
+   "niches",
    "outline",
    "partitions",
    "railings",
@@ -689,6 +691,29 @@
    "at",
    "id",
    "up"
+  ],
+  "settings of niche": [
+   "arch",
+   "at",
+   "face",
+   "head",
+   "id",
+   "light",
+   "lining",
+   "rise",
+   "shelf",
+   "shelf_color",
+   "shelves",
+   "sill"
+  ],
+  "settings of niche_lining": [
+   "color",
+   "image",
+   "kind",
+   "pattern",
+   "rotation",
+   "scale",
+   "second"
   ],
   "settings of outside area": [
    "at",
@@ -974,6 +999,7 @@
    "light_files",
    "lighting",
    "name",
+   "niches",
    "north",
    "notes",
    "outline",

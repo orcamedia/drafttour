@@ -119,6 +119,7 @@ function mirroredPlan(level,m){
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[...m.point([x,y]),...size]);});
   each('hoods',o=>({...o,at:m.box(o.at),...turns(o,'door')}));
   each('canopies',o=>({...o,at:m.box(o.at),face:m.side(o.face)}));
+  each('niches',o=>({...o,at:m.box(o.at),face:m.side(o.face)}));
   each('signs',o=>({...o,at:m.point(o.at),face:m.side(o.face)})); // the text still reads from left to right
   each('lifts',o=>({...o,at:m.box(o.at),...turns(o,'door'),...turns(o,'second_door'),...(o.opens&&{opens:o.opens.map(s=>s==='both'?s:m.side(s))})}));
   each('ceiling_openings',o=>mirroredSky(o,m));
@@ -193,6 +194,7 @@ function mirrorChosen(k){
   const before=snapshot(), original=planIn(before), ids=new Set(list.map(o=>o.id)), box=spanOf(list), m=mirrorOf(box[k]+box[k+2],k);
   for(const o of list){
     if(o.key==='walls') for(const key of ['doors','windows']) (original[key]||[]).forEach((q,n)=>{if(rides(original.walls[o.i],q,original.walls)) ids.add(key+'-'+n);});
+    if(o.key==='walls') ridingNiches(original.walls[o.i],original).forEach(id=>ids.add(id));
     if(o.key==='partitions') for(const {i} of doorsIn(original.partitions[o.i],original)) ids.add('doors-'+i);
   }
   for(const id of ids){

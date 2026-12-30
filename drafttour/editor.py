@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, niches, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -69,6 +69,7 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     own = lightfiles.patterns()
     data['lightFiles'], data['lightPatterns'], data['lightRules'] = {k: q for k, q in m.light_files.items() if q is not own.get(k)}, own, dict(v=lightfiles.V, around=lightfiles.AROUND, most=lightfiles.MOST, takes=lightfiles.TAKES)
     data['shopfront'] = dict(kinds=shopfront.KINDS, lit=shopfront.LIT, weights=shopfront.WEIGHTS, sign=shopfront.SIGN, limits=shopfront.LIMITS, longest=shopfront.LONGEST, head=shopfront.HEAD, letters=shopfront.letters())
+    data['niches'] = dict(usual=niches.USUAL, limits=niches.LIMITS, shelf=niches.SHELF, lit=niches.LIT, thick=niches.THICK, left=niches.LEFT, apart=niches.APART)
     data['skirting'] = dict(styles=skirting.STYLES, usual=skirting.USUAL, limits=skirting.LIMITS, over=skirting.OVER, formed=list(wall_finishes.FORMED), fitted=skirting.FITTED, reach=skirting.REACH)
     if options:
         data['designs'] = options

@@ -708,6 +708,37 @@ Both are in the tour, in the calculated light, in the 3D file and on the plan, o
 
 In Studio, choose **Structure**, then **Canopy**, and tap a door, a window or an outer wall. For **Sign**, tap the wall where its middle goes, then type its **Text**.
 
+## Niches
+
+A niche is a recess in a straight wall, with a flat or a curved top. It can have shelves, light and a lining of its own:
+
+```yaml
+niches:                                         # at is the recess on the plan, in the wall, with one side on the face of the wall. face is where that side looks
+  - {at: [100, 1000, 350, 1800], face: right, sill: 900, head: 2400, arch: round, shelves: 2, light: shelves}
+  - {at: [6700, 280, 7400, 400], face: down, sill: 1100, head: 1500, light: top, lining: {kind: petal_tiles}}
+  - {at: [5400, 1300, 5520, 2200], face: left, sill: 0, head: 2200, arch: round, lining: {color: '#b4644a'}}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `sill`, `head` | Its bottom and its top above the floor, in mm: 1000 and 2000 unless you say otherwise. With `sill: 0` it starts at the floor |
+| `arch`, `rise` | A curved top, as for a window |
+| `shelves` | How many, with the same space between them, or a list of the heights of their tops above the floor. In a niche with a curved top they stay below the curve |
+| `shelf`, `shelf_color` | `solid` (the usual one) or `glass`, and a colour. The bottom of a niche with a lining has the same colour |
+| `light` | `top` for a strip of light under its top, `shelves` for one under each solid shelf too |
+| `lining` | A finish for its back and its two ends, with the settings of a [finish on a wall](#finish-one-room-one-wall-or-part-of-a-wall): `kind`, `color`, `second`, `pattern`, `image`, `scale` and `rotation`. Its top takes the colour. Without a lining it is as the wall |
+
+A niche is 100 to 6000 mm wide and high and 30 to 1000 mm deep, and needs 20 mm of wall behind it, at both ends and below the ceiling. Without that wall, or
+with a door or a window in the way, the build leaves it out and says so. It cannot be in a wall at an angle, a curved wall or a partition. For a hole that goes
+right through a wall, use a window with `glass: none`. Nobody walks into a niche, also not into one that starts at the floor. What stands on a shelf is
+furniture with `above_floor`.
+
+It is in the tour, in the calculated light and in the 3D file. The drawings show the wall whole, with the niche dashed and marked `N1`, `N2` and so on, on the
+layer `A-WALL-NICHE`. A lining has a line under that mark in the schedule of wall finishes. See the [niche café](examples/niche-cafe.yaml).
+
+In Studio, choose **Structure**, then **Niche**, and tap the side of the wall where it opens. Drag it along the wall, or drag its sides. It goes along when its
+wall moves.
+
 ## Curved walls
 
 `bow` makes a wall with a path of two points part of a circle:
@@ -1382,7 +1413,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, and version 39 tiles in two colours and `ribbed` glass. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, and version 40 `niches`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

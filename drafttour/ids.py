@@ -50,10 +50,11 @@ VERSIONS = {
     37: 'zellige tiles',
     38: 'canopies, awnings and fold-up shutters, and signs in letters',
     39: 'tiles in two colours, and ribbed glass',
+    40: 'niches in walls',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', canopies='canopy', signs='sign', cladding='cladding',
-             railings='railing', wall_finishes='wall finish', services='service', ceiling_openings='ceiling opening', dimensions='dimension', labels='label', levels='level', level_steps='steps', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', posts='post', gates='gate',
+             railings='railing', wall_finishes='wall finish', services='service', ceiling_openings='ceiling opening', dimensions='dimension', labels='label', levels='level', level_steps='steps', niches='niche', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', posts='post', gates='gate',
              dormers='dormer', skylights='roof window', steps='garden steps', low_walls='low wall')
 KINDS = tuple(NAMES)[:-11]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof
 OUTSIDE = dict(pools=('', 'pools'), areas=('', 'areas'), plants=('', 'plants'), lights=('', 'lights'), posts=('', 'posts'), gates=('fence', 'gates'), dormers=('roof', 'dormers'), skylights=('roof', 'windows'), steps=('', 'steps'), low_walls=('', 'low_walls'))    # where these are under outside
