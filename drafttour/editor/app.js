@@ -839,6 +839,7 @@ function dropScene(previous){
 }
 function recoverPreview(lost,info){
   if(renderer!==lost)return;
+  walkMovie.stop(false);
   console.warn('WebGPU device lost. Switching the editor to WebGL 2.',info);
   preferWebGL=true;
   renderer=null;
@@ -898,7 +899,7 @@ bindOrbit();
 function bindOrbit(){
   setupPinch(canvas);
   canvas.onpointerdown=e=>{
-    if(orbit||(!view&&walking)) return;
+    if(orbit||(!view&&walking)||walkMovie.shot()?.guided) return;
     if(piece) return dropPiece(e);
     if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     if(drag) return;
@@ -927,6 +928,7 @@ function mode(preview,live=false,wall=null){
   if(floorsOpen&&(preview||live||wall)) showLevels(false);
   cancelPiece();
   if(walking){
+    walkMovie.stop(false);
     stopSteps();
     clearTimeout(walkTimer);walkTimer=null;
     togglePlacement(false);
@@ -969,6 +971,7 @@ $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
+  if($('movieDialog').open)return;
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
@@ -1088,6 +1091,7 @@ setupStructure();
 TALK.setup($('talk'),DATA.speech?.names,DATA.speech?.own);
 if(!(DATA.speech?.names.length>1))$('talkChoice').hidden=true;
 setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
+const walkMovie=setupWalkMovie();
 setupWalk();
 setupWallView();
 setupWallDrawing();

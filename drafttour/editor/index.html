@@ -136,6 +136,17 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #wallReady{margin-bottom:10px}#wallList{max-height:38vh;overflow:auto;margin:10px 0}#wallList fieldset{border:0;padding:0;margin:0 0 12px}#wallList legend{font-weight:600;padding:0 0 4px}#wallList label{display:flex;align-items:center;gap:8px;margin:0;min-height:32px}#wallList input{width:auto;margin:0}
 #wallUI select{max-width:200px;flex:1}#wallUI button{flex:none;min-width:34px}
 .wallThing{pointer-events:none}[data-id]:hover>.wallThing{stroke-opacity:1}
+#model.filming{object-fit:contain;background:#171615!important}
+#movieDialog video{display:block;width:100%;max-height:38dvh;background:#171615;border-radius:8px;margin:8px 0}
+#movieDialog .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#movieDialog .row>*{flex:1 1 128px;min-width:0;margin:0}
+#movieDialog select{width:100%}
+#movieDialog #movieStart,#movieSave{background:var(--sand-11);color:var(--sand-100);padding:10px 14px;border-radius:7px;text-align:center}
+#movieSave{display:block;text-decoration:none}
+#movieNotice{font-size:13px}
+#movieBar{display:flex;align-items:center;gap:10px;width:fit-content;background:#211e1bee;color:white;padding:5px 6px 5px 12px;border-radius:9px;font-variant-numeric:tabular-nums}
+#movieBar.recording::before{content:"";width:10px;height:10px;border-radius:50%;background:#ff604e}
+#walkUI.filming :is(.walkTop,#location,#crossLevel),#walkUI.guided .pad{display:none}
 #placeView{white-space:nowrap;padding:6px}
 #location{display:inline-block;padding:5px 9px;background:var(--sand-11-ad9);color:var(--sand-100);border-radius:5px;margin-top:6px;font-size:12px}
 .pad{position:absolute;bottom:12px;left:12px;display:grid;grid-template-columns:repeat(3,42px);gap:3px}
@@ -792,6 +803,25 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </style>
 <header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="tourMenu" aria-expanded="false" aria-controls="tourActions">Tour ▾</button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<dialog id="movieDialog" aria-labelledby="movieTitle">
+<h2 id="movieTitle">Walkthrough video</h2>
+<p>Record the 3D view only. No sound, controls or floor plan. Up to two minutes per clip.</p>
+<label>Camera movement<select id="movieMove">
+<option value="walk">Walk freely</option><option value="pan">Slow pan · 60°</option><option value="path">Saved camera path</option></select></label>
+<div id="moviePath" hidden>
+<p>Save a view, move to another position and save again. Keep each stretch clear of walls and furniture.</p>
+<div class="row"><button id="movieAdd">Save current view</button><button id="movieUndo">Remove last</button><button id="movieClear">Clear path</button></div>
+<small id="movieCount"></small></div>
+<div class="row">
+<label>Frame<select id="movieShape"><option value="wide">Landscape · 16∶9</option><option value="tall">Portrait · 9∶16</option></select></label>
+<label>Resolution<select id="movieSize"><option value="720">720p</option><option value="1080">1080p</option></select></label>
+<label id="moviePace" hidden>Seconds per move<select id="movieSeconds"><option>4</option><option selected>8</option><option>12</option></select></label>
+</div>
+<div class="row"><button id="moviePreview">Preview</button><button id="movieStart">Record video</button></div>
+<p id="movieNotice" role="status"></p>
+<div id="movieResult" hidden><video id="moviePlayer" controls playsinline muted></video><a id="movieSave" download>Download video</a></div>
+<button id="movieClose">Back to Walk</button>
+</dialog>
 <dialog id="projectsDialog" aria-labelledby="projectsTitle">
 <h2 id="projectsTitle">Device projects</h2>
 <p id="deviceStatus" role="status"></p>
@@ -1046,7 +1076,8 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div id="modelUI" hidden><div class="walkTop" role="group" aria-label="What the 3D view shows"><button id="justRooms" aria-pressed="true">Rooms</button><button id="fromOutside" aria-pressed="false">From outside</button></div></div>
 <div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button><button id="wallPrint" title="Draw walls with their sizes, to print and for CAD">PDF &amp; CAD</button></div></div>
 <div id="walkUI" hidden>
-<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
+<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select><button id="movieOpen" aria-haspopup="dialog">Video</button></div>
+<div id="movieBar" hidden><span id="movieTime"></span><button id="movieStop">Stop</button></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
 <div class="pad" aria-label="Walk controls">
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
