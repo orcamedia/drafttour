@@ -1619,7 +1619,7 @@ def write(m, name, folder):
         for q in m.stairs:
             note = [] if q.sure else ['CHECK up' + (' and turn' if q.turn else '') + ': the drawing does not say it']
             note += ['these lead down, so they belong to the floor below. Shift this floor until they lie on the stairs drawn there'] * q.down + [q.note] * bool(q.note) + [f'only {q.n} lines are drawn as steps, so part of the stairs may be cut off'] * (q.n < 10)
-            L.append(f'#   - {{at: {R(q.at)}, up: {q.up}' + (f', shape: {q.shape}, turn: {q.turn}' if q.turn else '') + (f', leave: {q.leave}' if q.shape == 'spiral' else '') + (f', width: {q.width}' if q.width else '') + '}' + ('    # ' + '. '.join(note) if note else ''))
+            L.append(f'#   - {{at: {R(q.at)}, up: {q.up}' + (f', shape: {q.shape}, turn: {q.turn}' if q.turn else '') + (', winders: true' if getattr(q, 'winders', False) else '') + (f', leave: {q.leave}' if q.shape == 'spiral' else '') + (f', width: {q.width}' if q.width else '') + '}' + ('    # ' + '. '.join(note) if note else ''))
     if m.lifts:
         L += ['', '# Lifts need several floors. Put these lines in the lowest floor that the lift serves, without the #. door is the side it opens on.', '# lifts:']
         L += [f'#   - {{at: {R(l.at)}, door: {l.door}}}' + ('' if l.sure else '    # CHECK door: the drawing does not show it') for l in m.lifts]

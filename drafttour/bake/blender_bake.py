@@ -62,6 +62,15 @@ small.data.color_attributes.active_color = small.data.color_attributes.new(name=
 lighting = plan['lighting']
 for n, l in enumerate(scene.lamps):
     d = bpy.data.lights.new(f'lamp{n}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['w'], l['l']; d.energy = l['e'] * lighting['lamps']; d.color = l['c']; d.spread = l.get('spread', np.pi)
+    if l.get('ies'):                                                  # the light its maker measured: how strong it is in the direction that the ray leaves in
+        if d.node_tree is None: d.use_nodes = True
+        t = d.node_tree; t.nodes.clear(); new = t.nodes.new
+        way, to, ies, glow, out = new('ShaderNodeNewGeometry'), new('ShaderNodeCombineXYZ'), new('ShaderNodeTexIES'), new('ShaderNodeEmission'), new('ShaderNodeOutputLight')
+        for k, a in enumerate((l['a90'], l['a0'], l['dir'])):
+            s = new('ShaderNodeVectorMath'); s.operation = 'DOT_PRODUCT'; s.inputs[1].default_value = -Vector(W(np.array(a, float))).normalized()
+            t.links.new(way.outputs['Incoming'], s.inputs[0]); t.links.new(s.outputs['Value'], to.inputs[k])
+        ies.mode = 'EXTERNAL'; ies.filepath = str(folder / l['ies'])
+        t.links.new(to.outputs[0], ies.inputs['Vector']); t.links.new(ies.outputs[0], glow.inputs['Strength']); t.links.new(glow.outputs[0], out.inputs[0])
     ob = bpy.data.objects.new(d.name, d); sc.collection.objects.link(ob)
     z = -Vector(W(np.array(l['dir']))).normalized(); x = Vector(W(np.array(l['ax']))); x = (x - z * x.dot(z)).normalized(); y = z.cross(x)
     ob.matrix_world = Matrix.Translation(W(np.array(l['p']))) @ Matrix((x, y, z)).transposed().to_4x4()
