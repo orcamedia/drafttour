@@ -1004,6 +1004,16 @@
   "eight sides": "八边形",
   "quarter of a circle": "四分之一圆",
   "L upside down": "倒 L 形",
-  "own shape": "自定义形状"
+  "own shape": "自定义形状",
+  "Section": "剖面图",
+  "Sections": "剖面图",
+  "Levels": "标高",
+  "Eaves": "屋檐",
+  "Ground level": "地面标高",
+  "Levels in metres over the ground floor.": "标高以米计，自首层地面起算。",
+  "Cut parts are grey.": "被剖切的部分为灰色。",
+  "Thin lines lie behind the cut.": "细线位于剖切面之后。",
+  "Foundations and the layers of walls and roofs are not shown.": "未显示基础以及墙体和屋顶的构造层。",
+  "The slab on the ground is drawn {n} mm thick.": "地面楼板以 {n} mm 厚绘制。"
  }
 }
