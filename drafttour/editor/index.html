@@ -1340,6 +1340,28 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </div>
 <button id="filmReset">Reset camera &amp; glass</button>
 </details>
+<details class="lookPanel">
+<summary>Sun by location</summary>
+<p>Enter local time and the UTC offset in effect on that date. North follows the sales plan. Only the sun direction is saved.</p>
+<button id="sunMale">Use Malé, Maldives</button>
+<label>Latitude · north positive<input id="sunLat" type="number" min="-90" max="90" step="any"></label>
+<label>Longitude · east positive<input id="sunLon" type="number" min="-180" max="180" step="any"></label>
+<label>UTC offset in hours<input id="sunZone" type="number" min="-12" max="14" step=".25"></label>
+<label>Local date<input id="sunDate" type="date"></label>
+<label>Local time<input id="sunTime" type="time"></label>
+<p id="sunResult" role="status"></p>
+<button id="sunApply">Apply sun direction</button>
+</details>
+<details class="lookPanel">
+<summary>Atmosphere &amp; motion</summary>
+<p>Use Walk to see light through plain windows. Add plants and pools under Outside.</p>
+<label>Sun shafts <output id="env-raysRead"></output><input type="range" id="env-rays" min="0" max="100"></label>
+<label>Distance haze <output id="env-hazeRead"></output><input type="range" id="env-haze" min="0" max="100"></label>
+<label>Foliage breeze <output id="env-breezeRead"></output><input type="range" id="env-breeze" min="0" max="100"></label>
+<label>Water motion <output id="env-ripplesRead"></output><input type="range" id="env-ripples" min="0" max="100"></label>
+<button id="naturePreset">Tropical afternoon</button>
+<button id="natureClear">Reset atmosphere &amp; motion</button>
+</details>
 <div id="lightControls"></div>
 <label for="ceilingLights">Ceiling lights</label>
 <select id="ceilingLights" aria-describedby="ceilingNote"></select>
@@ -1543,7 +1565,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <h3>Garden and roof</h3>
 <div id="ouTools"><button id="ouDraw-plot" type="button" aria-pressed="false">Plot</button><button id="ouDraw-area" type="button" aria-pressed="false">Ground</button><button id="ouDraw-steps" type="button" aria-pressed="false">Steps</button><button id="ouDraw-low" type="button" aria-pressed="false">Low wall</button><button id="ouDraw-pool" type="button" aria-pressed="false">Pool</button><button id="ouDraw-plant" type="button" aria-pressed="false">Plant</button><button id="ouDraw-light" type="button" aria-pressed="false">Light</button><button id="ouDraw-post" type="button" aria-pressed="false">Post</button><button id="ouDraw-gate" type="button" aria-pressed="false">Gate</button><button id="ouDraw-dormer" type="button" aria-pressed="false">Dormer</button><button id="ouDraw-window" type="button" aria-pressed="false">Roof window</button></div>
 <div id="ouNewThing" class="ouGrid"><label id="ouNewRow" hidden>Kind<select id="ouNew"></select></label>
-<label id="ouNewNameRow" hidden>Name<input id="ouNewName" maxlength="60" list="ouSpecies" placeholder="Optional: for the garden schedule"></label></div><datalist id="ouSpecies"></datalist>
+<label id="ouNewNameRow" hidden>Name<input id="ouNewName" maxlength="60" list="ouSpecies" placeholder="Optional: for the garden schedule"></label><label id="ouClusterRow" class="check" hidden><input type="checkbox" id="ouCluster"> Surround with shrubs</label></div><datalist id="ouSpecies"></datalist>
 <svg id="ouBoard" tabindex="0" role="application" aria-label="Plan of the garden"></svg>
 <p id="ouPrompt" role="status"></p>
 <div id="ouChosen" class="ouGrid" hidden>

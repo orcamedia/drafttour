@@ -579,7 +579,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','schema']){
+  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','sections','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -787,6 +787,10 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     addGarden(scene,live);
   }
   if(live&&!only&&!shut){
+    if(all.environment?.rays){
+      scene.userData.openings=[windows,M.outline,boxWalls()];
+      scene.userData.beamSun=null;
+    }
     if(all.environment?.auto_exposure)scene.userData.meter=windowMeter(windows);
     if(all.environment?.reflections){
       scene.userData.mirrorShapes=building.mirrors;
@@ -811,6 +815,7 @@ function disposeModel(){
   dropScene(previous);
 }
 function dropScene(previous){
+  if(previous.userData.natureFrame)cancelAnimationFrame(previous.userData.natureFrame);
   previous.userData.probe?.clear();
   previous.userData.liveMirrors?.dispose();
   previous.userData.daylight.sun.shadow.dispose();
@@ -856,7 +861,7 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();
+    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();animateOutside(scene);
   }catch(e){
     if(interior)insideMode(false,true);
     if(decorating){
