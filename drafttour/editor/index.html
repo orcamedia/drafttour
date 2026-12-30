@@ -781,6 +781,31 @@ main:has(>#dock.folded){grid-template-rows:minmax(0,1fr) auto;grid-template-area
 main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage"}
 }
 @media(max-width:365px){header .logo{display:none}header button,header #importFile{padding:5px;font-size:12px}}
+#roomStyling{width:min(580px,96vw);max-height:94dvh;padding:0;border:0;border-radius:18px;background:var(--sand-100);color:inherit;overscroll-behavior:contain}
+#roomStyling::backdrop{background:#13282277}
+#roomStyling :is(.styleHead,.styleFoot){position:sticky;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--sand-100);padding:12px 16px;flex-wrap:wrap;height:auto}
+#roomStyling .styleHead{top:0;border-bottom:1px solid var(--line)}
+#roomStyling .styleFoot{bottom:0;border-top:1px solid var(--line)}
+#roomStyling button{margin:0;min-height:42px;font-size:13px}
+#roomStyling small{display:block;font-size:12px;line-height:1.4;font-weight:400;margin-top:3px}
+#styleChoices{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px}
+#styleChoices button{padding:3px 3px 6px;min-width:0;font-size:12px;border:2px solid transparent}
+#styleChoices svg{display:block;border-radius:6px;margin-bottom:5px;width:100%}
+#styleChoices button[aria-pressed=true]{border-color:#166456;background:#e2eee8;color:#164f47}
+#styleProgress{display:block;padding:0 16px;color:#164f47}
+#styleRows{margin:8px 16px 0;padding:0}
+#styleRows li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+#styleRows strong{padding:0 16px;color:#166456}
+#styleRows button{white-space:nowrap}
+@media(max-height:480px){#roomStyling .styleFoot{position:static}}
+#roomStyling label{display:flex;align-items:center;font-size:13px;margin:0}
+#roomStyling #styleApply{flex:auto;background:#164f47;color:white}
+#decorTools button{flex:none}
+@media(max-width:470px){
+#styleChoices{display:flex;overflow-x:auto;scroll-snap-type:x proximity}
+#styleChoices button{flex:0 0 106px;scroll-snap-align:center}
+#decorDialog #decorTools>*{padding-inline:4px;font-size:11px}
+}
 #decorDialog{margin:0;padding:0;border:0;border-radius:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;background:var(--sand-100)}
 #decorDialog[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
 #decorBar,#decorFilter,#decorMessage,#decorTools{display:flex;align-items:center;gap:8px}
@@ -882,6 +907,14 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <h3>Saved copies</h3><ul id="projectList" aria-live="polite"></ul>
 <button id="closeProjects">Close</button>
 </dialog>
+<dialog id="roomStyling" aria-label="Style room">
+<div class="styleHead"><div><b>Style room</b><small id="styleHeading"></small></div><button id="styleClose">Close</button></div>
+<div id="styleChoices" role="group" aria-label="Furniture collection"></div>
+<b id="styleProgress" aria-live="polite"></b>
+<ul id="styleRows"></ul>
+<div class="styleFoot"><label><input type="checkbox" id="styleSurfaces" checked> Match floor and wall paint</label>
+<button id="styleApply"></button><small>Keep existing furniture. Undo the whole makeover in one step.</small></div>
+</dialog>
 <dialog id="decorDialog" aria-label="Decorate a room">
 <div id="decorBar">
 <strong>Decorate</strong>
@@ -891,7 +924,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </div>
 <div id="decorScene">
 <div id="decorPins"></div>
-<div id="decorTools"><button id="decorFit" title="Reset the room view">Fit room</button><button id="decorNext">Next layout</button>
+<div id="decorTools"><button id="decorStyle">Style room</button><button id="decorFit" title="Reset the room view">Fit room</button><button id="decorNext">Next layout</button>
 <select id="decorExisting" aria-label="Swap furniture"></select></div>
 </div>
 <div id="decorTray">
