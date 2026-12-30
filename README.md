@@ -553,7 +553,10 @@ windows:
 | `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
 | `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
 | `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
-| `glass` | `clear`, `frosted` or `tinted`, or `none` for an opening without glass and frame |
+| `glass` | `clear`, `frosted`, `tinted` or `ribbed`, or `none` for an opening without glass and frame |
+
+Ribbed glass has upright ribs of about 25 mm that blur what is behind it. In room images made with Blender or Cycles they bend the light. In a round
+or arched pane, and in glass overhead, it is smooth. See the [tiled café](examples/tiled-cafe.yaml).
 
 Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
 `down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
@@ -672,6 +675,39 @@ In Studio, choose **Structure** under **Edit** on the tool rail:
 
 Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
 
+## Canopies, shutters and signs
+
+What hangs on the front of a shop or a café:
+
+```yaml
+canopies:                                       # at is its place on the plan, face is where its front looks, height is its underside at the wall
+  - {at: [3300, 5000, 4700, 6200], face: down, height: 2550}
+  - {at: [400, 5000, 3250, 6100], face: down, height: 2650, kind: awning, color: '#2f4a3c', stripe: '#f3efe4'}
+  - {at: [5200, 5000, 7400, 6000], face: down, height: 2220, kind: shutter, drop: -150}
+signs:                                          # at is the middle of the sign on the face of the wall, height its bottom, size the height of a capital letter
+  - {text: CORNER, at: [4000, 6120], face: down, height: 2700, size: 300, lit: front}
+  - {text: OPEN, at: [8000, 4300], face: right, height: 1900, size: 170, board: '#20322a', color: '#f3efe4'}
+```
+
+| `kind` | What it is | `thickness` | `drop` |
+| --- | --- | --- | --- |
+| `slab` | A flat canopy. The usual one | 150 | 0 |
+| `slats` | A timber frame with slats, open to the sky | 90 | 0 |
+| `awning` | Cloth on arms, with a hanging edge. `stripe` is its second colour | 200, the hanging edge | 450 |
+| `shutter` | The shutter of a hatch, folded up on two stays | 40 | 0 |
+
+`drop` is how much lower the front is than the wall side, in mm. A minus lifts the front. The build warns when a part is lower than 2000 mm.
+A shutter is drawn open. For the hatch below it, use a window with `glass: none`.
+
+A sign can have a `depth` (40), a `weight` (`bold` or `regular`), a `color` and a `board` in a colour behind it. With `lit: front` the faces of its letters
+glow. With `lit: behind` it stands off the wall and lights the wall. A sign can also stand on a canopy: put `at` near the canopy's front and `height` at its
+top. The letters are those of European languages in Latin script, with numbers and common signs. Other scripts, such as Thaana or Arabic, are not possible yet.
+
+Both are in the tour, in the calculated light, in the 3D file and on the plan, on the layer `A-EXT-FEATURE`, and a canopy is dashed there. See the
+[corner café](examples/corner-cafe.yaml).
+
+In Studio, choose **Structure**, then **Canopy**, and tap a door, a window or an outer wall. For **Sign**, tap the wall where its middle goes, then type its **Text**.
+
 ## Curved walls
 
 `bow` makes a wall with a path of two points part of a circle:
@@ -730,7 +766,7 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 A `panel` door can have more panels: `panels: 3` puts each on a track of its own, as far as the wall is thick enough: 44 mm for each. With
 fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides one of the four. With `double: true` half of the `panels` slide to each side.
 
-Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
+Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted`, `glass: tinted` or `glass: ribbed`.
 
 A door that is not glass can be made of real wood or stone, or have a colour, and its frame goes with it:
 
@@ -1346,7 +1382,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 the `environment` and the surface properties of finishes, version 39 room reflections, walkthrough cameras and glass, and version 40 `sections`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, and version 42 `sections`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2032,7 +2068,27 @@ only says how each spot differs from it. A tour carries only the photos it shows
 not others. Give them the colour of any glaze. `scale: 0.5` makes them 50 mm wide. For a wall behind a sink or a bath, use a
 [wall finish](#finish-one-room-one-wall-or-part-of-a-wall) with two heights. See the [zellige kitchen](examples/zellige.yaml).
 
-The **Material library** includes 34 swatches. Search by name or type, such as
+**Tiles in two colours.** Six patterns take a `color` and a `second` one:
+
+| `kind` | What it is | One repeat |
+|---|---|---|
+| `checkerboard` | Two tiles by two, dark and light by turns | 0.6 m |
+| `petal_tiles`, `star_tiles`, `triangle_tiles` | Cement tiles, one to a repeat | 0.2 m |
+| `scallop_tiles` | Round tiles that overlap like the scales of a fish | 0.24 m |
+| `hexagon_tiles` | Small six-sided tiles, every third one in the second colour | 0.6 m |
+
+```yaml
+rooms:
+  - {name: Cafe, rects: [[150, 150, 5600, 4000]], floor: {kind: checkerboard, color: "#ece7dc", second: "#2b2a28", rotation: 45}}
+wall_finishes:
+  - {room: Cafe, kind: scallop_tiles, color: "#e9e2d3", second: "#b4644a", from: 900, to: 2400}
+```
+
+They work where the finishes from photos do, but not on furniture, worktops or the outside of the building. In Studio, choose one under **Materials & styles** or
+**Wall finishes**, and then its **Second colour**. `scale` makes the tiles larger or smaller. All six are drawn for DraftTour by `tools/tilings.py`.
+See the [tiled café](examples/tiled-cafe.yaml).
+
+The **Material library** includes 40 swatches. Search by name or type, such as
 wood, paint or tile. **Used in this project** lists finishes from every level.
 Select a swatch to copy that finish onto the current target. After adjusting
 the tint, repeat width or rotation, choose **Save a copy** and give it a name.
@@ -3274,6 +3330,14 @@ photos are missing, and one with a logo or a 3D model of its own cannot be opene
 [collection](#models-that-are-kept-once) are named in the plan and are not in the file.
 The file is a zip: `plan.yaml` is in it, and `unzip` opens it.
 
+**What is in a file.** Before a file becomes a project, Studio shows what it is: a picture of the home, its name, floors, rooms and size. Choose
+**Open this project** or **Cancel**. In the Mac and Windows apps, project files have an icon of their own, and a double-click opens them in the app.
+
+**The picture.** Studio makes a small picture of the lowest floor in 3D a few seconds after you save and stop working. The start screen shows
+it, and it goes along in the project file. A project that was never opened in the editor shows its walls instead. Whoever has the file can see
+the picture without opening the project. To leave it out, clear **Show a picture of the home on the Projects screen and in the file** in **Save as…**.
+Studio keeps it as `drafttour-preview.jpg` in the project folder.
+
 **A project in another folder.** **Open a folder…** on the start screen asks for the folder that has the `plan.yaml`, for example on an external
 disk or in a client's folder. The project stays there and is saved there, and the start screen lists it with its address from then on. If
 it is not found, because the disk is not connected, it stays in the list until you choose **Take off this list**, which deletes
@@ -3454,7 +3518,8 @@ that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.c
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
-[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
+[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). The letters of signs in
+`drafttour/viewer/letters.json` are outlines of it, made by `tools/letters.py`, under the same licence. Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.
 
 How the waves of the sea come in and run up a beach was written for DraftTour with ideas from [Cozywater](https://github.com/LeanEntropy/cozywater) by Ohad Barzilay (MIT).

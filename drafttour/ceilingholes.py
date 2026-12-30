@@ -52,7 +52,7 @@ def looks(o, w, bad):
     wide = o.get('frame_width', WIDE)
     if not number(wide) or not 20 <= wide <= 150: bad.append(f'{w}: frame_width must be from 20 to 150 mm'); wide = WIDE
     return dict(wide=wide, parts=(openings.shares(o.get('columns', 1), w, 'columns', bad) or [1], openings.shares(o.get('rows', 1), w, 'rows', bad) or [1]), **({'frame': o['frame']} if 'frame' in o else {}),
-                **({'glass': o['glass']} if o.get('glass') in ('frosted', 'tinted') else {}), **({'hatch': 1} if none else {}))
+                **({'glass': o['glass']} if o.get('glass', 'clear') not in ('clear', openings.NONE) else {}), **({'hatch': 1} if none else {}))
 
 
 def of_window(w, over, name):

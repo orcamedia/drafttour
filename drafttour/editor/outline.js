@@ -149,6 +149,11 @@ function moveStraightEdge(level,i,by,follow,check=true){
     if(o.at) o.at=box(o.at,(types[key]||'Hood')+' '+(j+1));
     else if(isLevel([o.line.slice(0,2),o.line.slice(2)])&&!level.walls.some(w=>w.path&&rides(w,level[key][j],level.walls))) o.line=[point(o.line.slice(0,2)),point(o.line.slice(2))].flat();
   });
+  next.canopies?.forEach(o=>{ // what hangs on the wall goes along as it is
+    const [a,b,c,d]=o.at, on={down:[(a+c)/2,b],up:[(a+c)/2,d],right:[a,(b+d)/2],left:[c,(b+d)/2]}[o.face], to=point(on);
+    o.at=slide(o.at,to[0]-on[0],to[1]-on[1]);
+  });
+  next.signs?.forEach(o=>{o.at=point(o.at);});
   (level.partitions||[]).forEach((o,j)=>{
     const p=o.line.slice(0,2), q=o.line.slice(2), [a,b]=[point(p),point(q)];
     if(!gapTo(a,p)&&!gapTo(b,q)) return;
@@ -414,7 +419,7 @@ function movedPlan(level,dx,dy){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[x+dx,y+dy,...size]);});
-  for(const key of ['doors','windows','hoods','ceiling_openings','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
+  for(const key of ['doors','windows','hoods','canopies','signs','ceiling_openings','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>keepWallId(points,points.map(by)));

@@ -119,6 +119,8 @@ function mirroredPlan(level,m){
   for(const key of ['walls','doors','windows','partitions','items']) each(key,o=>mirroredObject(key,o,m));
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[...m.point([x,y]),...size]);});
   each('hoods',o=>({...o,at:m.box(o.at),...turns(o,'door')}));
+  each('canopies',o=>({...o,at:m.box(o.at),face:m.side(o.face)}));
+  each('signs',o=>({...o,at:m.point(o.at),face:m.side(o.face)})); // the text still reads from left to right
   each('lifts',o=>({...o,at:m.box(o.at),...turns(o,'door'),...turns(o,'second_door'),...(o.opens&&{opens:o.opens.map(s=>s==='both'?s:m.side(s))})}));
   each('ceiling_openings',o=>mirroredSky(o,m));
   each('stairs',o=>{

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
+HERE = Path(__file__).resolve().parent.parent / 'mac'
 INK = (0x1d, 0x1b, 0x19, 255)
 SCALES = (100, 125, 150, 200, 400)
 TILE = (100, 100, 924, 924)                                # the rounded tile in the icon's picture, which has a margin for the Mac
@@ -27,6 +28,12 @@ def write(big, small, out):
         picture = Image.new('RGBA', (width, height), INK)
         picture.paste(big.crop(FLAT).resize((side, side), Image.LANCZOS), ((width - side) // 2, (height - side) // 2))
         return picture
+
+    with Image.open(HERE / 'project.png') as one, Image.open(HERE / 'project-small.png') as two:       # of a project file
+        page, little = one.convert('RGBA'), two.convert('RGBA')
+    page.resize((44, 44), Image.LANCZOS).save(out / 'ProjectFile.png')
+    for size in (16, 24, 32, 48, 256):
+        (little if size <= 32 else page).resize((size, size), Image.LANCZOS).save(out / f'ProjectFile.targetsize-{size}.png')
 
     grow = lambda size, scale: int(size * scale / 100 + .5)
     for scale in SCALES:

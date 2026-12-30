@@ -6,7 +6,7 @@ function node(id) {
 }
 const context=vm.createContext({AbortController,
   performance:{now:()=>0},requestAnimationFrame:cb=>{events.frame=cb;return 1;},cancelAnimationFrame(){},
-  structuredClone,atob,console,setTimeout:()=>1,clearTimeout(){},document:{getElementById:node},window:{addEventListener(k,fn){const old=events[k];events[k]=e=>{old?.(e);fn(e);};}},events,
+  structuredClone,atob,console,setTimeout:()=>1,clearTimeout(){},document:{getElementById:node,createElement:()=>({getContext:()=>({beginPath(){},moveTo(){},lineTo(){},fill(){}}),toDataURL:()=>'data:image/png;base64,'})},window:{addEventListener(k,fn){const old=events[k];events[k]=e=>{old?.(e);fn(e);};}},events,
   DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}},
   Option:class{},assert
 });
