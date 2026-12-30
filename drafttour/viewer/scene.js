@@ -407,8 +407,8 @@ for (const { at: [a, b, c, e], face, kind, height, thick, drop, color, stripe } 
   at(across ? M(a + c) / 2 : M(face === 'right' ? a : c), 0, across ? M(face === 'down' ? b : e) : M(b + e) / 2, FRONT[face], () => { const old = mx;
     mx = old.clone().multiply(new T.Matrix4().makeTranslation(0, H, 0)).multiply(new T.Matrix4().makeRotationX(lean)).multiply(new T.Matrix4().makeTranslation(0, -H, 0));      // from here on y is H and up from its underside, and z goes along its slope
     if (kind === 'slab') pan(n, -W, W, H, H + t, 0, L);
-    if (kind === 'slats') { const k = Math.min(.05, W / 4), many = Math.max(2, Math.ceil(L / .11)), beams = Math.max(1, Math.ceil(2 * W / 1.4)), wood = n + ' wood';      // a frame, beams from the wall to the front, and slats along the wall on top
-      for (const z of [0, L - k]) bar(wood, -W, W, H, H + t, z, z + k); for (let i = 0; i <= beams; i++) { const x = -W + (2 * W - k) * i / beams; bar(wood, x, x + k, H, H + t * .65, k, L - k); }
+    if (kind === 'slats') { const k = Math.min(.05, W / 4), many = Math.max(2, Math.ceil(L / .11)), ribs = Math.max(1, Math.ceil(2 * W / 1.4)), wood = n + ' wood';      // a frame, ribs from the wall to the front, and slats along the wall on top
+      for (const z of [0, L - k]) bar(wood, -W, W, H, H + t, z, z + k); for (let i = 0; i <= ribs; i++) { const x = -W + (2 * W - k) * i / ribs; bar(wood, x, x + k, H, H + t * .65, k, L - k); }
       for (let i = 1; i < many; i++) { const z = L * i / many; if (z > k + .02 && z < L - k - .02) bar(wood, -W + (W > .3 ? .01 : 0), W - (W > .3 ? .01 : 0), H + t * .65, H + t, z - .0225, z + .0225); } }
     if (kind === 'shutter') { const wood = n + ' wood', many = Math.max(2, Math.round(2 * W / .16)), w = 2 * W / many, k = .02, rib = Math.min(.09, W / 3);      // boards with a gap of 4 mm on a frame, on hinges
       for (let i = 0; i < many; i++) pan(wood, -W + w * i + .002, -W + w * (i + 1) - .002, H + k, H + k + t, .01, L); for (const z of [.03, L - rib - .03]) bar(wood, -W + .02, W - .02, H, H + k, z, z + rib);

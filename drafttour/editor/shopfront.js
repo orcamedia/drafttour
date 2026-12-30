@@ -85,10 +85,10 @@ function shopFrom(kind,v,q){
 function shopFields(kind,v){
   const choice=(id,label,list,now)=>'<label>'+label+'<select id="'+id+'">'+Object.entries(list).map(([k,t])=>'<option value="'+k+'"'+(k===now?' selected':'')+'>'+t+'</option>').join('')+'</select></label>';
   const paint=(id,label,now)=>'<label>'+label+'<input id="'+id+'" type="color" value="'+now+'"></label>', tick=(id,label,on)=>'<label class="magnet"><input id="'+id+'" type="checkbox"'+(on?' checked':'')+'> '+label+'</label>';
-  if(kind==='sign') return '<label>Text<input id="st-text" maxlength="'+SHOP.longest+'" value="'+escapeText(String(v.text))+'"></label><div class="serviceGrid">'+choice('st-weight','Letters',SHOP.weights,v.weight||SHOP.sign.weight)+choice('st-lit','Light',{'':'No light',...SHOP.lit},v.lit||'')+
-    choice('st-face','Looks',LEVEL_UPS,v.face)+paint('st-color','Colour',v.color||SHOP.sign.color)+'</div>'+tick('st-hasBoard','On a board',!!v.board)+(v.board?paint('st-board','Colour of the board',v.board):'');
+  if(kind==='sign') return '<label>Text<input id="st-text" maxlength="'+SHOP.longest+'" value="'+escapeText(String(v.text))+'"></label><div class="serviceGrid">'+choice('st-weight','Letters',SHOP.weights,v.weight||SHOP.sign.weight)+
+    paint('st-color','Colour',v.color||SHOP.sign.color)+'</div>'+choice('st-lit','Light',{'':'No light',...SHOP.lit},v.lit||'')+choice('st-face','Looks',LEVEL_UPS,v.face)+tick('st-hasBoard','On a board',!!v.board)+(v.board?paint('st-board','Colour of the board',v.board):'');
   const q=canopyFull(v);
-  return '<div class="serviceGrid">'+choice('st-kind','Kind',Object.fromEntries(Object.entries(SHOP.kinds).map(([k,[t]])=>[k,t])),q.kind)+choice('st-face','Its front looks',LEVEL_UPS,v.face)+paint('st-color','Colour',q.color)+(q.stripe?paint('st-stripe','Second colour',q.stripe):'')+'</div>'+
+  return '<div class="serviceGrid">'+choice('st-kind','Kind',Object.fromEntries(Object.entries(SHOP.kinds).map(([k,[t]])=>[k,t])),q.kind)+paint('st-color','Colour',q.color)+'</div>'+(q.stripe?paint('st-stripe','Second colour',q.stripe):'')+choice('st-face','Its front looks',LEVEL_UPS,v.face)+
     (q.kind==='awning'?tick('st-hasStripe','Stripes',!!q.stripe):'');
 }
 function wireShop(kind,change){                                  // change(value, what was done)
