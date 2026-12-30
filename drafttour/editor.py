@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, niches, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -69,6 +69,7 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     own = lightfiles.patterns()
     data['lightFiles'], data['lightPatterns'], data['lightRules'] = {k: q for k, q in m.light_files.items() if q is not own.get(k)}, own, dict(v=lightfiles.V, around=lightfiles.AROUND, most=lightfiles.MOST, takes=lightfiles.TAKES)
     data['shopfront'] = dict(kinds=shopfront.KINDS, lit=shopfront.LIT, weights=shopfront.WEIGHTS, sign=shopfront.SIGN, limits=shopfront.LIMITS, longest=shopfront.LONGEST, head=shopfront.HEAD, letters=shopfront.letters())
+    data['niches'] = dict(usual=niches.USUAL, limits=niches.LIMITS, shelf=niches.SHELF, lit=niches.LIT, thick=niches.THICK, left=niches.LEFT, apart=niches.APART)
     data['skirting'] = dict(styles=skirting.STYLES, usual=skirting.USUAL, limits=skirting.LIMITS, over=skirting.OVER, formed=list(wall_finishes.FORMED), fitted=skirting.FITTED, reach=skirting.REACH)
     if options:
         data['designs'] = options
@@ -86,6 +87,7 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     if pwa:
         data['pwa'] = hashlib.sha256(m.path.read_bytes()).hexdigest()[:20]
     parts = [web.three_script(), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(), (HERE / 'viewer/mirrors.js').read_text(encoding='utf-8'),
+             (HERE / 'viewer/quality.js').read_text(encoding='utf-8'),
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'), (HERE / 'viewer/glb.js').read_text(encoding='utf-8'), (HERE / 'viewer/plants.js').read_text(encoding='utf-8'), (HERE / 'viewer/outside.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]

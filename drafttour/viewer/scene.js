@@ -279,7 +279,17 @@ for (const { type, height, path/*level*/, base = 0/*endLevel*/ } of PLAN.railing
         for (let j = i ? 1 : 0; j <= n; j++) { const end = j === 0 || j === n, k = end && !turn(j ? 1 : 0) ? .04 : .022, u = Math.min(Math.max(len * j / n, i ? 0 : k), more ? len : len - k); if (len > .25 || j === n || i % 2 === 0) bar('rail', u - k, u + k, 0, h - .05, -k, k); } }/*endTimber*/ }); }); }
 /*endRail*/
 /*whole*/whole(since);
-/*endWhole*//*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
+/*endWhole*//*niche*/// ---------- niches: a recess in a wall that leaves the wall behind it. Each one is drawn along x with its open side at z = 0 and its back at z = -D, then turned to where it looks. cap: how high the walls are when they are cut
+for (const { at: r, face, v, sill, head, shelves, thick, color, glass: clear, light: lit, lined, cap/*arch*/, arch/*endArch*/ } of PLAN.niches || []) { const W = M(v ? r[3] - r[1] : r[2] - r[0]) / 2, D = M(v ? r[2] - r[0] : r[3] - r[1]), lo = M(sill), hi = M(head), high = cap ? M(cap) : CEIL, back = { down: 'n', up: 's', right: 'w', left: 'e' }[face], n = 'niche ' + color, k = Math.min(.03, D / 4), t = M(thick), X = M(r[0] + r[2]) / 2, Z = M(r[1] + r[3]) / 2;
+  MATS[n] ||= { c: color, r: .5 }; if (lined) MATS['niche ' + lined] ||= { c: lined, r: .5 }; fill(r, v, 0, lo, back); fill(r, v, hi, high, (cap ? '' : 't') + back); let wide = 2 * W - .04, crown = hi;
+/*arch*/  if (arch) { const top = curved(r, v, arch, 2 * W, hi); top.wall(); if (lined) top.frame('niche ' + lined, .004, D / 2 - .0005); const [a, b, c, e] = r, s = { down: [a, e + 9, c, e + 11], up: [a, b - 11, c, b - 9], right: [c + 9, b, c + 11, e], left: [a - 11, b, a - 9, e] }[face]; ARCHED.push([null, s, v, arch, head]);      // only what is on the side where it opens is cut
+    wide = .7 * W; const low = buildScene.arch(arch, 2 * W).filter(([u]) => Math.abs(u - W) <= wide / 2 + .02); crown = hi - M(arch.rise) + Math.min(...low.map(p => p[1])); }
+/*endArch*/  at(face === 'right' ? M(r[2]) : face === 'left' ? M(r[0]) : X, 0, face === 'down' ? M(r[3]) : face === 'up' ? M(r[1]) : Z, { down: 0, right: PI / 2, up: PI, left: -PI / 2 }[face], () => {
+    if (lined && !cap/*arch*/ && !arch/*endArch*/) pan('niche ' + lined, -W, W, hi - .003, hi, -D, -.0005, 'tnew'); const strip = (y, w) => { glow(-w / 2, w / 2, y - .006, -k - .012, -k); light(0, y - .012, -k - .006, w, .012, 5 * w); };
+    if (lined && lo > 0) pan(n, -W, W, lo, lo + .012, -D, .002, 'bnew'); for (const z of shelves) { const y = M(z); if (clear) pane(-W + .001, W - .001, y - t, y, -D + .001, -.006); else pan(n, -W, W, y - t, y, -D, -.004, 'new'); }
+    if (lit) strip(crown, wide); if (lit === 'shelves' && !clear) for (const z of shelves) strip(M(z) - t, 2 * W - .04); }); }
+/*endNiche*/
+/*wallFinish*/// ---------- finishes on walls: a thin layer on the face of a wall. Battens, reeds and frames of moulding stand out from it, and a glow lights the wall beside its two ends
 for (const [i, f] of (PLAN.wallFinishes || []).entries()) { const mat = 'wf' + i, formed = mat + 'f', D = M(f.deep);
   MATS[mat] = { c: f.kind === 'slats' ? '#' + new T.Color(f.color).multiplyScalar(.4).getHexString() : f.color, r: f.rough }; MATS[formed] = { c: f.color, r: f.rough };
   /*curve*/const round = {}; // the pieces on one curve and at one height, from end to end
