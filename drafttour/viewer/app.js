@@ -34,6 +34,8 @@ let lighting = previewLighting(PLAN.lighting, false);
 scene.environment = environment.texture;
 const panorama = panoramaView(T), optics = PLAN.environment || {};
 rend.toneMapping = walkTone(T, optics);
+const textile = textileFinish(T, !BAKED && optics.textile);
+const bounce = !BAKED && optics.bounce ? floorBounce(T, scene) : null;
 const pane = walkGlass(T, optics, () => null);
 if (optics.auto_exposure) for (const f of FL) f.meter = windowMeter(f.P.windows || []);
 const SKY = skyDome(T, PLAN.sun || defaultSun); SKY.visible = false; scene.add(SKY);
@@ -88,7 +90,10 @@ const tiles = tex(512, 512, (g, w, h) => { g.fillStyle = SC.MATS.tile.c; g.fillR
 if (typeof PHOTOS !== 'undefined') addFinishPhotos(PHOTOS);
 const told = m => { if (BAKED) m.onBeforeCompile = reflections.tell; return m; };
 const painted = {}, std = (o, light) => told(new T.MeshStandardMaterial({ roughness: .9, dithering: true, envMapIntensity: BAKED ? .4 : .55 * lighting.sky, ...o, ...(light ? { lightMap: light, lightMapIntensity: KL } : {}) }));
-const matOf = (n, flat) => { const d = now.SC.MATS[n]; if (d.cloth) { const m = std({ ...finishOptions(T, d.cloth, redraw), side: d.two ? T.DoubleSide : T.FrontSide }, flat && lm('atlas')); m.userData.cloth = d.cloth; return m; } const t = flat && d.t ? painted[n] ||= PAINT[d.t](d.c) : null; return std({ color: t ? 0xffffff : d.c, map: t, roughness: d.r ?? .95, metalness: BAKED ? (d.m || 0) * .5 : d.m || 0, side: d.two ? T.DoubleSide : T.FrontSide, ...(d.clear && { transparent: true, opacity: d.clear, depthWrite: false }) }, flat && lm('atlas')); };
+const matOf = (n, flat) => { const d = now.SC.MATS[n];
+  const fabric = !d.cloth && textile(n, d.c, d.clear ? { transparent: true, opacity: d.clear, depthWrite: false } : {});
+  if (fabric) return fabric;
+  if (d.cloth) { const m = std({ ...finishOptions(T, d.cloth, redraw), side: d.two ? T.DoubleSide : T.FrontSide }, flat && lm('atlas')); m.userData.cloth = d.cloth; return m; } const t = flat && d.t ? painted[n] ||= PAINT[d.t](d.c) : null; return std({ color: t ? 0xffffff : d.c, map: t, roughness: d.r ?? .95, metalness: BAKED ? (d.m || 0) * .5 : d.m || 0, side: d.two ? T.DoubleSide : T.FrontSide, ...(d.clear && { transparent: true, opacity: d.clear, depthWrite: false }) }, flat && lm('atlas')); };
 const facades = new Set(), OPEN = { value: 1 }, INDOORS = { value: 1 }, LEAST = { value: 0 }; // what stands in the garden is lit by the whole sun, on a scale that is made for rooms: by day it gets as much of it as the ground there, and never less than the sky gives (least)
 const lit = (m, open) => { if (!BAKED) return m; m.defines = { ...m.defines, USE_VLIGHT: '' }; m.onBeforeCompile = s => { reflections.tell(s); s.uniforms.openAir = open ? OPEN : INDOORS; s.uniforms.least = open ? LEAST : { value: 0 }; s.vertexShader = 'attribute vec3 light;varying vec3 vLight;uniform float openAir;uniform float least;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvLight=max(light*light*openAir,vec3(least))*${KL.toFixed(4)};`); s.fragmentShader = 'varying vec3 vLight;\n' + s.fragmentShader; }; return m; };
 
@@ -101,7 +106,9 @@ setLampSurface(lampSurface,lighting.lamps); setLampSurface(wallLamp,lighting.lam
 const haloLight = []; // the glow of hidden strips. Baked light has the real one
 const lampShades = []; // the shades of the lamps, which glow with them
 let grained = null; const veneer = () => { if (!grained) { grained = new T.CanvasTexture(finishPattern('grain')); grained.colorSpace = T.SRGBColorSpace; grained.wrapS = grained.wrapT = T.RepeatWrapping; grained.repeat.set(1 / .9, 1 / 2.6); grained.anisotropy = 8; } return grained; };
-const skins = {}, skin = ({ name, k, p, g }) => p.diffuser ? lampSurface : (skins[(BAKED && g === 'site' ? 'open|' : '') + (p.cloth ? 'cloth|' + JSON.stringify([p.cloth, p.two]) : name + '|' + k)] ||= (() => { if (p.cloth) return lit(std({ ...finishOptions(T, p.cloth, redraw), side: p.two ? T.DoubleSide : T.FrontSide }), g === 'site'); const linen = plainCloth(p) && finishPhotos.woven_linen; if (linen) return lit(std({ color: finishColour(new T.Color(), { kind: 'woven_linen', color: p.mean }), map: threaded(linen)[0], normalMap: threaded(linen)[1], roughness: linen.rough, metalness: 0, side: p.two ? T.DoubleSide : T.FrontSide }), g === 'site'); const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.gain ? new T.Color().setRGB(...p.gain) : p.c, map: p.grain ? veneer() : p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0, ...(p.clear && { transparent: true, opacity: p.clear, depthWrite: false }) }), g === 'site'); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
+const skins = {}, skin = ({ name, k, p, g }) => p.diffuser ? lampSurface : (skins[(BAKED && g === 'site' ? 'open|' : '') + (p.cloth ? 'cloth|' + JSON.stringify([p.cloth, p.two]) : name + '|' + k)] ||= (() => { if (p.cloth) return lit(std({ ...finishOptions(T, p.cloth, redraw), side: p.two ? T.DoubleSide : T.FrontSide }), g === 'site'); const fabric = !p.clear && !p.shade && textile(p.dye, p.mean || p.c);
+  if (fabric) return fabric;
+  const linen = plainCloth(p) && finishPhotos.woven_linen; if (linen) return lit(std({ color: finishColour(new T.Color(), { kind: 'woven_linen', color: p.mean }), map: threaded(linen)[0], normalMap: threaded(linen)[1], roughness: linen.rough, metalness: 0, side: p.two ? T.DoubleSide : T.FrontSide }), g === 'site'); const rough = p.rough ? picture(p.rough) : null; const m = lit(std({ color: p.gain ? new T.Color().setRGB(...p.gain) : p.c, map: p.grain ? veneer() : p.map ? picture(p.map, true) : null, normalMap: p.bump ? picture(p.bump) : null, roughnessMap: rough, metalnessMap: rough, roughness: p.r, metalness: BAKED ? p.m * .6 : p.m, side: p.two ? T.DoubleSide : T.FrontSide, alphaTest: p.holes || 0, ...(p.clear && { transparent: true, opacity: p.clear, depthWrite: false }) }), g === 'site'); if (p.shade) { lampShades.push(m); setLampShade(m, lighting.lamps); } return m; })());
 const geoOf = a => { const g = new T.BufferGeometry(); for (const [k, v, n, norm] of a) g.setAttribute(k, new T.BufferAttribute(v, n, norm)); return g; };
 const add = (g, geo, mat, shadow = true) => { const m = new T.Mesh(mat.userData.finish ? finishUV(T, geo) : mat.userData.cloth ? layCloth(T, geo, undefined, mat.userData.cloth.grain) : geo, mat); m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = shadow; (lowering ? lowOf(g) : now.g[g]).add(m); return m; };
 const sorted = (list, f) => { const o = {}; for (const i of list) (o[i.g + '|' + i.mat + '|' + (i.whole ? 1 : '')] ||= []).push(i); for (const k in o) { const [g, mat] = k.split('|'); lowering = !o[k][0].whole; f(g, mat, o[k]); } lowering = false; };
@@ -134,6 +141,13 @@ for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); f.tLight.push([V, o, a]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
+if (bounce || optics.casing && !BAKED) {
+  f.openings = insideWindows(T, P.windows, P.outline);
+  if (optics.casing) {
+    const trim = windowCasing(T, f.openings, optics.casing, P.ceil / 1000);
+    if (trim) f.g.ceil.add(trim);
+  }
+}
 if (optics.rays) {
   f.beam = windowRays(T, P.windows, P.outline, P.solid, PLAN.sun || defaultSun);
   if (f.beam) f.g.ceil.add(f.beam);
@@ -338,7 +352,9 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   const level = h => [new T.Plane(new T.Vector3(0, -1, 0), F.y + h)]; clip.clippingPlanes = MANY && !w && !out ? level(M(F.P.ceil) + .15) : []; lower(low ? level(.9) : null); if (bare) bare.intensity = low ? .4 : 0; if (BAKED) for (const f of FL) for (const [m, n] of f.swap) m.lightMap = lm(sty ? n : n + '0', f);
   for (const f of FL) f.shading?.(sty);
   daylight?.reach(OUT && (out || yard) ? [...OB, HIGH] : null); if (OUT) SITE.light();
-  daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
+  const fittings = liveFittings(F.SC.lights,sty);
+  daylight?.update(PLAN.sun,lighting,w,fittings,F.y);
+  bounce?.(w ? optics.bounce : 0,F.openings,F.SC.MATS,PLAN.sun,lighting,fittings,F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w || out ? daylightSky(T,lighting) : null; if (OUT) { const f = scene.fog ||= new T.Fog(0xffffff); if (w || out) f.color.copy(scene.background); const by = OUT.shore ? [90, 390] : [0, 0]; /* a beach goes on for 400 m, beside a sea that stays blue */ f.near = w || out ? Math.max(45, OS * 1.4, by[0]) : 1e5; f.far = w || out ? Math.max(170, OS * 4, by[1]) : 2e5; } SKY.visible = w || out; if (scene.background) SKY.tint(scene.background, rend); // always the same one: another, or none, and every material has to be prepared again
   if (optics.rays) for (const f of FL) lightRays(f.beam, w && f === F && optics.rays, lighting);
@@ -518,13 +534,13 @@ const draw = () => { follow = false; aim(); const own = mode === 'walk';
     mirrors.rest(); person.show(false);
     const room = own && roomAt(me.x, me.d);
     const key = [F.i, ROOMS.indexOf(room), lighting.night, $('tSty').checked].join('|');
-    if (probe.draw(room && !room.out ? cam.position : null, key, quality.state().mode === 'fast')) follow = true;
+    if (probe.draw(room && !room.out ? cam.position : null, key, quality.state().simple)) follow = true;
   }
-  if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); sight.without(own && !climb && !ride && !shadowsDue() ? sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)) : [], () => prepare(() => rend.render(scene, cam))); if (follow) dirty = true; };
+  if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().simple); if (own && person.near()) person.show(false); sight.without(own && !climb && !ride && !shadowsDue() ? sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)) : [], () => prepare(() => rend.render(scene, cam))); if (follow) dirty = true; };
 // The sea goes on while someone stands and looks at it: outside, on a device that has power to spare, and not faster than 30 pictures a second
-let waved = 0, calm = false; const waves = t => { if (dead || still || calm || !SITE || dirty || t - waved < 32) return false;
-  if (SITE.moving() ? mode !== 'walk' && mode !== 'out' : !SITE.sea() || mode !== 'walk' || indoors(me.x, me.d)) return false; const q = quality.state(); if (q.saving) calm = true; return q.mode !== 'fast' && !q.level && !q.plain && !calm; };
-let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } else if (waves(t)) { SITE.flow(Math.min(.1, (t - waved) / 1000)); draw(); } else { requestAnimationFrame(frame); return; } waved = t; requestAnimationFrame(frame); };
+let waved = 0; const waves = t => { if (dead || still || !SITE || dirty || t - waved < 32) return false;
+  if (SITE.moving() ? mode !== 'walk' && mode !== 'out' : !SITE.sea() || mode !== 'walk' || indoors(me.x, me.d)) return false; const q = quality.state(); return !q.simple && !q.level && !q.saving; };
+let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still && !quality.state().simple) SITE?.flow(dt); draw(); overlay(); } else if (waves(t)) { SITE.flow(Math.min(.1, (t - waved) / 1000)); draw(); } else { requestAnimationFrame(frame); return; } waved = t; requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
 const vr = setupVR({ T, rend, scene, cam, rooms: ROOMS, doors: DOORS, ok, near, me, face, adapt, say, button: $('bVR'), accent: PLAN.accent, tour: PLAN.tour.map(n => ROOMS.find(r => r.name === n)),
