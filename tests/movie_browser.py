@@ -23,6 +23,9 @@ class MovieBrowser(unittest.TestCase):
                     page.goto(file.as_uri() + query)
                     page.click('#walk')
                     page.wait_for_function('walking && !!view && !!scene && !walkTimer')
+                    # A browser without a window can lose its WebGPU device in the first seconds. Studio then goes on with
+                    # WebGL and stops a clip that has begun, so begin after that
+                    page.wait_for_function('!!renderer && !!scene && !walkTimer && (!renderer.isWebGPURenderer || performance.now() > 8000)')
                     page.click('#movieOpen')
                     page.select_option('#movieMove', 'pan')
                     page.select_option('#movieSeconds', '4')
