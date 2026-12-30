@@ -1,4 +1,5 @@
 // Tiles in two colours, for the editor. As drafttour/tilings.py, which says what they are: keep the two alike.
+const TILE_SURFACE=['roughness','metalness','relief','normal','roughness_map']; // how rough or shiny it is stays with it
 const TILE_JOINT='#9b968c', tilingLight=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4, tilingSeen=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055;
 const tilingRgb=c=>[1,3,5].map(k=>tilingLight(parseInt(c.slice(k,k+2),16)/255)), tilingByte=v=>Math.floor(255*tilingSeen(Math.min(1,Math.max(0,v)))+.5);
 // The finish of a surface as the tour shows it. Any other kind stays as it is.
@@ -7,7 +8,7 @@ function laidTiling(kinds,s){
   if(!q) return s;
   const a=String(s.color??q.color).toLowerCase(), b=String(s.second??q.second).toLowerCase(), three=[a,b,TILE_JOINT].map(tilingRgb);
   const mean=[0,1,2].map(k=>three.reduce((n,c,i)=>n+c[k]*q.share[i],0));
-  return {kind:s.kind+' '+a+' '+b,color:'#'+mean.map(v=>tilingByte(v).toString(16).padStart(2,'0')).join(''),scale:s.scale??q.size,rotation:s.rotation??0};
+  return {...Object.fromEntries(TILE_SURFACE.filter(k=>k in s).map(k=>[k,s[k]])),kind:s.kind+' '+a+' '+b,color:'#'+mean.map(v=>tilingByte(v).toString(16).padStart(2,'0')).join(''),scale:s.scale??q.size,rotation:s.rotation??0};
 }
 // What is painted: {color, gain, paint: [[red, green, blue], ring, places]}, the ground first
 function tilingShapes(kinds,kind){

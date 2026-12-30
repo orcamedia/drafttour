@@ -16,7 +16,7 @@ function setupMirrors({ T, rend, scene, cam }) {
   const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   // Before each picture. inside: someone walks through the rooms. fast: fewer pixels
   const draw = (inside, fast) => {
-    rest(); if (!inside || !list.length || rend.xr.isPresenting) return;
+    rest(); if (!inside || !list.length || rend.xr?.isPresenting) return;
     view.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), rend.coordinateSystem); seen.setFromMatrixPosition(cam.matrixWorld);
     const near = [];
     for (const q of list) {
@@ -40,7 +40,15 @@ function setupMirrors({ T, rend, scene, cam }) {
     // it stands behind the glass and looks out of it, so its right is the left of the mirror
     eye.matrixWorld.copy(q.mesh.matrixWorld).multiply(m4.makeTranslation(at.x, at.y, -at.z)).multiply(m4.makeRotationY(Math.PI)); eye.matrixWorldInverse.copy(eye.matrixWorld).invert();
     const n = at.z + .001; eye.projectionMatrix.makePerspective(at.x - q.x - q.r, at.x - q.x + q.r, q.y1 - at.y, q.y0 - at.y, n, n + 60, rend.coordinateSystem); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
-    rend.setRenderTarget(q.sheet); rend.render(scene, eye);
+    rend.setRenderTarget(q.sheet); const back = lightPanes(); try { rend.render(scene, eye); } finally { back(); }
   };
-  return { add, draw, rest, warm, count: () => list.filter(q => q.mesh.visible).length };
+  // Glass that bends the light needs a copy of the picture so far, and that copy is made anew whenever the size changes: twice in each frame, with a mirror in view. In a mirror the panes are light ones
+  let panes = null; const light = new Map();
+  const lightPanes = () => {
+    if (!panes) { panes = []; scene.traverse(o => { if (o.isMesh && o.material?.userData?.pane) panes.push(o); }); }
+    const was = panes.map(o => o.material);
+    for (const o of panes) { const m = o.material; if (!light.has(m)) { const easy = m.clone(); glassQuality(easy, true); light.set(m, easy); } const easy = light.get(m); if (easy.envMap !== m.envMap) { easy.envMap = m.envMap; easy.needsUpdate = true; } easy.envMapIntensity = m.envMapIntensity; easy.envMapRotation.copy(m.envMapRotation); o.material = easy; }
+    return () => panes.forEach((o, i) => { o.material = was[i]; });
+  };
+  return { add, draw, rest, warm, dispose: () => { for (const q of list) q.sheet?.dispose(); for (const m of light.values()) m.dispose(); }, count: () => list.filter(q => q.mesh.visible).length };
 }

@@ -1413,7 +1413,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, and version 40 `niches`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, and version 42 `niches`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2000,11 +2000,66 @@ Turn off either checkbox to preserve those settings. Continue editing individual
 finishes or lighting after applying a style. Drafts store ordinary `finishes`,
 `palette` and `lighting` values, so downloaded tours work offline.
 
+### Set the view outside and floor shadows
+
+Open **Lighting → Environment & floor shadows** in the editor. In **Walk**, look through a window.
+Choose **Coastal daylight** or **Hills at dusk** for a generated HDR landscape. Choose **Original sky**
+to restore the usual sky and studio reflections. The landscape shows through windows and in metal, glass and
+water. It does not colour the light in the rooms, so white walls stay white. Rotate the horizon and adjust
+background brightness and reflected light independently. The sun control still determines the direction of cast shadows.
+
+For a view of a real site, choose **Choose panorama** and supply a full 360° × 180° equirectangular
+image up to 16 MB. Radiance RGBE `.hdr` files need standard `-Y +X` orientation and a width up to
+4096 pixels. JPEG, PNG and WebP photos are stored as JPEG up to 4096 × 2048. A photo gives a
+lower dynamic range than HDR. Panoramas stay at a distance as you move. The image travels in the
+plan and every exported tour, so use one you can share.
+
+**Contact shadows** darken the floor close to wall and furniture footprints. **Ambient occlusion**
+adds a broader fade. These estimates use a floor mask and can shade the space between furniture
+legs. Baked tours retain their own shadows. Both sliders start at zero in existing plans.
+
+### Walkthrough camera and glass
+
+In **Lighting → Walkthrough camera & glass**, choose **Apply cinematic settings**, then open **Walk**.
+The preset selects a 55° vertical field of view, AgX tone mapping, adaptive exposure, room reflections
+and clear refractive glass. **Reset camera & glass** keeps the panorama and floor shading.
+
+- Choose a lens from Detail to Wide. Portrait screens get a wider view. ACES, AgX and Neutral
+  change how highlights and colours appear. Exposure adapts to the estimated daylight from nearby
+  windows as you turn. The estimate does not account for objects blocking the light.
+- Live reflections use a small picture of the room in six directions, refreshed as you change rooms,
+  move about two metres or change the lighting. Mirrors use a separate reflected camera. Polished
+  finishes in baked tours keep their existing room reflections.
+- Clear, smoked and frosted glass apply to ordinary clear panes, including glazed doors. Explicit
+  window finishes keep their own appearance. Refraction uses the rendered scene, so panes behind
+  other panes may be missing. Fast mode and VR skip the extra room capture and refraction.
+
+In `plan.yaml` these choices share the project's `environment` settings. Glass thickness is in mm.
+Existing plans retain their original settings.
+
+```yaml
+environment: {fov: 55, tone: agx, auto_exposure: true, reflections: true, glass: clear, ior: 1.5, thickness: 10}
+```
+
 ### Edit surface materials
 
 Open **Materials & styles** in the panel. Choose **Floor**, **Walls** or **Ceiling** and tap
 a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
 **Ceiling** opens the walkthrough. Drag the view down to look up.
+
+After choosing a finish, expand **Surface properties** to adjust roughness and metalness.
+For polished stone start around 20% roughness and 0% metalness. For brushed steel try 40% and 100%.
+Add an OpenGL tangent-space normal map for surface detail and a grayscale roughness map for varying
+gloss. Use the same aspect ratio as the colour texture. White uses the full roughness setting and
+black gives a smooth surface. Normal strength ranges from 0 to 200%. **Reset surface properties**
+keeps the base finish. These settings affect the interactive editor and tours. Offline Blender
+lighting and still renders keep their existing material settings.
+
+```yaml
+environment: {preset: coast, rotation: 45, intensity: 0.8, brightness: 1, contact: 0.7, occlusion: 0.45}
+finishes:
+  floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0, roughness: 0.2, metalness: 0}
+```
 
 Each choice covers that surface type across the current level. A floor finish also covers
 tiled rooms. For the floor of one room, choose the room under **Where**, or select it under

@@ -53,6 +53,9 @@ class Tilings(unittest.TestCase):
                 for a in (0, 1):                           # it goes on without a seam
                     line = np.moveaxis(lit, a, 0); self.assertLess(np.abs(line[0] - line[-1]).mean(), .05)
 
+    def test_how_shiny_stays(self):
+        self.assertEqual(tilings.laid(FLOOR | dict(roughness=.2, metalness=.1)), tilings.laid(FLOOR) | dict(roughness=.2, metalness=.1))
+
     def test_in_a_plan(self):
         m = plan(FLOOR, finishes=dict(wall=dict(kind='star_tiles', color='#ebe4d6', scale=.2, rotation=0)),
                  wall_finishes=[dict(room='Room', kind='scallop_tiles', second='#224466', line=[200, 200, 5200, 200], **{'from': 900, 'to': 1500})])

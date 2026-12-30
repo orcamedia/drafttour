@@ -312,7 +312,7 @@ function drawWall(){
   $('scale').textContent=Math.round(zoom*100)+'% · '+w.name;
   wallView.wall=w;wallView.deep=wallDeep(things);
   wallView.items=new Set(things.filter(t=>t.key==='items').map(t=>t.i));
-  const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.niches,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
+  const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.environment,all.palette,plan.finishes,plan.wall_finishes,plan.niches,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
   if(version===wallVersion) return paint();
   wallVersion=version;
   if(!wallTimer) wallTimer=setTimeout(()=>{wallTimer=null;if(wallView) renderModel();},wallDrag?90:0); // the outlines go at once, the model follows

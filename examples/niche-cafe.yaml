@@ -1,5 +1,5 @@
 # A made-up cafe with niches in its walls: three with a round top, shelves and light, a wide one behind the counter, one as high as a door, and one lined with tiles in the shower
-schema: 40
+schema: 42
 name: Niche cafe
 ceiling: 3000
 door_height: 2200
