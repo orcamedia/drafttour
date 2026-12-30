@@ -997,6 +997,16 @@
   "eight sides": "ရှစ်နားပုံ",
   "quarter of a circle": "စက်ဝိုင်းလေးပုံတစ်ပုံ",
   "L upside down": "ပြောင်းပြန် L ပုံ",
-  "own shape": "ကိုယ်ပိုင်ပုံသဏ္ဌာန်"
+  "own shape": "ကိုယ်ပိုင်ပုံသဏ္ဌာန်",
+  "Section": "ဖြတ်ပိုင်းပုံ",
+  "Sections": "ဖြတ်ပိုင်းပုံများ",
+  "Levels": "အမြင့်များ",
+  "Eaves": "အမိုးစွန်း",
+  "Ground level": "မြေပြင်အမြင့်",
+  "Levels in metres over the ground floor.": "အမြင့်များကို မြေညီထပ်ကြမ်းပြင်အထက် မီတာဖြင့် ပြထားပါသည်။",
+  "Cut parts are grey.": "ဖြတ်ထားသော အပိုင်းများသည် မီးခိုးရောင်ဖြစ်သည်။",
+  "Thin lines lie behind the cut.": "မျဉ်းပါးများသည် ဖြတ်ပိုင်း၏ နောက်တွင် ရှိသည်။",
+  "Foundations and the layers of walls and roofs are not shown.": "အုတ်မြစ်နှင့် နံရံ၊ အမိုးတို့၏ အလွှာများကို မပြထားပါ။",
+  "The slab on the ground is drawn {n} mm thick.": "မြေပေါ်ရှိ ကွန်ကရစ်ပြားကို {n} mm ထူအောင် ဆွဲထားသည်။"
  }
 }

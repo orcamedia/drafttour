@@ -997,6 +997,16 @@
   "eight sides": "ẹ̀gbẹ́ mẹ́jọ",
   "quarter of a circle": "ìdá mẹ́rin róbótó",
   "L upside down": "L tí a dojú rẹ̀ dé",
-  "own shape": "ìrísí ti ara ẹni"
+  "own shape": "ìrísí ti ara ẹni",
+  "Section": "Àwòrán gígé",
+  "Sections": "Àwọn àwòrán gígé",
+  "Levels": "Àwọn ìpele gíga",
+  "Eaves": "Etí òrùlé",
+  "Ground level": "Ìpele ilẹ̀",
+  "Levels in metres over the ground floor.": "Àwọn ìpele gíga ní mítà lókè ilẹ̀ ìsàlẹ̀.",
+  "Cut parts are grey.": "Àwọn apá tí a gé jẹ́ àwọ̀ eérú.",
+  "Thin lines lie behind the cut.": "Àwọn ìlà tẹ́ẹ́rẹ́ wà lẹ́yìn ibi tí a gé.",
+  "Foundations and the layers of walls and roofs are not shown.": "A kò fi ìpìlẹ̀ àti àwọn ìpele ògiri àti òrùlé hàn.",
+  "The slab on the ground is drawn {n} mm thick.": "A ya pẹpẹ orí ilẹ̀ ní nínípọn {n} mm."
  }
 }

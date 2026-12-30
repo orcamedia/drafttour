@@ -997,6 +997,16 @@
   "eight sides": "lapan sisi",
   "quarter of a circle": "suku bulatan",
   "L upside down": "L terbalik",
-  "own shape": "bentuk sendiri"
+  "own shape": "bentuk sendiri",
+  "Section": "Keratan",
+  "Sections": "Keratan",
+  "Levels": "Aras",
+  "Eaves": "Cucur atap",
+  "Ground level": "Aras tanah",
+  "Levels in metres over the ground floor.": "Aras dalam meter di atas tingkat bawah.",
+  "Cut parts are grey.": "Bahagian yang dipotong berwarna kelabu.",
+  "Thin lines lie behind the cut.": "Garisan halus berada di belakang keratan.",
+  "Foundations and the layers of walls and roofs are not shown.": "Asas serta lapisan dinding dan bumbung tidak ditunjukkan.",
+  "The slab on the ground is drawn {n} mm thick.": "Papak di atas tanah dilukis setebal {n} mm."
  }
 }

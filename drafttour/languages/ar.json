@@ -998,6 +998,16 @@
   "eight sides": "ثمانية أضلاع",
   "quarter of a circle": "ربع دائرة",
   "L upside down": "حرف L مقلوب",
-  "own shape": "شكل خاص"
+  "own shape": "شكل خاص",
+  "Section": "مقطع",
+  "Sections": "المقاطع",
+  "Levels": "المناسيب",
+  "Eaves": "حافة السقف",
+  "Ground level": "منسوب الأرض",
+  "Levels in metres over the ground floor.": "المناسيب بالمتر فوق الطابق الأرضي.",
+  "Cut parts are grey.": "الأجزاء المقطوعة باللون الرمادي.",
+  "Thin lines lie behind the cut.": "الخطوط الرفيعة تقع خلف القطع.",
+  "Foundations and the layers of walls and roofs are not shown.": "لا تظهر الأساسات ولا طبقات الجدران والأسقف.",
+  "The slab on the ground is drawn {n} mm thick.": "البلاطة على الأرض مرسومة بسماكة {n} mm."
  }
 }

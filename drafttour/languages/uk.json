@@ -997,6 +997,16 @@
   "eight sides": "восьмикутник",
   "quarter of a circle": "чверть кола",
   "L upside down": "перевернута L",
-  "own shape": "власна форма"
+  "own shape": "власна форма",
+  "Section": "Розріз",
+  "Sections": "Розрізи",
+  "Levels": "Позначки",
+  "Eaves": "Карниз",
+  "Ground level": "Рівень землі",
+  "Levels in metres over the ground floor.": "Позначки в метрах над підлогою першого поверху.",
+  "Cut parts are grey.": "Розрізані частини показані сірим.",
+  "Thin lines lie behind the cut.": "Тонкі лінії лежать за розрізом.",
+  "Foundations and the layers of walls and roofs are not shown.": "Фундаменти та шари стін і дахів не показані.",
+  "The slab on the ground is drawn {n} mm thick.": "Плита на ґрунті накреслена завтовшки {n} мм."
  }
 }

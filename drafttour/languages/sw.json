@@ -997,6 +997,16 @@
   "eight sides": "pande nane",
   "quarter of a circle": "robo duara",
   "L upside down": "L iliyopinduliwa",
-  "own shape": "umbo la mtumiaji"
+  "own shape": "umbo la mtumiaji",
+  "Section": "Mkato",
+  "Sections": "Mikato",
+  "Levels": "Viwango vya kimo",
+  "Eaves": "Ukingo wa paa",
+  "Ground level": "Kiwango cha ardhi",
+  "Levels in metres over the ground floor.": "Viwango kwa mita juu ya sakafu ya chini.",
+  "Cut parts are grey.": "Sehemu zilizokatwa ni za kijivu.",
+  "Thin lines lie behind the cut.": "Mistari myembamba iko nyuma ya mkato.",
+  "Foundations and the layers of walls and roofs are not shown.": "Misingi na tabaka za kuta na paa hazionyeshwi.",
+  "The slab on the ground is drawn {n} mm thick.": "Bamba lililo juu ya ardhi limechorwa kwa unene wa {n} mm."
  }
 }

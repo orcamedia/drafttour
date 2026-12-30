@@ -997,6 +997,16 @@
   "eight sides": "八邊形",
   "quarter of a circle": "四分之一圓",
   "L upside down": "倒 L 形",
-  "own shape": "自訂形狀"
+  "own shape": "自訂形狀",
+  "Section": "剖面圖",
+  "Sections": "剖面圖",
+  "Levels": "標高",
+  "Eaves": "屋簷",
+  "Ground level": "地面標高",
+  "Levels in metres over the ground floor.": "標高以公尺計，自一樓地板起算。",
+  "Cut parts are grey.": "被剖切的部分為灰色。",
+  "Thin lines lie behind the cut.": "細線位於剖切面之後。",
+  "Foundations and the layers of walls and roofs are not shown.": "未顯示基礎以及牆體和屋頂的構造層。",
+  "The slab on the ground is drawn {n} mm thick.": "地面樓板以 {n} mm 厚繪製。"
  }
 }

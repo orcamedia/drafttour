@@ -997,6 +997,16 @@
   "eight sides": "segi delapan",
   "quarter of a circle": "seperempat lingkaran",
   "L upside down": "bentuk L terbalik",
-  "own shape": "bentuk sendiri"
+  "own shape": "bentuk sendiri",
+  "Section": "Potongan",
+  "Sections": "Potongan",
+  "Levels": "Ketinggian",
+  "Eaves": "Tepi atap",
+  "Ground level": "Muka tanah",
+  "Levels in metres over the ground floor.": "Ketinggian dalam meter di atas lantai dasar.",
+  "Cut parts are grey.": "Bagian yang terpotong berwarna abu-abu.",
+  "Thin lines lie behind the cut.": "Garis tipis berada di belakang potongan.",
+  "Foundations and the layers of walls and roofs are not shown.": "Fondasi serta lapisan dinding dan atap tidak ditampilkan.",
+  "The slab on the ground is drawn {n} mm thick.": "Pelat di atas tanah digambar setebal {n} mm."
  }
 }

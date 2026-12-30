@@ -997,6 +997,16 @@
   "eight sides": "ଆଠ ପାର୍ଶ୍ୱ",
   "quarter of a circle": "ଚତୁର୍ଥାଂଶ ବୃତ୍ତ",
   "L upside down": "ଓଲଟା L",
-  "own shape": "ନିଜ ଆକୃତି"
+  "own shape": "ନିଜ ଆକୃତି",
+  "Section": "ସେକ୍ସନ",
+  "Sections": "ସେକ୍ସନଗୁଡ଼ିକ",
+  "Levels": "ଉଚ୍ଚତା ସ୍ତର",
+  "Eaves": "ଛାତର ଧାର",
+  "Ground level": "ଭୂମିର ସ୍ତର",
+  "Levels in metres over the ground floor.": "ତଳ ମହଲା ଉପରୁ ଉଚ୍ଚତା ମିଟରରେ।",
+  "Cut parts are grey.": "କଟା ଅଂଶଗୁଡ଼ିକ ଧୂସର।",
+  "Thin lines lie behind the cut.": "ସରୁ ରେଖାଗୁଡ଼ିକ କଟା ପଛରେ ଅଛି।",
+  "Foundations and the layers of walls and roofs are not shown.": "ମୂଳଦୁଆ ଏବଂ କାନ୍ଥ ଓ ଛାତର ସ୍ତରଗୁଡ଼ିକ ଦେଖାଯାଇନାହିଁ।",
+  "The slab on the ground is drawn {n} mm thick.": "ଭୂମି ଉପର ସ୍ଲାବ {n} mm ମୋଟା ଅଙ୍କାଯାଇଛି।"
  }
 }

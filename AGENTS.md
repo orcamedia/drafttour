@@ -30,7 +30,7 @@ On Windows use `.venv\Scripts\python`, and follow "Install" in the README instea
 |---|---|---|
 | What a plan may say, and its checks | `drafttour/model.py` | `tests.test_model` |
 | Import of CAD drawings and PDFs | `dxf.py`, `dxf_stairs.py`, `dxf_spirals.py`, `dxf_lifts.py`, `dwg.py`, `pdf_lines.py` | `tests.test_dxf`, `tests.test_dxf_lifts`, `tests.test_import_accuracy`, `tests.test_pdf_lines` |
-| The CAD sheets | `cad.py`, `symbols.py`, `elevations.py`, `siteplan.py`, `salesplan.py` | `tests.test_dxf` reads the sheet of `cad.py` back; the others have a test of the same name |
+| The CAD sheets | `cad.py`, `symbols.py`, `elevations.py`, `sections.py`, `siteplan.py`, `salesplan.py` | `tests.test_dxf` reads the sheet of `cad.py` back; the others have a test of the same name |
 | Lists and schedules | `schedule.py`, `openinglist.py`, `cabinetlist.py`, `gardenlist.py` | the test of the same name |
 | The tour: data, page, 3D | `web.py`, `viewer/app.js`, `viewer/scene.js`, `viewer/things.js` | `tests.test_walkthrough`, `editor_browser` |
 | Roof, garden, pools, sea | `outside.py`, `levels.py`, `pools.py`, `viewer/outside.js` | `tests.test_outside` |

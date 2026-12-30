@@ -1346,7 +1346,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 the `environment` and the surface properties of finishes, and version 39 room reflections, walkthrough cameras and glass. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 the `environment` and the surface properties of finishes, version 39 room reflections, walkthrough cameras and glass, and version 40 `sections`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -3019,6 +3019,35 @@ the same way up as the plan. The area at the top is the plan's `area` when it ha
 area, measured to the outside of the walls, so it is larger than the total of the rooms under the table.
 `examples/balconies.yaml` has all three settings.
 
+## Sections
+
+A section shows the building cut from the ground to the roof along a line, and what one sees behind the cut. Write the lines in the plan:
+
+```yaml
+sections:
+  - {name: A, at: [-800, 5000, 18400, 5000], look: up}
+  - {name: B, at: [6000, -800, 6000, 13000], look: right}
+```
+
+| Setting | What it is |
+|---|---|
+| `name` | One to three letters or digits. The sheet calls it Section A–A |
+| `at` | The two ends of the line, `[x, d, x, d]` in mm. It runs straight across or straight down the plan. Let it begin and end outside the walls |
+| `look` | The way you look at the cut: `up` or `down` for a line across the plan, `left` or `right` for one down the plan |
+
+In a plan with floors, `sections` stands beside `floors`, and each line cuts all of them. A plan can have up to 12.
+
+The build makes `<name>-sections.dxf`, `.pdf` and `.png`, one A3 sheet for each section, all at the same scale. The floor plans show the ends of each line,
+with an arrow the way it looks. A plan without `sections` gives the same files as before.
+
+- Walls, floors, stairs and roofs that are cut are grey with a thick outline. Walls, doors, windows, stairs and railings behind the cut are thin lines.
+- Levels stand on the right, in metres over the ground floor. Heights and the widths between walls are in mm.
+- Without `outside`, the plan does not say where the ground is or what the roof looks like, so the section ends at the ceiling and has no line for the ground.
+- Not on the drawing: foundations, the layers of walls and roofs, furniture, the glazing bars across a window, and the garden with its pools, posts and terraces. The sheet says so for
+  foundations and layers. The slab on the ground is as thick as the ground floor lies above the ground (`drop`), or 150 mm.
+
+Studio keeps the lines when it saves, moves or mirrors a plan. It has no tool to draw them yet.
+
 ## Client packet in one HTML file
 
 In Studio, choose **Generate Tour** and then **Download client packet**. It uses
@@ -3119,6 +3148,7 @@ program that opens it. The command line draws the pattern of a finish as room im
 | `<name>-floor-plan.pdf` and `.png` | A3 sheet. Print at 100% |
 | `<name>-sales-plan.pdf` and `.png` | The floor in colour and furnished, with the name, size and area of each room, for a listing or a sales sheet. A3, to scale |
 | `<name>-site-plan.dxf`, `.pdf` and `.png` | For a plan with `outside`: the building on its plot from above, with its roof, the garden, the pools, the sizes and the areas |
+| `<name>-sections.dxf`, `.pdf` and `.png` | For a plan with `sections`: the building cut from the ground to the roof along each line, with levels, heights and room names. The DXF is 1:1 in mm and has the A3 sheets as layouts |
 | `<name>-garden-schedule.pdf`, `.png` and `.csv` | For a garden with something in it: the plants, also those of a hedge and flowerbeds, lights, paving, fence, gates, pools and furniture, with numbers, sizes and areas |
 | `<name>-room-schedule.pdf`, `.png` and `.csv` | Room names, sizes, areas, finishes and ceiling heights, in mm and feet. Balconies and terraces have a total of their own |
 | `<name>-door-window-schedule.pdf`, `.png` and `.csv` | Every door, window and opening with its mark, a small picture, its rooms, size, sill and head, leaves or panes, glass and how it opens. For quotes and orders |

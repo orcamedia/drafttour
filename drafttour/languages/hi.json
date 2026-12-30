@@ -997,6 +997,16 @@
   "eight sides": "आठ भुजाएँ",
   "quarter of a circle": "चौथाई वृत्त",
   "L upside down": "उल्टा L",
-  "own shape": "अपना आकार"
+  "own shape": "अपना आकार",
+  "Section": "सेक्शन",
+  "Sections": "सेक्शन",
+  "Levels": "ऊँचाई के स्तर",
+  "Eaves": "छत का छज्जा",
+  "Ground level": "ज़मीन का स्तर",
+  "Levels in metres over the ground floor.": "भूतल के फ़र्श से ऊँचाई मीटर में।",
+  "Cut parts are grey.": "कटे हुए भाग धूसर हैं।",
+  "Thin lines lie behind the cut.": "पतली रेखाएँ कटाव के पीछे हैं।",
+  "Foundations and the layers of walls and roofs are not shown.": "नींव और दीवारों तथा छतों की परतें नहीं दिखाई गई हैं।",
+  "The slab on the ground is drawn {n} mm thick.": "ज़मीन पर स्लैब {n} mm मोटा बनाया गया है।"
  }
 }

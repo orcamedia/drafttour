@@ -998,6 +998,16 @@
   "eight sides": "آٹھ اطراف",
   "quarter of a circle": "چوتھائی دائرہ",
   "L upside down": "الٹی L شکل",
-  "own shape": "اپنی شکل"
+  "own shape": "اپنی شکل",
+  "Section": "سیکشن",
+  "Sections": "سیکشنز",
+  "Levels": "سطحیں",
+  "Eaves": "چھت کا کنارہ",
+  "Ground level": "زمین کی سطح",
+  "Levels in metres over the ground floor.": "سطحیں زمینی منزل سے اوپر میٹر میں ہیں۔",
+  "Cut parts are grey.": "کٹے ہوئے حصے سرمئی ہیں۔",
+  "Thin lines lie behind the cut.": "باریک لکیریں کٹائی کے پیچھے ہیں۔",
+  "Foundations and the layers of walls and roofs are not shown.": "بنیادیں اور دیواروں اور چھتوں کی تہیں نہیں دکھائی گئیں۔",
+  "The slab on the ground is drawn {n} mm thick.": "زمین پر سلیب {n} mm موٹا بنایا گیا ہے۔"
  }
 }

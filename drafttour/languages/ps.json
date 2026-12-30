@@ -998,6 +998,16 @@
   "eight sides": "اته اړخونه",
   "quarter of a circle": "د دایرې څلورمه برخه",
   "L upside down": "د L سرچپه بڼه",
-  "own shape": "خپل شکل"
+  "own shape": "خپل شکل",
+  "Section": "مقطع",
+  "Sections": "مقطعې",
+  "Levels": "کچې",
+  "Eaves": "د چت څنډه",
+  "Ground level": "د ځمکې کچه",
+  "Levels in metres over the ground floor.": "کچې په متر د ځمکني پوړ له پاسه دي.",
+  "Cut parts are grey.": "پرې شوې برخې خړې دي.",
+  "Thin lines lie behind the cut.": "نرۍ کرښې د پرېکون شاته دي.",
+  "Foundations and the layers of walls and roofs are not shown.": "بنسټونه او د دېوالونو او چتونو طبقې نه دي ښودل شوي.",
+  "The slab on the ground is drawn {n} mm thick.": "پر ځمکه سلیب {n} mm پنډ رسم شوی دی."
  }
 }

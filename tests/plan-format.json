@@ -1,5 +1,5 @@
 {
- "schema": 39,
+ "schema": 40,
  "known": {
   "arches": [
    "corners",
@@ -890,6 +890,11 @@
    "subtitle",
    "units"
   ],
+  "settings of section": [
+   "at",
+   "look",
+   "name"
+  ],
   "settings of service": [
    "amps",
    "at",
@@ -959,6 +964,7 @@
    "sales_plan",
    "scale",
    "schema",
+   "sections",
    "services",
    "skirting",
    "stairs",

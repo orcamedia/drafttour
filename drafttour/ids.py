@@ -50,6 +50,7 @@ VERSIONS = {
     37: 'zellige tiles',
     38: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
     39: 'room reflections, walkthrough cameras and glass',
+    40: 'sections: the building cut along a line',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',

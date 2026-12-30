@@ -357,7 +357,7 @@ function settleOutline(id){
   if(dx||dy){
     const starts=models.map((_,i)=>startOf(i));
     models=models.map((m,i)=>movedModel({...m,start:starts[i]},dx,dy));
-    all=all.floors?{...all,...(all.start?{start:movedStart(all.start,dx,dy)}:{}),...(all.outside?{outside:movedOutside(all.outside,dx,dy)}:{}),floors:all.floors.map(f=>movedPlan(f,dx,dy))}:movedPlan(all,dx,dy);
+    all=all.floors?{...all,...(all.start?{start:movedStart(all.start,dx,dy)}:{}),...(all.outside?{outside:movedOutside(all.outside,dx,dy)}:{}),...(all.sections?{sections:movedSections(all.sections,dx,dy)}:{}),floors:all.floors.map(f=>movedPlan(f,dx,dy))}:movedPlan(all,dx,dy);
     cx+=dx;cy+=dy;
   }
   show();
@@ -406,6 +406,7 @@ function outlineOverlay(px){
 }
 
 // ---------- everything a plan holds, moved as a whole
+const movedSections=(list,dx,dy)=>list.map(s=>({...s,at:slide(s.at,dx,dy)}));
 const movedStart=(s,dx,dy)=>({...s,...Object.fromEntries(['at','look'].filter(k=>s[k]).map(k=>[k,[s[k][0]+dx,s[k][1]+dy]]))});
 function movedPlan(level,dx,dy){
   const by=p=>[p[0]+dx,p[1]+dy], at=q=>q.length===2?by(q):slide(q,dx,dy), out={...level};
@@ -427,6 +428,7 @@ function movedPlan(level,dx,dy){
   });
   if(level.start) out.start=movedStart(level.start,dx,dy);
   if(level.outside) out.outside=movedOutside(level.outside,dx,dy);
+  if(level.sections) out.sections=movedSections(level.sections,dx,dy);
   if(level.reference){
     const {mm_per_px:k,origin_px:[i,j]}=level.reference;
     out.reference={...level.reference,origin_px:[i-dx/k,j-dy/k]};
