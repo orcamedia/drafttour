@@ -84,6 +84,7 @@ class LedCeiling(unittest.TestCase):
         """The baked light of a plan without these must survive this feature: the key leaves the marked parts out."""
         text = SCENE.read_text(encoding='utf-8')
         rest = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', text, flags=re.S)      # a light on a wall has a glow as well, in marks of its own
+        rest = re.sub(r'/\*sign\*/.*?/\*endSign\*/\n?', '', rest, flags=re.S)             # and so do letters with light behind them
         rest = re.sub(r'/\*led\*/.*?/\*endLed\*/', '', rest, flags=re.S)
         self.assertEqual(text.count('/*led*/'), text.count('/*endLed*/'))
         self.assertNotRegex(rest, r'halo|led_ceiling|floating:|TONE')

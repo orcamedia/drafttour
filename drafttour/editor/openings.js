@@ -1,6 +1,6 @@
 // Windows with a design of their own, and panels, height and glass of doors. The same sums as drafttour/openings.py: keep the two alike.
 const PANES={fixed:'Fixed',left:'Turns, hinges left',right:'Turns, hinges right',top:'Turns, hinges on top',bottom:'Turns, hinges below',slide_left:'Slides left',slide_right:'Slides right',louvre:'Louvre'};
-const GLAZING={clear:'Clear',frosted:'Frosted',tinted:'Tinted'};
+const GLAZING={clear:'Clear',frosted:'Frosted',tinted:'Tinted',ribbed:'Ribbed'};
 const WINDOW_KEYS=['columns','rows','opens','frame','frame_width','glass','opens_in','inside'];
 const isHatch=o=>o.glass==='none';   // only an opening in the wall, with a sill
 const ownWindow=o=>!isHatch(o)&&WINDOW_KEYS.some(k=>k in o);

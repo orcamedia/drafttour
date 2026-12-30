@@ -34,7 +34,7 @@ fi
 work=$(mktemp -d)
 app="$work/image/DraftTour.app"
 inside="$app/Contents/Resources"
-mkdir -p dist "$app/Contents/MacOS" "$inside/program" "$inside/python/bin" "$inside/python/lib/python3.13/site-packages" "$work/DraftTour.iconset"
+mkdir -p dist "$app/Contents/MacOS" "$inside/program" "$inside/python/bin" "$inside/python/lib/python3.13/site-packages" "$work/DraftTour.iconset" "$work/DraftTourProject.iconset"
 
 echo "Python and packages"
 uv python install --quiet --no-bin --install-dir "$work/pythons" "$python"
@@ -61,15 +61,18 @@ py="$inside/python/bin/python3.13"
 echo "App"
 swiftc -O ${check:+-D CHECK} -target "$arch-apple-macos14.0" mac/DraftTour.swift -o "$app/Contents/MacOS/DraftTour"
 sed "s/VERSION/$version/" mac/Info.plist > "$app/Contents/Info.plist"
-# up to 32 pixels the icon is the drawing with wider lines, which would close otherwise
-for size in 16 32 128 256 512; do
-  small=; double=
-  [ $size -le 32 ] && small=-small
-  [ $((size * 2)) -le 32 ] && double=-small
-  sips -z $size $size "mac/icon$small.png" --out "$work/DraftTour.iconset/icon_${size}x$size.png" >/dev/null
-  sips -z $((size * 2)) $((size * 2)) "mac/icon$double.png" --out "$work/DraftTour.iconset/icon_${size}x$size@2x.png" >/dev/null
+# up to 32 pixels an icon is the drawing with wider lines, which would close otherwise
+for pair in DraftTour:icon DraftTourProject:project; do      # of the app, and of a project file
+  set="$work/${pair%:*}.iconset" from="mac/${pair#*:}"
+  for size in 16 32 128 256 512; do
+    small=; double=
+    [ $size -le 32 ] && small=-small
+    [ $((size * 2)) -le 32 ] && double=-small
+    sips -z $size $size "$from$small.png" --out "$set/icon_${size}x$size.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) "$from$double.png" --out "$set/icon_${size}x$size@2x.png" >/dev/null
+  done
+  iconutil -c icns "$set" -o "$inside/${pair%:*}.icns"
 done
-iconutil -c icns "$work/DraftTour.iconset" -o "$inside/DraftTour.icns"
 
 echo "Signature: $sign_as"
 sign=(codesign --force --sign "$sign_as")

@@ -690,6 +690,12 @@
   "Green marble": "ਹਰਾ ਸੰਗਮਰਮਰ",
   "Terrazzo": "ਟੈਰਾਜ਼ੋ",
   "Zellige": "ਜ਼ੇਲੀਜ",
+  "Checkerboard": "ਸ਼ਤਰੰਜ ਪੈਟਰਨ",
+  "Petal tiles": "ਪੱਤੀਆਂ ਵਾਲੀਆਂ ਟਾਈਲਾਂ",
+  "Star tiles": "ਤਾਰਾ ਟਾਈਲਾਂ",
+  "Scallop tiles": "ਮੱਛੀ ਦੇ ਚਾਨਿਆਂ ਵਰਗੀਆਂ ਟਾਈਲਾਂ",
+  "Triangle tiles": "ਤਿਕੋਣ ਟਾਈਲਾਂ",
+  "Hexagon tiles": "ਛੇ-ਕੋਨੀ ਟਾਈਲਾਂ",
   "Rattan": "ਰਤਨ",
   "Loop wool": "ਲੂਪ ਉੱਨ",
   "stripes": "ਧਾਰੀਆਂ",
@@ -997,6 +1003,16 @@
   "eight sides": "ਅੱਠ ਪਾਸੇ",
   "quarter of a circle": "ਚੌਥਾਈ ਚੱਕਰ",
   "L upside down": "ਉਲਟਾ L",
-  "own shape": "ਆਪਣਾ ਆਕਾਰ"
+  "own shape": "ਆਪਣਾ ਆਕਾਰ",
+  "Section": "ਸੈਕਸ਼ਨ",
+  "Sections": "ਸੈਕਸ਼ਨ",
+  "Levels": "ਉਚਾਈ ਦੇ ਪੱਧਰ",
+  "Eaves": "ਛੱਤ ਦਾ ਕਿਨਾਰਾ",
+  "Ground level": "ਜ਼ਮੀਨ ਦਾ ਪੱਧਰ",
+  "Levels in metres over the ground floor.": "ਜ਼ਮੀਨੀ ਮੰਜ਼ਿਲ ਤੋਂ ਉਚਾਈ ਮੀਟਰਾਂ ਵਿੱਚ।",
+  "Cut parts are grey.": "ਕੱਟੇ ਹਿੱਸੇ ਸਲੇਟੀ ਹਨ।",
+  "Thin lines lie behind the cut.": "ਪਤਲੀਆਂ ਲਾਈਨਾਂ ਕੱਟ ਦੇ ਪਿੱਛੇ ਹਨ।",
+  "Foundations and the layers of walls and roofs are not shown.": "ਨੀਂਹ ਅਤੇ ਕੰਧਾਂ ਤੇ ਛੱਤਾਂ ਦੀਆਂ ਪਰਤਾਂ ਨਹੀਂ ਦਿਖਾਈਆਂ ਗਈਆਂ।",
+  "The slab on the ground is drawn {n} mm thick.": "ਜ਼ਮੀਨ ਉੱਤੇ ਸਲੈਬ {n} mm ਮੋਟੀ ਬਣਾਈ ਗਈ ਹੈ।"
  }
 }

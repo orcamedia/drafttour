@@ -48,13 +48,16 @@ VERSIONS = {
     35: 'light patterns that come with DraftTour',
     36: 'stairs with winders or with three flights, and lifts with a door on two sides',
     37: 'zellige tiles',
-    38: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
-    39: 'room reflections, walkthrough cameras and glass',
-    40: 'sun shafts, atmospheric haze, wind and moving water',
-    41: 'indirect light, woven fabrics and window casings',
+    38: 'canopies, awnings and fold-up shutters, and signs in letters',
+    39: 'tiles in two colours, and ribbed glass',
+    40: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
+    41: 'room reflections, walkthrough cameras and glass',
+    42: 'sections: the building cut along a line',
+    43: 'sun shafts, atmospheric haze, wind and moving water',
+    44: 'indirect light, woven fabrics and window casings',
 }
 SCHEMA = max(VERSIONS)
-NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
+NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', canopies='canopy', signs='sign', cladding='cladding',
              railings='railing', wall_finishes='wall finish', services='service', ceiling_openings='ceiling opening', dimensions='dimension', labels='label', levels='level', level_steps='steps', floors='floor', pools='pool', areas='area', plants='plant', lights='garden light', posts='post', gates='gate',
              dormers='dormer', skylights='roof window', steps='garden steps', low_walls='low wall')
 KINDS = tuple(NAMES)[:-11]                                  # the lists of a floor whose entries can have an id. The floors themselves can too, and those of the garden and the roof

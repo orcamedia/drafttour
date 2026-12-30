@@ -221,7 +221,7 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.canopies,plan.signs,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();

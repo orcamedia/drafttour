@@ -1,6 +1,6 @@
 # Zellige: small glazed tiles with a handmade look. Green ones behind a kitchen, from the worktop to the shelf line, white ones
 # around a bathroom, and blue ones at half the size on its floor. In mm.
-schema: 33
+schema: 37
 name: Zellige kitchen
 ceiling: 2700
 outline: [[0, 0], [7500, 0], [7500, 4200], [0, 4200]]

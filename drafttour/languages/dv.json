@@ -691,6 +691,12 @@
   "Green marble": "ފެހި މާބަލް",
   "Terrazzo": "ޓެރާޒޯ",
   "Zellige": "ޒެލީޖް",
+  "Checkerboard": "ޗެސްބޯޑު ޑިޒައިން",
+  "Petal tiles": "ފިޔަކޮޅު ޑިޒައިންގެ ޓައިލްސް",
+  "Star tiles": "ތަރި ޑިޒައިންގެ ޓައިލްސް",
+  "Scallop tiles": "މަސްކާށި ޑިޒައިންގެ ޓައިލްސް",
+  "Triangle tiles": "ތިންކަން ޑިޒައިންގެ ޓައިލްސް",
+  "Hexagon tiles": "ހަކަން ޓައިލްސް",
   "Rattan": "ރެޓަން",
   "Loop wool": "ލޫޕް ވުލް",
   "stripes": "ރޮނގުރޮނގު",
@@ -998,6 +1004,16 @@
   "eight sides": "އަށް އަރި",
   "quarter of a circle": "ބޮޅުގެ ހަތަރުބައިކުޅަ އެއްބައި",
   "L upside down": "މަތިން ތިރިއަށް އެނބުރިފައިވާ L",
-  "own shape": "އަމިއްލަ ބައްޓަން"
+  "own shape": "އަމިއްލަ ބައްޓަން",
+  "Section": "ސެކްޝަން",
+  "Sections": "ސެކްޝަންތައް",
+  "Levels": "އުސްމިންތައް",
+  "Eaves": "ފުރާޅުގެ ކައިރި",
+  "Ground level": "ބިމުގެ އުސްމިން",
+  "Levels in metres over the ground floor.": "އުސްމިންތައް މީޓަރުން، ބިންމަތީ ފަންގިފިލާގެ މައްޗަށެވެ.",
+  "Cut parts are grey.": "ކެނޑިފައިވާ ބައިތައް އަޅި ކުލައިގައެވެ.",
+  "Thin lines lie behind the cut.": "ހިމަ ރޮނގުތައް ވަނީ ކެނޑި ތަނުގެ ފަހަތުގައެވެ.",
+  "Foundations and the layers of walls and roofs are not shown.": "ބިންގަލާއި ފާރާއި ފުރާޅުގެ ފަށަލަތައް ނުދައްކައެވެ.",
+  "The slab on the ground is drawn {n} mm thick.": "ބިމުގެ ސްލެބް ކުރަހާފައިވަނީ {n} mm ގެ ބޯމިނުގައެވެ."
  }
 }

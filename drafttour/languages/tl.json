@@ -690,6 +690,12 @@
   "Green marble": "Berdeng marmol",
   "Terrazzo": "Terrazzo",
   "Zellige": "Zellige",
+  "Checkerboard": "Checkerboard",
+  "Petal tiles": "Tiles na may talulot",
+  "Star tiles": "Tiles na may bituin",
+  "Scallop tiles": "Tiles na parang kaliskis",
+  "Triangle tiles": "Tiles na may tatsulok",
+  "Hexagon tiles": "Tiles na heksagono",
   "Rattan": "Rattan",
   "Loop wool": "Loop na lana",
   "stripes": "mga guhit",
@@ -997,6 +1003,16 @@
   "eight sides": "walong gilid",
   "quarter of a circle": "sangkapat na bilog",
   "L upside down": "baligtad na L",
-  "own shape": "sariling hugis"
+  "own shape": "sariling hugis",
+  "Section": "Seksiyon",
+  "Sections": "Mga seksiyon",
+  "Levels": "Mga antas",
+  "Eaves": "Gilid ng bubong",
+  "Ground level": "Antas ng lupa",
+  "Levels in metres over the ground floor.": "Mga antas sa metro mula sa sahig ng unang palapag.",
+  "Cut parts are grey.": "Kulay abo ang mga bahaging hiniwa.",
+  "Thin lines lie behind the cut.": "Nasa likod ng hiwa ang maninipis na linya.",
+  "Foundations and the layers of walls and roofs are not shown.": "Hindi ipinapakita ang mga pundasyon at ang mga patong ng dingding at bubong.",
+  "The slab on the ground is drawn {n} mm thick.": "Iginuhit ang slab sa lupa na {n} mm ang kapal."
  }
 }

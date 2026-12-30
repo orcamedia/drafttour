@@ -690,6 +690,12 @@
   "Green marble": "Marbre vert",
   "Terrazzo": "Terrazzo",
   "Zellige": "Zellige",
+  "Checkerboard": "Damier",
+  "Petal tiles": "Carreaux à pétales",
+  "Star tiles": "Carreaux à étoiles",
+  "Scallop tiles": "Carreaux écailles",
+  "Triangle tiles": "Carreaux à triangles",
+  "Hexagon tiles": "Carreaux hexagonaux",
   "Rattan": "Rotin",
   "Loop wool": "Laine bouclée",
   "stripes": "rayures",
@@ -997,6 +1003,16 @@
   "eight sides": "huit côtés",
   "quarter of a circle": "quart de cercle",
   "L upside down": "L renversé",
-  "own shape": "forme personnalisée"
+  "own shape": "forme personnalisée",
+  "Section": "Coupe",
+  "Sections": "Coupes",
+  "Levels": "Niveaux",
+  "Eaves": "Égout du toit",
+  "Ground level": "Niveau du sol",
+  "Levels in metres over the ground floor.": "Niveaux en mètres au-dessus du rez-de-chaussée.",
+  "Cut parts are grey.": "Les parties coupées sont en gris.",
+  "Thin lines lie behind the cut.": "Les traits fins sont derrière la coupe.",
+  "Foundations and the layers of walls and roofs are not shown.": "Les fondations et les couches des murs et des toits ne sont pas représentées.",
+  "The slab on the ground is drawn {n} mm thick.": "La dalle sur le sol est dessinée avec {n} mm d'épaisseur."
  }
 }

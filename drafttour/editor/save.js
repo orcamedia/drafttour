@@ -34,7 +34,7 @@ function saveNote(heading,text,{name='',ask='',action,file=false}={}){
   $('saveName').value=name;
   $('saveGo').hidden=!action;
   $('saveGo').textContent=ask;
-  $('saveFile').hidden=$('saveFileNote').hidden=!file;
+  $('saveFile').hidden=$('saveFileNote').hidden=$('savePictureRow').hidden=!file;
   $('saveForm').onsubmit=e=>{e.preventDefault();$('saveDialog').close();action?.();};
   if(!$('saveDialog').open) $('saveDialog').showModal();
   if(name) $('saveName').select();
@@ -48,7 +48,8 @@ function saveAs(){ // a copy under another name. The project that is open stays 
 async function saveFile(){
   $('saveFile').disabled=true;
   try{
-    const draft=yaml(),blob=await (await studioRequest('pack',JSON.stringify({draft})).catch(e=>{throw e instanceof TypeError?Error('Studio is not running. Start it again, then try once more.'):e;})).blob();
+    const draft=yaml(),picture=DATA.studio.picture===false?undefined:await homePicture().catch(error=>{console.warn('No picture of the project',error);});
+    const blob=await (await studioRequest('pack',JSON.stringify({draft,picture,plain:DATA.studio.picture===false})).catch(e=>{throw e instanceof TypeError?Error('Studio is not running. Start it again, then try once more.'):e;})).blob();
     const a=document.createElement('a'),url=URL.createObjectURL(blob);
     a.href=url;a.download=(String(all.name||'project').replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').trim()||'project')+'.drafttour';
     a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -79,6 +80,7 @@ async function savePlan({force=false,name,auto=false}={}){
     DATA.studio.version=result.version;
     savedStep=step;
     DATA.studio.draft=false;notSaved=null;
+    pictureSoon();
     if(!auto) $('hint').textContent='Saved to '+DATA.studio.folder+'/plan.yaml'+(result.backup?' · Earlier version kept in backups':'');
     return true;
   }catch(e){if(auto) couldNotSave(step,e.message,e.again);else saveNote('Not saved',e.message);}
@@ -114,6 +116,7 @@ function setupSave(){
     if(e.metaKey||e.ctrlKey||e.shiftKey||!autosaves()||!unsaved()&&!saving) return;
     e.preventDefault();
     await saveSettled();await now();
+    if(pictureTools) await Promise.race([keepPicture(),new Promise(done=>setTimeout(done,1500))]); // quick once one was made
     location.href=$('home').href;                          // still asks when something could not be saved
   };
   $('closeSave').onclick=()=>$('saveDialog').close();
@@ -124,6 +127,7 @@ function setupSave(){
       if(!$('save').disabled&&!document.querySelector('dialog[open]')) savePlan();
     }
   });
+  setupPicture();
   saveButton();
   if(DATA.studio.drawing) openDrawing();
 }
