@@ -28,7 +28,7 @@
   assert.equal(smoke.ior,1.62);
   assert.equal(smoke.thickness,.018);
   assert.ok(walkGlass(T,{glass:'frosted'},()=>null).roughness>smoke.roughness);
-  const copies=[];                      // each capture has a copy of its own, and the one before is let go
+  const copies=[];                                              // each capture has a copy of its own, and the one before is let go
   const ours=Object.create(T,{PMREMGenerator:{value:class{fromCubemap(cube){assert.ok(cube.isCubeTexture);const copy={texture:new T.Texture(),gone:false,dispose(){this.gone=true;}};copies.push(copy);return copy;}dispose(){}}}});
   for(const coordinateSystem of [T.WebGLCoordinateSystem,T.WebGPUCoordinateSystem]){
     const world=new T.Scene(),position=new T.Vector3(0,1.6,0);
@@ -62,15 +62,22 @@
     mirrors.draw(true,true);
     assert.equal(mirrors.count(),0);
     mirrors.dispose();
+    const sky=new T.Texture();
+    pane.material.userData.scenery={map:sky,angle:1,strength:.6,own:1};
+    showScenery(pane.material);
     const probe=walkProbe(ours,rend,world,s);
     for(let i=0;i<6;i++)assert.equal(probe.draw(position,'room'),i<5);
     assert.deepEqual(calls,[0,1,2,3,4,5]);
     assert.equal(target,null);
     assert.ok(pane.visible&&pane.material.envMap===copies.at(-1).texture);
     assert.equal(shiny.material.envMap,pane.material.envMap);
+    assert.equal(pane.material.envMapRotation.y,0);
+    assert.equal(pane.material.envMapIntensity,1);
     assert.equal(matte.material.envMap,null);
     assert.equal(probe.draw(position,'room'),false);
     assert.equal(calls.length,6);
+    showScenery(pane.material);                                 // the scenery waits while the room is shown
+    assert.equal(pane.material.envMap,copies.at(-1).texture);
     const first=copies.at(-1);
     for(let i=0;i<6;i++)probe.draw(position,'night');
     assert.ok(first.gone&&copies.at(-1)!==first&&!copies.at(-1).gone);
@@ -79,6 +86,9 @@
     probe.draw(position,'other',true);
     assert.ok(copies.at(-1).gone);
     assert.equal(pane.material.transmission,0);
+    assert.equal(pane.material.envMap,sky);
+    assert.equal(pane.material.envMapRotation.y,1);
+    assert.equal(pane.material.envMapIntensity,.6);
     assert.equal(shiny.material.envMap,null);
     assert.equal(probe.draw(position,'other'),true);
     assert.equal(pane.material.transmission,1);
@@ -87,7 +97,7 @@
       console.warn=()=>{};
       rend.render=()=>{throw Error('device unavailable');};
       assert.equal(probe.draw(position,'other'),false);
-      assert.ok(target===null&&pane.visible&&!pane.material.envMap);
+      assert.ok(target===null&&pane.visible&&pane.material.envMap===sky);
     }finally{console.warn=warn;}
   }
   $('filmReset').click();
