@@ -87,7 +87,7 @@ async function renderCatalog(){
     while(pendingCards.size){
       const [card]=pendingCards;
       pendingCards.delete(card);
-      if(!libraryOpen||card.parentElement.hidden)continue;
+      if((!libraryOpen&&!decorating)||card.parentElement.hidden)continue;
       catalogObserver?.unobserve(card);
       const name=card.dataset.model;
       const group=new T.Group();
@@ -202,6 +202,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       if(favourites.has(name))favourites.delete(name);
       else favourites.add(name);
       saveShelf('stars',[...favourites]);
+      if(decorating){star.setAttribute('aria-pressed',String(favourites.has(name)));return decorFilter();}
       if(shelf==='Favourites'&&piece?.name===name)cancelPiece();
       filterFurniture();
     };
@@ -215,7 +216,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       <span class="pieceStyle">${escapeText(meta.style||meta.group)}</span><span class="pieceName">${escapeText(pieceLabel(name))}</span><small>${mount?mount+' · ':''}${w} × ${d} mm</small><span class="piecePrice" hidden></span>`;
     card.onpointerdown=e=>{
       if(e.button!==0||!e.isPrimary||drag||orbit) return;
-      if(swap) return;                                          // a tap is enough: see onclick
+      if(swap||decorating) return;                                          // a tap is enough: see onclick
       if(!library[name]) return loadPiece(name,card);
       choosePiece(name,card);
       piece.pointer=e.pointerId;
@@ -234,7 +235,7 @@ function buildCatalog(names=Object.keys(furnitureTypes)){
       if(piece.moved) dropPiece(e);
     };
     card.onlostpointercapture=e=>{if(piece?.pointer===e.pointerId) cancelPiece();};
-    card.onclick=e=>{if(swap) swapTo(name,card);else if(!e.detail) library[name]?choosePiece(name,card):loadPiece(name,card);};
+    card.onclick=e=>{if(decorating)return decorSelect(name,card);if(swap) swapTo(name,card);else if(!e.detail) library[name]?choosePiece(name,card):loadPiece(name,card);};
     tile.append(card);
     tile.append(star);
     $('catalogList').append(tile);

@@ -845,9 +845,18 @@ async function renderModel(){
     }
     disposeModel();
     scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();
-  }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
+  }catch(e){
+    if(decorating){
+      decorating.preview=decorating.walk=false;
+      decorating.wall=null;
+      leaveDecorate();
+    }else if(!wallView) mode(false);
+    $('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';
+    console.error(e);
+  }
 }
 function cutawayCamera(aspect){
+  if(decorating)return decorCamera(aspect);
   if(outsideOn()&&outsideParts()) return outsideCamera(aspect);
   const range=span*.00078/zoom*Math.max(1,1/aspect);
   const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,span/100);
@@ -863,6 +872,7 @@ function paint(){
   const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
   renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
+  if(decorating)return decorProject(camera);
   modelInk();
 }
 bindOrbit();
@@ -874,7 +884,7 @@ function bindOrbit(){
     if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     if(drag) return;
     canvas.focus({preventScroll:true});
-    if(modelDown(e)) return canvas.setPointerCapture(e.pointerId);
+    if(!decorating&&modelDown(e)) return canvas.setPointerCapture(e.pointerId);
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
   };
@@ -887,6 +897,11 @@ function bindOrbit(){
       view.pitch=Math.max(-1.3,Math.min(1.3,orbit.pitch-(e.clientY-orbit.y)*.006));
     }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
     paint();
+  };
+  canvas.onpointerup=e=>{
+    if(!decorating||orbit?.id!==e.pointerId||Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>5)return;
+    const o=modelAt(e)?.o;
+    if(o?.key==='items')decorSwap(o.id);
   };
   canvas.onpointercancel=()=>modelUp(true);
   canvas.onlostpointercapture=()=>{orbit=null;modelUp();};
@@ -1027,6 +1042,7 @@ setupSwap();
 const openCabinetry=setupCabinetry();
 const openParametric=setupParametric();
 setupFurnishing();
+setupDecorate();
 setupDesignAssistant();
 setupPlanGenerator();
 setupImport();

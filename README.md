@@ -1613,6 +1613,25 @@ It measures corridors, doors, the space behind desks and in front of cupboards, 
 walk to the way out, lists what is tight, and draws it on the plan. Give it several plans to compare them. The targets
 are planning guidance, not the building rules of your country.
 
+### Decorate a room in 3D
+
+Choose a floor, then **Decorate** in the view bar. Pick a room and check its suggested use.
+Drag to turn the cutaway, pinch to zoom and use **Fit room** to reset the view.
+
+- Tap **＋** for a suggested position. Swipe through the tray and tap a model to place it.
+  **Next layout** cycles through other arrangements where available. Pins do not change the plan.
+- Choose a furniture type to search the room for a free position. Studio checks the footprint,
+  ceiling, approaches to doors and walking routes. It can suggest nightstands beside a bed
+  or a table in front of a sofa. If there is no clear position, try a smaller piece.
+- Tap a piece, **⇄** or **Swap furniture** to try replacements in place. **Revert** restores the
+  original. **Keep** finishes the comparison. Several previews count as one step for **Undo**.
+- **Done** keeps changes and returns to the previous view. Use the regular 3D model for precise
+  dragging and rotation. Furniture must be visible and unlocked.
+
+The tray uses models already loaded in the editor. For wall-mounted objects, items that stand
+on another piece and models still in a Studio collection, use **3D furniture**. The suggestions
+do not check plumbing or electrical connections.
+
 ### Auto-furnish a room
 
 Open **Auto-furnish room** in the panel. Select a room on the current floor and

@@ -158,7 +158,7 @@ function startSwap(){
   $('swapAllText').textContent=others.length===1?'Also the other one like it on this floor':'Also the '+others.length+' others like it on this floor';
   $('swapNote').textContent='Tap a model to see it here. The most alike come first.';
   swapPanel(true);
-  showFurniture(true);
+  if(!decorating)showFurniture(true);
   swapCards();
 }
 function swapPanel(on){
