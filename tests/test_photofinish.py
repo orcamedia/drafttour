@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,8 @@ from drafttour import editor, glb, model, photofinish, render, salesplan, schedu
 from drafttour.render import looks
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import zellige  # noqa: E402
 opened = lambda src: Image.open(io.BytesIO(base64.b64decode(src.split(',', 1)[1])))
 
 
@@ -40,7 +43,7 @@ class PhotoFinishes(unittest.TestCase):
         for kind, p in photofinish.pictures().items():
             with self.subTest(kind=kind):
                 said = photofinish.KINDS[kind]
-                self.assertEqual(said['licence'], 'CC0'); self.assertRegex(said['source'], r'^https://(polyhaven\.com/a/|3dtextures\.me/)\S+$'); self.assertTrue(said['by'])
+                self.assertEqual(said['licence'], 'CC0'); self.assertRegex(said['source'], r'^(https://(polyhaven\.com/a/|3dtextures\.me/)\S+|tools/\w+\.py)$'); self.assertTrue(said['by'])
                 self.assertIn(said['like'], ('wood', 'tile', 'marble', 'carpet', 'concrete')); self.assertRegex(said['color'], r'^#[0-9a-f]{6}$')
                 image = opened(p['map']).convert('RGB'); total += len(p['map'])
                 self.assertEqual(image.width, image.height)
@@ -49,6 +52,31 @@ class PhotoFinishes(unittest.TestCase):
                     lean = np.asarray(opened(p['bumps']).convert('RGB'), float).mean((0, 1)) / 127.5 - 1; total += len(p['bumps'])
                     self.assertLess(abs(lean[:2]).max(), .06); self.assertGreater(lean[2], .7)
         self.assertLess(total, 2_500_000)                  # every editor page carries them
+
+    def test_zellige_repeats_and_no_tile_stands_out(self):
+        colour, normal = zellige.draw(500)
+        self.assertTrue((zellige.draw(500)[0] == colour).all())                      # the same tiles each time
+        for picture in (colour, normal):
+            for a in (0, 1):                               # the last row goes on in the first, as any row goes on in the next one like it
+                lines = np.moveaxis(picture, a, 0); seam = np.abs(lines[0] - lines[-1]).mean()
+                self.assertLess(seam, 1.6 * max(np.abs(lines[k] - lines[k - 1]).mean() for k in range(50, 500, 50)))
+        tiles = colour.mean(2).reshape(10, 50, 10, 50)[:, 10:40, :, 10:40].mean((1, 3)).ravel()
+        far = np.abs(tiles / tiles.mean() - 1)
+        self.assertGreater(tiles.std() / tiles.mean(), .05); self.assertLess(far.max(), .25)
+        slant = (normal * 2 - 1).reshape(10, 50, 10, 50, 3)[:, 10:40, :, 10:40, :2].mean((1, 3))
+        self.assertGreater(np.abs(slant).max(), .02)       # each catches the light in another place
+
+    def test_zellige_in_a_plan(self):
+        m = plan(dict(kind='zellige', color='#3f6d86', scale=.5, rotation=0), wall_finishes=[dict(room='Room', kind='zellige', line=[200, 200, 5200, 200], **{'from': 900, 'to': 1500})])
+        self.assertEqual([k for _, k, _ in salesplan.floors_of(m.floors[0])], ['tile'])
+        wall = web.data(m, m.floors)['wallFinishes'][0]
+        self.assertEqual((wall['finish']['scale'], wall['finish']['rotation'], wall['deep']), (1, 0, 10))
+        run = lambda **made: plan(items=[dict(type='kitchen', at=[200, 200, 1400, 800], model=['base_unit', 'base_unit'], splashback=600, finishes=made)])
+        cloth = web.data(m := run(splashback='zellige', base='walnut_veneer'), m.floors)['items'][0]['cloth']
+        self.assertEqual((cloth['splashback']['kind'], 'worktop' in cloth), ('zellige', False))
+        self.assertEqual(web.data(m := run(worktop='zellige'), m.floors)['items'][0]['cloth']['splashback']['kind'], 'zellige')      # it goes with the worktop
+        for part in ('base', 'plinth'):
+            with self.subTest(part=part), self.assertRaisesRegex(model.PlanError, f'{part} must be one of oak_planks'): run(**{part: 'zellige'})
 
     def test_a_tour_has_only_the_photos_it_shows(self):
         with tempfile.TemporaryDirectory() as d:

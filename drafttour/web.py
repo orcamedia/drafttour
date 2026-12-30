@@ -90,7 +90,7 @@ def data(m, floors=()):
 
     def steps(st):
         return dict(flights=[vars(f) for f in st.flights], landings=[vars(g) for g in st.landings], rails=st.rails, line=st.line, foot=st.foot, head=st.head,
-                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}), **({'color': st.color} if st.color else {}), **({'spiral': st.spiral} if st.spiral else {}))
+                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}), **({'color': st.color} if st.color else {}), **({'spiral': st.spiral} if st.spiral else {}), **({'winders': [vars(g) for g in st.winders]} if st.winders else {}))
 
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None

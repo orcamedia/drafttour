@@ -124,7 +124,7 @@ def read_drawing(body):
     ox, oy = found.origin
     # A single floor cannot have stairs. The editor offers these once there is a floor above.
     stairs = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(q.at)], up=q.up, shape=q.shape or 'straight', sure=q.sure, steps=q.n, note=q.note or '',
-                   **({'turn': q.turn} if q.turn else {}), **({'leave': q.leave} if q.shape == 'spiral' else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
+                   **({'turn': q.turn} if q.turn else {}), **({'winders': True} if getattr(q, 'winders', False) else {}), **({'leave': q.leave} if q.shape == 'spiral' else {}), **({'width': q.width} if q.width else {})) for q in found.stairs if not q.down]
     lifts = [dict(at=[round(v - (oy if i % 2 else ox)) for i, v in enumerate(l.at)], shape='lift', door=l.door, sure=l.sure) for l in found.lifts]
     checks = [plain(w) for w in found.warn]
     if len(stairs) < len(found.stairs):

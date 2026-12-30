@@ -26,7 +26,7 @@ function inferUse(name){
 }
 
 // Where people arrive on this floor: the start of the tour, the stairs and the lifts.
-const arrivals=()=>[startOf(floor)?.at,...M.stairs.map(s=>s.foot),...(models[floor-1]?.stairs||[]).map(s=>s.head),...liftsOn().map(l=>l.front)].filter(Boolean);
+const arrivals=()=>[startOf(floor)?.at,...M.stairs.map(s=>s.foot),...(models[floor-1]?.stairs||[]).map(s=>s.head),...liftsOn().flatMap(l=>l.used.map(s=>s.front))].filter(Boolean);
 
 function furnishingBlocks(room){
   const blocks=[...walkObstacles(true),...liftsOn().map(l=>l.at)];

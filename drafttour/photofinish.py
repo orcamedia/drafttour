@@ -1,4 +1,5 @@
-"""Finishes from photos: herringbone, terrazzo, linen and others. viewer/photos has their pictures, which tools/photofinish.py made, and photos.json says of each
+"""Finishes from photos: herringbone, terrazzo, linen and others, and zellige, which tools/zellige.py draws. viewer/photos has their pictures, which
+tools/photofinish.py made, and photos.json says of each
 
     name    what people call it
     like    which of the drawn finishes it is a kind of. What knows only those, such as the sales plan, treats it as one
@@ -41,6 +42,8 @@ FABRICS = [kind for kind, q in KINDS.items() if q['like'] == 'carpet']
 WOODS, STONES = ['oak_planks', 'walnut_veneer'], [kind for kind, q in KINDS.items() if q['like'] == 'marble']
 COVERS = [*FABRICS, *WOODS, *STONES]
 CABINETS = [*WOODS, *STONES]                            # and the fronts, worktop, splashback and plinth of a run of cabinets
+TILED = ('worktop', 'splashback')                       # the parts of a run that can have tiles as well
+TOPS = [*CABINETS, *(kind for kind, q in KINDS.items() if q['like'] == 'tile')]
 
 
 def cloth(opts):

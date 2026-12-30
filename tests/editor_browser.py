@@ -1508,6 +1508,10 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate("$('cabNew').click()")                              # wood and stone: in the plan, in the model, and there again on the next visit
             page.fill('#cabSplash', '600')
             page.select_option('#cabMade-base', 'walnut_veneer')
+            self.assertEqual(page.evaluate("['base','wall','tall','worktop','splashback','plinth'].filter(k=>$('cabMade-'+k).querySelector('[value=zellige]'))"), ['worktop', 'splashback'])
+            page.select_option('#cabMade-splashback', 'zellige')
+            expect(page.locator('#cab-splashback')).to_have_value(page.evaluate('DATA.photos.zellige.color'))
+            page.select_option('#cabMade-splashback', '')
             page.select_option('#cabMade-worktop', 'green_marble')
             expect(page.locator('#cab-base')).to_have_value(page.evaluate('DATA.photos.walnut_veneer.color'))
             expect(page.locator('#cab-splashback')).to_have_value(page.evaluate('DATA.photos.green_marble.color'))
@@ -2428,6 +2432,103 @@ class EditorBrowser(unittest.TestCase):
             self.assertFalse(yaml.safe_load(page.evaluate('yaml()'))['floors'][0].get('lifts'))
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_stairs_that_turn_and_a_lift_with_two_doors(self):
+        """Three flights, winders and a second door for a lift are set in the panel, built the same as from the plan, and used in the tour."""
+        shell = [[0, 0], [12000, 0], [12000, 8000], [0, 8000]]
+        walls = [[0, 0, 12000, 200], [0, 7800, 12000, 8000], [0, 0, 200, 8000], [11800, 0, 12000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 11800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Turns', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
+            editor.write(model.load(src), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#windersField')).to_be_hidden()
+            page.select_option('#stairShape', 'three')
+            expect(page.locator('#widthField')).to_be_visible()
+            page.check('#stairWinders')
+            self.assertEqual(page.locator('#stairWinders').bounding_box()['width'], 18)
+            for key, value in dict(X=200, Y=200, W=3000, D=2700).items(): page.fill(f'#stair{key}', str(value))
+            expect(page.locator('#stairStats')).to_contain_text('17 steps')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('Connected to Middle.')
+            expect(page.locator('#stairIndex')).to_contain_text('Stair 1 · Three flights')
+            before = page.evaluate('staircase(stairInput(),3000).line')
+            page.click('#turnStair')                           # from the other end: the same way backwards
+            after = page.evaluate('staircase(stairInput(),3000).line')
+            for a, b in zip(before, after[::-1]): self.assertLess(math.dist(a[:2], b[:2]), 1)
+            page.click('#turnStair')
+            page.select_option('#stairIndex', '1')
+            page.select_option('#stairShape', 'lift')
+            page.select_option('#stairUp', 'left')
+            expect(page.locator('#liftOpens')).to_be_hidden()
+            page.select_option('#liftSecond', 'left')
+            expect(page.locator('#stairStats')).to_have_text('Choose another side for the second door.')
+            page.select_option('#liftSecond', 'right')
+            for key, value in dict(X=6000, Y=3000, W=1800, D=1800).items(): page.fill(f'#stair{key}', str(value))
+            self.assertEqual(page.locator('#liftOpens label span').all_text_contents(), ['Low', 'Middle', 'High'])
+            page.locator('#liftOpens select').nth(0).select_option('left')
+            page.locator('#liftOpens select').nth(2).select_option('right')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle, High.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(bare(raw['floors'][0]['lifts']), [dict(at=[6000, 3000, 7800, 4800], door='left', second_door='right', opens=['left', 'both', 'right'])])
+            self.assertEqual(bare(raw['floors'][0]['stairs']), [dict(at=[200, 200, 3200, 2900], shape='three', up='up', turn='right', winders=True)])
+            self.assertEqual(page.evaluate("[$('liftSecond').value,...[...document.querySelectorAll('#liftOpens select')].map(s=>s.value)]"), ['right', 'left', 'both', 'right'])
+            turned = page.evaluate('mirroredPlan(plan,mirrorOf(M.X,0)).lifts[0]')
+            self.assertEqual((turned['door'], turned['second_door'], turned['opens']), ('right', 'left', ['right', 'both', 'left']))
+            built = model.parse(copy.deepcopy(raw), src)
+            self.assertEqual(built.warnings, [])
+            made = page.evaluate('tourData().floors.map(f=>({lifts:f.lifts,doors:f.doors.map(d=>d.lift),steps:f.stairs.map(s=>s.winders.map(w=>w.h))}))')
+            for a, f in zip(made, built.floors):
+                self.assertEqual(a['lifts'], [lifts.data(l) for l in f.lifts])
+                self.assertEqual(a['doors'], [0] * len(f.lifts[0].used))
+                self.assertEqual([[round(h) for h in s] for s in a['steps']], [[round(g.h) for g in s.winders] for s in f.stairs])
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView([5500,3900])'))
+            page.evaluate('updateWalk()')
+            page.click('#crossLevel')                          # up in the lift, and out on the first side that opens there
+            self.assertEqual(page.evaluate('floor'), 1)
+            self.assertTrue(page.evaluate('setView([8300,3900])'))
+            page.evaluate('updateWalk()')
+            expect(page.locator('#crossLevel')).to_have_text('Take the lift to High')       # from its other side
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('[floor,Math.round(view.x)>7800]'), [2, True])
+            page.evaluate('mode(false)')
+            page.click('#browseLevels')                        # without its top floor, the lift says nothing of it
+            page.on('dialog', lambda d: d.accept())
+            page.click('#removeLevel')
+            self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['opens'], ['left', 'both'])
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_a_lift_with_two_doors_in_the_tour(self):
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [9000, 0], [9000, 8000], [0, 8000]]
+        walls = [[0, 0, 9000, 150], [0, 7850, 9000, 8000], [0, 150, 150, 7850], [8850, 150, 9000, 7850]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[150, 150, 8850, 7850]])]) for n in ('Low', 'Middle', 'High')]
+        floors[0] |= dict(lifts=[dict(at=[5000, 5000, 6800, 6800], door='left', second_door='right', opens=['left', 'both', 'right'])],
+                          stairs=[dict(at=[150, 150, 3150, 2850], up='up', shape='three', winders=True), dict(at=[5000, 150, 7100, 3150], up='up', shape='u', winders=True, color='#8a4a2b')])
+        floors[1]['stairs'] = [dict(at=[150, 4900, 3050, 7800], up='down', shape='three')]
+        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src)) as page:
+            for i in range(3):
+                for up in (True, False):
+                    walked = page.evaluate('([i,up])=>__kit.climb(i,up)', [i, up])
+                    self.assertTrue(walked['free'])
+                    self.assertEqual(walked['floor'], (i == 2) + up)
+                    self.assertLess(max(abs(a - b) for a, b in zip(walked['ys'], walked['ys'][1:])), .1)
+            for a, b, right in ((0, 1, False), (1, 2, True), (2, 0, False), (0, 2, True)):
+                with self.subTest(a=a, b=b):
+                    self.assertEqual(page.evaluate('([a,b])=>__kit.ride(0,a,b)', [a, b]), dict(floor=b, free=True, out=True))
+                    self.assertEqual(page.evaluate('__kit.at()[0]>5900'), right)       # out on the side that opens there
 
     def test_footprint_walls_and_partitions(self):
         root = Path(__file__).resolve().parents[1]
@@ -4742,7 +4843,7 @@ class EditorBrowser(unittest.TestCase):
                 page.click('#detect')
                 expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')   # steps are not walls
                 return page.evaluate('pendingFile.matches.stairs')
-            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000)):
+            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000), ('three', [3000, 2000, 6100, 4600], 1000)):
                 for up in stairs.AHEAD:
                     for turn in ('left', 'right') if shape != 'straight' else (None,):
                         box = at if up in ('up', 'down') else [at[1], at[0], at[3], at[2]]
