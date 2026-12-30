@@ -11,6 +11,20 @@
 <key>CFBundleVersion</key><string>VERSION</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>DraftTour project</string>
+<key>CFBundleTypeRole</key><string>Editor</string>
+<key>CFBundleTypeIconFile</key><string>DraftTourProject</string>
+<key>LSHandlerRank</key><string>Owner</string>
+<key>LSItemContentTypes</key><array><string>app.drafttour.project</string></array>
+</dict></array>
+<key>UTExportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>app.drafttour.project</string>
+<key>UTTypeDescription</key><string>DraftTour project</string>
+<key>UTTypeIconFile</key><string>DraftTourProject</string>
+<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>drafttour</string></array></dict>
+</dict></array>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSHumanReadableCopyright</key><string>MIT licence. Copyright 2026 Orca Media Group.</string>

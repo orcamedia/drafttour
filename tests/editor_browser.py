@@ -15,6 +15,7 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+import zipfile
 from http.server import ThreadingHTTPServer
 
 import ezdxf
@@ -30,6 +31,11 @@ import test_dxf_lifts
 from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
+
+
+def workspace_files(file):
+    """What is in a project file."""
+    with zipfile.ZipFile(file) as z: return z.namelist()
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
@@ -1961,6 +1967,41 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_the_picture_of_a_project(self):
+        """The editor keeps a picture of the project for the start screen, and a file that was double-clicked is shown before it opens."""
+        import test_project_files
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve(); projects = base / 'projects'; (projects / 'flat').mkdir(parents=True)
+            (projects / 'flat/plan.yaml').write_text(test_project_files.PLAN, encoding='utf-8'); seen = projects / 'flat' / workspace.PICTURE
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None); server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True); page, errors = browser.new_page(), []; page.set_default_timeout(60000)
+            page.on('pageerror', lambda error: errors.append(str(error))); home = f'http://{server.host}/'
+            page.goto(home + 'p/flat/'); before = page.evaluate('[floor,nightPreview,selected]')
+            page.evaluate('PICTURE.quiet=300;edit(()=>{all.sun=[1,2,3];});savePlan()')                      # by itself, a while after the plan was saved
+            for _ in range(600):
+                if seen.exists(): break
+                page.wait_for_timeout(100)
+            with Image.open(seen) as im:
+                self.assertEqual((im.format, im.size), ('JPEG', (800, 600))); self.assertGreater(len(im.convert('RGB').getcolors(1 << 20)), 500)     # it is not empty
+            self.assertEqual(page.evaluate('[floor,nightPreview,selected]'), before)
+            page.goto(home); page.wait_for_function('document.querySelector("[data-project=flat] img").naturalWidth===800')
+            page.goto(home + 'p/flat/'); page.click('#saveAs'); page.uncheck('#savePicture')
+            for _ in range(100):
+                if not seen.exists(): break
+                page.wait_for_timeout(50)
+            self.assertFalse(seen.exists()); page.goto(home); expect(page.locator('[data-project=flat] svg')).to_have_count(1)
+            # double-clicked: cancelled, and then opened
+            file = base / 'From Ann.drafttour'; file.write_bytes(workspace.pack(projects / 'flat'))
+            server.desk.offered = file; page.goto(home); expect(page.locator('#seenFile')).to_have_text('From Ann.drafttour'); page.click('#seenClose')
+            for _ in range(100):
+                if not server.desk.offered: break
+                page.wait_for_timeout(50)
+            page.goto(home); expect(page.locator('#seenDialog')).to_be_hidden()
+            server.desk.offered = file; page.goto(home); expect(page.locator('#seenName')).to_have_text('Beach flat'); page.click('#seenGo'); page.wait_for_url('**/p/beach-flat/')
+            self.assertEqual(errors, []); browser.close()
+
     def test_save_as_and_other_places(self):
         """A copy under another name, a project as one file and back, and a project that stays in another folder."""
         import test_project_files
@@ -2012,7 +2053,12 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download() as download:
                 card('flat').get_by_role('button', name='Save as file').click()
             self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
-            page.set_input_files('#projectFile', kept)
+            self.assertIn('drafttour-preview.jpg', workspace_files(kept))
+            page.set_input_files('#projectFile', kept)                    # first what is in it
+            expect(page.locator('#seenName')).to_have_text('Beach flat'); expect(page.locator('#seenText')).to_contain_text('1 floor · ')
+            page.wait_for_function('document.getElementById("seenPicture").naturalWidth===800')
+            page.click('#seenClose'); expect(page.locator('#seenDialog')).to_be_hidden(); self.assertFalse((projects / 'beach-flat').exists())
+            page.set_input_files('#projectFile', kept); page.click('#seenGo')
             page.wait_for_url('**/p/beach-flat/')
             self.assertEqual(sun('beach-flat'), [1, 2, 3])
             page.goto(home)

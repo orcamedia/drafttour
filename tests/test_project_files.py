@@ -1,4 +1,5 @@
 """Copies of a project, a project as one file, and projects that are in other folders."""
+import base64
 import io
 import json
 import os
@@ -12,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import yaml
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -84,17 +86,84 @@ class ProjectFiles(unittest.TestCase):
         made = self.root / self.ask('/duplicate', dict(folder='flat', name='Other'))[1]['folder']
         self.assertEqual(bake.light(model.load(made / 'plan.yaml', made), made, False, 1)[1], 'baked')
 
+    # ---------- its picture
+
+    def shot(self, colour='green', size=(800, 600)):
+        out = io.BytesIO(); Image.new('RGB', size, colour).save(out, 'PNG')
+        return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
+
+    def colour(self, content):
+        with Image.open(io.BytesIO(content)) as im: return im.format, im.size, max('red green blue'.split(), key=lambda c: dict(zip(('red', 'green', 'blue'), im.getpixel((400, 300))))[c])
+
+    def test_the_picture_of_a_project(self):
+        token, seen = self.desk.studio('flat').token, self.flat / workspace.PICTURE
+        self.assertEqual([r['seen'] for r in self.desk.shelf.rows()], [0])
+        self.assertEqual(self.ask('/picture', dict(picture=self.shot()), token)[0], 200)
+        self.assertEqual(self.colour(seen.read_bytes()), ('JPEG', (800, 600), 'green'))
+        self.assertGreater(self.desk.shelf.rows()[0]['seen'], 0)
+        kept = seen.read_bytes()
+        for bad in ('data:text/html;base64,aGk=', 'data:image/png;base64,aGk=', 'data:image/png;base64,%%', self.shot(size=(5000, 10))):
+            self.assertEqual(self.ask('/picture', dict(picture=bad), token)[0], 400, bad[:30])
+        self.assertEqual(seen.read_bytes(), kept)
+        made = self.root / self.ask('/duplicate', dict(folder='flat', name='Copy'))[1]['folder']            # a copy has it too
+        self.assertEqual((made / workspace.PICTURE).read_bytes(), kept)
+        self.assertEqual(zipfile.ZipFile(io.BytesIO(self.ask('/pack', dict(folder='flat'))[1])).read(workspace.PICTURE), kept)
+        # what is on screen goes into the file, not into the project
+        draft = (self.flat / 'plan.yaml').read_text(encoding='utf-8')
+        now = zipfile.ZipFile(io.BytesIO(self.ask('/pack', dict(draft=draft, picture=self.shot('blue')), token)[1])).read(workspace.PICTURE)
+        self.assertEqual((self.colour(now)[2], seen.read_bytes()), ('blue', kept))
+        # no picture for who does not want one, also not of the walls, until it is wanted again
+        self.assertEqual(self.ask('/picture', dict(wanted=False), token)[0], 200)
+        self.assertEqual((seen.exists(), b'"picture": false' in self.desk.studio('flat').editor()), (False, True))
+        self.assertEqual([n for n in zipfile.ZipFile(io.BytesIO(self.ask('/pack', dict(folder='flat'))[1])).namelist() if 'preview' in n], [])
+        self.assertEqual([n for n in zipfile.ZipFile(io.BytesIO(self.ask('/pack', dict(draft=draft, plain=True), token)[1])).namelist() if 'preview' in n], [])
+        self.ask('/picture', dict(picture=self.shot('red')), token)
+        self.assertEqual(self.colour(seen.read_bytes())[2], 'red')
+
+    def test_what_is_in_a_file_before_it_is_opened(self):
+        content = self.ask('/pack', dict(folder='flat'))[1]
+        status, seen = self.ask('/look-file', content, **{'X-Name': 'a.drafttour'})
+        self.assertEqual((status, seen['name'], seen['floors'], seen['rooms']), (200, 'Beach flat', 1, 1)); self.assertGreater(seen['area'], 5)
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(seen['picture'].split(',')[1]))).size, (800, 600))       # its walls
+        self.assertEqual([p.name for p in self.root.iterdir()], ['flat'])                                          # and no project yet
+        self.assertEqual(self.ask('/look-file', PLAN.encode(), **{'X-Name': 'draft.yaml'})[1]['name'], 'Beach flat')
+        self.assertIn('damaged', self.ask('/look-file', b'no', **{'X-Name': 'a.drafttour'})[1])
+        # a picture of somebody else is drawn anew, and one that is none is left out
+        note = io.BytesIO(); Image.new('RGB', (900, 300), 'blue').save(note, 'JPEG', comment=b'hidden words')
+        for name, sent, kept in (('one', note.getvalue(), True), ('two', b'<script>', False)):
+            made = self.root / self.ask('/open-file', packed(**{'plan.yaml': PLAN.replace('Beach flat', name), workspace.PICTURE: sent}), **{'X-Name': 'a.drafttour'})[1]['folder']
+            self.assertEqual((made / workspace.PICTURE).exists(), kept)
+            if kept: self.assertNotIn(b'hidden words', (made / workspace.PICTURE).read_bytes())
+
+    def test_a_file_that_was_double_clicked(self):
+        """The Mac and Windows apps say on Studio's input which file it was."""
+        file = self.base / 'från Ann.drafttour'; file.write_bytes(self.ask('/pack', dict(folder='flat'))[1])
+        self.assertEqual(self.ask('/offered', dict(do='look')), (400, 'Open the file again.'))
+        closed = Mock()
+        with patch('builtins.print') as said: self.desk.listen(io.BytesIO(f'Open {file}\r\n'.encode()).readline, closed)
+        said.assert_called_once_with('Offered', flush=True); closed.assert_called_once_with()
+        self.assertIn('"offered": "fr\\u00e5n Ann.drafttour"', self.desk.home().decode())
+        self.assertEqual(self.ask('/offered', dict(do='look'))[1]['name'], 'Beach flat')
+        self.assertEqual(self.ask('/offered', dict(do='look'), self.desk.studio('flat').token)[0], 404)     # the page of a project cannot ask
+        self.assertEqual(self.ask('/offered', dict(do='open'))[1], dict(folder='beach-flat'))
+        self.assertEqual(self.ask('/offered', dict(do='open'))[0], 400)                                   # once
+        self.desk.offered = self.base / 'gone.drafttour'
+        self.assertIn('Cannot read', self.ask('/offered', dict(do='look'))[1])
+        self.assertEqual((self.ask('/offered', dict(do='drop')), self.desk.offered), ((200, {}), None))
+        with patch('builtins.print'): self.desk.listen(io.BytesIO(b'Open plan.yaml\nnoise\n').readline, closed)
+        self.assertIsNone(self.desk.offered)
+
     # ---------- one file
 
     def test_a_project_as_one_file_and_back(self):
         status, content = self.ask('/pack', dict(folder='flat'))
         self.assertEqual(status, 200)
         with zipfile.ZipFile(io.BytesIO(content)) as z:
-            self.assertEqual(sorted(z.namelist()), sorted([*self.BELONGS, 'drafttour.json']))
+            self.assertEqual(sorted(z.namelist()), sorted([*self.BELONGS, 'drafttour.json', workspace.PICTURE]))
         self.desk = studio.Desk(self.base / 'elsewhere', None)                         # another computer
         status, got = self.ask('/open-file', content, **{'X-Name': 'from%20Ann.drafttour'})
         made = self.base / 'elsewhere' / got['folder']
-        self.assertEqual((status, made.name, files(made)), (200, 'beach-flat', self.BELONGS))
+        self.assertEqual((status, made.name, files(made)), (200, 'beach-flat', sorted([*self.BELONGS, workspace.PICTURE])))
         for name in self.BELONGS[:-1]: self.assertEqual((made / name).read_bytes(), (self.flat / name).read_bytes())
         self.assertIn('# her sofa', (made / 'plan.yaml').read_text(encoding='utf-8'))
         self.assertEqual(self.ask('/open-file', content, **{'X-Name': 'a.drafttour'})[1]['folder'], 'beach-flat-2')     # nothing is replaced

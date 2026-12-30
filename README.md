@@ -3245,6 +3245,14 @@ photos are missing, and one with a logo or a 3D model of its own cannot be opene
 [collection](#models-that-are-kept-once) are named in the plan and are not in the file.
 The file is a zip: `plan.yaml` is in it, and `unzip` opens it.
 
+**What is in a file.** Before a file becomes a project, Studio shows what it is: a picture of the home, its name, floors, rooms and size. Choose
+**Open this project** or **Cancel**. In the Mac and Windows apps, project files have an icon of their own, and a double-click opens them in the app.
+
+**The picture.** Studio makes a small picture of the lowest floor in 3D a few seconds after you save and stop working. The start screen shows
+it, and it goes along in the project file. A project that was never opened in the editor shows its walls instead. Whoever has the file can see
+the picture without opening the project. To leave it out, clear **Show a picture of the home on the Projects screen and in the file** in **Save as…**.
+Studio keeps it as `drafttour-preview.jpg` in the project folder.
+
 **A project in another folder.** **Open a folder…** on the start screen asks for the folder that has the `plan.yaml`, for example on an external
 disk or in a client's folder. The project stays there and is saved there, and the start screen lists it with its address from then on. If
 it is not found, because the disk is not connected, it stays in the list until you choose **Take off this list**, which deletes
