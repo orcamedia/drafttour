@@ -43,7 +43,7 @@ function pieceRing({x,y,w,h,obj}){
   return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([a,b])=>[mid[0]+a*Math.cos(t)+b*Math.sin(t),mid[1]-a*Math.sin(t)+b*Math.cos(t)]);
 }
 // The lowest and the highest point of a piece as it is built, from its own underside, and whether above_floor lifts it.
-const pieceHeights=new Map(), BUILDING=['plan','fullWalls','lowWalls','doors','windows','partitions','columns','solid','lifts','stairs','rises','skyholes','open','voids','leans','hoods','canopies','signs','fittings','curves','curtains','railings','wallFinishes','skirting']; // left out: the piece alone is built
+const pieceHeights=new Map(), BUILDING=['plan','fullWalls','lowWalls','doors','windows','partitions','columns','solid','lifts','stairs','rises','skyholes','open','voids','leans','hoods','canopies','signs','niches','fittings','curves','curtains','railings','wallFinishes','skirting']; // left out: the piece alone is built
 function pieceTall(item){
   const key=JSON.stringify({...item,x:0,d:0,above_floor:0});
   if(pieceHeights.has(key)) return pieceHeights.get(key);
@@ -312,7 +312,7 @@ function drawWall(){
   $('scale').textContent=Math.round(zoom*100)+'% · '+w.name;
   wallView.wall=w;wallView.deep=wallDeep(things);
   wallView.items=new Set(things.filter(t=>t.key==='items').map(t=>t.i));
-  const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.environment,all.palette,plan.finishes,plan.wall_finishes,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
+  const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.environment,all.palette,plan.finishes,plan.wall_finishes,plan.niches,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
   if(version===wallVersion) return paint();
   wallVersion=version;
   if(!wallTimer) wallTimer=setTimeout(()=>{wallTimer=null;if(wallView) renderModel();},wallDrag?90:0); // the outlines go at once, the model follows

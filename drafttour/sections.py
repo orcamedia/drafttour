@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge, unary_union
 
-from . import arches, cad, ceilingholes, ceilings, elevations, floorlevels, outside, railings
+from . import arches, cad, ceilingholes, ceilings, elevations, floorlevels, niches, outside, railings
 from .ceilings import flat
 from .model import KEYS
 from .sheetwords import own, say
@@ -261,6 +261,9 @@ def storey(out, m, f):
         opening(out, w, w.at, w.v, w.sill, w.head, up, (('frame', DEEP), ('glass', PANE)))
     for d in f.doors:
         opening(out, d, d.hole, d.v, d.base, d.base + d.high, up, () if d.passage else ((('pane', PANE) if d.leaves and all(l.get('glass') for l in d.leaves) else ('leaf', LEAF)),))
+    for q in f.niches:                                     # the wall is cut out already: this is the curve of its top, and its shelves
+        opening(out, q, q.at, q.v, q.sill, q.head, up, ())
+        for z in q.shelves: block(out, 'glass' if q.shelf == 'glass' else 'frame', box(*q.at), up + z - niches.THICK[q.shelf] / 2, up + z + niches.THICK[q.shelf] / 2)
     for p in f.partitions:
         a, b, c, e = p.line; put = p.pose.out if p.pose else lambda x, d: (x, d); t = max(PANE, p.thickness) / 2
         for u, v in p.shown:

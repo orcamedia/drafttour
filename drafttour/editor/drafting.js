@@ -95,7 +95,7 @@ function reviseWall(i,replacement,original){
       }
     });
   }
-  const staged={walls:original.walls.slice(),doors:original.doors?.slice(),windows:original.windows?.slice()};
+  const staged={walls:original.walls.slice(),niches:original.niches?.slice(),doors:original.doors?.slice(),windows:original.windows?.slice()};
   for(const [j,w] of changed){
     const old=original.walls[j],from=wallAxis(old),to=wallAxis(w);
     const legs=w=>pieces(w,w.path), wrong=isCurve(to)&&curveProblem(to);
@@ -115,6 +115,7 @@ function reviseWall(i,replacement,original){
         const field=o.at?'at':'line';
         staged[key][n]={...o,[field]:slide(o[field],...delta)};
       }
+      for(const id of ridingNiches(old,original)){const n=+id.slice(7), v=original.niches[n];staged.niches[n]={...v,at:slide(v.at,...delta)};}
       staged.walls[j]=w;
       continue;
     }
