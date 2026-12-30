@@ -30,8 +30,8 @@
   assert.ok($('designRight').innerHTML.includes('0 unmatched'));
   $('designReveal').checked=true;
   $('designReveal').onchange();
-  const page=$('designPreview').srcdoc;
-  assert.ok($('designPair').hidden&&!$('designPreview').hidden);
+  const page=$('comparisonFrame').srcdoc;
+  assert.ok($('designPair').hidden&&!$('comparisonFrame').hidden);
   assert.ok(page.includes('B &#60;copy&#62;')&&!page.includes('design_options'));
   assert.equal(page.match(/data:image\/svg/g).length,2);
   assert.ok(page.includes('</script>'));
@@ -72,7 +72,7 @@
   addLevel(true);
   open();$('designFloor').value='1';$('designFloor').onchange();
   assert.ok($('designRight').innerHTML.includes('no matching floor'));
-  assert.ok($('designRevealTools').hidden&&$('designPreview').hidden);
+  assert.ok($('designRevealTools').hidden&&$('comparisonFrame').hidden);
   change();assert.equal(models.length,1);
   change();assert.equal(models.length,2);
   return savedDraft;

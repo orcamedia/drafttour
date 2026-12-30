@@ -140,7 +140,7 @@ function designCard(label,view,other,w,h,highlight){
 }
 function setupOptions(){
   const dialog=$('optionsDialog'),select=$('designOther'),level=$('designFloor'),name=$('designName');
-  const reveal=$('designReveal'),preview=$('designPreview');
+  const reveal=$('designReveal'),preview=$('comparisonFrame');
   let page='';
   function present(){
     preview.hidden=!reveal.checked||!page;

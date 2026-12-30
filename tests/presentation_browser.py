@@ -24,7 +24,7 @@ class PresentationBrowser(unittest.TestCase):
             tab.click('#designDuplicate')
             tab.click('#openDesigns')
             tab.check('#designReveal')
-            frame = tab.frame_locator('#designPreview')
+            frame = tab.frame_locator('#comparisonFrame')
             frame.locator('main').wait_for()
             frame.locator('button').first.click()
             self.assertEqual(frame.locator('input').input_value(), '100')

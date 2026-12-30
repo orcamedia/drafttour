@@ -533,7 +533,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #designSwitch,#designDuplicate{background:var(--sand-11);color:var(--sand-100)}
 #designDelete,#optionsDialog #designError{color:var(--hue-a33d32)}
 #designPair[hidden],#designRevealTools[hidden]{display:none}
-#designPreview{width:100%;height:clamp(320px,60dvh,680px);border:1px solid var(--line);border-radius:12px}
+#comparisonFrame{width:100%;height:clamp(320px,60dvh,680px);border:1px solid var(--line);border-radius:12px}
 #designRevealTools label{display:flex;align-items:center;gap:6px;margin:0}
 #designRevealTools small{flex:1;min-width:155px}
 #designPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -1071,7 +1071,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <label><input type="checkbox" id="designReveal"> Before &amp; after</label>
 <small>The alternative is Before. Only shared project totals appear in the comparison.</small>
 <button id="designDownload">Download comparison</button></div>
-<iframe id="designPreview" sandbox="allow-scripts" title="Before and after floor plans" hidden></iframe>
+<iframe id="comparisonFrame" sandbox="allow-scripts" title="Before and after floor plans" hidden></iframe>
 <div id="designPair"><article id="designLeft"></article><article id="designRight"></article></div>
 <div id="optionsDifferent"></div>
 <label id="designFilter"><input type="checkbox" id="optionsChanges"> Dim matching walls, openings, partitions and furniture</label>
