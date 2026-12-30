@@ -11,7 +11,7 @@ const lightFields={
   softness:['Shadow softness',0,100],lamps:['Lamp intensity',0,200],exposure:['Exposure',50,200]
 };
 const editorPanorama=panoramaView(THREE);
-const envDefaults={rotation:0,intensity:1,brightness:1,contact:0,occlusion:0,rays:0,haze:0,breeze:0,ripples:0};
+const envDefaults={rotation:0,intensity:1,brightness:1,contact:0,occlusion:0,rays:0,haze:0,breeze:0,ripples:0,bounce:0};
 let lightingOpen=false,lightGesture=null,nightPreview=false;
 function sunAngles(direction){
   const [x,y,z]=direction||defaultSun;
@@ -36,6 +36,7 @@ function updateLighting(world,live,recast=true){
   const settings=previewLighting(planLighting(),nightPreview);
 
   daylight.update(all.sun,settings,live,fittings);
+  world.userData.bounce?.(all.environment?.bounce,world.userData.windows,world.userData.tints,all.sun,settings,fittings);
   if(lamp)setLampSurface(lamp,settings.lamps);
   for(const shade of shades||[])setLampShade(shade,settings.lamps);
   for(const o of world.children) o.userData.night?.(nightPreview);                                // the lamps of the garden
@@ -82,6 +83,7 @@ function changeLens(values,remove=[]){
 }
 function syncLighting(){
   const env=all.environment||{};
+  for(const key of ['textile','casing'])$('interior-'+key).value=env[key]||'';
   const custom=env.fov&&![45,55,65,80].includes(env.fov);
   $('lensCustom').hidden=!custom;
   $('lensCustom').value=custom?env.fov:'custom';
@@ -174,6 +176,12 @@ async function panoramaData(file){
 }
 function setupLighting(){
   setupSolar();
+  $('interiorPreset').onclick=()=>changeLens({bounce:.55,textile:'linen',casing:'classic'});
+  $('interiorReset').onclick=()=>changeLens({},['bounce','textile','casing']);
+  for(const key of ['textile','casing']){
+    const input=$('interior-'+key);
+    input.onchange=()=>changeLens({[key]:input.value});
+  }
   $('naturePreset').onclick=()=>changeLens({rays:.48,haze:.32,breeze:.32,ripples:.55});
   $('natureClear').onclick=()=>changeLens({},['rays','haze','breeze','ripples']);
   let ticket=0;
@@ -212,7 +220,7 @@ function setupLighting(){
     };
   }
   for(const key of Object.keys(envDefaults)){
-    const input=$('env-'+key),shade=['contact','occlusion','rays','haze','breeze','ripples'].includes(key);
+    const input=$('env-'+key),shade=['bounce','contact','occlusion','rays','haze','breeze','ripples'].includes(key);
     input.oninput=()=>{
       const value=+input.value/(key==='rotation'?1:100);
       $('env-'+key+'Read').textContent=input.value+(key==='rotation'?'°':'%');

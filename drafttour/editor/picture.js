@@ -49,7 +49,7 @@ function pictureSoon(){                                    // once nobody has to
   clearTimeout(pictureTimer);
   if(!picturesKept()) return;
   const now=performance.now(), wait=Math.max(PICTURE.quiet-(now-lastTouch),pictureAt?PICTURE.again-(now-pictureAt):0,PICTURE.quiet/3);
-  pictureTimer=setTimeout(()=>performance.now()-lastTouch<PICTURE.quiet||dragging()?pictureSoon():keepPicture(),wait);
+  pictureTimer=setTimeout(()=>performance.now()-lastTouch<PICTURE.quiet||dragging()||walkMovie.shot()?pictureSoon():keepPicture(),wait);
 }
 function setupPicture(){
   if(!savable()) return;

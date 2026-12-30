@@ -51,6 +51,16 @@ class Sections(unittest.TestCase):
         self.assertFalse(doc.modelspace().query('LWPOLYLINE[layer=="A-SECT-GROUND"]'))      # the plan does not say where the ground is
         self.assertEqual({round(d.get_measurement()) for d in doc.modelspace().query('DIMENSION')}, {200, 5600, 6000, 2700})
 
+    def test_a_niche_in_the_cut_wall(self):
+        walls = [[0, 0, W, T], [0, D - T, W, D], [0, T, 400, D - T], [W - T, T, W, D - T]]; room = [dict(name='Room', rects=[[400, T, W - T, D - T]])]
+        cut = lambda **o: sections.make(m := read(plan(walls=walls, rooms=room, niches=[dict(at=[200, 1500, 400, 2500], face='right', sill=900, head=2100) | o])), m.sections[0]).cuts
+        whole = sections.make(m := read(plan(walls=walls, rooms=room)), m.sections[0]).cuts['wall'].area
+        self.assertAlmostEqual(whole - cut()['wall'].area, 200 * 1200, delta=10)
+        self.assertAlmostEqual(cut(shelves=2)['frame'].area - cut()['frame'].area, 2 * 200 * 25, delta=10)
+        beside = dict(sections=[dict(name='A', at=[-500, 1510, 6500, 1510], look='up')])      # near its end a round top comes down
+        side = lambda **o: sections.make(m := read(plan(walls=walls, rooms=room, niches=[dict(at=[200, 1500, 400, 2500], face='right', sill=900, head=2100) | o], **beside)), m.sections[0]).cuts['wall'].area
+        self.assertGreater(side(arch='round') - side(), 200 * 300)
+
     def test_which_way_it_looks(self):
         up, down = (sections.make(m, m.sections[0]) for m in (read(plan()), read(plan(sections=[dict(name='A', at=[6500, 2000, -500, 2000], look='down')]))))
         glass = lambda s: s.cuts['glass'].centroid.x

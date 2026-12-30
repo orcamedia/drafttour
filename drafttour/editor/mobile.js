@@ -56,6 +56,7 @@ function projectState(){
   return {all,models:models===DATA.models?null:models,floor,sheetModel,imports,designName,alternatives};
 }
 function loadProject(state){
+  walkMovie.changeProject();
   if(libraryOpen)showFurniture(false);
   if(floorsOpen)showLevels(false);
   if(lightingOpen)showLighting(false);
@@ -282,7 +283,7 @@ function setupMobile(){
   };
 
   setupPinch(drawing);
-  if(DATA.pwa)setupProjects();
+  if(DATA.pwa){setupProjects();setupCapture();}
 }
 function foldDock(folded){
   $('dock').classList.toggle('folded',folded);
