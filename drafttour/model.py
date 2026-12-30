@@ -26,13 +26,13 @@ SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan 
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
     top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods canopies signs '
-        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting environment notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files schema',
+        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting environment notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files sections schema',
     floor='id name height ceiling door_height reference outline walls columns doors windows hoods canopies signs cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn winders width leave id color',
     door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id', canopy='at face height kind thickness drop color stripe id', sign='text at face height size depth weight color board lit id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam light_file light_turn flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam light_file light_turn flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level skirting id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
-    sales_plan='subtitle units key_plan', key_plan='floor unit parts',
+    sales_plan='subtitle units key_plan', key_plan='floor unit parts', section='name at look',
     context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color second from to pattern image scale rotation glow face corners radius edge id')
 
 
@@ -224,6 +224,7 @@ def parse_design(raw, path, home=None):
         raw = {**raw, 'tour': [t for t in stops if t not in around]}
     m = _parse_design(raw, path, home)
     m.warnings += copies
+    from . import sections                                 # it needs this module
     m.outside, m.garden = None, {}
     if raw.get('outside') is not None:
         if twice := sorted({r.name for f in m.floors for r in f.rooms} & {*around}):
@@ -240,6 +241,11 @@ def parse_design(raw, path, home=None):
         wrong, over = [], outside.roofed(m.garden, len(m.floors)) if m.outside and m.outside.data['roof'] else None
         for i, (f, above) in enumerate(zip(m.floors, [*m.floors[1:], None])): ceilingholes.build(f, m.outside.data['roof'] if i == over else None, above, wrong)
         if wrong: raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
+    m.sections = []
+    if raw.get('sections') is not None:
+        wrong = []; m.sections = sections.read(raw, m.floors, wrong, m.warnings)
+        if wrong: raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
+        for f in m.floors: f.sections = m.sections
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
     if 'lamps' not in m.lighting and any(models.entry(i.model).get('lampWatts')

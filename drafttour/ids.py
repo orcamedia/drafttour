@@ -52,7 +52,8 @@ VERSIONS = {
     39: 'tiles in two colours, and ribbed glass',
     40: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
     41: 'room reflections, walkthrough cameras and glass',
-    42: 'sun shafts, atmospheric haze, wind and moving water',
+    42: 'sections: the building cut along a line',
+    43: 'sun shafts, atmospheric haze, wind and moving water',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', canopies='canopy', signs='sign', cladding='cladding',

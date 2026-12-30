@@ -1003,6 +1003,16 @@
   "eight sides": "sekiz kenarlı",
   "quarter of a circle": "çeyrek daire",
   "L upside down": "ters L",
-  "own shape": "kendi şekli"
+  "own shape": "kendi şekli",
+  "Section": "Kesit",
+  "Sections": "Kesitler",
+  "Levels": "Kotlar",
+  "Eaves": "Saçak",
+  "Ground level": "Zemin kotu",
+  "Levels in metres over the ground floor.": "Kotlar metre cinsinden, zemin kat döşemesine göredir.",
+  "Cut parts are grey.": "Kesilen kısımlar gridir.",
+  "Thin lines lie behind the cut.": "İnce çizgiler kesitin arkasındadır.",
+  "Foundations and the layers of walls and roofs are not shown.": "Temeller ile duvar ve çatı katmanları gösterilmemiştir.",
+  "The slab on the ground is drawn {n} mm thick.": "Zemine oturan döşeme {n} mm kalınlığında çizilmiştir."
  }
 }

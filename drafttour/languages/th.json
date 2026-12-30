@@ -1003,6 +1003,16 @@
   "eight sides": "แปดเหลี่ยม",
   "quarter of a circle": "หนึ่งในสี่วงกลม",
   "L upside down": "รูปตัว L กลับหัว",
-  "own shape": "รูปทรงที่วาดเอง"
+  "own shape": "รูปทรงที่วาดเอง",
+  "Section": "รูปตัด",
+  "Sections": "รูปตัด",
+  "Levels": "ระดับ",
+  "Eaves": "ชายคา",
+  "Ground level": "ระดับดิน",
+  "Levels in metres over the ground floor.": "ระดับเป็นเมตรเหนือพื้นชั้นล่าง",
+  "Cut parts are grey.": "ส่วนที่ถูกตัดเป็นสีเทา",
+  "Thin lines lie behind the cut.": "เส้นบางอยู่ด้านหลังแนวตัด",
+  "Foundations and the layers of walls and roofs are not shown.": "ไม่ได้แสดงฐานรากและชั้นวัสดุของผนังและหลังคา",
+  "The slab on the ground is drawn {n} mm thick.": "แผ่นพื้นบนดินเขียนหนา {n} mm"
  }
 }

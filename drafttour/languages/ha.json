@@ -1003,6 +1003,16 @@
   "eight sides": "gefe takwas",
   "quarter of a circle": "kwatan da'ira",
   "L upside down": "L a juye",
-  "own shape": "siffa ta musamman"
+  "own shape": "siffa ta musamman",
+  "Section": "Yanka",
+  "Sections": "Yanke-yanke",
+  "Levels": "Matakan tsayi",
+  "Eaves": "Gefen rufi",
+  "Ground level": "Matakin ƙasa",
+  "Levels in metres over the ground floor.": "Matakan tsayi a mita sama da bene na ƙasa.",
+  "Cut parts are grey.": "Sassan da aka yanka launin toka ne.",
+  "Thin lines lie behind the cut.": "Siraran layuka suna bayan yankan.",
+  "Foundations and the layers of walls and roofs are not shown.": "Ba a nuna tushe da yadudduka na bango da rufi ba.",
+  "The slab on the ground is drawn {n} mm thick.": "An zana dandamalin da ke kan ƙasa da kauri {n} mm."
  }
 }
