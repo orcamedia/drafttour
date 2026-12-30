@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
+from PIL import Image, ImageDraw, ImageOps
 
 from . import brand, ids, model, models
 
@@ -341,6 +342,7 @@ def create(root, name, draft=EMPTY, source=None, taken=lambda folder: False):
     if source:
         files.update({k: file.read_bytes() for k, file in belongings(model.read_yaml(text), source).items()})
         files.update({f'light/{file.name}': file.read_bytes() for file in (source / 'light').glob('light*.js')})      # not used when the plan differs from the one it was made for
+        files.update({name: (source / name).read_bytes() for name in (PICTURE, NO_PICTURE) if (source / name).is_file()})
     root.mkdir(parents=True, exist_ok=True)
     n = 1
     while True:
@@ -369,12 +371,71 @@ class Unusable(ValueError):
     """A file that is no project, and why."""
 
 
-def pack(project, draft=None):
-    """The project as one file. draft: the plan as it is on screen. Backups and the files of a build stay behind."""
+PICTURE, NO_PICTURE = 'drafttour-preview.jpg', 'drafttour-preview.off'      # what the home looks like, for lists of projects and files. The second: its owner wants none
+LOOK = 800, 600
+
+
+def redrawn(content):
+    """A picture for PICTURE from what a page or a file of somebody else has. Nothing of it is kept but its pixels."""
+    try:
+        with Image.open(io.BytesIO(content), formats=('JPEG', 'PNG', 'WEBP')) as image:
+            if max(image.size) > 4096:
+                raise ValueError('The picture is too large.')
+            image = ImageOps.pad(image.convert('RGB'), LOOK, color='#f5f3f0')
+    except (OSError, SyntaxError, Image.DecompressionBombError) as error:
+        raise ValueError('This is no picture.') from error
+    out = io.BytesIO()
+    image.save(out, 'JPEG', quality=84)
+    return out.getvalue()
+
+
+def keep_picture(project, content=None, wanted=True):
+    """Keep the picture of a project, or no picture at all when its owner does not want one."""
+    if is_example(project):
+        return
+    if wanted:
+        (project / NO_PICTURE).unlink(missing_ok=True)
+        if content:
+            put(project / PICTURE, redrawn(content))
+    else:
+        put(project / NO_PICTURE, b'')
+        (project / PICTURE).unlink(missing_ok=True)
+
+
+def drawn(raw):
+    """The walls of the lowest floor as such a picture, for a project that was never seen in 3D."""
+    plan = sketch(raw)
+    image = Image.new('RGB', LOOK, '#f5f3f0')
+    pen = ImageDraw.Draw(image)
+    xs, ys = zip(*plan['outline'])
+    scale = min((LOOK[0] - 120) / (max(xs) - min(xs) or 1), (LOOK[1] - 120) / (max(ys) - min(ys) or 1))
+    at = lambda p: ((p[0] - (min(xs) + max(xs)) / 2) * scale + LOOK[0] / 2, (p[1] - (min(ys) + max(ys)) / 2) * scale + LOOK[1] / 2)
+    pen.polygon([at(p) for p in plan['outline']], fill='#ffffff')
+    for w in plan['walls']:
+        if isinstance(w, dict):
+            pen.line([at(p) for p in w['path']], fill='#1d1b19', width=max(1, round(w['thick'] * scale)), joint='curve')
+        else:
+            (a, b), (c, d) = at(w[:2]), at(w[2:])
+            pen.rectangle([min(a, c), min(b, d), max(a, c), max(b, d)], fill='#1d1b19')
+    out = io.BytesIO()
+    image.save(out, 'JPEG', quality=84)
+    return out.getvalue()
+
+
+def pack(project, draft=None, seen=None, plain=False):
+    """The project as one file. draft: the plan as it is on screen. seen: its picture now. plain: without one. Backups and the files of a build stay behind."""
     text = draft if draft is not None else (project / 'plan.yaml').read_text(encoding='utf-8')
     out = io.BytesIO()
     with tempfile.TemporaryDirectory() as folder:
-        made = Path(folder) / create(Path(folder), str(model.read_yaml(text).get('name') or project.name)[:80], text, project)
+        raw = model.read_yaml(text)
+        made = Path(folder) / create(Path(folder), str(raw.get('name') or project.name)[:80], text, project)
+        if plain or (made / NO_PICTURE).exists():
+            for file in (PICTURE, NO_PICTURE): (made / file).unlink(missing_ok=True)
+        elif seen or not (made / PICTURE).exists():
+            try:
+                put(made / PICTURE, redrawn(seen) if seen else drawn(raw))
+            except UNREADABLE:
+                pass                                       # the file is as good without it
         with zipfile.ZipFile(out, 'w') as z:
             z.writestr('drafttour.json', json.dumps(dict(format=1)))
             for file in sorted(made.rglob('*')):
@@ -417,6 +478,12 @@ def receive(name, content, make):
             raw = model.read_yaml(content.decode('utf-8-sig'))
             if not isinstance(raw, dict):
                 raise Unusable('There is no plan in it.')
+            if source:
+                its = source / PICTURE
+                try:
+                    if its.is_file(): put(its, redrawn(its.read_bytes()))
+                except (ValueError, OSError):
+                    its.unlink(missing_ok=True)
             return make(str(raw.get('name') or stem)[:80], content.decode('utf-8-sig'), source)
     except Unusable as error:
         raise Unusable(f'{name}: {error}') from error
@@ -427,6 +494,19 @@ def receive(name, content, make):
         raise Unusable(f'{name}: this plan cannot be opened.\n{rest}{lost}') from error
     except (OSError, UnicodeError, yaml.YAMLError) as error:
         raise Unusable(f'{name}: it could not be read as a plan.') from error
+
+
+def look(name, content):
+    """What a file from somebody else has in it, before it becomes a project: its name, floors, rooms, size and picture."""
+    found = {}
+    def tell(title, text, source):
+        m = model.parse(model.read_yaml(text), Path('plan.yaml'), source)
+        levels = getattr(m, 'floors', None) or [m]
+        its = source / PICTURE if source else None
+        found.update(name=title, floors=len(levels), rooms=sum(len(level.rooms) for level in levels), area=round(sum(level.gross for level in levels)),
+                     picture='data:image/jpeg;base64,' + base64.b64encode(its.read_bytes() if its and its.is_file() else drawn(model.read_yaml(text))).decode())
+    receive(name, content, tell)
+    return found
 
 
 def sketch(raw):
@@ -445,12 +525,13 @@ def sketch(raw):
 def row(home):
     """What the start screen shows of one project."""
     file = home / 'plan.yaml'
-    out = dict(folder=home.name, name=home.name, example=is_example(home), changed=0, floors=1, sketch=None)
+    out = dict(folder=home.name, name=home.name, example=is_example(home), changed=0, floors=1, sketch=None, seen=0)
     try:
         out['changed'] = file.stat().st_mtime
         raw = model.read_yaml(file.read_text(encoding='utf-8'))
         out.update(name=str(raw.get('name') or out['name']), floors=len(raw.get('floors') or [1]))
         out['sketch'] = sketch(raw)
+        out['seen'] = int((home / PICTURE).stat().st_mtime) if (home / PICTURE).is_file() else 0
     except UNREADABLE:
         pass                                               # still listed: opening it says what is wrong
     return out

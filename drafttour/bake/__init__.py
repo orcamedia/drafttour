@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from .. import basics, cabinets, floorlevels, jobs, models, web, workspace
+from .. import basics, cabinets, floorlevels, jobs, lightfiles, models, web, workspace
 from ..model import LIGHT_DEFAULTS
 
 HERE = Path(__file__).parent
@@ -27,7 +27,7 @@ TOP = 3.2                                                  # brightest light tha
 FLOOR = dict(day=.78, night=.5)                            # how bright the middle of the floor is shown
 PICTURES = 'floor', 'floor0', 'ceil', 'atlas', 'atlas0', 'small', 'things'      # what a light file holds, see pack
 NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark blue sky. The lamps are those of the plan
-GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes under railings curtains curves skyholes'.split()
+GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes skirting lightFiles under railings curtains curves skyholes canopies signs letters'.split()
 
 
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
@@ -133,6 +133,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     # What was added to scene.js for doors in glass, between these marks, does nothing in other plans. Those keep the light they have.
     if not any(d.get('screen') for d in plan['doors']): drawn = re.sub(r'/\*\+\*/.*?/\*-\*/', '', drawn)
     if not any('design' in w for w in plan['windows']) and not any('height' in d or 'look' in d for d in plan['doors']): drawn = re.sub(r'/\*design\*/.*?/\*endDesign\*/', '', drawn, flags=re.S)
+    if '"ribbed"' not in json.dumps([plan['windows'], plan['doors'], plan.get('skyholes')]): drawn = re.sub(r'/\*rib\*/.*?/\*endRib\*/\n?', '', drawn, flags=re.S)      # no ribbed glass
     if not any('cloth' in d or 'paint' in d for d in plan['doors']): drawn = re.sub(r'/\*doorLook\*/.*?/\*endDoorLook\*/', '', drawn, flags=re.S)      # no door with a look of its own
     if not any('relief' in d for d in plan['doors']): drawn = re.sub(r'/\*relief\*/.*?/\*endRelief\*/\n?', '', drawn, flags=re.S)      # no carved door
     if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
@@ -140,6 +141,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any(w.get('wall') for w in plan['windows']): drawn = re.sub(r'/\*corner\*/.*?/\*endCorner\*/', '', drawn, flags=re.S)      # no glass around a corner
     if not plan.get('skyholes'): drawn = re.sub(r'/\*skyhole\*/.*?/\*endSkyhole\*/', '', drawn, flags=re.S)      # no opening in a ceiling
     if not any(q.get('color') for q in [*plan['stairs'], *plan['voids']]): drawn = re.sub(r'/\*woodStair\*/.*?/\*endWoodStair\*/', '', drawn, flags=re.S)      # no stairs of timber
+    if not any(q.get('winders') for q in plan['stairs']): drawn = re.sub(r'/\*winder\*/.*?/\*endWinder\*/', '', drawn, flags=re.S)      # no steps that turn
+    if not any('also' in q for q in plan.get('lifts') or []): drawn = re.sub(r'/\*through\*/.*?/\*endThrough\*/', '', drawn, flags=re.S)      # every lift has one door here
     if not any('trim' in d for d in plan['doors']): drawn = re.sub(r'/\*trim\*/.*?/\*endTrim\*/', '', drawn, flags=re.S)      # no glass door with a frame of its own
     if not any('arch' in o or 'form' in o for o in plan['windows'] + plan['doors']): drawn = re.sub(r'/\*arch\*/.*?/\*endArch\*/', '', drawn, flags=re.S)
     if not any('board' in f for f in plan.get('wallFinishes') or []): drawn = re.sub(r'/\*board\*/.*?/\*endBoard\*/', '', drawn, flags=re.S)     # no round corners
@@ -151,6 +154,10 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not plan.get('floorLevels'): drawn = re.sub(r'/\*level\*/.*?/\*endLevel\*/', '', drawn, flags=re.S)      # a floor that is level everywhere
     if not plan.get('lowWalls'):
         drawn = re.sub(r'/\*low\*/.*?/\*endLow\*/', '', drawn, flags=re.S)
+    if not plan.get('lightFiles'): drawn = re.sub(r'/\*lightFile\*/.*?/\*endLightFile\*/', '', drawn, flags=re.S)      # no lamp with a light file
+    if not plan.get('skirting'): drawn = re.sub(r'/\*skirting\*/.*?/\*endSkirting\*/\n', '', drawn, flags=re.S)      # no board along the foot of the walls
+    if not plan.get('canopies'): drawn = re.sub(r'/\*canopy\*/.*?/\*endCanopy\*/\n', '', drawn, flags=re.S)      # nothing hangs over the front
+    if not plan.get('signs'): drawn = re.sub(r'/\*sign\*/.*?/\*endSign\*/\n', '', drawn, flags=re.S)
     if not plan.get('wallFinishes'):                       # no finish on a wall of its own
         drawn = re.sub(r'/\*wallFinish\*/.*?/\*endWallFinish\*/\n', '', drawn, flags=re.S)
     if not any(item.get('computer') == 'laptop' for item in plan['items']):
@@ -283,6 +290,9 @@ def run(plan, key, samples, shapes, job=None, title=''):
         (d / 'models.json').write_text(json.dumps(shapes), encoding='utf-8')
         code, _, errors = job.run([node, str(HERE / 'export.js'), str(d / 'plan.json'), str(d)])
         if code: raise BakeError(errors[-1500:])
+        if files := json.loads(plan).get('lightFiles'):
+            made = json.loads((d / 'scene.json').read_text(encoding='utf-8')); lightfiles.prepare(d, made['lights'], files)
+            (d / 'scene.json').write_text(json.dumps(made), encoding='utf-8')
         if alone:
             from . import cycles_bake
             told = []

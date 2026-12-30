@@ -34,10 +34,10 @@ class MobileEditor(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder)/'app'
             pwa.write(m, out)
-            manifest = json.loads((out/'manifest.webmanifest').read_text())
+            manifest = json.loads((out/'manifest.webmanifest').read_text(encoding='utf-8'))
             self.assertEqual(manifest['scope'], './')
             self.assertEqual(manifest['display'], 'standalone')
-            page = (out/manifest['start_url']).read_text()
+            page = (out/manifest['start_url']).read_text(encoding='utf-8')
             self.assertIn('rel="manifest"', page)
             self.assertNotIn('"studio": {"token"', page)
             self.assertIn('id="deviceProjects"', page)
@@ -56,6 +56,6 @@ class MobileEditor(unittest.TestCase):
             pwa.write(m, out)
             self.assertNotEqual(old, (out/'sw.js').read_bytes())
             editor.write(m, out/'standalone.html')
-            self.assertNotIn('rel="manifest"', (out/'standalone.html').read_text())
+            self.assertNotIn('rel="manifest"', (out/'standalone.html').read_text(encoding='utf-8'))
             with self.assertRaises(ValueError):
                 editor.write(m, out/'unsafe.html', studio={'token': 'private'}, pwa=True)

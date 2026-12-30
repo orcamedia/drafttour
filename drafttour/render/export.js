@@ -60,7 +60,7 @@ for (const [level, floor] of floors.entries()) {
     for (let k=2;k<cut.length;k++) for (const [a,b] of [cut[0],cut[k-1],cut[k]])
       vertex(id,...o.map((x,i)=>x+a*u[i]+b*v[i]),...(bent?bent[0].map((n,i)=>n+(bent[1][i]-n)*a):normal),...(bent?[bent[2]+a*Math.hypot(...u),-o[1]-b*v[1]]:[]));
   }
-  const through = {frosted:'sheer',tinted:'tinted'}, seen = name => (through[name] || name.startsWith('tint ')) && {color:scene.MATS[name].c,kind:through[name] || 'tint'};    // glass that is not clear
+  const through = {frosted:'sheer',ribbed:'ribbed',tinted:'tinted'}, seen = name => (through[name] || name.startsWith('tint ')) && {color:scene.MATS[name].c,kind:through[name] || 'tint'};    // glass that is not clear
   // what has a finish of its own (things.js) is laid on along each board, so all the panels in it go together
   const covered = (geo,mat) => geometry(layCloth(T,geo,undefined,scene.MATS[mat].cloth.grain),material(mat),true,-1), boards = {};
   for (const p of scene.panels) if (scene.MATS[p.mat]?.cloth) (boards[p.mat] ||= []).push(p); else panel(p,material(p.mat,seen(p.mat)));

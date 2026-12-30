@@ -101,6 +101,11 @@ This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to 
 project file, build it and check the result. Clone it to `~/.claude/skills/drafttour`, install it as above, then
 give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
 
+**To let an AI work on the code**, such as Claude, Codex, Cursor, Copilot or Gemini, give it this repository. [AGENTS.md](AGENTS.md) tells
+it where things are, which test to run and what to leave alone; `CLAUDE.md` and `GEMINI.md` only load that file. `tools/setup.sh` installs what the
+work needs on a Mac or Linux. In Claude's web sessions it runs by itself, from `.claude/settings.json`, which also keeps Claude
+from reading the built demos and the calculated light. For another service on the web, name `tools/setup.sh` as its setup script.
+
 ## Make a new tour
 
 1. **Start a project**
@@ -139,10 +144,12 @@ give Claude a floor plan and ask for a 3D tour. Without Claude, write the projec
 
 - **Angled walls:** give a wall as a `path` with a `thickness`, and the doors and windows in it as a `line`. Furniture
   takes an `angle`, and a room with slanted sides a `shape`.
-- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U or spiral) or `lifts`. Stairs with a `color`, such as `"#8a4a2b"`, are of
+- **Several floors:** list them under `floors`, lowest first, and add `stairs` (straight, L, U, three flights or spiral) or `lifts`. Stairs with a `color`, such as `"#8a4a2b"`, are of
   timber: steps between two sides, open behind, with a railing of the same wood. The tour gets a button
   for each floor. Visitors walk up the stairs, or tap them, and choose a floor in front of a
   lift. In VR, pointing at the stairs moves you to their other end, and pointing into a lift to its next floor.
+  A lift has a door on one side (`door`), and can have one on another (`second_door`), so people walk through it. Both open on every floor,
+  unless `opens` says for each floor which one does.
   Each floor gets its own CAD sheet and its own light, so a change on one floor only needs that floor baked again.
 
 The starter file explains each setting. `projects/reef-house` is a whole house with two floors, a garden and a pool. Its furniture is from
@@ -430,7 +437,7 @@ See the [plain kitchen](examples/plain-kitchen.yaml), and the [framed kitchen](e
     fronts: {wall: "#efe9dd"}
 
 - **Parts:** `base`, `wall`, `tall`, `worktop`, `splashback` and `plinth`.
-- **Materials:** `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` and `terrazzo`.
+- **Materials:** `oak_planks`, `walnut_veneer`, `white_marble`, `green_marble` and `terrazzo`. A `worktop` and a `splashback` can also have `zellige` tiles.
 - **Joins:** the pattern goes on from one unit to the next. The grain stands upright on fronts and runs along a worktop.
 - **Colour:** a material has the colour of its photo, unless `fronts` gives that part another.
 - **Splashback:** it goes with the worktop, unless it has a finish or a colour of its own.
@@ -546,7 +553,10 @@ windows:
 | `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
 | `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
 | `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
-| `glass` | `clear`, `frosted` or `tinted`, or `none` for an opening without glass and frame |
+| `glass` | `clear`, `frosted`, `tinted` or `ribbed`, or `none` for an opening without glass and frame |
+
+Ribbed glass has upright ribs of about 25 mm that blur what is behind it. In room images made with Blender or Cycles they bend the light. In a round
+or arched pane, and in glass overhead, it is smooth. See the [tiled café](examples/tiled-cafe.yaml).
 
 Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
 `down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
@@ -665,6 +675,39 @@ In Studio, choose **Structure** under **Edit** on the tool rail:
 
 Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
 
+## Canopies, shutters and signs
+
+What hangs on the front of a shop or a café:
+
+```yaml
+canopies:                                       # at is its place on the plan, face is where its front looks, height is its underside at the wall
+  - {at: [3300, 5000, 4700, 6200], face: down, height: 2550}
+  - {at: [400, 5000, 3250, 6100], face: down, height: 2650, kind: awning, color: '#2f4a3c', stripe: '#f3efe4'}
+  - {at: [5200, 5000, 7400, 6000], face: down, height: 2220, kind: shutter, drop: -150}
+signs:                                          # at is the middle of the sign on the face of the wall, height its bottom, size the height of a capital letter
+  - {text: CORNER, at: [4000, 6120], face: down, height: 2700, size: 300, lit: front}
+  - {text: OPEN, at: [8000, 4300], face: right, height: 1900, size: 170, board: '#20322a', color: '#f3efe4'}
+```
+
+| `kind` | What it is | `thickness` | `drop` |
+| --- | --- | --- | --- |
+| `slab` | A flat canopy. The usual one | 150 | 0 |
+| `slats` | A timber frame with slats, open to the sky | 90 | 0 |
+| `awning` | Cloth on arms, with a hanging edge. `stripe` is its second colour | 200, the hanging edge | 450 |
+| `shutter` | The shutter of a hatch, folded up on two stays | 40 | 0 |
+
+`drop` is how much lower the front is than the wall side, in mm. A minus lifts the front. The build warns when a part is lower than 2000 mm.
+A shutter is drawn open. For the hatch below it, use a window with `glass: none`.
+
+A sign can have a `depth` (40), a `weight` (`bold` or `regular`), a `color` and a `board` in a colour behind it. With `lit: front` the faces of its letters
+glow. With `lit: behind` it stands off the wall and lights the wall. A sign can also stand on a canopy: put `at` near the canopy's front and `height` at its
+top. The letters are those of European languages in Latin script, with numbers and common signs. Other scripts, such as Thaana or Arabic, are not possible yet.
+
+Both are in the tour, in the calculated light, in the 3D file and on the plan, on the layer `A-EXT-FEATURE`, and a canopy is dashed there. See the
+[corner café](examples/corner-cafe.yaml).
+
+In Studio, choose **Structure**, then **Canopy**, and tap a door, a window or an outer wall. For **Sign**, tap the wall where its middle goes, then type its **Text**.
+
 ## Curved walls
 
 `bow` makes a wall with a path of two points part of a circle:
@@ -723,7 +766,7 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 A `panel` door can have more panels: `panels: 3` puts each on a track of its own, as far as the wall is thick enough: 44 mm for each. With
 fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides one of the four. With `double: true` half of the `panels` slide to each side.
 
-Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
+Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted`, `glass: tinted` or `glass: ribbed`.
 
 A door that is not glass can be made of real wood or stone, or have a colour, and its frame goes with it:
 
@@ -1072,9 +1115,13 @@ draft: compare the two before using it.** Whatever could not be worked out is pr
   folds, also when the drawing has more. A door drawn shut does not show where it stacks, so check `hinge` and `swing`.
 - Import one floor at a time. For a building, join the drafts under `floors`, shift them so that the floors line up, and
   check that each floor has the right name.
-- Straight, L and U stairs are read from lines on a stair layer. They are written as comments, because a plan with one floor
+- Straight, L, U and spiral stairs, and three flights around a well, are read from lines on a stair layer, with their winders. They are written as comments, because a plan with one floor
   cannot have stairs: take the `#` away in the lower of the two floors. Where the drawing has no arrow and no UP or DOWN,
-  the direction is a guess marked CHECK. Spiral stairs, stairs at an angle and stairs narrower than 600 mm are left out.
+  the direction is a guess marked CHECK. A spiral is known by its steps, which all point at one post. It must be 1200 to 3600 mm
+  across. Stairs at an angle and stairs narrower than 600 mm are left out, because a plan cannot have them.
+- Lifts are read from a shaft with the word Lift or Elevator in it, or from a cross on a layer or in a block with such a name. They are
+  written as comments too, for the lowest floor that the lift serves. The door is on the side where the shaft has a door or an
+  opening. The door drawn there is left out, because a lift brings its own, and the shaft is not listed as a room.
 
 The same importer is in the editor: start [Studio](#start-studio), choose **Import** and drop the DXF there.
 
@@ -1238,9 +1285,18 @@ The drawings show a corner sofa as an L, with its long seat on the side it has i
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
 
-A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate, Mirror and Delete on an
-object or on the selection, and Paste here, Select all, Mirror the floor and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
-closes it.
+A right-click on the plan opens a menu for what is under the pointer. The arrow keys and Enter work in it, and Escape closes it.
+
+| Right-click on | What it offers |
+|---|---|
+| A piece of furniture, or several objects | Duplicate, Copy, Cut, Rotate, Colour and material, Swap for another, Mirror and Delete |
+| A wall | Add a door or a window at that place, its finish, and the wall seen from the front |
+| A door | Open to the other side, hinge at the other end, how it opens, its colour and material, and its wall from the front |
+| A window | The colour of its frame and its glass, and its wall from the front |
+| Open floor | For the room there: rename, floor finish, skirting, ceiling, and walk from that place. For the plan: Paste here, Select all, Mirror the floor and Fit plan |
+| A lamp, socket or pipe, under **Building services** | Its light pattern and its switch, Duplicate and Delete. On open floor: add a downlight or a pendant there |
+
+Everything in the menu is also in a panel or on a button, for a tablet or a phone.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
@@ -1348,7 +1404,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, and version 32 a fence along the top of a beach and gates with leaves. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, and version 41 room reflections, walkthrough cameras and glass. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1455,13 +1511,13 @@ floor name and floor-to-floor height with **Apply settings**. The height include
 the slab and must exceed the ceiling height by at least 50 mm.
 
 On the lower floor, choose **New stairs or lift** or select an existing one. Pick a
-straight, L-shaped, U-shaped or spiral stair, set the direction of the first flight and
-choose which way to turn. For a spiral, also choose the side where people walk off at the top. Drag the preview into place and drag its corners to change
+straight, L-shaped, U-shaped or spiral stair, or three flights around an open well, set the direction of the first flight and
+choose which way to turn. **Winders in the corners** gives steps that turn, three to a corner, in place of landings. They need flights of 700 mm or more. For a spiral, also choose the side where people walk off at the top. Drag the preview into place and drag its corners to change
 the size, or enter the footprint in millimetres. Leave both landing markers clear on their respective
 floors. Stairs that would cut off a room or an entrance are refused, counting doors as standing open. Click **Add stairs** or **Update stairs** to apply the preview.
 
 For a lift, set the shape to **Lift** on the lowest floor it serves, then choose the side of its door and the floor it goes
-up to. Its shaft stands on the same place on every floor, so keep that place and the front of the door clear on each of them.
+up to. **Second door** opens it on another side too, and below it you can choose which door opens on each floor. Its shaft stands on the same place on every floor, so keep that place and the front of its doors clear on each of them.
 
 In **Walk**, approach a landing and choose **Go upstairs** or **Go downstairs**, or stand at a lift and choose **Take the lift**,
 to check the other end. The generated tour takes visitors along the steps.
@@ -1935,11 +1991,66 @@ Turn off either checkbox to preserve those settings. Continue editing individual
 finishes or lighting after applying a style. Drafts store ordinary `finishes`,
 `palette` and `lighting` values, so downloaded tours work offline.
 
+### Set the view outside and floor shadows
+
+Open **Lighting → Environment & floor shadows** in the editor. In **Walk**, look through a window.
+Choose **Coastal daylight** or **Hills at dusk** for a generated HDR landscape. Choose **Original sky**
+to restore the usual sky and studio reflections. The landscape shows through windows and in metal, glass and
+water. It does not colour the light in the rooms, so white walls stay white. Rotate the horizon and adjust
+background brightness and reflected light independently. The sun control still determines the direction of cast shadows.
+
+For a view of a real site, choose **Choose panorama** and supply a full 360° × 180° equirectangular
+image up to 16 MB. Radiance RGBE `.hdr` files need standard `-Y +X` orientation and a width up to
+4096 pixels. JPEG, PNG and WebP photos are stored as JPEG up to 4096 × 2048. A photo gives a
+lower dynamic range than HDR. Panoramas stay at a distance as you move. The image travels in the
+plan and every exported tour, so use one you can share.
+
+**Contact shadows** darken the floor close to wall and furniture footprints. **Ambient occlusion**
+adds a broader fade. These estimates use a floor mask and can shade the space between furniture
+legs. Baked tours retain their own shadows. Both sliders start at zero in existing plans.
+
+### Walkthrough camera and glass
+
+In **Lighting → Walkthrough camera & glass**, choose **Apply cinematic settings**, then open **Walk**.
+The preset selects a 55° vertical field of view, AgX tone mapping, adaptive exposure, room reflections
+and clear refractive glass. **Reset camera & glass** keeps the panorama and floor shading.
+
+- Choose a lens from Detail to Wide. Portrait screens get a wider view. ACES, AgX and Neutral
+  change how highlights and colours appear. Exposure adapts to the estimated daylight from nearby
+  windows as you turn. The estimate does not account for objects blocking the light.
+- Live reflections use a small picture of the room in six directions, refreshed as you change rooms,
+  move about two metres or change the lighting. Mirrors use a separate reflected camera. Polished
+  finishes in baked tours keep their existing room reflections.
+- Clear, smoked and frosted glass apply to ordinary clear panes, including glazed doors. Explicit
+  window finishes keep their own appearance. Refraction uses the rendered scene, so panes behind
+  other panes may be missing. Fast mode and VR skip the extra room capture and refraction.
+
+In `plan.yaml` these choices share the project's `environment` settings. Glass thickness is in mm.
+Existing plans retain their original settings.
+
+```yaml
+environment: {fov: 55, tone: agx, auto_exposure: true, reflections: true, glass: clear, ior: 1.5, thickness: 10}
+```
+
 ### Edit surface materials
 
 Open **Materials & styles** in the panel. Choose **Floor**, **Walls** or **Ceiling** and tap
 a swatch, or drag a swatch onto a surface in the 3D cutaway or walkthrough. Choosing
 **Ceiling** opens the walkthrough. Drag the view down to look up.
+
+After choosing a finish, expand **Surface properties** to adjust roughness and metalness.
+For polished stone start around 20% roughness and 0% metalness. For brushed steel try 40% and 100%.
+Add an OpenGL tangent-space normal map for surface detail and a grayscale roughness map for varying
+gloss. Use the same aspect ratio as the colour texture. White uses the full roughness setting and
+black gives a smooth surface. Normal strength ranges from 0 to 200%. **Reset surface properties**
+keeps the base finish. These settings affect the interactive editor and tours. Offline Blender
+lighting and still renders keep their existing material settings.
+
+```yaml
+environment: {preset: coast, rotation: 45, intensity: 0.8, brightness: 1, contact: 0.7, occlusion: 0.45}
+finishes:
+  floor: {kind: marble, color: "#eeeae3", scale: 1.5, rotation: 0, roughness: 0.2, metalness: 0}
+```
 
 Each choice covers that surface type across the current level. A floor finish also covers
 tiled rooms. For the floor of one room, choose the room under **Where**, or select it under
@@ -1961,20 +2072,45 @@ export, the sales plan and the room schedule all show it.
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
-**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave:
+**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave, and one is drawn to match them:
 
 | `kind` | What it is |
 |---|---|
 | `herringbone`, `oak_planks`, `walnut_veneer` | Oak parquet, oak boards, a sheet of walnut |
 | `white_marble`, `green_marble`, `terrazzo` | Polished stone |
 | `limewash` | Brushed plaster |
+| `zellige` | Small glazed tiles with a handmade look, for kitchens and bathrooms |
 | `woven_linen`, `boucle`, `saddle_leather`, `wicker`, `loop_rug` | Linen, bouclé, leather, rattan, thick wool |
 
 They work on floors, walls, ceilings and as wall finishes (below), in the tour, the room images and the 3D export. Most of them also go on [furniture](#realistic-furniture). They take any colour: the photo
-only says how each spot differs from it. A tour carries only the photos it shows. All are CC0, from
+only says how each spot differs from it. A tour carries only the photos it shows. The photos are CC0, from
 [Poly Haven](https://polyhaven.com) and [3D Textures](https://3dtextures.me). `drafttour/viewer/photos/photos.json` names each one and who made it.
 
-The **Material library** includes 33 swatches. Search by name or type, such as
+**Zellige** tiles are 100 mm wide with narrow joints. Each one has a tone of its own, chipped edges and a slight slant, so light catches some and
+not others. Give them the colour of any glaze. `scale: 0.5` makes them 50 mm wide. For a wall behind a sink or a bath, use a
+[wall finish](#finish-one-room-one-wall-or-part-of-a-wall) with two heights. See the [zellige kitchen](examples/zellige.yaml).
+
+**Tiles in two colours.** Six patterns take a `color` and a `second` one:
+
+| `kind` | What it is | One repeat |
+|---|---|---|
+| `checkerboard` | Two tiles by two, dark and light by turns | 0.6 m |
+| `petal_tiles`, `star_tiles`, `triangle_tiles` | Cement tiles, one to a repeat | 0.2 m |
+| `scallop_tiles` | Round tiles that overlap like the scales of a fish | 0.24 m |
+| `hexagon_tiles` | Small six-sided tiles, every third one in the second colour | 0.6 m |
+
+```yaml
+rooms:
+  - {name: Cafe, rects: [[150, 150, 5600, 4000]], floor: {kind: checkerboard, color: "#ece7dc", second: "#2b2a28", rotation: 45}}
+wall_finishes:
+  - {room: Cafe, kind: scallop_tiles, color: "#e9e2d3", second: "#b4644a", from: 900, to: 2400}
+```
+
+They work where the finishes from photos do, but not on furniture, worktops or the outside of the building. In Studio, choose one under **Materials & styles** or
+**Wall finishes**, and then its **Second colour**. `scale` makes the tiles larger or smaller. All six are drawn for DraftTour by `tools/tilings.py`.
+See the [tiled café](examples/tiled-cafe.yaml).
+
+The **Material library** includes 40 swatches. Search by name or type, such as
 wood, paint or tile. **Used in this project** lists finishes from every level.
 Select a swatch to copy that finish onto the current target. After adjusting
 the tint, repeat width or rotation, choose **Save a copy** and give it a name.
@@ -1996,6 +2132,29 @@ rename or remove it. Removing a swatch leaves applied finishes intact.
 Export the plan to keep its applied finishes independently of the library.
 The YAML and tour include applied texture images, so anyone with the files
 can access them. Unused library samples stay in your browser.
+
+### Add skirting
+
+Skirting is the board along the foot of the walls. A plan has none until you ask for it. In Studio, open **Materials & styles**
+and then **Skirting**: choose a style, height, thickness and colour for the whole home, or for one room that differs. In `plan.yaml`:
+
+```yaml
+skirting: {height: 120, style: classic, color: "#f4f2ee"}      # the whole home. true gives the usual one
+rooms:
+  - {name: Bathroom, rects: [[150, 150, 2400, 3000]], skirting: false}               # none in this room
+  - {name: Study, rects: [[2550, 150, 5600, 3000]], skirting: {color: "#3b3f3e"}}    # as the rest, in another colour
+```
+
+- `style` is `plain`, `bevelled`, `rounded` or `classic`. `height` is 40 to 400 mm, 100 unless you say otherwise. `depth` is how far it
+  stands out from the wall, 6 to 40 mm, 15 unless you say otherwise.
+- `skirting` in a room is `false` for none, `true` for the usual one, or only the settings that differ from the rest of the home.
+- It follows curved and angled walls and raised floors. It stops at doors, at openings and glass that come down to the floor, and at kitchens,
+  showers, bathtubs and cupboards made to measure. Other furniture stands in front of it.
+- A finish of tiles, wood, stone, plaster or panels that starts at the floor takes its place. Paint, wallpaper and cloth do not.
+- Balconies, terraces and partitions have none.
+
+The room schedule gives the total, and its `.csv` the metres of each room, without anything to spare for cutting. A tour with calculated light
+needs its light calculated again after skirting is added or changed.
 
 ### Finish one room, one wall or part of a wall
 
@@ -2019,6 +2178,7 @@ wall_finishes:
 - Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
   embedded JPEG in its place, as the Materials panel writes one for a level.
 - Tiles are square. `pattern: handmade` makes them tall and narrow, about 60 by 250 mm, with a glaze that differs a little from tile to tile.
+  For small square ones that look handmade, choose the kind `zellige`.
 - `glow: true` makes the finish a board that stands 45 mm off the wall, with a strip of light behind its two ends.
   It needs a line. The light on the wall beside it shows in a tour with baked light.
 - `corners` makes corners round: `top_left`, `top_right`, `bottom_left`, `bottom_right`, one or a list, as you look at the wall from the
@@ -2139,6 +2299,49 @@ fittings:
   - {type: downlight, at: [1400, 600], beam: narrow}      # aimed at a picture
   - {type: track, line: [500, 2100, 3000, 2100], beam: even}      # as without a beam, whatever the plan says
 ```
+
+**Light patterns.** A downlight, track, pendant or wall light can also have one of the patterns that come with DraftTour. In Studio, select
+it and choose **Light pattern**. In a plan, give its name as `light_file`:
+
+```yaml
+fittings:
+  - {type: downlight, at: [1400, 600], light_file: scallop}
+  - {type: downlight, at: [900, 2000], light_file: wall washer, light_turn: 180}      # to the wall on the left
+```
+
+| Pattern | What it does |
+|---|---|
+| `narrow spot` | A tight pool of light, for a picture or a vase |
+| `soft spot` | A wider pool that fades out |
+| `scallop` | A bright middle with a ring around it: clear arcs on a wall close by |
+| `even floor` | Lights the floor evenly to the edge of a wide circle |
+| `wall washer` | Leans to one side and lights a wall evenly from top to bottom. Put it about 900 mm from the wall and turn it there with `light_turn` |
+| `up and down` | A beam each way, for a wall light or a pendant |
+
+Each is as bright as an ordinary lamp. They are our own, so a plan with them can be published freely.
+
+**Light files.** Makers of lamps measure how the light of each lamp spreads and give it away as a file: IES (`.ies`, LM-63) or
+EULUMDAT (`.ldt`). The same lamps can have the light of such a file, with its scallops on the wall, its
+dark edge or its lean to one side. In Studio, select the lamp and choose **Light pattern > Load a file from the maker…**. Studio keeps
+what it read inside the plan, so the file is not needed again, and other lamps can choose the same light. In a plan you write
+yourself, name files that are in the folder of the plan:
+
+```yaml
+light_files: {spot: lamps/spot-24.ies, washer: lamps/washer.ldt}
+fittings:
+  - {type: downlight, at: [1400, 600], light_file: spot}
+  - {type: track, line: [500, 2100, 3000, 2100], light_file: washer, light_turn: 90}
+```
+
+- The brightness comes from the file too: a lamp of 800 lumens is as bright as an ordinary lamp of DraftTour.
+- `light_turn` turns a light that is not the same all around, 0 to 359 degrees clockwise on the plan. At 0 the direction that the
+  file calls C0 is to the right for a downlight or a track, across the length of a pendant, and away from the wall for a wall light.
+- A pendant and a wall light also send up what the file measures above the lamp. For a wall light, `shine` still says which ends shine.
+- A lamp has a `beam` or a `light_file`, not both.
+- Pictures and calculated light have the measured pattern. The 3D view and a tour without calculated light show a plain cone as wide
+  as the file's light, or an even light when that is wide.
+- Files for floodlights (type A or B) are not read, and lamps that are models, floating lights and LED coves cannot have a file.
+- The light of a maker's file is the maker's. Look at their terms before you publish a plan that contains it.
 
 The angle is where the light is half as strong as in its middle. A lamp gives the same light with any beam, so a narrow one is
 brighter in its middle and leaves more of the room dark. Room pictures and realistic light show this as it is. The simple live light of
@@ -2394,6 +2597,9 @@ tour, client packet and review tour. It lists what is worth checking and lets yo
 `build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
 the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
 
+Tick **Also make the 360° tour** in that window to get it as well. It starts when the other files are ready, and you can go on
+editing while it is made. Studio remembers the tick and the quality for the next time.
+
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 
 Studio listens only on the local machine, at `http://127.0.0.1:28473` when that address is free. It is the same each time, so your
@@ -2514,10 +2720,10 @@ choose **New draft**. A drawing with all its layers at once makes a new plan and
   sections. Sliding doors are found when the leaf is drawn beside the opening. A single thin dark line from wall to wall is read as a
   glass wall, with its doors; screens with a free end are not. Unmarked gaps stay open. Walls at an angle are found too, with their doors and
   windows, when they are at least 5° off level, 700 mm long and join another wall.
-  Straight, L-shaped and U-shaped stairs are read from evenly spaced step lines, and an arrow tells which way is up.
+  Straight, L-shaped and U-shaped stairs, and three flights around a well, are read from evenly spaced step lines, and an arrow tells which way is up.
   They need a floor to lead to: open **Floors, stairs & lifts**, add a floor, go back down and choose **From the scan**.
   Without an arrow the direction is a guess, and **Reverse** turns the stairs around. The words UP and DOWN are not read.
-  Spiral stairs, stairs with three flights and stairs at an angle are left out.
+  Winders are read as landings, so tick **Winders in the corners** for them. Spiral stairs and stairs at an angle are left out.
   Check the scale, wall ends, hinge directions and exterior doors before building.
   Thin strokes, furniture, text, curved walls and photos taken at an angle can produce
   errors or omissions. Walls drawn as two thin lines are missed more often than solid ones. Trace missing walls manually. Rooms are still edited separately.
@@ -2771,7 +2977,7 @@ The CAD sheet, the wall drawings, the sales plan, the site plan and the schedule
 the garden then use that language. Usual names of rooms and floors are translated here too. These stay as they are:
 
 - what you wrote yourself: the project's name, notes on the plan, your disclaimer, and names that are not usual ones
-- names of furniture from the library, and names of plants. The botanical name beside a plant is the same everywhere
+- names of plants, and names you gave to furniture. The botanical name beside a plant is the same everywhere
 - the headings and words in the `.csv` files, so that a spreadsheet or a program that reads them goes on working
 - which way a table runs: in Arabic, Dhivehi, Pashto, Persian and Urdu the words read from right to left, but the columns stay where they are
 
@@ -2786,12 +2992,15 @@ computer remembers it, and everyone in a team chooses for themselves. It has not
 These stay as they are:
 
 - what you typed: names of projects, your notes, and names of rooms that are not usual ones. Usual names, such as Kitchen, are shown in the language but saved as you wrote them
-- names of plants, and of furniture from a downloaded collection
-- messages about a mistake in `plan.yaml`, because they name its settings, which are English
+- names of plants
+- the names of settings in a message about a mistake in `plan.yaml`, because they are English in the file
 - where the buttons and panels stand, also in languages that are read from right to left
 
 An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
 in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
+
+To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever
+speaks it writes better words in the yellow column, and `python tools/corrections.py take dv dhivehi.xlsx` puts them in. It lists what it could not use.
 
 ## Walk on a phone
 
@@ -3044,8 +3253,8 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
 - Curved walls are made of short straight pieces.
 - A railing is straight between its points, and a balcony is level with its floor, without a step or a drain. The editor's
   3D view opens the roof over the walls around a room that is open to the sky. The tour keeps it on them.
-- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. They
-  are not read from drawings or scans. Folding doors can be written with `fold: true`.
+- Spiral stairs are round, with one post in the middle. Lifts have one door, on the same side on every floor. Both
+  are read from drawings, not from scans. Folding doors can be written with `fold: true`.
 - Dormers and roof windows open only into rooms with `ceiling: roof`. Nothing checks yet whether tall furniture fits under a slope, so look at it in the walk.
   A pool on a floor stands on it: it is not sunk into it.
 - The sales plan is drawn from above with flat symbols and plain colours. It is not a rendered picture: a 3D model is
@@ -3112,6 +3321,14 @@ becomes a new project, and nothing you have is replaced. A plan from **Export YA
 photos are missing, and one with a logo or a 3D model of its own cannot be opened without them: use the project file for those. Models of a downloaded
 [collection](#models-that-are-kept-once) are named in the plan and are not in the file.
 The file is a zip: `plan.yaml` is in it, and `unzip` opens it.
+
+**What is in a file.** Before a file becomes a project, Studio shows what it is: a picture of the home, its name, floors, rooms and size. Choose
+**Open this project** or **Cancel**. In the Mac and Windows apps, project files have an icon of their own, and a double-click opens them in the app.
+
+**The picture.** Studio makes a small picture of the lowest floor in 3D a few seconds after you save and stop working. The start screen shows
+it, and it goes along in the project file. A project that was never opened in the editor shows its walls instead. Whoever has the file can see
+the picture without opening the project. To leave it out, clear **Show a picture of the home on the Projects screen and in the file** in **Save as…**.
+Studio keeps it as `drafttour-preview.jpg` in the project folder.
 
 **A project in another folder.** **Open a folder…** on the start screen asks for the folder that has the `plan.yaml`, for example on an external
 disk or in a client's folder. The project stays there and is saved there, and the start screen lists it with its address from then on. If
@@ -3253,6 +3470,14 @@ The same script as on the Mac tries the window as a person would. It needs an ap
     python tests/app_window.py "$env:LOCALAPPDATA\Programs\DraftTour\DraftTour-check.exe"
 
 `windows/try.ps1` starts the installed app itself, and also once with Studio in the browser.
+
+Where the Windows SDK is installed, the build also makes `DraftTour-<version>-store.msix`, the package for the Microsoft Store
+(`windows/store.ps1`). It has the same app in it, and `windows/AppxManifest.xml` says what the Store has to know. The package is not signed, because
+the Store signs it when it publishes it, so Windows does not install it by a double click. On GitHub, `windows/try-store.ps1` signs a copy with a
+certificate made for that one trial, installs it and tries it. To publish a version, download **DraftTour-store** from the finished run of the
+release, and upload the file in Partner Center. What this app keeps is in
+`%LOCALAPPDATA%\Packages\<the package>\LocalCache\Local\DraftTour`, and goes when the app is removed. Projects stay in Documents.
+The [privacy policy](docs/privacy.html) is the page the Store links to: keep it true when the app starts to use the internet for something new.
 To try a finished Mac or Windows app from start to end, run `tests/packaged.py`.
 
 ## Make a release
@@ -3285,7 +3510,8 @@ that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.c
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
-[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
+[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). The letters of signs in
+`drafttour/viewer/letters.json` are outlines of it, made by `tools/letters.py`, under the same licence. Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.
 
 How the waves of the sea come in and run up a beach was written for DraftTour with ideas from [Cozywater](https://github.com/LeanEntropy/cozywater) by Ohad Barzilay (MIT).

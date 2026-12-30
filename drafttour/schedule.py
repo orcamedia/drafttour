@@ -26,11 +26,11 @@ def rows(m):
                 across, down, aa, da = r.box[0], r.box[1], True, True
             # as in the tour: a room's own finish, then that of the whole floor, which also covers the tiled rooms
             kind = str((r.finish or f.finishes.get('floor') or {}).get('kind') or '')
-            finish = photofinish.KINDS[kind]['name'] if kind in photofinish.KINDS else kind.title() or ('Tile' if r.tile else '—')
+            finish = photofinish.called(kind) or kind.title() or ('Tile' if r.tile else '—')
             if r.level: finish = (finish + ' · ' if finish != '—' else '') + f'{abs(r.level):g} mm ' + ('higher' if r.level > 0 else 'lower')
             if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,
-                            area=r.area, finish=finish, ceiling='sky' if r.sky else tuple(h - r.level for h in r.heights) if r.heights[0] != r.heights[1] else r.heights[0] - r.level))
+                            area=r.area, finish=finish, skirting=r.skirting.length if r.skirting else 0, ceiling='sky' if r.sky else tuple(h - r.level for h in r.heights) if r.heights[0] != r.heights[1] else r.heights[0] - r.level))
     return out
 
 
@@ -58,21 +58,23 @@ def split(lines, last=LAST):
 def write(m, out, stem):
     """PDF and PNG of the schedule, plus a CSV of the same numbers. Extra sheets are numbered from 2."""
     lines, many = rows(m), len(m.floors) > 1
-    pages = split(lines, LAST - 1 if parts(lines) else LAST)      # the areas indoors and outdoors take a row more
+    boards = sum(r['skirting'] for r in lines)
+    pages = split(lines, LAST - bool(parts(lines)) - bool(boards))      # the areas indoors and outdoors take a row more, and so does skirting
     figures = (sheet(m, page, lines, many, i, len(pages)) for i, page in enumerate(pages, 1))
     pdf = book(figures, out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
-                    'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft'])
+                    'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft', *(['skirting_m'] if boards else [])])
         for r in lines:
             w.writerow([plain(r['floor']), plain(r['room']), r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
                         mark(r['across'], r['across_approx']), mark(r['down'], r['down_approx']),
-                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", plain(r['finish']), *high(r['ceiling'])])
+                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", plain(r['finish']), *high(r['ceiling']), *([f"{r['skirting']:.2f}"] if boards else [])])
         rooms = sum(r['area'] for r in lines)
         for name, area in parts(lines):
             w.writerow(['', name, '', '', '', '', '', '', f'{area:.2f}', f'{area * SQFT:.1f}', '', '', ''])
         w.writerow(['', 'Rooms total', '', '', '', '', '', '', f'{rooms:.2f}', f'{rooms * SQFT:.1f}', '', '', ''])
+        if boards: w.writerow(['', 'Skirting', *[''] * 11, f'{boards:.2f}'])
         gross = sum(f.gross for f in m.floors)
         w.writerow(['', 'Outline', '', '', '', '', '', '', f'{gross:.2f}', f'{gross * SQFT:.1f}', '', '', ''])
     return pdf
@@ -185,6 +187,11 @@ def sheet(m, page, lines, many, n, pages):
         text('Outline', cols[1][1] if many else cols[0][1], y, 8, MUTED)
         text(f'{gross:.2f}', area_m[1], y, 8, MUTED, ha=area_m[2])
         text(f'{gross * SQFT:.1f}', area_f[1], y, 8, IMP, ha=area_f[2])
+        if boards := sum(r['skirting'] for r in lines):
+            y -= 8
+            text('Skirting', cols[1][1] if many else cols[0][1], y, 8)
+            text(f'{boards:.1f} m', area_m[1], y, 8, ha=area_m[2])
+            text(f'{boards * 3.28084:.0f} ft', area_f[1], y, 8, IMP, ha=area_f[2])
 
     line(18, 36, 402, 36, RULE, .4)
     notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',
@@ -203,7 +210,7 @@ def foot(text, mark, notes):
 def wall_rows(m):
     """One line per finish on a wall, lowest floor first. The mark is the one on the floor plan."""
     many = len(m.floors) > 1
-    return [dict(floor=f.title if many else '', mark=f'WF{w.n}', room=w.room.name, finish=wall_finishes.words(w), color=w.color,
+    return [dict(floor=f.title if many else '', mark=f'WF{w.n}', room=w.room.name, finish=wall_finishes.words(w), colors=[c for c in (w.color, w.second) if c],
                  low=w.low, high=w.high, area=w.area) for f in m.floors for w in f.wall_finishes if w.runs]
 
 
@@ -224,7 +231,7 @@ def walls(m, out, stem):
         w = csv.writer(f)
         w.writerow(['floor', 'mark', 'room', 'finish', 'colour', 'from_mm', 'to_mm', 'area_sqm', 'area_sqft'])
         for r in lines:
-            w.writerow([plain(r['floor']), r['mark'], plain(r['room']), plain(r['finish']), r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
+            w.writerow([plain(r['floor']), r['mark'], plain(r['room']), plain(r['finish']), ' / '.join(r['colors']), f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
         total = sum(r['area'] for r in lines)
         w.writerow(['', '', 'Total', '', '', '', '', f'{total:.2f}', f'{total * SQFT:.1f}'])
     return pdf
@@ -234,7 +241,7 @@ def wall_sheet(m, page, lines, many, n, pages):
     fig, ax, text, line, mark = frame(m, 'Wall finishes', n, pages)
     shift = 34 if many else 0
     cols = [('mark', 20, 'left', 'MARK', ''), *([('floor', 40, 'left', 'FLOOR', '')] if many else []), ('room', 44 + shift, 'left', 'ROOM', ''),
-            ('finish', 124 + shift, 'left', 'FINISH', ''), ('color', 236, 'left', 'COLOUR', ''), ('height', 296, 'left', 'HEIGHT', 'mm above the floor'),
+            ('finish', 124 + shift, 'left', 'FINISH', ''), ('colors', 236, 'left', 'COLOUR', ''), ('height', 296, 'left', 'HEIGHT', 'mm above the floor'),
             ('area_m', 372, 'right', 'AREA', 'sq m'), ('area_f', 400, 'right', '', 'sq ft')]
     y = 244
     ax.add_patch(Rectangle((18, y - 10), 384, 16, facecolor=BAND, edgecolor='none'))
@@ -246,10 +253,11 @@ def wall_sheet(m, page, lines, many, n, pages):
     for i, r in enumerate(page):
         if i % 2:
             ax.add_patch(Rectangle((18, y - 7), 384, 14, facecolor='#fafafa', edgecolor='none'))
-        values = dict(r, height=f"{r['low']:g}  –  {r['high']:g}", area_m=f"{r['area']:.2f}", area_f=f"{r['area'] * SQFT:.1f}")
+        values = dict(r, colors=' / '.join(r['colors']), height=f"{r['low']:g}  –  {r['high']:g}", area_m=f"{r['area']:.2f}", area_f=f"{r['area'] * SQFT:.1f}")
         for key, x, ha, *_ in cols:
-            if key == 'color':
-                ax.add_patch(Rectangle((x, y - 3), 9, 6, facecolor=r['color'], edgecolor=RULE, lw=.4))
+            if key == 'colors':
+                wide = 9 / len(r['colors'])
+                for k, c in enumerate(r['colors']): ax.add_patch(Rectangle((x + k * wide, y - 3), wide, 6, facecolor=c, edgecolor=RULE, lw=.4))
                 x += 12
             text(clip(values[key], 26 if key == 'room' else 22 if key == 'floor' else 38), x, y, 8, IMP if key == 'area_f' else INK, ha=ha,
                  weight='bold' if key == 'mark' else 'normal')

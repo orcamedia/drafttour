@@ -35,7 +35,7 @@ def spiral(at, up, turn, leave, rise):
     line = [(*P(0, r), 0)] + [(*P(t, way), min(rise, k + (rise - k) * t / up_to)) for t in (sweep * i / m for i in range(m + 1))] + [(*P(sweep, r), rise)]
     hole = Polygon([(c[0] + r * math.cos(math.radians(i * 10)), c[1] + r * math.sin(math.radians(i * 10))) for i in range(36)])
     foot, head = P(0, r + 350), P(sweep, r + 350)
-    return NS(flights=[], landings=[], line=line, hole=hole, foot=list(foot), head=list(head), rise=rise, steps=n, width=r - POST, going=going, at=list(at),
+    return NS(flights=[], landings=[], winders=[], outside=[], line=line, hole=hole, foot=list(foot), head=list(head), rise=rise, steps=n, width=r - POST, going=going, at=list(at),
               spiral=dict(c=c, r=r, post=POST, start=start, way=s, step=a, n=n, sweep=sweep, last=LAST))
 
 
@@ -46,11 +46,72 @@ def around(st, deg, r=None):
     return q['c'][0] + (r or q['r']) * math.cos(t), q['c'][1] + (r or q['r']) * math.sin(t)
 
 
-def build(at, up, shape, turn, width, rise, leave=None):
+TURNS = 3                                                  # winders in a corner: steps that turn around its inner end
+
+
+def share(n, runs):
+    """Divide n steps over two or three flights by their length. The first and the last flight of three are as long."""
+    if len(runs) == 2:
+        first = min(n - 1, max(1, round(n * runs[0] / sum(runs))))
+        return [first, n - first]
+    first = min((n - 1) // 2, max(1, round(n * runs[0] / sum(runs))))
+    return [first, n - 2 * first, first]
+
+
+def turning(P, corner, exit, start, k, more):
+    """The winders of one corner. P: from sums along and across to the plan. corner: its square, where the inner end is at the lower left when people
+    come in from the left. exit: 0 for the first corner, 1 for the second. more: how much further its last (or first) step reaches, in a U."""
+    a, s, w = corner
+    def outer(t):                                          # where the line at this many degrees meets the outside of the corner
+        u = math.tan(math.radians(t)) if t < 45 else 1 / math.tan(math.radians(t)) if t < 90 else 0
+        return ((a + w * u, s - w) if t < 45 else (a + w, s - w * u)) if not exit else ((a + w, s + w * u) if t < 45 else (a + w * u, s + w))
+    each, steps, rails = 90 / TURNS, [], []
+    for i in range(TURNS):
+        ring = [(a, s), outer(i * each), *([outer(45)] if i * each < 45 < (i + 1) * each else []), outer((i + 1) * each)]
+        if more and i == (0 if exit else TURNS - 1): ring = [(a, s - more), (a + w, s - more), *ring[1:]] + [(a, s)] if exit else [*ring, (a + w, s + more), (a, s + more)]
+        steps.append(NS(ring=[P(*q) for q in ring], h=start + (i + 1) * k))
+    stops = sorted({0, 45, 90, *(i * each for i in range(1, TURNS))})
+    for t, u in zip(stops, stops[1:]): rails.append([*P(*outer(t)), start + TURNS * k * t / 90, *P(*outer(u)), start + TURNS * k * u / 90])
+    if more: q, end = start + TURNS * k * (not exit), -more if exit else more; rails.append([*P(a + w, s), q, *P(a + w, s + end), q])
+    way = lambda t: (a + w / 2 * math.sin(math.radians(t)), s - w / 2 * math.cos(math.radians(t))) if not exit else (a + w / 2 * math.cos(math.radians(t)), s + w / 2 * math.sin(math.radians(t)))
+    return steps, rails, [(*P(*way(t)), start + TURNS * k * t / 90) for t in range(0, 91, 15)]
+
+
+def wound(P, rect, dirs, shape, L, W, w, n, rise):
+    """Stairs that turn on winders in place of landings, and stairs in three flights around a well, with either."""
+    turns = 1 if shape == 'l' else 2
+    m, k, g = n - TURNS * turns, rise / n, L - w
+    if m < (3 if shape == 'three' else 2): raise ValueError('there are too few steps for winders. Leave winders out')
+    runs = [g, W - w] if shape == 'l' else [g, g] if shape == 'u' else [g, W - 2 * w, g]
+    counts = [m // 2, m - m // 2] if shape == 'u' else share(m, runs)
+    gap = (W - 2 * w) / 2 if shape == 'u' else 0
+    places = [(0, g, 0, w), (g, L, w, W)] if shape == 'l' else [(0, g, 0, w), (0, g, W - w, W)] if shape == 'u' else [(0, g, 0, w), (g, L, w, W - w), (0, g, W - w, W)]
+    ways = [dirs[0], dirs[1]] if shape == 'l' else [dirs[0], dirs[2]] if shape == 'u' else dirs
+    starts = [(0, w / 2), (L - w / 2, w), (g, W - w / 2)] if shape != 'u' else [(0, w / 2), (g, W - w / 2)]
+    ends = [(g, w / 2), (L - w / 2, W if shape == 'l' else W - w), (0, W - w / 2)] if shape != 'u' else [(g, w / 2), (0, W - w / 2)]
+    corners = [(g, w, w), (g, W - w, w)][:turns]
+    flights, winders, outside, line, h = [], [], [], [], 0
+    def corner(i):
+        nonlocal h
+        steps, rail, way = turning(P, corners[i], i, h, k, gap)
+        winders.extend(steps); outside.extend(rail); line.extend(way)
+        h += TURNS * k
+    for i, (place, way, count) in enumerate(zip(places, ways, counts)):
+        up_to = h + count * k
+        flights.append(NS(rect=rect(*place), dir=way, h0=h, h1=up_to, n=count))
+        if i == 0 or line[-1][:2] != P(*starts[i]): line.append((*P(*starts[i]), h))
+        line.append((*P(*ends[i]), up_to)); h = up_to
+        for c in (0, 1) if shape == 'u' and i == 0 else (i,) if shape != 'u' and i < turns else (): corner(c)
+    flights[-1].h1 = rise; line[-1] = (*line[-1][:2], rise)
+    clean = [line[0]] + [q for p, q in zip(line, line[1:]) if math.dist(p[:2], q[:2]) > .5]
+    return flights, winders, outside, clean, [r / c for r, c in zip(runs, counts)], [rect(a, a + v, min(s, s + e * v), max(s, s + e * v)) for (a, s, v), e in zip(corners, (-1, 1))]
+
+
+def build(at, up, shape, turn, width, rise, leave=None, winders=False):
     """The stairs fill the rectangle at. The first flight starts at the edge behind you when you look towards up.
 
     Returns flights (rect, direction, height at the start and end, number of steps), landings (rect, height), the walking
-    line [(x, d, height), ...] and the outline of the opening in the floor above.
+    line [(x, d, height), ...] and the outline of the opening in the floor above. winders: steps that turn in place of a landing.
     """
     if shape == 'spiral': return spiral(at, up, turn, leave, rise)
     f = AHEAD[up]
@@ -70,7 +131,22 @@ def build(at, up, shape, turn, width, rise, leave=None):
     name = {v: u for u, v in AHEAD.items()}
     cross = name[(k * r[0], k * r[1])]
     back = name[(-f[0], -f[1])]
-    if shape == 'u':
+    steps, outside, corners = [], [], []
+    if winders or shape == 'three':
+        w = (W - GAP) / 2 if shape == 'u' else width or (min(1000, W / 2, L / 2) if shape == 'l' else min(1000, W / 3, L / 2))
+        if L - w <= 0 or W - (w if shape == 'l' else 2 * w) <= 0: raise ValueError('it is too small for its flights')
+    if winders:
+        flights, steps, outside, line, runs, corners = wound(P, rect, [up, cross, back], shape, L, W, w, n, rise)
+        landings = []
+    elif shape == 'three':
+        g, m = L - w, W - 2 * w
+        counts, heights = share(n, [g, m, g]), [0]
+        for c in counts: heights.append(rise * sum(counts[:len(heights)]) / n)
+        flights = [NS(rect=rect(*q), dir=way, h0=heights[i], h1=heights[i + 1], n=counts[i]) for i, (q, way) in enumerate((((0, g, 0, w), up), ((g, L, w, W - w), cross), ((0, g, W - w, W), back)))]
+        landings = [NS(rect=rect(g, L, 0, w), h=heights[1]), NS(rect=rect(g, L, W - w, W), h=heights[2])]
+        line = [(*P(a, s), heights[i]) for a, s, i in ((0, w / 2, 0), (g, w / 2, 1), (L - w / 2, w / 2, 1), (L - w / 2, w, 1), (L - w / 2, W - w, 2), (L - w / 2, W - w / 2, 2), (g, W - w / 2, 2), (0, W - w / 2, 3))]
+        runs = [g / counts[0], m / counts[1], g / counts[2]]
+    elif shape == 'u':
         w = (W - GAP) / 2
         go = L - w
         n1 = n // 2
@@ -94,14 +170,14 @@ def build(at, up, shape, turn, width, rise, leave=None):
         landings = []
         line = [(*P(0, W / 2), 0), (*P(L, W / 2), rise)]
         runs = [L / n]
-    hole = unary_union([box(*q.rect) for q in flights + landings])
-    if shape == 'u':
+    hole = unary_union([box(*q) for q in [f.rect for f in flights + landings] + corners])
+    if shape in ('u', 'three'):
         hole = box(*at)
     ends = []                                              # places to stand just before and just after the stairs
     for (x, d, _), (x1, d1, _) in ((line[0], line[1]), (line[-1], line[-2])):
         q = math.hypot(x - x1, d - d1)
         ends.append([x + (x - x1) / q * 350, d + (d - d1) / q * 350])
-    return NS(flights=flights, landings=landings, line=line, hole=hole, foot=ends[0], head=ends[1], rise=rise, steps=n, width=w, going=min(runs), at=list(at), spiral=None)
+    return NS(flights=flights, landings=landings, line=line, hole=hole, foot=ends[0], head=ends[1], rise=rise, steps=n, width=w, going=min(runs), at=list(at), spiral=None, winders=steps, outside=outside)
 
 
 def rails(st, solid):
@@ -125,6 +201,7 @@ def rails(st, solid):
                 p, q = q, p
             if not shut(p, q):
                 st.rails.append([*p, f.h0, *q, f.h1])
+    st.rails += [r for r in st.outside if not shut(r[:2], r[3:5])]
     for g in st.landings:
         a, b, c, e = g.rect
         for p, q in (((a, b), (c, b)), ((c, b), (c, e)), ((c, e), (a, e)), ((a, e), (a, b))):
@@ -183,6 +260,7 @@ def symbol(st):
         for i in range(1, f.n):
             t = i / f.n
             out.append([a + (c - a) * t, b, a + (c - a) * t, e] if dx else [a, b + (e - b) * t, c, b + (e - b) * t])
+    for g in st.winders: out += [[*p, *q] for p, q in zip(g.ring, g.ring[1:] + g.ring[:1])]
     for g in st.landings:
         a, b, c, e = g.rect
         out += [[a, b, c, b], [a, e, c, e], [a, b, a, e], [c, b, c, e]]

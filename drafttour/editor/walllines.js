@@ -8,7 +8,7 @@ function wallLines(scene,w,high,deep){
   const depth=new Float32Array(wide*tall).fill(-1e9),face=new Int32Array(wide*tall),faces=[[0,0,1,-1]],meshes=[];
   scene.updateMatrixWorld?.(true);
   scene.traverse(o=>{
-    if(!o.isMesh||!o.material?.isMeshStandardMaterial||o.material.transparent) return;
+    if(!o.isMesh||!o.material?.isMeshStandardMaterial||o.material.transparent||o.material.transmission) return;
     const p=o.geometry.attributes.position,index=o.geometry.index?.array,m=o.matrixWorld.elements,at=new Float64Array(p.count*3);
     for(let i=0;i<p.count;i++){
       const a=p.getX(i),b=p.getY(i),c=p.getZ(i);

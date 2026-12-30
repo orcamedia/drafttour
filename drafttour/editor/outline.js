@@ -149,6 +149,11 @@ function moveStraightEdge(level,i,by,follow,check=true){
     if(o.at) o.at=box(o.at,(types[key]||'Hood')+' '+(j+1));
     else if(isLevel([o.line.slice(0,2),o.line.slice(2)])&&!level.walls.some(w=>w.path&&rides(w,level[key][j],level.walls))) o.line=[point(o.line.slice(0,2)),point(o.line.slice(2))].flat();
   });
+  next.canopies?.forEach(o=>{ // what hangs on the wall goes along as it is
+    const [a,b,c,d]=o.at, on={down:[(a+c)/2,b],up:[(a+c)/2,d],right:[a,(b+d)/2],left:[c,(b+d)/2]}[o.face], to=point(on);
+    o.at=slide(o.at,to[0]-on[0],to[1]-on[1]);
+  });
+  next.signs?.forEach(o=>{o.at=point(o.at);});
   (level.partitions||[]).forEach((o,j)=>{
     const p=o.line.slice(0,2), q=o.line.slice(2), [a,b]=[point(p),point(q)];
     if(!gapTo(a,p)&&!gapTo(b,q)) return;
@@ -400,9 +405,9 @@ function outlineOverlay(px){
   const small=i=>[i,(i+parts.length/2-1)%(parts.length/2)].every(k=>gapTo(...edges[k].edge)<24*px);      // along a round corner
   return edges.map(o=>{
     const [p,q]=o.edge, on=o.id===selected, tilt=Math.atan((q[1]-p[1])/(q[0]-p[0]||1e-9))*180/Math.PI;
-    return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#8a5236':'#5b554d'}" stroke-width="${px*(on?5:3)}"/>`+
+    return `<g data-id="${o.id}" style="cursor:move"><path d="M${p}L${q}" stroke="transparent" stroke-width="${18*px}"/><path d="M${p}L${q}" stroke="${on?'#96532c':'#5b554d'}" stroke-width="${px*(on?5:3)}"/>`+
       `<g transform="translate(${(p[0]+q[0])/2} ${(p[1]+q[1])/2}) rotate(${tilt})"><text y="${-7*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${12*px}" fill="#1d1b19" stroke="white" stroke-width="${4*px}" paint-order="stroke">${gapTo(p,q)<30*px?'':showLength(Math.round(gapTo(p,q)))}</text></g></g>`;
-  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${(small(o.i)&&o.id!==selected?3:7)*px}" fill="${o.id===selected?'#8a5236':'white'}" stroke="${o.id===selected?'#8a5236':'#5b554d'}" stroke-width="${2*px}" style="cursor:move"/>`).join('');
+  }).join('')+corners.map(o=>`<circle data-id="${o.id}" cx="${o.corner[0]}" cy="${o.corner[1]}" r="${(small(o.i)&&o.id!==selected?3:7)*px}" fill="${o.id===selected?'#96532c':'white'}" stroke="${o.id===selected?'#96532c':'#5b554d'}" stroke-width="${2*px}" style="cursor:move"/>`).join('');
 }
 
 // ---------- everything a plan holds, moved as a whole
@@ -413,7 +418,7 @@ function movedPlan(level,dx,dy){
   out.outline=level.outline.map(by);
   each('walls',w=>Array.isArray(w)?keepWallId(w,at(w)):{...w,path:w.path.map(by)});
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[x+dx,y+dy,...size]);});
-  for(const key of ['doors','windows','hoods','ceiling_openings','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
+  for(const key of ['doors','windows','hoods','canopies','signs','ceiling_openings','items','labels','stairs','lifts','services','fittings']) each(key,o=>({...o,...(o.at?{at:at(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{}),...(key==='labels'&&o.to?{to:by(o.to)}:{})}));
   each('wall_finishes',o=>o.line?{...o,line:slide(o.line,dx,dy)}:o);
   each('partitions',o=>partitionWith(o,...[o.line.slice(0,2),o.line.slice(2)].map(by),gapsOf(o)));
   each('cladding',points=>keepWallId(points,points.map(by)));
@@ -440,7 +445,7 @@ function movedModel(m,dx,dy){
   return {...m,X:m.X+dx,Y:m.Y+dy,outline:m.outline.map(by),floor:rings(m.floor),roof:rings(m.roof),shellUnion:rings(m.shellUnion),slab:m.slab&&{...m.slab,polys:rings(m.slab.polys),over:rings(m.slab.over)},
     columns:m.columns.map(by),hoods:m.hoods.map(o=>({...o,at:box(o.at)})),fittings:m.fittings.map(o=>({...o,...(o.at?{at:box(o.at)}:{}),...(o.line?{line:slide(o.line,dx,dy)}:{})})),
     rooms:m.rooms.map(r=>({...r,...Object.fromEntries(['pin','spot','look'].filter(k=>r[k]).map(k=>[k,by(r[k])]))})),
-    stairs:m.stairs.map(s=>({...s,at:box(s.at),flights:s.flights.map(f=>({...f,rect:box(f.rect)})),landings:s.landings.map(f=>({...f,rect:box(f.rect)})),rails:s.rails.map(rail),
+    stairs:m.stairs.map(s=>({...s,at:box(s.at),flights:s.flights.map(f=>({...f,rect:box(f.rect)})),landings:s.landings.map(f=>({...f,rect:box(f.rect)})),...(s.winders&&{winders:s.winders.map(f=>({...f,ring:f.ring.map(by)}))}),rails:s.rails.map(rail),
       line:s.line.map(by),foot:by(s.foot),head:by(s.head),hole:s.hole.map(by),...(s.spiral?{spiral:{...s.spiral,c:by(s.spiral.c)}}:{}),symbol:s.symbol.map(q=>slide(q,dx,dy))})),
     voids:m.voids.map(v=>({...v,ring:v.ring.map(by),rails:v.rails.map(rail)})),
     ...(m.found?{found:m.found.map(s=>({...s,at:box(s.at)}))}:{}),start:m.start&&movedStart(m.start,dx,dy)};

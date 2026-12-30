@@ -147,7 +147,7 @@ function syncFloor(){
   }
 }
 function walkCamera(aspect){
-  const camera=new THREE.PerspectiveCamera(aspect<1?82:70,aspect,.025,Math.max(100,span/300));
+  const camera=new THREE.PerspectiveCamera(walkLens(all.environment,aspect,aspect<1?82:70),aspect,.025,Math.max(100,span/300));
   camera.position.set(view.x/1000,Math.min(1.6+heightIn(uneven(),view.x,view.y)/1000,ceilingOver([view.x,view.y])/1000-.1),view.y/1000);
   camera.rotation.set(view.pitch,-view.yaw,0,'YXZ');
   return camera;
@@ -187,13 +187,42 @@ function paintWalk(){
   const pixelRatio=Math.min(1.5,devicePixelRatio);
   if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
   if(canvas.width!==Math.floor(w*pixelRatio)||canvas.height!==Math.floor(h*pixelRatio)) renderer.setSize(w,h,false);
-  renderer.toneMappingExposure=.92*(all.lighting?.exposure??1)*(roomAtView(view.x,view.y)?.brightness||1);
-  renderer.render(scene,walkCamera(w/h));
+  const room=roomAtView(view.x,view.y),data=scene.userData,camera=walkCamera(w/h);
+  let target=.92*(all.lighting?.exposure??1)*(room?.brightness||1),again=false;
+  if(data.meter){
+    const now=performance.now(),dt=Math.max(.001,Math.min(.1,(now-(data.meterTime??now-16))/1000));
+    data.meterTime=now;
+    target*=data.meter(view.x,view.y,-view.yaw,view.pitch,previewLighting(planLighting(),nightPreview));
+    if(Math.abs(target-renderer.toneMappingExposure)>.004){
+      target=eyeAdapt(renderer.toneMappingExposure,target,dt);
+      again=true;
+    }
+  }
+  renderer.toneMappingExposure=target;
+  if(data.probe){
+    camera.coordinateSystem=renderer.coordinateSystem;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    if(!data.liveMirrors){
+      data.eye=new THREE.PerspectiveCamera();
+      data.liveMirrors=setupMirrors({T:THREE,rend:renderer,scene,cam:data.eye});
+      for(const q of data.mirrorShapes)data.liveMirrors.add(scene,q);
+    }
+    data.eye.copy(camera);
+    data.liveMirrors.rest();
+    if(data.probe.draw(room?camera.position:null,room?.name))again=true;
+    data.liveMirrors.draw(true,w<700);
+  }
+  renderer.render(scene,camera);
+  if(again&&!data.nextPaint)data.nextPaint=requestAnimationFrame(()=>{
+    data.nextPaint=0;
+    if(scene?.userData===data&&walking&&!canvas.hidden)paintWalk();
+  });
 }
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
+  const version=JSON.stringify([floor,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.canopies,plan.signs,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
   if(walkVersion===version) return;
   walkVersion=version;
   syncFloor();
@@ -284,7 +313,7 @@ function setupWalk(){
 function batchSurfaces(scene){
   const batches=new Map();
   for(const mesh of scene.children){
-    if(!mesh.isMesh||mesh.material.transparent) continue;
+    if(!mesh.isMesh||mesh.material.transparent||mesh.material.transmission) continue;
     if(!batches.has(mesh.material)) batches.set(mesh.material,[]);
     batches.get(mesh.material).push(mesh);
   }

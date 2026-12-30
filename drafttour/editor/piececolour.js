@@ -7,8 +7,8 @@ const photosLike=like=>Object.keys(DATA.photos).filter(kind=>DATA.photos[kind].l
 const COVERS=[['Fabric',photosLike('carpet')],['Wood',photosLike('wood')],['Stone',photosLike('marble')]];
 const CLOTH_PARTS=/^(fabric|linen|leather|white|rug|mesh)$/, HARD_PARTS=/^(oak|oakD|oakP|door|box|char|stone|shelf|locker|clad|paper)$/;
 const clothOf=({finishes,colors})=>finishes?Object.fromEntries(Object.entries(finishes).map(([part,kind])=>[part,{kind,color:colors?.[part]||DATA.photos[kind].color,scale:DATA.photos[kind].size,rotation:0,...(DATA.photos[kind].like==='wood'?{grain:1}:{})}])):undefined;
-// The list of wood and stone for a cabinet. plain: what it is without
-const madeOptions=plain=>'<option value="">'+plain+'</option>'+COVERS.filter(([group])=>group!=='Fabric').map(([group,kinds])=>'<optgroup label="'+group+'">'+kinds.map(kind=>'<option value="'+kind+'">'+escapeText(DATA.photos[kind].name)+'</option>').join('')+'</optgroup>').join('');
+// The list of wood and stone for a cabinet. plain: what it is without. tiled: a worktop or a splashback, which can have tiles too
+const madeOptions=(plain,tiled)=>'<option value="">'+plain+'</option>'+[...COVERS.filter(([group])=>group!=='Fabric'),...(tiled?[['Tiles',photosLike('tile')]]:[])].map(([group,kinds])=>'<optgroup label="'+group+'">'+kinds.map(kind=>'<option value="'+kind+'">'+escapeText(DATA.photos[kind].name)+'</option>').join('')+'</optgroup>').join('');
 // The same for a cabinet with round ends, which names them in parametric. As settings() and finishes() in parametric.py
 function roundFinish({parametric:{finish,top_finish,...p}}){
   const made={...(finish&&{body:finish}),...(top_finish&&{top:top_finish})},photo=kind=>DATA.photos[kind].color;
@@ -43,7 +43,7 @@ function runFinish(obj){
   const fronts={...Object.fromEntries(Object.entries(made).map(([k,kind])=>[k,DATA.photos[kind].color])),...own};
   return {fronts,cloth:clothOf({finishes:made,colors:fronts})};
 }
-const PLAIN_LOOK=new Set(['lamp','mirror','screen','glass','leaf','leaf2','amber','sheer','frosted','tinted']); // what these are made of says how they look
+const PLAIN_LOOK=new Set(['lamp','mirror','screen','glass','leaf','leaf2','amber','sheer','frosted','tinted','ribbed']); // what these are made of says how they look
 const canColour=obj=>!Array.isArray(obj.model)&&!cabinetRun(obj)&&!obj.parametric?.fronts&&obj.type!=='wall_light';
 const colourKind=obj=>typeof obj.model==='string'?'model:'+obj.model:obj.type+':'+(obj.material||'')+(obj.design||'');
 const drawnMaterials=new Map();
