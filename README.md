@@ -1062,6 +1062,12 @@ change the sharpness in a VR headset.
 
 ## Doors in the tour
 
+Use the arrows beside **Go to a room** to step through rooms in plan order. In **Overview**
+and **Top down**, each room fits the current screen. In **Walk inside**, the camera follows
+a walking route and turns toward the room's view. Drag or use the movement keys to take
+control. With reduced motion or no connected route, selecting a room goes directly there.
+**Play tour** follows the planned stops, easing into each arrival before pausing for the view.
+
 In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. In **Overview** and **Top down**, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
@@ -1303,6 +1309,17 @@ Open **Design options**, type a name and choose **Duplicate & edit**. The copy s
 every floor, the furniture, finishes, lighting and prices. Change the copy, then open
 **Design options** again. The left side shows the active plan. Choose another option on the
 right and a floor to compare. Both drawings use the same scale.
+
+Select **Before & after** to reveal one drawing over the other. The alternative is Before
+and the active design is After. Drag across the plan, use the slider with the arrow keys,
+or tap a design name to show it in full. **Download comparison** saves a standalone HTML
+file with the two drawings of this floor. It includes a project total only for a design
+that shares its estimate with clients. Budgets stay private. The 3D tour still contains
+only the active design.
+
+Set prices and an optional budget in **Project estimate**. The editor and **Decorate** show
+the running project total, missing prices and how much is left or over budget. **Style room**
+also shows the projected total before you apply the makeover.
 
 **What is different on this floor**, under the drawings, lists what was moved and how far, what has another size, what is only in one
 of the two, and how the rooms changed. It knows an object by [its id](#ids-of-objects), so a sofa that went to another room is

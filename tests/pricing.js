@@ -44,9 +44,15 @@
   assert.ok(!offlineTour().includes('123456.78'));
   $('undo').click();assert.equal(yaml(),start);
   $('redo').click();assert.equal(yaml(),saved);
+  const live=$('liveCost').innerHTML;
+  assert.ok(live.includes('MVR')&&live.includes(' left')&&live.includes('<progress'));
+  assert.equal($('decorCost').innerHTML,live);
+  liveEstimate('liveCost',estimateCosts({budget:0,delivery:20},[{key:'missing'}]));
+  assert.ok($('liveCost').innerHTML.includes('20.00 over budget')&&$('liveCost').innerHTML.includes('1 unpriced'));
   const badge=$('costBadge').textContent;
   edit(()=>plan.items.pop());assert.notEqual($('costBadge').textContent,badge);
   $('undo').click();assert.equal($('costBadge').textContent,badge);
+  assert.equal($('liveCost').innerHTML,live);
   assert.equal(yaml(),saved);
   return saved;
 })()

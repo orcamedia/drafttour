@@ -53,7 +53,12 @@ function designView(doc,scenes,index){
     const colors={Floor:plan.finishes?.floor?.color,Wall:plan.finishes?.wall?.color,Wood:all.palette?.oak,Fabric:all.palette?.fabric};
     const swatches=Object.entries(colors).filter(([,v])=>/^#[0-9a-f]{6}$/i.test(v))
       .map(([k,v])=>`<span><i style="background:${v}"></i>${k}</span>`).join('');
-    return {outline:M.outline,rooms,estimate,swatches,items:plan.items?.length||0,
+    const floors=plan.rooms.map(r=>{
+      const color=floorFinish(r)?.color||colors.Floor;
+      return /^#[0-9a-f]{6}$/i.test(color)?roomRings(r).map(ring=>
+        `<polygon points="${ring.join(' ')}" fill="${color}"/>`).join(''):'';
+    }).join('');
+    return {outline:M.outline,rooms,estimate,swatches,floors,items:plan.items?.length||0,
       structure:structureSymbols()+liftSymbols(),
       rest:Object.fromEntries(DESIGN_REST.map(k=>[k,JSON.stringify(plan[k]||null,(k,v)=>k==='id'?undefined:v)])),
       objects:objects.map(o=>({...designObject(o),key:o.key+':'+JSON.stringify(Array.isArray(o.obj)?o.obj:{...o.obj,id:undefined}),svg:symbol(o)}))};
@@ -104,9 +109,7 @@ function designList(label,otherLabel,{mine,theirs,changed,rest}){
   const parts=part('Changed in '+label,changed)+part('Only in '+label,mine)+part('Only in '+otherLabel,theirs);
   return '<h3>What is different on this floor</h3>'+(parts?'<div class="designParts">'+parts+'</div>':rest.length?'':'<p>Nothing. The two are the same here.</p>')+(rest.length?'<p>'+(parts?'Also different: ':'Different: ')+rest.join(', ')+'.</p>':'');
 }
-function designCard(label,view,other,w,h,highlight){
-  const heading='<h3>'+escapeText(label)+'</h3>';
-  if(!view)return heading+'<p>This option has no matching floor.</p>';
+function designDrawing(view,other,w,h,highlight){
   const scale=Math.max(w,h)/600,margin=scale*20;
   const matches=new Map();
   for(const {key} of other?.objects||[])matches.set(key,(matches.get(key)||0)+1);
@@ -118,11 +121,17 @@ function designCard(label,view,other,w,h,highlight){
   }).join('');
   const names=view.rooms.map(({name,at:[x,y]})=>
     `<text x="${x}" y="${y}" text-anchor="middle" fill="#143346" stroke="white" stroke-width="${scale*4}" paint-order="stroke" font-size="${scale*15}">${escapeText(name)}</text>`).join('');
+  return {different,svg:`<svg viewBox="${-margin} ${-margin} ${w+2*margin} ${h+2*margin}" role="img" aria-label="Floor plan">
+    <polygon points="${view.outline.join(' ')}" fill="white" stroke="#66818b" stroke-width="${scale*2}"/>
+    ${view.floors}${view.structure}${symbols}${names}</svg>`};
+}
+function designCard(label,view,other,w,h,highlight){
+  const heading='<h3>'+escapeText(label)+'</h3>';
+  if(!view)return heading+'<p>This option has no matching floor.</p>';
+  const {different,svg}=designDrawing(view,other,w,h,highlight);
   const area=view.rooms.reduce((n,r)=>n+r.area,0);
   const cost=view.estimate;
-  return heading+`<svg viewBox="${-margin} ${-margin} ${w+2*margin} ${h+2*margin}" role="img" aria-label="Floor plan">
-    <polygon points="${view.outline.join(' ')}" fill="white" stroke="#66818b" stroke-width="${scale*2}"/>
-    ${view.structure}${symbols}${names}</svg>
+  return heading+svg+`
     <div class="designStats"><b>${area.toFixed(1)} m²</b> room area · ${view.rooms.length} rooms · ${view.items} furniture items</div>
     <div class="designColors">${view.swatches}</div>
     <p>${cost?'Project estimate '+escapeText(cost.currency)+' '+costText(cost.total)+(cost.missing?' · partial':''):'No project estimate'}</p>`+
@@ -131,11 +140,33 @@ function designCard(label,view,other,w,h,highlight){
 }
 function setupOptions(){
   const dialog=$('optionsDialog'),select=$('designOther'),level=$('designFloor'),name=$('designName');
+  const reveal=$('designReveal'),preview=$('designPreview');
+  let page='';
+  function present(){
+    preview.hidden=!reveal.checked||!page;
+    if(!preview.hidden)preview.srcdoc=page;
+    else preview.srcdoc='';
+    $('designPair').hidden=!preview.hidden;
+    $('designFilter').hidden=!preview.hidden||!alternatives.length;
+  }
+  reveal.onchange=present;
+  $('designDownload').onclick=()=>{
+    if(!page)return;
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([page],{type:'text/html;charset=utf-8'}));
+    link.download='comparison-floor-'+(+level.value+1)+'.html';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
   function compare(){
     const other=alternatives[+select.value],index=+level.value;
     const left=designView(all,models,index),right=other&&designView(other.plan,other.models,index);
     const [,,w,h]=bounds([...(left?.outline||[]),...(right?.outline||[])]);
     const highlight=!!(left&&right&&$('optionsChanges').checked);
+    $('designRevealTools').hidden=!(left&&right);
+    page=left&&right?revealPage({label:other.label,view:right,share:other.plan.pricing?.share},
+      {label:designName,view:left,share:all.pricing?.share},w,h,index):'';
+    present();
     $('optionsDifferent').innerHTML=left&&right?designList(designName,other.label,designChanges(left,right)):'';
     $('designLeft').innerHTML=designCard(designName,left,right,w,h,highlight);
     $('designRight').innerHTML=other?designCard(other.label,right,left,w,h,highlight):
