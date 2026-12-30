@@ -347,6 +347,7 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
     else if (!OUT) scene.fog = null;
   }
   if (panorama.apply(scene, environment.texture, PLAN.environment, w || out, lighting.night, apply)) SKY.visible = false;
+  probe?.refresh();
   redraw(true);
 };
 const card = r => { sel = r; $('go').textContent = tr(r?.out ? 'Walk here' : 'Walk into this room'); $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), size = z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cn').textContent = called(r.name); $('cm').textContent = r.size ? SPEECH.apart(size) : tr('Irregular shape, up to {size}', { size }); $('cf').textContent = SPEECH.apart(z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')); $('ca').textContent = SPEECH.area(r.area); } redraw(); };

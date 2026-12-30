@@ -60,18 +60,26 @@
     mirrors.draw(true,true);
     assert.equal(mirrors.count(),0);
     mirrors.dispose();
+    const sky=new T.Texture();
+    pane.material.userData.scenery={map:sky,angle:1,strength:.6,own:1};
+    showScenery(pane.material);
     const probe=walkProbe(T,rend,world,s);
     for(let i=0;i<6;i++)assert.equal(probe.draw(position,'room'),i<5);
     assert.deepEqual(calls,[0,1,2,3,4,5]);
     assert.equal(target,null);
     assert.ok(pane.visible&&pane.material.envMap.isCubeTexture);
     assert.equal(shiny.material.envMap,pane.material.envMap);
+    assert.equal(pane.material.envMapRotation.y,0);
+    assert.equal(pane.material.envMapIntensity,1);
     assert.equal(matte.material.envMap,null);
     assert.equal(probe.draw(position,'room'),false);
     assert.equal(calls.length,6);
     assert.equal(probe.draw(position,'other'),true);
     probe.draw(position,'other',true);
     assert.equal(pane.material.transmission,0);
+    assert.equal(pane.material.envMap,sky);
+    assert.equal(pane.material.envMapRotation.y,1);
+    assert.equal(pane.material.envMapIntensity,.6);
     assert.equal(shiny.material.envMap,null);
     assert.equal(probe.draw(position,'other'),true);
     assert.equal(pane.material.transmission,1);
@@ -80,7 +88,7 @@
       console.warn=()=>{};
       rend.render=()=>{throw Error('device unavailable');};
       assert.equal(probe.draw(position,'other'),false);
-      assert.ok(target===null&&pane.visible&&!pane.material.envMap);
+      assert.ok(target===null&&pane.visible&&pane.material.envMap===sky);
     }finally{console.warn=warn;}
   }
   $('filmReset').click();
