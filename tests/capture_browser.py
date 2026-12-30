@@ -47,6 +47,7 @@ class CaptureBrowser(unittest.TestCase):
             page.tap('#openCapture')
             page.locator('#capSessions button').first.tap()
             page.tap('#capStrip button')
+            expect(page.locator('#capReview')).to_be_visible()
             page.set_input_files('#capSingle', out/'icon-192.png')
             expect(page.locator('#capReview')).to_be_hidden()
             page.tap('#capNext')
