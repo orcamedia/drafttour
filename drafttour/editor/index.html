@@ -1157,6 +1157,11 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </section>
 <section id="lightingPanel" hidden aria-label="Lighting">
 <div id="lightHead"><h2>Lighting</h2><button id="closeLighting">Done</button></div>
+<div class="lookPanel">
+<label for="previewQuality">3D preview quality</label>
+<select id="previewQuality" aria-describedby="previewDetail"><option value="auto">Auto</option><option value="high">High</option><option value="fast">Fast</option></select>
+<small id="previewDetail">Auto adapts to this device. Visitors choose their own quality.</small>
+</div>
 <div id="timeOfDay" role="group" aria-label="Time of day">
 <button type="button" id="viewDay" aria-pressed="true">Day</button>
 <button type="button" id="viewNight" aria-pressed="false">Night</button></div>

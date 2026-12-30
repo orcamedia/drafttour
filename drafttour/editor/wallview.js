@@ -328,10 +328,9 @@ function wallCamera(){
 }
 function paintWall(){
   if(!renderer||!scene||!wallView?.box||!wallView.wall) return;
-  const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(2,devicePixelRatio);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h) return;
-  if(renderer.getPixelRatio()!==ratio) renderer.setPixelRatio(ratio);
-  if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)) renderer.setSize(w,h,false);
+  previewGraphics.size(w,h);
   renderer.toneMappingExposure=.92*(all.lighting?.exposure??1)*(wallRoom()?.brightness||1);
   renderer.render(scene,wallCamera());
 }
