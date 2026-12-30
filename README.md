@@ -553,7 +553,10 @@ windows:
 | `opens` | What a pane does: `fixed`, `left`, `right`, `top` or `bottom` (the side its hinges are on), `slide_left`, `slide_right` or `louvre`. One word for all, a list with one for each column of the highest row, or a list for each row |
 | `opens_in` | `true` when panes turn into the room. Otherwise they turn outwards |
 | `frame`, `frame_width` | The colour of the frame, and its width in mm: 45 unless you say otherwise |
-| `glass` | `clear`, `frosted` or `tinted`, or `none` for an opening without glass and frame |
+| `glass` | `clear`, `frosted`, `tinted` or `ribbed`, or `none` for an opening without glass and frame |
+
+Ribbed glass has upright ribs of about 25 mm that blur what is behind it. In room images made with Blender or Cycles they bend the light. In a round
+or arched pane, and in glass overhead, it is smooth. See the [tiled café](examples/tiled-cafe.yaml).
 
 Left and right are as you see the window from inside the room. With a room on both sides, or none, `inside` says which side is inside: `up`,
 `down`, `left` or `right` on the plan. The floor plan shows where panes turn and slide to, on a layer of their own, `A-SASH`.
@@ -763,7 +766,7 @@ Add `slide` to a door. `swing` is then the side of the wall it hangs on, and `hi
 A `panel` door can have more panels: `panels: 3` puts each on a track of its own, as far as the wall is thick enough: 44 mm for each. With
 fewer `tracks` than panels some of them stay shut: `panels: 4, tracks: 2` slides one of the four. With `double: true` half of the `panels` slide to each side.
 
-Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted` or `glass: tinted`.
+Any door can have a `height` of its own, instead of the `door_height` of its floor, and `glass: frosted`, `glass: tinted` or `glass: ribbed`.
 
 A door that is not glass can be made of real wood or stone, or have a colour, and its frame goes with it:
 
@@ -1379,7 +1382,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 the `environment` and the surface properties of finishes, and version 40 room reflections, walkthrough cameras and glass. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, and version 41 room reflections, walkthrough cameras and glass. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2065,7 +2068,27 @@ only says how each spot differs from it. A tour carries only the photos it shows
 not others. Give them the colour of any glaze. `scale: 0.5` makes them 50 mm wide. For a wall behind a sink or a bath, use a
 [wall finish](#finish-one-room-one-wall-or-part-of-a-wall) with two heights. See the [zellige kitchen](examples/zellige.yaml).
 
-The **Material library** includes 34 swatches. Search by name or type, such as
+**Tiles in two colours.** Six patterns take a `color` and a `second` one:
+
+| `kind` | What it is | One repeat |
+|---|---|---|
+| `checkerboard` | Two tiles by two, dark and light by turns | 0.6 m |
+| `petal_tiles`, `star_tiles`, `triangle_tiles` | Cement tiles, one to a repeat | 0.2 m |
+| `scallop_tiles` | Round tiles that overlap like the scales of a fish | 0.24 m |
+| `hexagon_tiles` | Small six-sided tiles, every third one in the second colour | 0.6 m |
+
+```yaml
+rooms:
+  - {name: Cafe, rects: [[150, 150, 5600, 4000]], floor: {kind: checkerboard, color: "#ece7dc", second: "#2b2a28", rotation: 45}}
+wall_finishes:
+  - {room: Cafe, kind: scallop_tiles, color: "#e9e2d3", second: "#b4644a", from: 900, to: 2400}
+```
+
+They work where the finishes from photos do, but not on furniture, worktops or the outside of the building. In Studio, choose one under **Materials & styles** or
+**Wall finishes**, and then its **Second colour**. `scale` makes the tiles larger or smaller. All six are drawn for DraftTour by `tools/tilings.py`.
+See the [tiled café](examples/tiled-cafe.yaml).
+
+The **Material library** includes 40 swatches. Search by name or type, such as
 wood, paint or tile. **Used in this project** lists finishes from every level.
 Select a swatch to copy that finish onto the current target. After adjusting
 the tint, repeat width or rotation, choose **Save a copy** and give it a name.

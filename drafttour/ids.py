@@ -49,8 +49,9 @@ VERSIONS = {
     36: 'stairs with winders or with three flights, and lifts with a door on two sides',
     37: 'zellige tiles',
     38: 'canopies, awnings and fold-up shutters, and signs in letters',
-    39: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
-    40: 'room reflections, walkthrough cameras and glass',
+    39: 'tiles in two colours, and ribbed glass',
+    40: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
+    41: 'room reflections, walkthrough cameras and glass',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', canopies='canopy', signs='sign', cladding='cladding',

@@ -1,5 +1,5 @@
 {
- "schema": 40,
+ "schema": 41,
  "known": {
   "arches": [
    "corners",
@@ -1023,6 +1023,7 @@
    "room",
    "rotation",
    "scale",
+   "second",
    "to"
   ],
   "settings of window": [
@@ -1058,6 +1059,14 @@
    "pocket",
    "wall"
   ],
+  "tiles in two colours": [
+   "checkerboard",
+   "hexagon_tiles",
+   "petal_tiles",
+   "scallop_tiles",
+   "star_tiles",
+   "triangle_tiles"
+  ],
   "tub metals": [
    "black",
    "brass",
@@ -1085,20 +1094,26 @@
   ],
   "wall finishes": [
    "boucle",
+   "checkerboard",
    "concrete",
    "fluted",
    "green_marble",
    "herringbone",
+   "hexagon_tiles",
    "limewash",
    "loop_rug",
    "marble",
    "oak_planks",
    "paint",
    "panels",
+   "petal_tiles",
    "saddle_leather",
+   "scallop_tiles",
    "slats",
+   "star_tiles",
    "terrazzo",
    "tile",
+   "triangle_tiles",
    "wallpaper",
    "walnut_veneer",
    "white_marble",
@@ -1121,6 +1136,7 @@
   "window glass": [
    "clear",
    "frosted",
+   "ribbed",
    "tinted"
   ],
   "window opens": [

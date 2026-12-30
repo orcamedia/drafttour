@@ -1,7 +1,7 @@
 // Openings in a ceiling and the roof over it, and windows whose glass goes on into the ceiling. The same sums as drafttour/ceilingholes.py: keep the two alike.
 const SKY={up:80,mostUp:1500,small:200,large:12000,rim:50,wide:45,lid:150,over:[300,6000]};
 const skyRing=o=>{const [a,,c,e]=o.at, b=o.at[1];return shapePoints(o.shape||[[0,0],[1,0],[1,1],[0,1]],c-a,e-b).map(([x,y])=>[tenth(a+x),tenth(e-y)]);};   // its top is the top of the plan
-const skyLook=(o,wide=o.frame_width??SKY.wide)=>({wide,...(o.frame&&{frame:o.frame}),...(['frosted','tinted'].includes(o.glass)&&{glass:o.glass}),...(o.glass==='none'&&{hatch:1})});
+const skyLook=(o,wide=o.frame_width??SKY.wide)=>({wide,...(o.frame&&{frame:o.frame}),...(o.glass in GLAZING&&o.glass!=='clear'&&{glass:o.glass}),...(o.glass==='none'&&{hatch:1})});
 // What is wrong with the settings of one itself.
 function skyFault(o){
   const [a,b,c,e]=o.at, wide=o.frame_width??SKY.wide;

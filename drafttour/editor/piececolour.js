@@ -43,7 +43,7 @@ function runFinish(obj){
   const fronts={...Object.fromEntries(Object.entries(made).map(([k,kind])=>[k,DATA.photos[kind].color])),...own};
   return {fronts,cloth:clothOf({finishes:made,colors:fronts})};
 }
-const PLAIN_LOOK=new Set(['lamp','mirror','screen','glass','leaf','leaf2','amber','sheer','frosted','tinted']); // what these are made of says how they look
+const PLAIN_LOOK=new Set(['lamp','mirror','screen','glass','leaf','leaf2','amber','sheer','frosted','tinted','ribbed']); // what these are made of says how they look
 const canColour=obj=>!Array.isArray(obj.model)&&!cabinetRun(obj)&&!obj.parametric?.fronts&&obj.type!=='wall_light';
 const colourKind=obj=>typeof obj.model==='string'?'model:'+obj.model:obj.type+':'+(obj.material||'')+(obj.design||'');
 const drawnMaterials=new Map();

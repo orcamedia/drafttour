@@ -73,6 +73,12 @@ def material(i, o):
         link(fresnel.outputs[0], part.inputs[0]); link(part.outputs[0], some.inputs[0]); link(seen_only(t, new, link), some.inputs[1])
         link(some.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(shine.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
         return m
+    if kind == 'ribbed':                                              # its ribs bend what the eye sees. Light on its way to the room goes straight through, as through any pane
+        clear, bent, mix, path, eye = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfGlass'), new('ShaderNodeMixShader'), new('ShaderNodeLightPath'), new('ShaderNodeMath', operation='MAXIMUM')
+        clear.inputs[0].default_value = (*(.7 + .3 * c for c in o['color']), 1); bent.inputs['Color'].default_value = (*(.6 + .4 * c for c in o['color']), 1); bent.inputs['Roughness'].default_value = .03; bent.inputs['IOR'].default_value = 1.45
+        link(seen_only(t, new, link), eye.inputs[0]); link(path.outputs['Is Transmission Ray'], eye.inputs[1])
+        link(eye.outputs[0], mix.inputs[0]); link(clear.outputs[0], mix.inputs[1]); link(bent.outputs[0], mix.inputs[2]); link(mix.outputs[0], out.inputs[0])
+        return m
     if kind == 'water':                                               # clear water: its colour deepens what lies under it, and small waves break what it mirrors
         clear, shine, mix, fresnel, wave, bump = new('ShaderNodeBsdfTransparent'), new('ShaderNodeBsdfGlossy'), new('ShaderNodeMixShader'), new('ShaderNodeFresnel'), new('ShaderNodeTexNoise'), new('ShaderNodeBump')
         clear.inputs[0].default_value = (*(.78 + .22 * c for c in o['color']), 1); shine.inputs['Roughness'].default_value = .03; fresnel.inputs[0].default_value = 1.33

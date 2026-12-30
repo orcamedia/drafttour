@@ -35,10 +35,11 @@ vm.runInContext(`(async()=>{
   const originalDraft=yaml();
   // Use real Three.js texture transforms and geometry with a tiny canvas stub.
   const mockCanvas=document.createElement('canvas'),oldContext=mockCanvas.getContext;
-  mockCanvas.getContext=()=>({fillRect(){},strokeRect(){},drawImage(){},beginPath(){},moveTo(){},bezierCurveTo(){},stroke(){},
+  mockCanvas.getContext=()=>({fillRect(){},strokeRect(){},drawImage(){},beginPath(){},moveTo(){},bezierCurveTo(){},stroke(){},lineTo(){},fill(){},
     createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h)};},putImageData(){}});
+  mockCanvas.toDataURL=()=>'data:image/png;base64,tiles';
   buildSwatches();
-  assert.equal($('swatches').children.length,34);
+  assert.equal($('swatches').children.length,40);
   scene=new THREE.Scene();
   const testPlane=new THREE.Mesh(new THREE.PlaneGeometry(30,30).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial());
   testPlane.material.userData.surface='floor';

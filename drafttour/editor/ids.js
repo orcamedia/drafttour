@@ -14,7 +14,7 @@
 // the old one and says nothing, stampIds still finds that it is the same wall.
 const ID_WORDS={walls:'wall',doors:'door',windows:'window',partitions:'partition',items:'item',rooms:'room',stairs:'stair',fittings:'fitting',lifts:'lift',columns:'column',hoods:'surround',canopies:'canopy',signs:'sign',cladding:'cladding',
     railings:'railing',wall_finishes:'finish',services:'service',ceiling_openings:'ceilinghole',dimensions:'dimension',labels:'note',levels:'level',level_steps:'step',floors:'floor',pools:'pool',areas:'area',plants:'plant',lights:'light',posts:'post',gates:'gate',dormers:'dormer',skylights:'skylight',steps:'steps',low_walls:'lowwall'},
-  ID_KINDS=Object.keys(ID_WORDS).slice(0,-11), PLAN_SCHEMA=40; // the version of the format, as in drafttour/ids.py
+  ID_KINDS=Object.keys(ID_WORDS).slice(0,-11), PLAN_SCHEMA=41; // the version of the format, as in drafttour/ids.py
 const levelsIn=doc=>(doc?.floors||[doc]).filter(level=>level&&typeof level==='object');
 // Where the lists of the garden and the roof are: what holds them, and their name there
 const GARDEN_LISTS={pools:['','pools'],areas:['','areas'],plants:['','plants'],lights:['','lights'],posts:['','posts'],gates:['fence','gates'],dormers:['roof','dormers'],skylights:['roof','windows'],steps:['','steps'],low_walls:['','low_walls']};
