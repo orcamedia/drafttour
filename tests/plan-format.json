@@ -1,5 +1,5 @@
 {
- "schema": 39,
+ "schema": 41,
  "known": {
   "arches": [
    "corners",
@@ -961,6 +961,7 @@
    "door_height",
    "doors",
    "doors_open",
+   "environment",
    "finishes",
    "fittings",
    "floors",

@@ -83,7 +83,7 @@ function tourData(){
     const tour=(all.tour?.length?all.tour:names).filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),accent:all.accent||'#6f4a37',...(outside&&{outside})};
+      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),...(all.environment?{environment:all.environment}:{}),accent:all.accent||'#6f4a37',...(outside&&{outside})};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 

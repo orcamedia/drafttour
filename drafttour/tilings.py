@@ -21,13 +21,16 @@ rgb = lambda c: [light(int(c[k:k + 2], 16) / 255) for k in (1, 3, 5)]
 byte = lambda v: int(255 * seen(min(1, max(0, v))) + .5)
 
 
+SURFACE = 'roughness', 'metalness', 'relief', 'normal', 'roughness_map'      # how rough or shiny it is stays with it
+
+
 def laid(s):
     """The finish of a surface as the tour shows it. Any other kind stays as it is."""
     q = KINDS.get(s.get('kind')) if s else None
     if not q: return s
     a, b = str(s.get('color', q['color'])).lower(), str(s.get('second', q['second'])).lower()
     mean = [sum(v * w for v, w in zip(three, q['share'])) for three in zip(rgb(a), rgb(b), rgb(JOINT))]
-    return dict(kind=f'{s["kind"]} {a} {b}', color='#' + ''.join(f'{byte(v):02x}' for v in mean), scale=s.get('scale', q['size']), rotation=s.get('rotation', 0))
+    return dict({k: s[k] for k in SURFACE if k in s}, kind=f'{s["kind"]} {a} {b}', color='#' + ''.join(f'{byte(v):02x}' for v in mean), scale=s.get('scale', q['size']), rotation=s.get('rotation', 0))
 
 
 def family(kind):
