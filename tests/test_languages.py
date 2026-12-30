@@ -114,6 +114,15 @@ class LanguageTests(unittest.TestCase):
             self.assertEqual([t for t, said in own.items() if sorted(PLACES.findall(t)) != sorted(PLACES.findall(said)) or not said.strip()], [], code)
             self.assertLess(sum(t not in now for t in own), 100, f'{code}: many texts of Studio have changed. Take the old ones out')
 
+    def test_the_work_of_studio_has_a_name_in_every_language(self):
+        """The names are written in studio.py, where tools/texts.py does not look."""
+        named = re.findall(r"self\.begin\('\w+', f?'(.*?)', ", (HERE / 'studio.py').read_text(encoding='utf-8'))
+        self.assertGreaterEqual(len(named), 4)
+        parts = {re.sub(r'^\{.*"(.*)"\}$', r'\1', part) for name in named for part in name.split(' · ')}
+        for code in languages.CODES:
+            own = json.loads((HERE / f'languages/studio/{code}.json').read_text(encoding='utf-8'))
+            self.assertEqual(parts - set(own), set(), code)
+
     @unittest.skipUnless(shutil.which('node'), 'Node runs the scripts of the editor')
     def test_found_stairs_and_lifts_are_said_in_every_language(self):
         """The editor counts them and builds the phrase, so its words come one inside the other."""

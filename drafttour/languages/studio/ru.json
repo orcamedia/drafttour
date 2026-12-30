@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Винтовая лестница рядом с {1}, {2} (положение на чертеже в mm) пропущена: её диаметр должен быть не меньше {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "На слое лестниц рядом с {1} (положение на чертеже в mm) есть что-то непонятное. Лестницы под углом и лестницы уже 600 mm сделать нельзя.",
 "{1} and {2} lifts": "{1} и лифты ({2})",
-"{1} and a lift": "{1} и лифт"
+"{1} and a lift": "{1} и лифт",
+"Also make the 360° tour": "Создать и тур 360°",
+"Make 360° tour": "Создать тур 360°",
+"every room as a picture to look around in": "каждое помещение как изображение, где можно осмотреться",
+"Making the 360° tour": "Создаётся тур 360°",
+"Making the 360° tour of the plan as it was before": "Создаётся тур 360° по прежней версии плана",
+"You can close this window and go on editing.": "Это окно можно закрыть и продолжать редактировать.",
+"The 360° tour is ready.": "Тур 360° готов.",
+"It starts when the other files are ready.": "Начнётся, когда будут готовы остальные файлы."
 }

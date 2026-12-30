@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Schody kręcone w pobliżu {1}, {2} (położenie na rysunku w mm) zostały pominięte: muszą mieć co najmniej {3} mm średnicy.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Nie rozpoznano elementu na warstwie schodów w pobliżu {1} (położenie na rysunku w mm). Nie można utworzyć schodów ustawionych pod kątem ani węższych niż 600 mm.",
 "{1} and {2} lifts": "{1} i windy (liczba: {2})",
-"{1} and a lift": "{1} i winda"
+"{1} and a lift": "{1} i winda",
+"Also make the 360° tour": "Utwórz też spacer 360°",
+"Make 360° tour": "Utwórz spacer 360°",
+"every room as a picture to look around in": "każde pomieszczenie jako obraz do rozglądania się",
+"Making the 360° tour": "Tworzenie spaceru 360°",
+"Making the 360° tour of the plan as it was before": "Tworzenie spaceru 360° według wcześniejszej wersji planu",
+"You can close this window and go on editing.": "Możesz zamknąć to okno i dalej edytować.",
+"The 360° tour is ready.": "Spacer 360° jest gotowy.",
+"It starts when the other files are ready.": "Zacznie się, gdy pozostałe pliki będą gotowe."
 }

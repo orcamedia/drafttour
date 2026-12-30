@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "پله مارپیچ نزدیک {1}, {2} (موقعیت در نقشه به mm) کنار گذاشته شد: قطر آن باید دست‌کم {3} mm باشد.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "چیزی در لایه پله نزدیک {1} (موقعیت در نقشه به mm) شناخته نشد. پله زاویه‌دار و پله باریک‌تر از 600 mm ساخته نمی‌شود.",
 "{1} and {2} lifts": "{1} و {2} آسانسور",
-"{1} and a lift": "{1} و یک آسانسور"
+"{1} and a lift": "{1} و یک آسانسور",
+"Also make the 360° tour": "تور 360° هم ساخته شود",
+"Make 360° tour": "ساخت تور 360°",
+"every room as a picture to look around in": "هر اتاق به صورت تصویری که می‌توان در آن به اطراف نگاه کرد",
+"Making the 360° tour": "تور 360° در حال ساخت است",
+"Making the 360° tour of the plan as it was before": "تور 360° از پلان قبلی در حال ساخت است",
+"You can close this window and go on editing.": "می‌توانید این پنجره را ببندید و به ویرایش ادامه دهید.",
+"The 360° tour is ready.": "تور 360° آماده است.",
+"It starts when the other files are ready.": "وقتی فایل‌های دیگر آماده شوند شروع می‌شود."
 }

@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "A escada caracol perto de {1}, {2} (posição no desenho em mm) foi deixada de fora: ela deve ter pelo menos {3} mm de diâmetro.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Algo na camada de escadas perto de {1} (posição no desenho em mm) não foi entendido. Escadas em ângulo ou com menos de 600 mm de largura não podem ser feitas.",
 "{1} and {2} lifts": "{1} e {2} elevadores",
-"{1} and a lift": "{1} e um elevador"
+"{1} and a lift": "{1} e um elevador",
+"Also make the 360° tour": "Criar também o tour 360°",
+"Make 360° tour": "Criar tour 360°",
+"every room as a picture to look around in": "cada ambiente como uma imagem para olhar em volta",
+"Making the 360° tour": "Criando o tour 360°",
+"Making the 360° tour of the plan as it was before": "Criando o tour 360° da planta como era antes",
+"You can close this window and go on editing.": "Você pode fechar esta janela e continuar editando.",
+"The 360° tour is ready.": "O tour 360° está pronto.",
+"It starts when the other files are ready.": "Começa quando os outros arquivos estiverem prontos."
 }

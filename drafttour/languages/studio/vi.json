@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Cầu thang xoắn ốc gần {1}, {2} (vị trí trong bản vẽ tính bằng mm) đã bị bỏ ra: đường kính phải ít nhất {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Không hiểu được một phần trên lớp cầu thang gần {1} (vị trí trong bản vẽ tính bằng mm). Không tạo được cầu thang xiên và cầu thang hẹp hơn 600 mm.",
 "{1} and {2} lifts": "{1} và {2} thang máy",
-"{1} and a lift": "{1} và một thang máy"
+"{1} and a lift": "{1} và một thang máy",
+"Also make the 360° tour": "Tạo cả tour 360°",
+"Make 360° tour": "Tạo tour 360°",
+"every room as a picture to look around in": "mỗi phòng là một ảnh để nhìn quanh",
+"Making the 360° tour": "Đang tạo tour 360°",
+"Making the 360° tour of the plan as it was before": "Đang tạo tour 360° của mặt bằng trước đó",
+"You can close this window and go on editing.": "Bạn có thể đóng cửa sổ này và tiếp tục chỉnh sửa.",
+"The 360° tour is ready.": "Tour 360° đã sẵn sàng.",
+"It starts when the other files are ready.": "Bắt đầu khi các tệp khác đã sẵn sàng."
 }

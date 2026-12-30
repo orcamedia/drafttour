@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Die Wendeltreppe nahe {1}, {2} (Lage in der Zeichnung in mm) wurde weggelassen: Sie muss mindestens {3} mm Durchmesser haben.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Etwas auf dem Treppenlayer nahe {1} (Lage in der Zeichnung in mm) wurde nicht verstanden. Schräge Treppen und Treppen unter 600 mm Breite sind nicht möglich.",
 "{1} and {2} lifts": "{1} und {2} Aufzüge",
-"{1} and a lift": "{1} und ein Aufzug"
+"{1} and a lift": "{1} und ein Aufzug",
+"Also make the 360° tour": "Auch den 360°-Rundgang erstellen",
+"Make 360° tour": "360°-Rundgang erstellen",
+"every room as a picture to look around in": "jeder Raum als Bild zum Umsehen",
+"Making the 360° tour": "Der 360°-Rundgang wird erstellt",
+"Making the 360° tour of the plan as it was before": "Der 360°-Rundgang wird noch vom früheren Stand des Plans erstellt",
+"You can close this window and go on editing.": "Sie können dieses Fenster schließen und weiterarbeiten.",
+"The 360° tour is ready.": "Der 360°-Rundgang ist fertig.",
+"It starts when the other files are ready.": "Er beginnt, wenn die anderen Dateien fertig sind."
 }

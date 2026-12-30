@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} ପାଖରେ (ଡ୍ରଇଂରେ ସ୍ଥାନ mm ରେ) ଥିବା ଘୂରାଣିଆ ସିଡ଼ି ବାଦ୍ ଦିଆଗଲା: ଏହାର ଓସାର ଅତି କମରେ {3} mm ହେବା ଦରକାର।",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} ପାଖରେ (ଡ୍ରଇଂରେ ସ୍ଥାନ mm ରେ) ସିଡ଼ି ଲେୟରର କିଛି ଜିନିଷ ବୁଝିହେଲା ନାହିଁ। ତେରଛା ସିଡ଼ି ଓ 600 mm ରୁ କମ୍ ଓସାରର ସିଡ଼ି ତିଆରି ହୋଇପାରିବ ନାହିଁ।",
 "{1} and {2} lifts": "{1} ଓ {2} ଲିଫ୍ଟ",
-"{1} and a lift": "{1} ଓ ଗୋଟିଏ ଲିଫ୍ଟ"
+"{1} and a lift": "{1} ଓ ଗୋଟିଏ ଲିଫ୍ଟ",
+"Also make the 360° tour": "360° ଟୁର୍ ମଧ୍ୟ ତିଆରି କରନ୍ତୁ",
+"Make 360° tour": "360° ଟୁର୍ ତିଆରି କରନ୍ତୁ",
+"every room as a picture to look around in": "ଚାରିପଟ ଦେଖିହେଉଥିବା ଚିତ୍ର ଭାବେ ପ୍ରତ୍ୟେକ ରୁମ",
+"Making the 360° tour": "360° ଟୁର୍ ତିଆରି ହେଉଛି",
+"Making the 360° tour of the plan as it was before": "ପୂର୍ବ ପ୍ଲାନର 360° ଟୁର୍ ତିଆରି ହେଉଛି",
+"You can close this window and go on editing.": "ଆପଣ ଏହି ୱିଣ୍ଡୋ ବନ୍ଦ କରି ସମ୍ପାଦନ ଜାରି ରଖିପାରିବେ।",
+"The 360° tour is ready.": "360° ଟୁର୍ ପ୍ରସ୍ତୁତ।",
+"It starts when the other files are ready.": "ଅନ୍ୟ ଫାଇଲ୍ ପ୍ରସ୍ତୁତ ହେଲେ ଏହା ଆରମ୍ଭ ହୁଏ।"
 }

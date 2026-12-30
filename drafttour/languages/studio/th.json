@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "ไม่ได้นำเข้าบันไดวนใกล้ {1}, {2} (ตำแหน่งในแบบเป็น mm): ต้องกว้างอย่างน้อย {3} mm",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "ไม่เข้าใจบางสิ่งบนเลเยอร์บันไดใกล้ {1} (ตำแหน่งในแบบเป็น mm) ไม่สามารถสร้างบันไดเอียงและบันไดที่แคบกว่า 600 mm ได้",
 "{1} and {2} lifts": "{1} และ ลิฟต์ {2} ตัว",
-"{1} and a lift": "{1} และ ลิฟต์ 1 ตัว"
+"{1} and a lift": "{1} และ ลิฟต์ 1 ตัว",
+"Also make the 360° tour": "สร้างทัวร์ 360° ด้วย",
+"Make 360° tour": "สร้างทัวร์ 360°",
+"every room as a picture to look around in": "ทุกห้องเป็นภาพที่มองไปรอบ ๆ ได้",
+"Making the 360° tour": "กำลังสร้างทัวร์ 360°",
+"Making the 360° tour of the plan as it was before": "กำลังสร้างทัวร์ 360° ของแปลนก่อนหน้านี้",
+"You can close this window and go on editing.": "ปิดหน้าต่างนี้แล้วแก้ไขต่อได้",
+"The 360° tour is ready.": "ทัวร์ 360° พร้อมแล้ว",
+"It starts when the other files are ready.": "จะเริ่มเมื่อไฟล์อื่นพร้อมแล้ว"
 }

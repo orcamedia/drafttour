@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Hindi isinama ang paikot na hagdan malapit sa {1}, {2} (posisyon sa drowing sa mm): dapat hindi bababa sa {3} mm ang lapad nito.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "May bagay sa layer ng hagdan malapit sa {1} (posisyon sa drowing sa mm) na hindi naunawaan. Hindi magagawa ang hagdang nakaanggulo at hagdang mas makitid sa 600 mm.",
 "{1} and {2} lifts": "{1} at {2} elevator",
-"{1} and a lift": "{1} at isang elevator"
+"{1} and a lift": "{1} at isang elevator",
+"Also make the 360° tour": "Gawin din ang 360° na tour",
+"Make 360° tour": "Gawin ang 360° na tour",
+"every room as a picture to look around in": "bawat kuwarto bilang larawang matitingnan sa paligid",
+"Making the 360° tour": "Ginagawa ang 360° na tour",
+"Making the 360° tour of the plan as it was before": "Ginagawa ang 360° na tour ng dating plano",
+"You can close this window and go on editing.": "Puwede ninyong isara ang window na ito at magpatuloy sa pag-edit.",
+"The 360° tour is ready.": "Handa na ang 360° na tour.",
+"It starts when the other files are ready.": "Magsisimula ito kapag handa na ang ibang file."
 }

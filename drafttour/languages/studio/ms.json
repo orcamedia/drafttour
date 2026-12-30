@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "Tangga berpilin berhampiran {1}, {2} (kedudukan lukisan dalam mm) dikecualikan: lebarnya mestilah sekurang-kurangnya {3} mm.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Sesuatu pada lapisan tangga berhampiran {1} (kedudukan lukisan dalam mm) tidak difahami. Tangga bersudut dan tangga yang lebih sempit daripada 600 mm tidak dapat dibuat.",
 "{1} and {2} lifts": "{1} dan {2} lif",
-"{1} and a lift": "{1} dan satu lif"
+"{1} and a lift": "{1} dan satu lif",
+"Also make the 360° tour": "Buat juga jelajah 360°",
+"Make 360° tour": "Buat jelajah 360°",
+"every room as a picture to look around in": "setiap bilik sebagai gambar untuk dilihat sekeliling",
+"Making the 360° tour": "Membuat jelajah 360°",
+"Making the 360° tour of the plan as it was before": "Membuat jelajah 360° bagi pelan yang terdahulu",
+"You can close this window and go on editing.": "Anda boleh menutup tetingkap ini dan terus mengedit.",
+"The 360° tour is ready.": "Jelajah 360° sudah siap.",
+"It starts when the other files are ready.": "Ia bermula apabila fail lain sudah sedia."
 }

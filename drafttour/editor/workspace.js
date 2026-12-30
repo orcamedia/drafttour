@@ -17,6 +17,7 @@ function showSelected(){
 }
 // The panel can be put away for more room to draw. It comes back when the furniture library or another of its lists is asked for.
 function showPanel(on){
+  if(on)foldDock(false);
   $('dock').classList.toggle('bare',!on);
   const button=$('panelToggle'),says=on?'Hide the panel':'Show the panel';
   button.setAttribute('aria-expanded',String(on));button.setAttribute('aria-label',says);button.title=says;

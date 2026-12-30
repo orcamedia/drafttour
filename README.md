@@ -1127,6 +1127,36 @@ A scan is turned so that its longest wall is level. Walls that are almost square
 are then straightened, which can change a length by a few centimetres. Walls at a
 clear angle stay angled.
 
+## Edit on a phone or install DraftTour
+
+On a phone, tap **Panel** to give the plan more space. Tap it again to bring back the settings.
+**Furniture** opens the library. Tap an item and then its position on the plan. In selection mode,
+pinch to zoom the plan or 3D model. Move both fingers together to pan the plan.
+Choose **Import → Photograph a plan** to trace a paper plan from the camera. Use **Tour** for
+the tour and 3D export actions.
+
+To build an installable app for a project, run the following command from the repository.
+
+    .venv/bin/python build.py _starter --pwa
+
+Serve the contents of `projects/_starter/output/pwa/` together in a dedicated HTTPS folder.
+The app contains the starting plan and its embedded assets. Anyone who can open that URL can read them.
+Use the example for a public demo. For a local test on the same computer, run
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory projects/_starter/output/pwa`
+and open [the local app](http://127.0.0.1:8000/).
+
+Open the URL on your phone while connected. In **Projects**, wait for **Ready for offline use**.
+Choose **Install DraftTour** where available, or use the browser’s install menu.
+On iPhone, use Safari’s **Share → Add to Home Screen**. Open the installed app once online before going offline.
+
+- Choose **Projects → Save a copy** to keep a named snapshot on this device. Each save adds a copy.
+  Open or delete copies from the same list, or start a blank plan by entering its width and depth.
+- Storage belongs to this browser or installed app, project folder and starting plan. Changing the source
+  plan can start a separate list. Export YAML before updating the app or clearing site data.
+- Editing, image and DXF imports and HTML tour generation work locally. Studio server features such as
+  PDF/DWG conversion, shared project saves and publishing still need Studio. Bring an exported YAML file
+  back to Studio with `--draft`.
+
 ## Edit a plan visually
 
 Generate the editor along with the usual tour and drawings.
@@ -1197,9 +1227,18 @@ The drawings show a corner sofa as an L, with its long seat on the side it has i
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
 
-A right-click on the plan opens a menu for what is under the pointer: Duplicate, Copy, Cut, Rotate, Mirror and Delete on an
-object or on the selection, and Paste here, Select all, Mirror the floor and Fit plan on open floor. The arrow keys and Enter work in it, and Escape
-closes it.
+A right-click on the plan opens a menu for what is under the pointer. The arrow keys and Enter work in it, and Escape closes it.
+
+| Right-click on | What it offers |
+|---|---|
+| A piece of furniture, or several objects | Duplicate, Copy, Cut, Rotate, Colour and material, Swap for another, Mirror and Delete |
+| A wall | Add a door or a window at that place, its finish, and the wall seen from the front |
+| A door | Open to the other side, hinge at the other end, how it opens, its colour and material, and its wall from the front |
+| A window | The colour of its frame and its glass, and its wall from the front |
+| Open floor | For the room there: rename, floor finish, skirting, ceiling, and walk from that place. For the plan: Paste here, Select all, Mirror the floor and Fit plan |
+| A lamp, socket or pipe, under **Building services** | Its light pattern and its switch, Duplicate and Delete. On open floor: add a downlight or a pendant there |
+
+Everything in the menu is also in a panel or on a button, for a tablet or a phone.
 
 **Duplicate**, or Ctrl+D, puts a copy beside what is selected and selects the copy. Move the copy and duplicate again to
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
@@ -2455,6 +2494,9 @@ from disk do not save by themselves, and the browser still warns before you leav
 tour, client packet and review tour. It lists what is worth checking and lets you open or download each file. It does the same as
 `build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
 the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
+
+Tick **Also make the 360° tour** in that window to get it as well. It starts when the other files are ready, and you can go on
+editing while it is made. Studio remembers the tick and the quality for the next time.
 
 **Project details** in the panel changes the project's name, the date on the drawings, the notes, and the firm shown on this project.
 

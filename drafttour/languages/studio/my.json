@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}, {2} (ပုံပေါ်ရှိ နေရာ၊ mm ဖြင့်) အနီးရှိ ရစ်ပတ်လှေကားကို ချန်ထားပါသည်။ အကျယ် အနည်းဆုံး {3} mm ရှိရပါမည်။",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} (ပုံပေါ်ရှိ နေရာ၊ mm ဖြင့်) အနီးရှိ လှေကားအလွှာပေါ်မှ အရာတစ်ခုကို နားမလည်ပါ။ စောင်းသောလှေကားနှင့် 600 mm ထက် ကျဉ်းသောလှေကားများကို ပြုလုပ်၍ မရပါ။",
 "{1} and {2} lifts": "{1} နှင့် ဓာတ်လှေကား {2} ခု",
-"{1} and a lift": "{1} နှင့် ဓာတ်လှေကား 1 ခု"
+"{1} and a lift": "{1} နှင့် ဓာတ်လှေကား 1 ခု",
+"Also make the 360° tour": "360° လှည့်ကြည့်မှုကိုလည်း ပြုလုပ်ရန်",
+"Make 360° tour": "360° လှည့်ကြည့်မှု ပြုလုပ်ရန်",
+"every room as a picture to look around in": "အခန်းတိုင်းကို ပတ်လည်ကြည့်နိုင်သော ပုံအဖြစ်",
+"Making the 360° tour": "360° လှည့်ကြည့်မှု ပြုလုပ်နေသည်",
+"Making the 360° tour of the plan as it was before": "ယခင်အိမ်ပုံစံ၏ 360° လှည့်ကြည့်မှု ပြုလုပ်နေသည်",
+"You can close this window and go on editing.": "ဤဝင်းဒိုးကို ပိတ်ပြီး ဆက်လက်တည်းဖြတ်နိုင်ပါသည်။",
+"The 360° tour is ready.": "360° လှည့်ကြည့်မှု အဆင်သင့်ဖြစ်ပါပြီ။",
+"It starts when the other files are ready.": "အခြားဖိုင်များ အဆင်သင့်ဖြစ်သောအခါ စတင်ပါသည်။"
 }

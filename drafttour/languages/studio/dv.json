@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "{1}، {2} ކައިރީގައިވާ ސްޕައިރަލް ސިޑި (ކުރެހުމުގެ ތަން mm އިން) ދޫކޮށްލެވިއްޖެއެވެ: އޭގެ ފުޅާމިން މަދުވެގެން {3} mm ހުންނަންވާނެއެވެ.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "{1} ކައިރީގައި ސިޑީގެ ލޭޔަރުގައިވާ އެއްޗެއް (ކުރެހުމުގެ ތަން mm އިން) ނޭނގުނެވެ. އަރިކޮށް އޮންނަ ސިޑިއާއި، ފުޅާމިން 600 mm އަށްވުރެ ކުޑަ ސިޑިއެއް ނުހެދޭނެއެވެ.",
 "{1} and {2} lifts": "{1} އަދި {2} ލިފްޓު",
-"{1} and a lift": "{1} އަދި އެއް ލިފްޓު"
+"{1} and a lift": "{1} އަދި އެއް ލިފްޓު",
+"Also make the 360° tour": "360° ޓުއަރ ވެސް އުފެއްދުން",
+"Make 360° tour": "360° ޓުއަރ އުފެއްދުން",
+"every room as a picture to look around in": "ކޮންމެ ކޮޓަރިއަކީ ވަށައިގެން ބެލޭ ފޮޓޯއެއް",
+"Making the 360° tour": "360° ޓުއަރ އުފައްދަނީ",
+"Making the 360° tour of the plan as it was before": "ކުރިން އޮތް ގޮތަށް ޕްލޭނުގެ 360° ޓުއަރ އުފައްދަނީ",
+"You can close this window and go on editing.": "މި ވިންޑޯ ބަންދުކޮށްފައި އެޑިޓުކުރުން ކުރިއަށް ގެންދެވިދާނެއެވެ.",
+"The 360° tour is ready.": "360° ޓުއަރ ތައްޔާރެވެ.",
+"It starts when the other files are ready.": "އެހެން ފައިލްތައް ތައްޔާރުވުމުން މި ފެށޭނެއެވެ."
 }

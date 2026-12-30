@@ -3927,5 +3927,13 @@
 "The spiral stairs near {1}, {2} (drawing position in mm) were left out: they must be at least {3} mm across.": "L’escalier en colimaçon près de {1}, {2} (position dans le dessin en mm) a été laissé de côté : il doit faire au moins {3} mm de diamètre.",
 "Something on the stair layer near {1} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.": "Un élément du calque des escaliers près de {1} (position dans le dessin en mm) n’a pas été compris. Les escaliers en biais ou de moins de 600 mm de large ne peuvent pas être créés.",
 "{1} and {2} lifts": "{1} et {2} ascenseurs",
-"{1} and a lift": "{1} et un ascenseur"
+"{1} and a lift": "{1} et un ascenseur",
+"Also make the 360° tour": "Créer aussi la visite 360°",
+"Make 360° tour": "Créer la visite 360°",
+"every room as a picture to look around in": "chaque pièce en image, à regarder tout autour",
+"Making the 360° tour": "Création de la visite 360°",
+"Making the 360° tour of the plan as it was before": "Création de la visite 360° du plan tel qu’il était avant",
+"You can close this window and go on editing.": "Vous pouvez fermer cette fenêtre et continuer à modifier.",
+"The 360° tour is ready.": "La visite 360° est prête.",
+"It starts when the other files are ready.": "Elle commence quand les autres fichiers sont prêts."
 }
