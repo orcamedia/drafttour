@@ -672,6 +672,39 @@ In Studio, choose **Structure** under **Edit** on the tool rail:
 
 Select a shape to drag it, drag its handles, type its place and size, duplicate it or delete it. Points snap to corners and edges of the plan; hold Alt to stop that.
 
+## Canopies, shutters and signs
+
+What hangs on the front of a shop or a café:
+
+```yaml
+canopies:                                       # at is its place on the plan, face is where its front looks, height is its underside at the wall
+  - {at: [3300, 5000, 4700, 6200], face: down, height: 2550}
+  - {at: [400, 5000, 3250, 6100], face: down, height: 2650, kind: awning, color: '#2f4a3c', stripe: '#f3efe4'}
+  - {at: [5200, 5000, 7400, 6000], face: down, height: 2220, kind: shutter, drop: -150}
+signs:                                          # at is the middle of the sign on the face of the wall, height its bottom, size the height of a capital letter
+  - {text: CORNER, at: [4000, 6120], face: down, height: 2700, size: 300, lit: front}
+  - {text: OPEN, at: [8000, 4300], face: right, height: 1900, size: 170, board: '#20322a', color: '#f3efe4'}
+```
+
+| `kind` | What it is | `thickness` | `drop` |
+| --- | --- | --- | --- |
+| `slab` | A flat canopy. The usual one | 150 | 0 |
+| `slats` | A timber frame with slats, open to the sky | 90 | 0 |
+| `awning` | Cloth on arms, with a hanging edge. `stripe` is its second colour | 200, the hanging edge | 450 |
+| `shutter` | The shutter of a hatch, folded up on two stays | 40 | 0 |
+
+`drop` is how much lower the front is than the wall side, in mm. A minus lifts the front. The build warns when a part is lower than 2000 mm.
+A shutter is drawn open. For the hatch below it, use a window with `glass: none`.
+
+A sign can have a `depth` (40), a `weight` (`bold` or `regular`), a `color` and a `board` in a colour behind it. With `lit: front` the faces of its letters
+glow. With `lit: behind` it stands off the wall and lights the wall. A sign can also stand on a canopy: put `at` near the canopy's front and `height` at its
+top. The letters are those of European languages in Latin script, with numbers and common signs. Other scripts, such as Thaana or Arabic, are not possible yet.
+
+Both are in the tour, in the calculated light, in the 3D file and on the plan, on the layer `A-EXT-FEATURE`, and a canopy is dashed there. See the
+[corner café](examples/corner-cafe.yaml).
+
+In Studio, choose **Structure**, then **Canopy**, and tap a door, a window or an outer wall. For **Sign**, tap the wall where its middle goes, then type its **Text**.
+
 ## Curved walls
 
 `bow` makes a wall with a path of two points part of a circle:
@@ -1346,7 +1379,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, and version 37 `zellige` tiles. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, and version 38 `canopies` and `signs`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -3369,7 +3402,8 @@ that folder, with fabric and wood patterns from [Poly Haven](https://polyhaven.c
 lighter for the web. Everything from Poly Haven is [CC0](https://polyhaven.com/license), free for any use. Thanks to Amin, Caspian Fortune, James Ray Cock, John Malcolm, Jorge Camacho, Kirill Sannikov, Kuutti Siitonen, Mateusz Sadek, Oliver Harries, Patrik Pangerl, Rico Cilliers, Serhii Khromov, Tina, Ulan Cabanilla, Vibrant Nordic, and for the patterns colormass, Rico Cilliers and Jenelle van Heerden.
 
 Includes [three.js](https://threejs.org) (MIT, `drafttour/vendor/LICENSE`) and the font
-[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). Parts of the
+[Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License, `drafttour/vendor/instrument-sans/OFL.txt`). The letters of signs in
+`drafttour/viewer/letters.json` are outlines of it, made by `tools/letters.py`, under the same licence. Parts of the
 viewer's page and styling are adapted from the `floorplan-walkthrough` skill by Hamdhoon W, used with permission.
 
 How the waves of the sea come in and run up a beach was written for DraftTour with ideas from [Cozywater](https://github.com/LeanEntropy/cozywater) by Ohad Barzilay (MIT).
