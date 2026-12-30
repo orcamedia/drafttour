@@ -150,10 +150,11 @@ function finishOptions(T,s,redraw){
 
 // Project world coordinates onto each face, keeping grain aligned across openings. On a curved wall the pattern runs along the curve.
 function finishUV(T,geo){
-  const {position:p,normal:n,bent}=geo.attributes,uv=[];
+  const {position:p,normal:n,bent,flat}=geo.attributes,uv=[];           // flat: where a curved ceiling would be if it lay flat
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    if(bent?.getX(i)) uv.push(bent.getY(i),y);
+    if(flat) uv.push(flat.getX(i),-flat.getY(i));
+    else if(bent?.getX(i)) uv.push(bent.getY(i),y);
     else if(Math.abs(n.getY(i))>.5) uv.push(x,-z);
     else uv.push(x*n.getZ(i)-z*n.getX(i),y);
   }

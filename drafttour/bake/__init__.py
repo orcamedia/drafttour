@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 from .. import basics, cabinets, floorlevels, jobs, lightfiles, models, web, workspace
 from ..model import LIGHT_DEFAULTS
@@ -139,6 +139,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if not any('hatch' in w for w in plan['windows']): drawn = re.sub(r'/\*hatch\*/.*?/\*endHatch\*/', '', drawn, flags=re.S)      # no opening without glass
     if not any('form' in w for w in plan['windows']): drawn = re.sub(r'/\*form\*/.*?/\*endForm\*/', '', drawn, flags=re.S)      # no window with an outline of its own
     if not any(w.get('wall') for w in plan['windows']): drawn = re.sub(r'/\*corner\*/.*?/\*endCorner\*/', '', drawn, flags=re.S)      # no glass around a corner
+    if not any('bend' in q for q in plan.get('tops', [])): drawn = re.sub(r'/\*vault\*/.*?/\*endVault\*/\n?', '', drawn, flags=re.S)      # no curved ceiling
     if not plan.get('skyholes'): drawn = re.sub(r'/\*skyhole\*/.*?/\*endSkyhole\*/', '', drawn, flags=re.S)      # no opening in a ceiling
     if not any(q.get('color') for q in [*plan['stairs'], *plan['voids']]): drawn = re.sub(r'/\*woodStair\*/.*?/\*endWoodStair\*/', '', drawn, flags=re.S)      # no stairs of timber
     if not any(q.get('winders') for q in plan['stairs']): drawn = re.sub(r'/\*winder\*/.*?/\*endWinder\*/', '', drawn, flags=re.S)      # no steps that turn
@@ -320,10 +321,15 @@ def pack(d, key, bright=FLOOR['day']):
     tint = np.maximum(np.median(raw['floor'][on], axis=0), 1e-6) if on.any() else np.ones(3)
     k = bright / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
     smooth = lambda a, s: np.stack([gaussian_filter(a[..., c], s, mode='nearest') for c in range(3)], -1)
+    done = set()
     for n in ('atlas', 'atlas0'):
         if n in raw:
             for p in S['panels']:
-                x, y, w, h, _ = p['lm']
+                x, y, w, h, _ = p.get('patch', p['lm'])
+                if 'patch' in p:                           # shared by the pieces of a wall under a curved ceiling: filled up to its edges, and smoothed once
+                    if (n, x, y) in done: continue
+                    done.add((n, x, y)); part = raw[n][y:y + h, x:x + w]; dark = part.max(2) <= 0
+                    if dark.any() and not dark.all(): part[:] = part[tuple(distance_transform_edt(dark, return_distances=False, return_indices=True))]
                 raw[n][y:y + h, x:x + w] = smooth(raw[n][y:y + h, x:x + w], .6)
     out = dict(key=key, top=TOP, n=S['total'])
     small = glaze(weld(raw.pop('small'), d), d, S['parts'])
