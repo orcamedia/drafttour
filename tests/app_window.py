@@ -18,12 +18,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import plans
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from drafttour import workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 MAC = sys.platform == 'darwin'
@@ -333,7 +331,9 @@ def run(w, pictures):
 
     # a project file that is double-clicked: the start screen shows what is in it, and opens it as a new project
     file = Path(w.folder) / 'From Ann.drafttour'
-    file.write_bytes(workspace.pack(Path(state['projects']) / 'villa'))
+    with zipfile.ZipFile(file, 'w') as z:                  # made by hand: this test runs where the packages of DraftTour are not installed
+        z.writestr('drafttour.json', '{"format": 1}')
+        z.write(Path(state['projects']) / 'villa/plan.yaml', 'plan.yaml')
     if MAC:
         assert w.send('file', str(file)) == 'opened'
     else:                                                  # Windows starts the app once more, which tells the one that runs
