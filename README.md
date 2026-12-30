@@ -2729,6 +2729,24 @@ collision checks. The exported tour uses its own navigation grid. Camera movemen
 start position unchanged, unless you choose **Use this view**.
 Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
 
+### Record a walkthrough video
+
+Open **Walk → Video** in Studio or the standalone editor. Choose landscape or portrait, then 720p or 1080p.
+**Preview** shows the framing. Only the 3D picture is recorded. The plan, controls, microphone and system audio stay out of the clip.
+
+- **Walk freely** records as you drag to look and walk with the arrows or W A S D.
+- **Slow pan** turns the camera 60° from the current view.
+- **Saved camera path** lets you choose **Save current view**, move to the next spot and repeat.
+  Save a view at each turn or doorway. The camera follows straight stretches, easing into each view.
+  Studio checks for obstacles before starting. Choose 4, 8 or 12 seconds per move.
+  The path lasts for this editing session on the current floor and leaves the plan unchanged.
+
+Choose **Record video**, then **Stop** or press Escape. Pans and paths stop automatically.
+Play the clip and choose **Download** before recording another one or leaving the page.
+Recording uses the browser’s canvas capture and MediaRecorder support, and saves locally as MP4 or WebM depending on the encoder.
+Keep the page visible and stay on the same floor. Clips are limited to two minutes and target 30 frames per second.
+Try 720p if movement is uneven. **Lighting → Walkthrough camera & glass** sets the lens and tone mapping.
+
 ### Set heights on a wall
 
 Choose **Wall** to look straight at one wall of a room, as on an elevation. It opens at the wall nearest to what is selected.
