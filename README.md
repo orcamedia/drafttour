@@ -1937,8 +1937,9 @@ finishes or lighting after applying a style. Drafts store ordinary `finishes`,
 
 Open **Lighting → Environment & floor shadows** in the editor. In **Walk**, look through a window.
 Choose **Coastal daylight** or **Hills at dusk** for a generated HDR landscape. Choose **Original sky**
-to restore the usual sky and studio reflections. Rotate the horizon and adjust background brightness
-and reflected light independently. The sun control still determines the direction of cast shadows.
+to restore the usual sky and studio reflections. The landscape shows through windows and in metal, glass and
+water. It does not colour the light in the rooms, so white walls stay white. Rotate the horizon and adjust
+background brightness and reflected light independently. The sun control still determines the direction of cast shadows.
 
 For a view of a real site, choose **Choose panorama** and supply a full 360° × 180° equirectangular
 image up to 16 MB. Radiance RGBE `.hdr` files need standard `-Y +X` orientation and a width up to
