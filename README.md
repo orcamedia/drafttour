@@ -708,6 +708,37 @@ Both are in the tour, in the calculated light, in the 3D file and on the plan, o
 
 In Studio, choose **Structure**, then **Canopy**, and tap a door, a window or an outer wall. For **Sign**, tap the wall where its middle goes, then type its **Text**.
 
+## Niches
+
+A niche is a recess in a straight wall, with a flat or a curved top. It can have shelves, light and a lining of its own:
+
+```yaml
+niches:                                         # at is the recess on the plan, in the wall, with one side on the face of the wall. face is where that side looks
+  - {at: [100, 1000, 350, 1800], face: right, sill: 900, head: 2400, arch: round, shelves: 2, light: shelves}
+  - {at: [6700, 280, 7400, 400], face: down, sill: 1100, head: 1500, light: top, lining: {kind: petal_tiles}}
+  - {at: [5400, 1300, 5520, 2200], face: left, sill: 0, head: 2200, arch: round, lining: {color: '#b4644a'}}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `sill`, `head` | Its bottom and its top above the floor, in mm: 1000 and 2000 unless you say otherwise. With `sill: 0` it starts at the floor |
+| `arch`, `rise` | A curved top, as for a window |
+| `shelves` | How many, with the same space between them, or a list of the heights of their tops above the floor. In a niche with a curved top they stay below the curve |
+| `shelf`, `shelf_color` | `solid` (the usual one) or `glass`, and a colour. The bottom of a niche with a lining has the same colour |
+| `light` | `top` for a strip of light under its top, `shelves` for one under each solid shelf too |
+| `lining` | A finish for its back and its two ends, with the settings of a [finish on a wall](#finish-one-room-one-wall-or-part-of-a-wall): `kind`, `color`, `second`, `pattern`, `image`, `scale` and `rotation`. Its top takes the colour. Without a lining it is as the wall |
+
+A niche is 100 to 6000 mm wide and high and 30 to 1000 mm deep, and needs 20 mm of wall behind it, at both ends and below the ceiling. Without that wall, or
+with a door or a window in the way, the build leaves it out and says so. It cannot be in a wall at an angle, a curved wall or a partition. For a hole that goes
+right through a wall, use a window with `glass: none`. Nobody walks into a niche, also not into one that starts at the floor. What stands on a shelf is
+furniture with `above_floor`.
+
+It is in the tour, in the calculated light and in the 3D file. The drawings show the wall whole, with the niche dashed and marked `N1`, `N2` and so on, on the
+layer `A-WALL-NICHE`. A lining has a line under that mark in the schedule of wall finishes. See the [niche café](examples/niche-cafe.yaml).
+
+In Studio, choose **Structure**, then **Niche**, and tap the side of the wall where it opens. Drag it along the wall, or drag its sides. It goes along when its
+wall moves.
+
 ## Curved walls
 
 `bow` makes a wall with a path of two points part of a circle:
@@ -1043,7 +1074,9 @@ The outside is in everything that is made of the plan:
 
 ## Picture quality
 
-Visitors can set the picture quality with the sliders icon below the picture. The choice is kept in their browser.
+In Studio, open **Lighting → 3D preview quality** for Walk, Cutaway, wall and outside views.
+Visitors use the sliders icon below the tour. The browser remembers the two choices separately.
+They leave the plan, exported settings and offline renders unchanged.
 
 - **Auto** (the start setting) is sharp. On a slow phone or computer it draws fewer pixels while the picture moves, and a
   sharp picture again as soon as it stands still. In a tour without baked light it can also use simpler shadows.
@@ -1051,8 +1084,12 @@ Visitors can set the picture quality with the sliders icon below the picture. Th
   starts where the last one ended, and goes up again when the trial is easy.
   No browser says that a phone saves its battery, but it then calls the page less often, 24 or 30 times a second, also while nothing moves. Auto
   notices that and draws somewhat fewer pixels while the picture moves. It stays sharp when it stands still.
-- **High** always stays sharp.
-- **Fast** always draws fewer pixels, with simpler shadows.
+  On large displays, Auto also limits pixels during movement, with a smaller budget on touch devices.
+  After about three seconds of consistently smooth movement it tries one higher level at a time.
+  Studio measures while you work and shows the current resolution and detail under the selector.
+- **High** always stays sharp, up to two pixels per CSS pixel.
+- **Fast** draws fewer pixels, simplifies live shadows, glass and mirrors, and pauses outdoor animation.
+  Auto can make the same adjustments under sustained load.
 
 In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
 A plain door on hinges counts as a wall while it is shut.
@@ -1192,6 +1229,28 @@ On iPhone, use Safari’s **Share → Add to Home Screen**. Open the installed a
 - Editing, image and DXF imports and HTML tour generation work locally. Studio server features such as
   PDF/DWG conversion, shared project saves and publishing still need Studio. Bring an exported YAML file
   back to Studio with `--draft`.
+
+### Capture a space or an object
+
+In the installable editor, select **Capture** on the tool rail. Name the session, choose a room on the current floor
+if relevant, and enter an optional measured feature such as a doorway and its length. The measurement is a note
+for later scaling. It does not calibrate the photos automatically.
+
+- **Room**, **Furniture** and **Surroundings** guide you through overlapping passes. Choose **Live camera**,
+  allow camera access, then tap the shutter. **Overlay** shows the previous shot in the current pass.
+  Move between views, keep the same lens and try to keep three quarters of the previous scene in view.
+  The progress bar counts photos against a suggested target. It cannot measure coverage.
+- **Take photo** uses the device camera picker. **Add photos** accepts JPEG, PNG and WebP files up to 64 MB each.
+  **360° panorama** takes already stitched 2:1 images. **Drone photographs** takes existing aerial images.
+  For a drawing, **Photograph a floor plan** opens the usual plan importer instead.
+- Tap a thumbnail to review, replace or remove a shot. An exclamation mark flags a very bright or dark image.
+  Each shot is saved to this browser. **Done** stops the camera. Reopen the session from **Capture** to continue.
+- **Export ZIP** saves numbered files in `images/` and a `capture.json` manifest with project, floor, room, pass,
+  scale reference and image details. Original files may contain location metadata. Back up the ZIP before clearing
+  site data or replacing the starter plan. Photos are separate from project copies, YAML and client tours.
+
+For a Gaussian splat, use overlapping photos in a reconstruction tool such as COLMAP to estimate camera poses,
+then train the scene separately. Capture does not upload photos, generate a 3D model or modify room geometry.
 
 ## Edit a plan visually
 
@@ -1382,7 +1441,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, and version 43 sun shafts, atmospheric haze, wind and moving water. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, and version 45 `niches`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2019,6 +2078,15 @@ solar azimuth and elevation. Below the horizon, the previous direction stays in 
 for an evening view. The sky panorama keeps its own rotation. Rebuild calculated light after moving the sun.
 
 ### Atmosphere and outdoor motion
+
+In **Lighting → Interior details**, choose **Apply warm interior** and switch to Walk.
+The three settings are optional and shared across floors. **Reset interior details** leaves the camera, sky and sun alone.
+
+- **Light bounce** (`environment.bounce`, 0–1) estimates reflected light from windows and downward lamps using the floor and wall colours. Up to three local lights follow the active floor, sun and day/night setting. They do not trace shadows and can spill through partitions.
+- **Curtains & upholstery** (`textile`, `linen` or `velvet`) adds a fine weave and soft highlights to curtains and fabric or linen parts. Sheers keep their transparency. Custom finishes retain their own textures.
+- **Window trim** (`casing`, `simple` or `classic`) adds interior casings and sills to straight rectangular exterior windows. Classic adds a stepped edge and apron. Check clearance near corners and neighbouring windows.
+
+These are live 3D effects. Tours with baked lighting keep their calculated surfaces and light. Drawings and schedules are unchanged.
 
 In **Lighting → Atmosphere & motion**, choose **Tropical afternoon** or adjust each slider.
 The preset leaves the sun direction unchanged. In Walk, sun shafts approximate scattered light using
@@ -2789,6 +2857,24 @@ collision checks. The exported tour uses its own navigation grid. Camera movemen
 start position unchanged, unless you choose **Use this view**.
 Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
 
+### Record a walkthrough video
+
+Open **Walk → Video** in Studio or the standalone editor. Choose landscape or portrait, then 720p or 1080p.
+**Preview** shows the framing. Only the 3D picture is recorded. The plan, controls, microphone and system audio stay out of the clip.
+
+- **Walk freely** records as you drag to look and walk with the arrows or W A S D.
+- **Slow pan** turns the camera 60° from the current view.
+- **Saved camera path** lets you choose **Save current view**, move to the next spot and repeat.
+  Save a view at each turn or doorway. The camera follows straight stretches, easing into each view.
+  Studio checks for obstacles before starting. Choose 4, 8 or 12 seconds per move.
+  The path lasts for this editing session on the current floor and leaves the plan unchanged.
+
+Choose **Record video**, then **Stop** or press Escape. Pans and paths stop automatically.
+Play the clip and choose **Download** before recording another one or leaving the page.
+Recording uses the browser’s canvas capture and MediaRecorder support, and saves locally as MP4 or WebM depending on the encoder.
+Keep the page visible and stay on the same floor. Clips are limited to two minutes and target 30 frames per second.
+Try 720p if movement is uneven. **Lighting → Walkthrough camera & glass** sets the lens and tone mapping.
+
 ### Set heights on a wall
 
 Choose **Wall** to look straight at one wall of a room, as on an elevation. It opens at the wall nearest to what is selected.
@@ -3146,6 +3232,7 @@ The build makes `<name>-sections.dxf`, `.pdf` and `.png`, one A3 sheet for each 
 with an arrow the way it looks. A plan without `sections` gives the same files as before.
 
 - Walls, floors, stairs and roofs that are cut are grey with a thick outline. Walls, doors, windows, stairs and railings behind the cut are thin lines.
+- A niche in a wall is cut out of it, with its shelves.
 - Levels stand on the right, in metres over the ground floor. Heights and the widths between walls are in mm.
 - Without `outside`, the plan does not say where the ground is or what the roof looks like, so the section ends at the ceiling and has no line for the ground.
 - Not on the drawing: foundations, the layers of walls and roofs, furniture, the glazing bars across a window, and the garden with its pools, posts and terraces. The sheet says so for

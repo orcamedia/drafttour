@@ -354,7 +354,7 @@ function draw(){
     structureSymbols()+structInk()+skyInk()+railingInk()+
     `<g opacity="${measuring ? .38 : 1}" pointer-events="${measuring?'none':'auto'}">`+
     list.filter(q=>!isHidden(q.key)).map(q=>!measuring&&isLocked(q.key)?`<g opacity=".5" pointer-events="none">${symbol(q)}</g>`:`<g data-id="${q.id}"><title>${q.name}</title>${symbol(q)}</g>`).join('')+'</g>'+
-    sashInk()+curtainInk()+liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
+    nicheInk()+sashInk()+curtainInk()+liftSymbols()+stairOverlay()+snapGuides(drag?.guides||[])+
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...nameSpot(r,r.name,span*.017/1.3,true),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
@@ -530,7 +530,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','canopies','signs','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','canopies','signs','niches','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
     if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
@@ -661,10 +661,22 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const stands=levelScene(items,doors);
-  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,niches:nicheData(live?Infinity:1050),skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],...(live?shopData():{canopies:undefined,signs:undefined}),slab:null});
-  const mats=new Map();
-  function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
+  const mats=new Map(),textile=textileFinish(T,all.environment?.textile);
+  function mesh(geo,mat,cloth=building.MATS[mat]?.cloth,dye=null){
+    if(!cloth&&all.environment?.textile){
+      const key=dye?'woven '+dye+' '+mat:mat;
+      if(!mats.has(key)){
+        const opacity=building.MATS[mat]?.clear;
+        const fabric=textile(dye||mat,building.MATS[mat]?.c||mat,opacity?{transparent:true,opacity,depthWrite:false}:{});
+        if(fabric)mats.set(key,fabric);
+      }
+      if(mats.get(key)?.isMeshPhysicalMaterial){
+        scene.add(new T.Mesh(layCloth(T,geo),mats.get(key)));
+        return;
+      }
+    }
     if(cloth&&!geo.attributes.uv) geo=layCloth(T,geo,undefined,cloth.grain);
     if(cloth&&!mats.has(mat)){
       const material=new T.MeshStandardMaterial({...finishOptions(T,cloth,paint),side:T.DoubleSide});
@@ -695,7 +707,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   }
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
     if(p.cloth) mesh(geo.clone().applyMatrix4(matrix),'cloth '+p.cloth.kind+' '+p.c,p.cloth);
-    else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
+    else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean,undefined,p.diffuser||p.shade||p.clear?null:p.dye);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   const boards={};      // the faces of a board go together, for its grain
@@ -728,7 +740,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
-  const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
+  const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))],nicheData(live?Infinity:1050));
   const height=live?M.ceil/1000:1.05;
   const standing=(ring,high)=>{                                      // a stretch of wall that ends under the roof
     const {points,tops}=wallUnder(ring,M.under,high), g=new T.BufferGeometry();
@@ -775,6 +787,15 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     addGarden(scene,live);
   }
   if(live&&!only&&!shut){
+    const env=all.environment||{};
+    if(env.casing||env.bounce){
+      const openings=insideWindows(T,windows,M.outline);
+      if(env.casing){
+        const trim=windowCasing(T,openings,env.casing,M.ceil/1000);
+        if(trim)scene.add(trim);
+      }
+      if(env.bounce)Object.assign(scene.userData,{bounce:floorBounce(T,scene),windows:openings,tints:building.MATS});
+    }
     if(all.environment?.rays){
       scene.userData.openings=[windows,M.outline,boxWalls()];
       scene.userData.beamSun=null;
@@ -818,6 +839,7 @@ function dropScene(previous){
 }
 function recoverPreview(lost,info){
   if(renderer!==lost)return;
+  walkMovie.stop(false);
   console.warn('WebGPU device lost. Switching the editor to WebGL 2.',info);
   preferWebGL=true;
   renderer=null;
@@ -874,8 +896,11 @@ function paint(){
   if(!scene||canvas.hidden) return;
   if(wallView) return paintWall();
   if(walking) return paintWalk();
-  const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const camera=cutawayCamera(w/h);
+  previewGraphics.size(w,h);
+  renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
   if(decorating)return decorProject(camera);
   modelInk();
@@ -884,7 +909,7 @@ bindOrbit();
 function bindOrbit(){
   setupPinch(canvas);
   canvas.onpointerdown=e=>{
-    if(orbit||(!view&&walking)) return;
+    if(orbit||(!view&&walking)||walkMovie.shot()?.guided) return;
     if(piece) return dropPiece(e);
     if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     if(drag) return;
@@ -918,6 +943,7 @@ function mode(preview,live=false,wall=null){
   if(floorsOpen&&(preview||live||wall)) showLevels(false);
   cancelPiece();
   if(walking){
+    walkMovie.stop(false);
     stopSteps();
     clearTimeout(walkTimer);walkTimer=null;
     togglePlacement(false);
@@ -960,6 +986,7 @@ $('preview').onclick=()=>mode(true);
 $('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
 window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
+  if($('movieDialog').open)return;
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
@@ -1040,6 +1067,7 @@ setupComments();
 setupPricing();
 setupSales();
 setupOutside();
+const previewGraphics=setupPreviewGraphics();
 setupLighting();
 setupMaterials();setupSkirting();
 setupFurniture();
@@ -1079,6 +1107,7 @@ setupStructure();
 TALK.setup($('talk'),DATA.speech?.names,DATA.speech?.own);
 if(!(DATA.speech?.names.length>1))$('talkChoice').hidden=true;
 setupUnits(()=>{draw();rulerPaint();if(current()?.dim)syncMeasure(current());});
+const walkMovie=setupWalkMovie();
 setupWalk();
 setupWallView();
 setupWallDrawing();

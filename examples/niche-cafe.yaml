@@ -1,0 +1,51 @@
+# A made-up cafe with niches in its walls: three with a round top, shelves and light, a wide one behind the counter, one as high as a door, and one lined with tiles in the shower
+schema: 45
+name: Niche cafe
+ceiling: 3000
+door_height: 2200
+outline: [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+walls:
+  - [0, 0, 8000, 400]
+  - [0, 5850, 8000, 6000]
+  - [0, 400, 350, 5850]
+  - [7850, 400, 8000, 5850]
+  - [5400, 400, 5650, 2600]
+  - [5400, 2600, 7850, 2750]
+doors:
+  - {at: [900, 5850, 1900, 6000], hinge: left, swing: up, glass: true}
+  - {at: [6900, 2600, 7700, 2750], hinge: right, swing: up}
+windows:
+  - {at: [2600, 5850, 6600, 6000], sill: 500, head: 2500, columns: 4}
+rooms:
+  - name: Cafe
+    shape: [[350, 400], [5400, 400], [5400, 2750], [7850, 2750], [7850, 5850], [350, 5850]]
+    floor: {kind: oak_planks, color: "#b99a72"}
+    camera: {at: [4600, 4300], look: [1400, 900], height: 1500}
+  - name: Shower room
+    rects: [[5650, 400, 7850, 2600]]
+    floor: {kind: hexagon_tiles, color: "#efece4", second: "#7d9c94"}
+niches:
+  - {at: [100, 1000, 350, 1800], face: right, sill: 900, head: 2400, arch: round, shelves: 2, light: shelves}
+  - {at: [100, 2200, 350, 3000], face: right, sill: 900, head: 2400, arch: round, shelves: 2, light: shelves}
+  - {at: [100, 3400, 350, 4200], face: right, sill: 900, head: 2400, arch: round, shelves: 2, light: shelves}
+  - at: [1100, 150, 4300, 400]
+    face: down
+    sill: 1200
+    head: 2500
+    shelves: [1650, 2080]
+    shelf_color: "#8a6242"
+    light: shelves
+    lining: {kind: tile, pattern: handmade, color: "#6d8f7c"}
+  - {at: [5400, 1300, 5520, 2200], face: left, sill: 0, head: 2200, arch: round, light: top, lining: {kind: paint, color: "#b4644a"}}
+  - {at: [6700, 280, 7400, 400], face: down, sill: 1100, head: 1500, light: top, shelf_color: "#e6e3da", lining: {kind: petal_tiles, color: "#ece6d8", second: "#3f6b62"}}
+wall_finishes:
+  - {room: Cafe, line: [600, 400, 5000, 400], kind: tile, pattern: handmade, color: "#e8e2d4", from: 0, to: 2700}
+  - {room: Cafe, line: [350, 600, 350, 4600], kind: paint, color: "#d9b9a0"}
+  - {room: Shower room, kind: tile, color: "#e9e6df", to: 2200}
+items:
+  - {type: bar, at: [900, 1500, 4500, 2150], face: down}
+  - {type: table, at: [6000, 4000, 6800, 4800], seats: 2, face: left, chairs: dining}
+  - {type: table, at: [3300, 3900, 4100, 4700], seats: 2, face: up, chairs: dining}
+  - {type: shower, at: [6600, 400, 7500, 1300]}
+  - {type: wc, at: [5650, 1900, 6350, 2270], face: right}
+start: {at: [2200, 5300], look: [2600, 400]}

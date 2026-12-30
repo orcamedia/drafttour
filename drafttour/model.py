@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, shopfront, showers, stairs, switches, tilings, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, niches, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, shopfront, showers, stairs, switches, tilings, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -25,11 +25,11 @@ SEATS = 100                                               # at one table, desk, 
 SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
-    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods canopies signs '
+    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods canopies signs niches '
         'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting environment notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files sections schema',
-    floor='id name height ceiling door_height reference outline walls columns doors windows hoods canopies signs cladding partitions railings items rooms labels dimensions '
+    floor='id name height ceiling door_height reference outline walls columns doors windows hoods canopies signs niches cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn winders width leave id color',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id', canopy='at face height kind thickness drop color stripe id', sign='text at face height size depth weight color board lit id',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id', canopy='at face height kind thickness drop color stripe id', niche='at face sill head arch rise shelves shelf shelf_color lining light id', niche_lining='kind color second pattern image scale rotation', sign='text at face height size depth weight color board lit id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam light_file light_turn flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam light_file light_turn flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level skirting id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts', section='name at look',
@@ -410,7 +410,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
     stop()
-    for key in 'outline walls rooms columns doors windows hoods canopies signs partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
+    for key in 'outline walls rooms columns doors windows hoods canopies signs niches partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
     for key in 'start context reference palette finishes lighting environment brand sales_plan'.split():
@@ -503,9 +503,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if k not in MATERIALS: bad.append(f'palette: unknown material "{k}". Available: {", ".join(MATERIALS)}')
         elif not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v)): bad.append(f'palette: {k} needs a colour such as "#c2a37d"')
     m.environment = raw.get('environment') or {}
-    limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1, rays=1, haze=1, breeze=1, ripples=1)
+    limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1, rays=1, haze=1, breeze=1, ripples=1, bounce=1)
     optics = dict(fov=(40, 90), ior=(1, 2.4), thickness=(1, 50))
-    choices = dict(glass=('clear', 'smoke', 'frosted'), tone=('aces', 'agx', 'neutral'))
+    choices = dict(glass=('clear', 'smoke', 'frosted'), tone=('aces', 'agx', 'neutral'),
+                   textile=('linen', 'velvet'), casing=('simple', 'classic'))
     for key, value in m.environment.items():
         if key in ('reflections', 'auto_exposure'):
             if not isinstance(value, bool): bad.append(f'environment: {key} must be true or false')
@@ -1158,6 +1159,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for d in m.doors: d.cut = d.pose.poly(d.hole) if d.pose else box(*d.hole)
     floorlevels.read(m, raw, shell, solid_walls, m.drop if below else None, keys, bad, warn)
     ops = [(d.cut, d.base, d.base + d.high) for d in m.doors] + [(shape_of(w).buffer(1, join_style='mitre') if w.pose else shape_of(w), w.sill, w.head) for w in m.windows]
+    niches.read(raw, m, ops, keys, nums, number, bad, warn)
+    through, ops = ops, ops + niches.ops(m)                # a niche leaves the wall behind it
     # Keep the entire footprint for navigation and the plan. Only the extrusion
     # and horizontal sections change when a wall stops below the ceiling.
     low = [(g, h) for g, h in zip(slanted, wall_heights) if h < m.ceiling]
@@ -1180,7 +1183,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             g = g.difference(unary_union([s for s, h in m.low_walls if h <= z0]))
         m.bands.append((z0, z1, polys(g)))
         solid_bands.append((z0, z1, g))
-    m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in ops]))
+    m.wall_shape = unary_union(m.wall_boxes + slanted).difference(unary_union([o[0] for o in through]))
+    m.wall_cut = m.wall_shape.difference(unary_union([o[0] for o in niches.ops(m)])) if m.niches else m.wall_shape      # as the tour draws them
     m.solid_walls = solid_walls
     for i in m.items:
         if i.type == 'wall_light' and not i.added:         # the middle of its back
@@ -1202,7 +1206,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             w.form = shapes.placed(w.outline, long, (k == 1) != bool(w.v))
             if w.design and shapes.panes(w.form, w.design)[1]: bad.append(f'window {i + 1}: a pane that opens has to be a whole rectangle, and its shape cuts one. Let that pane be fixed, or change columns and rows')
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
-    curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.base + d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
+    curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.base + d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch] + [(box(*q.at), q.arch, q.head) for q in m.niches if q.arch]
     onto = lambda them: wall_finishes.resolve(m, them, [(f, 0, solid_walls) for f in [min([0, *(h for h, _ in m.uneven)])] if f] + solid_bands, curved, [c for c, _ in m.curved], [(shape_of(w), w) for w in m.windows if w.form])
     warn += onto(m.wall_finishes)
     skirting.place(m, raw, onto)

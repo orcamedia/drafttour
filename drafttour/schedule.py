@@ -211,7 +211,9 @@ def wall_rows(m):
     """One line per finish on a wall, lowest floor first. The mark is the one on the floor plan."""
     many = len(m.floors) > 1
     return [dict(floor=f.title if many else '', mark=f'WF{w.n}', room=w.room.name, finish=wall_finishes.words(w), colors=[c for c in (w.color, w.second) if c],
-                 low=w.low, high=w.high, area=w.area) for f in m.floors for w in f.wall_finishes if w.runs]
+                 low=w.low, high=w.high, area=w.area) for f in m.floors for w in f.wall_finishes if w.runs] + \
+           [dict(floor=f.title if many else '', mark=f'N{q.n}', room=q.room.name if q.room else '', finish=wall_finishes.words(q.lining), colors=[c for c in (q.lining.color, q.lining.second) if c],
+                 low=q.sill, high=q.head, area=q.lining.area) for f in m.floors for q in f.niches if q.lining]      # the lining of a niche
 
 
 def walls(m, out, stem):
