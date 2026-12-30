@@ -690,6 +690,12 @@
   "Green marble": "කොළ කිරිගරුඬ",
   "Terrazzo": "ටෙරාසෝ",
   "Zellige": "සෙලීජ්",
+  "Checkerboard": "චෙස් පුවරු රටාව",
+  "Petal tiles": "පෙති රටා ටයිල්",
+  "Star tiles": "තරු රටා ටයිල්",
+  "Scallop tiles": "මාළු කොරපොතු හැඩැති ටයිල්",
+  "Triangle tiles": "ත්‍රිකෝණ රටා ටයිල්",
+  "Hexagon tiles": "ෂඩාස්‍ර ටයිල්",
   "Rattan": "වේවැල්",
   "Loop wool": "ලූප් ලොම්",
   "stripes": "ඉරි",
@@ -997,6 +1003,16 @@
   "eight sides": "පැති අටක්",
   "quarter of a circle": "වෘත්ත කාලක්",
   "L upside down": "යටිකුරු L",
-  "own shape": "තමන්ගේම හැඩය"
+  "own shape": "තමන්ගේම හැඩය",
+  "Section": "හරස්කඩ",
+  "Sections": "හරස්කඩ",
+  "Levels": "උස මට්ටම්",
+  "Eaves": "වහල කෙළවර",
+  "Ground level": "පොළොව මට්ටම",
+  "Levels in metres over the ground floor.": "බිම් මහලට ඉහළින් උස මීටර වලින්.",
+  "Cut parts are grey.": "කැපූ කොටස් අළු පැහැයෙන්.",
+  "Thin lines lie behind the cut.": "සිහින් රේඛා කැපුමට පිටුපසින් ඇත.",
+  "Foundations and the layers of walls and roofs are not shown.": "අත්තිවාරම් සහ බිත්ති හා වහලවල ස්තර පෙන්වා නැත.",
+  "The slab on the ground is drawn {n} mm thick.": "පොළොව මත ඇති ස්ලැබ් එක {n} mm ඝනකමින් ඇඳ ඇත."
  }
 }

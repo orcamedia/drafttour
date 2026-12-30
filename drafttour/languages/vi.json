@@ -690,6 +690,12 @@
   "Green marble": "Đá cẩm thạch xanh lá",
   "Terrazzo": "Terrazzo",
   "Zellige": "Zellige",
+  "Checkerboard": "Ô bàn cờ",
+  "Petal tiles": "Gạch hoa văn cánh hoa",
+  "Star tiles": "Gạch hoa văn ngôi sao",
+  "Scallop tiles": "Gạch vảy cá",
+  "Triangle tiles": "Gạch hoa văn tam giác",
+  "Hexagon tiles": "Gạch lục giác",
   "Rattan": "Mây",
   "Loop wool": "Len sợi vòng",
   "stripes": "kẻ sọc",
@@ -997,6 +1003,16 @@
   "eight sides": "tám cạnh",
   "quarter of a circle": "một phần tư hình tròn",
   "L upside down": "chữ L lộn ngược",
-  "own shape": "hình tự vẽ"
+  "own shape": "hình tự vẽ",
+  "Section": "Mặt cắt",
+  "Sections": "Các mặt cắt",
+  "Levels": "Cao độ",
+  "Eaves": "Mép mái",
+  "Ground level": "Cao độ mặt đất",
+  "Levels in metres over the ground floor.": "Cao độ tính bằng mét trên sàn tầng trệt.",
+  "Cut parts are grey.": "Các phần bị cắt có màu xám.",
+  "Thin lines lie behind the cut.": "Các nét mảnh nằm phía sau mặt cắt.",
+  "Foundations and the layers of walls and roofs are not shown.": "Không thể hiện móng và các lớp của tường và mái.",
+  "The slab on the ground is drawn {n} mm thick.": "Tấm sàn trên nền đất được vẽ dày {n} mm."
  }
 }

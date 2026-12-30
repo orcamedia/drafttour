@@ -1,0 +1,36 @@
+# A made-up cafe with tiles in two colours and ribbed glass: a checkerboard on the floor, petals in the washroom, scallops behind the counter
+schema: 39
+name: Tiled cafe
+ceiling: 3000
+door_height: 2200
+outline: [[0, 0], [8000, 0], [8000, 6000], [0, 6000]]
+walls:
+  - [0, 0, 8000, 150]
+  - [0, 5850, 8000, 6000]
+  - [0, 0, 150, 6000]
+  - [7850, 0, 8000, 6000]
+  - [5600, 150, 5750, 2600]
+  - [5600, 2500, 7850, 2650]
+doors:
+  - {at: [900, 5850, 1900, 6000], hinge: left, swing: up, glass: true}
+  - {at: [5600, 1300, 5750, 2200], hinge: top, swing: right, glass: ribbed}
+windows:
+  - {at: [2600, 5850, 6600, 6000], sill: 500, head: 2500, columns: 4}
+  - {at: [0, 3200, 150, 5200], sill: 900, head: 2300, columns: 3, glass: ribbed}
+rooms:
+  - name: Cafe
+    shape: [[150, 150], [5600, 150], [5600, 2650], [7850, 2650], [7850, 5850], [150, 5850]]
+    floor: {kind: checkerboard, color: "#ece7dc", second: "#2b2a28", scale: 0.6, rotation: 45}
+  - name: Washroom
+    rects: [[5750, 150, 7850, 2500]]
+    floor: {kind: petal_tiles, color: "#ece6d8", second: "#3f6b62"}
+wall_finishes:
+  - {room: Cafe, line: [600, 150, 5000, 150], kind: scallop_tiles, color: "#e9e2d3", second: "#b4644a", from: 900, to: 2400}
+  - {room: Washroom, kind: hexagon_tiles, color: "#efece4", second: "#7d9c94", to: 1200}
+items:
+  - {type: bar, at: [700, 1300, 4300, 1950], face: down}
+  - {type: table, at: [6000, 3600, 6800, 4400], seats: 2, face: up, chairs: dining}
+  - {type: table, at: [3300, 3900, 4100, 4700], seats: 2, face: up, chairs: dining}
+  - {type: wc, at: [7150, 1500, 7850, 1870], face: left}
+  - {type: basin, at: [6300, 150, 7300, 600], design: vanity}
+start: {at: [1400, 5200], look: [3600, 1500]}

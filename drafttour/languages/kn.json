@@ -690,6 +690,12 @@
   "Green marble": "ಹಸಿರು ಮಾರ್ಬಲ್",
   "Terrazzo": "ಟೆರಾಝೊ",
   "Zellige": "ಝೆಲೀಜ್",
+  "Checkerboard": "ಚದುರಂಗ ವಿನ್ಯಾಸ",
+  "Petal tiles": "ದಳ ವಿನ್ಯಾಸದ ಟೈಲ್ಸ್",
+  "Star tiles": "ನಕ್ಷತ್ರ ವಿನ್ಯಾಸದ ಟೈಲ್ಸ್",
+  "Scallop tiles": "ಮೀನಿನ ಹುರುಪೆ ಆಕಾರದ ಟೈಲ್ಸ್",
+  "Triangle tiles": "ತ್ರಿಕೋನ ವಿನ್ಯಾಸದ ಟೈಲ್ಸ್",
+  "Hexagon tiles": "ಷಟ್ಕೋನ ಟೈಲ್ಸ್",
   "Rattan": "ಬೆತ್ತ",
   "Loop wool": "ಲೂಪ್ ಉಣ್ಣೆ",
   "stripes": "ಪಟ್ಟೆಗಳು",
@@ -997,6 +1003,16 @@
   "eight sides": "ಎಂಟು ಬದಿಗಳು",
   "quarter of a circle": "ಕಾಲು ವೃತ್ತ",
   "L upside down": "ತಲೆಕೆಳಗಾದ L",
-  "own shape": "ಸ್ವಂತ ಆಕಾರ"
+  "own shape": "ಸ್ವಂತ ಆಕಾರ",
+  "Section": "ಸೆಕ್ಷನ್",
+  "Sections": "ಸೆಕ್ಷನ್‌ಗಳು",
+  "Levels": "ಎತ್ತರದ ಮಟ್ಟಗಳು",
+  "Eaves": "ಛಾವಣಿಯ ಅಂಚು",
+  "Ground level": "ನೆಲದ ಮಟ್ಟ",
+  "Levels in metres over the ground floor.": "ನೆಲ ಮಹಡಿಯ ಮೇಲಿನ ಎತ್ತರ ಮೀಟರ್‌ಗಳಲ್ಲಿ.",
+  "Cut parts are grey.": "ಕತ್ತರಿಸಿದ ಭಾಗಗಳು ಬೂದು ಬಣ್ಣದಲ್ಲಿವೆ.",
+  "Thin lines lie behind the cut.": "ತೆಳುವಾದ ಗೆರೆಗಳು ಕತ್ತರಿಸಿದ ಭಾಗದ ಹಿಂದಿವೆ.",
+  "Foundations and the layers of walls and roofs are not shown.": "ಅಡಿಪಾಯ ಮತ್ತು ಗೋಡೆ ಹಾಗೂ ಛಾವಣಿಯ ಪದರಗಳನ್ನು ತೋರಿಸಿಲ್ಲ.",
+  "The slab on the ground is drawn {n} mm thick.": "ನೆಲದ ಮೇಲಿನ ಸ್ಲ್ಯಾಬ್ ಅನ್ನು {n} mm ದಪ್ಪವಾಗಿ ಬಿಡಿಸಲಾಗಿದೆ."
  }
 }

@@ -229,7 +229,7 @@ class Studio:
         plan = self.project / 'plan.yaml'
         seen = workspace.version(plan)                     # before reading, so that a later change is noticed
         m = self.draft or model.load(plan, self.project)
-        info = dict(assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
+        info = dict(picture=not (self.project / workspace.NO_PICTURE).exists(), assistant=bool(self.assistant), token=self.token, repo=self.repo, save=True, version=seen, folder=self.name, example=workspace.is_example(self.project), team=name, page=secrets.token_hex(8) if name else '',
                     off=self.off, photo=render.engine_for() == render.PHOTO, slow=render.slow(), job=self.job() if self.jobs.running() and self.jobs.of(self) else None, headset=self.headset.view(self), draft=bool(self.draft), drawing=self.drawing[0] if self.drawing else None)
         if self.library:
             info['libraryFolder'] = short(self.library)
@@ -271,6 +271,19 @@ class Studio:
             if seen != before or not auto: self.autosaved = seen if auto else None
             self.draft = None
         return dict(version=seen, backup=backup)
+
+    def show(self, body, page='', name=''):
+        """The picture of the project that the editor made of it, or whether its owner wants one."""
+        job = json.loads(body)
+        with self.lock:
+            self.take(workspace.version(self.project / 'plan.yaml'), page, name)
+            try:
+                workspace.keep_picture(self.project, pixels(job.get('picture')), job.get('wanted') is not False)
+            except OSError as error:
+                raise StudioError(f'Cannot write to {short(self.project)}: {error.strerror or error}.')
+            except ValueError as error:
+                raise StudioError(str(error))
+        return {}
 
     def take(self, version, page, name):
         """On a team's server only the person who edits the project changes it."""
@@ -598,6 +611,19 @@ class Door:
         return brand.studio((Path(__file__).parent / 'editor/closed.html').read_text(encoding='utf-8')).encode()
 
 
+def pixels(address):
+    """The bytes of a picture that a page sends as a data address, or None."""
+    if not address:
+        return None
+    head, _, data = str(address).partition(',')
+    if not re.fullmatch(r'data:image/(jpeg|png|webp);base64', head) or len(data) > 8 << 20:
+        raise StudioError('This is no picture.')
+    try:
+        return base64.b64decode(data, validate=True)
+    except ValueError:
+        raise StudioError('This is no picture.')
+
+
 class Desk:
     """All projects on a shelf, each with its own Studio session."""
 
@@ -609,6 +635,7 @@ class Desk:
         self.shelf.elsewhere = not members                 # nobody reaches other folders of a server
         self.lock = threading.Lock()
         self.open = {}
+        self.offered = None                                # a project file that was double-clicked: the start screen asks about it
         self.jobs, self.headset = jobs.Jobs(), Headset()
         models.SHARED = self.shelf.library                  # a plan may name a model of the studio's library before its project has a copy
         Studio(None, self.shelf.own, repo)                           # refuses a wrong repository name at the start
@@ -652,7 +679,7 @@ class Desk:
             models_ = len(collection.catalog(self.shelf.library))
         except collection.LibraryError:
             models_ = None                                 # the Library screen says what is wrong
-        data = json.dumps(dict(team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
+        data = json.dumps(dict(offered=self.offered.name if self.offered else '', team=name, firm=firm.public(profile), firmError=wrong, token=self.token, projects=rows, folder=short(self.shelf.own), left=len(self.shelf.left()), library=models_)).replace('<', r'\u003c')
         return languages.menu(brand.studio((Path(__file__).parent / 'editor/home.html').read_text(encoding='utf-8'))).replace('/*logo*/', (Path(__file__).parent / 'editor/logo.js').read_text(encoding='utf-8')).replace('/*data*/', data).encode()
 
     def mine(self):
@@ -756,9 +783,45 @@ class Desk:
         job = json.loads(body)
         folder, text = (project, job['draft']) if project else self.saved(job)
         try:
-            return workspace.pack(folder, text)
+            return workspace.pack(folder, text, pixels(job.get('picture')) if project else None, job.get('plain') is True)
         except OSError as error:
             raise StudioError(f'Cannot read the files of this project: {error.strerror or error}.')
+
+    def listen(self, line, close):
+        """What the Mac or Windows app says on Studio's input: files the person opened with it, and the end of the app."""
+        for said in iter(line, b''):
+            word, _, path = said.decode('utf-8', 'replace').rstrip('\r\n').partition(' ')
+            if word == 'Open':
+                self.offered = Path(path) if Path(path).is_absolute() else None
+                print('Offered', flush=True)               # the app shows the start screen now
+        close()
+
+    def offer(self, body):
+        """The start screen asks what is in that file, opens it, or leaves it."""
+        job, file = json.loads(body), self.offered
+        if job.get('do') == 'drop':
+            self.offered = None
+            return {}
+        if not file:
+            raise StudioError('Open the file again.')
+        try:
+            if file.stat().st_size > 200 * 1024 * 1024:
+                raise StudioError('Choose a file smaller than 200 MB.')
+            content = file.read_bytes()
+        except OSError as error:
+            raise StudioError(f'Cannot read {short(file)}: {error.strerror or error}.')
+        if job.get('do') != 'open':
+            return self.look(file.name, content)
+        made = self.receive(file.name, content)
+        self.offered = None
+        return made
+
+    def look(self, name, content):
+        """What is in a file, before it becomes a project."""
+        try:
+            return workspace.look(name, content)
+        except workspace.Unusable as error:
+            raise StudioError(str(error))
 
     def receive(self, name, content):
         try:
@@ -901,6 +964,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, desk.home(name), page)
         if self.path == '/library/':
             return self.respond(200, desk.library_page(name), page)
+        found = re.fullmatch(r'/preview/([^/?]+)\.jpg(?:\?\d+)?', self.path)
+        if found:                                          # the picture of a project, for the start screen
+            folder = desk.shelf.find(unquote(found[1]))
+            try:
+                return self.respond(200, (folder / workspace.PICTURE).read_bytes(), 'image/jpeg') if folder else self.respond(404, b'Not found')
+            except OSError:
+                return self.respond(404, b'Not found')
         found = re.fullmatch(rf'/library/({collection.ID})\.(json|webp)', self.path)
         if found:                                          # a model of the studio's library as the editor draws it, or its small picture
             try:
@@ -964,17 +1034,19 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm', '/library', '/duplicate', '/pack', '/open', '/open-file') if start else ('/pack', '/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library', '/duplicate', '/pack', '/open', '/open-file', '/look-file', '/offered') if start else ('/pack', '/picture', '/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
-            if not 0 < length <= (64 if self.path == '/publish' else 200 * 1024 * 1024 if self.path == '/open-file' else 48 * 1024 * 1024):
+            if not 0 < length <= (64 if self.path == '/publish' else 200 * 1024 * 1024 if self.path in ('/open-file', '/look-file') else 48 * 1024 * 1024):
                 return self.respond(413, b'Empty or oversized request.')
             if self.path == '/design' and (not studio.assistant or length > 65536):
                 return self.respond(400, b'Enable a model in Studio and use a shorter request.')
-            if self.path == '/open-file':
-                return self.respond(200, json.dumps(desk.receive(unquote(self.headers.get('X-Name') or '')[:200], self.rfile.read(length))).encode(), 'application/json')
+            if self.path in ('/open-file', '/look-file'):
+                return self.respond(200, json.dumps((desk.receive if self.path == '/open-file' else desk.look)(unquote(self.headers.get('X-Name') or '')[:200], self.rfile.read(length))).encode(), 'application/json')
             body = self.rfile.read(length).decode('utf-8')
+            if self.path == '/offered':
+                return self.respond(200, json.dumps(desk.offer(body)).encode(), 'application/json')
             if self.path in ('/duplicate', '/open'):
                 return self.respond(200, json.dumps(desk.duplicate(body) if self.path == '/duplicate' else desk.link(body)).encode(), 'application/json')
             if self.path == '/pack':
@@ -995,6 +1067,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/versions', '/restore'):
                 result = dict(versions=workspace.versions(studio.project)) if self.path == '/versions' else studio.restore(body, self.headers.get('X-Page') or '', name)
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
+            if self.path == '/picture':
+                return self.respond(200, json.dumps(studio.show(body, self.headers.get('X-Page') or '', name)).encode(), 'application/json')
             if self.path in ('/seat', '/seat-leave'):
                 seat = self.headers.get('X-Page') or ''
                 result = studio.sit(body, seat, name) if self.path == '/seat' else studio.seat.leave(seat) or {}
@@ -1081,7 +1155,7 @@ def run(shelf, repo, name=None, m=None, app=False):
         print(f'Open {url} to edit. The link is only for you, until Studio stops. {target} Press Ctrl+C to stop.\nProjects are kept in {shelf.own}', flush=True)
         if app:
             desk.jobs.tell = lambda title: print('Job: ' + title, flush=True)  # so the app can ask before it quits in the middle of one
-            threading.Thread(target=lambda: (sys.stdin.buffer.read(), server.shutdown()), daemon=True).start()
+            threading.Thread(target=desk.listen, args=(sys.stdin.buffer.readline, server.shutdown), daemon=True).start()
         else:
             webbrowser.open(desk.door.link(server.host, path, once=True))
         until_stopped(server)

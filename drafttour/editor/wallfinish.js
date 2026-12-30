@@ -204,6 +204,7 @@ function wallFinishData(cap=Infinity){
     const d={kind,color,rough,deep:Math.max(deep,f.glow?WALL_FINISH.glow:0,boards.length?WALL_FINISH.board:0),runs};
     if(WALL_FINISH.flat.includes(kind)&&kind!=='paint') d.finish={kind:f.image?'custom':pattern||kind,color,
       scale:f.scale??(pattern?(kind==='tile'?WALL_FINISH.tiles:WALL_FINISH.patterns)[pattern]:f.image?1:repeat),rotation:f.rotation??((finishPhotos[kind]?.like||kind)==='wood'?90:0),...(f.image?{image:f.image}:{})};
+    if(DATA.tilings[kind]){d.finish=laidFinish({...d.finish,second:f.second});d.color=d.finish.color;}
     if(glows.length) d.glow=glows;
     if(boards.length) d.board={corners:wfCorners(f),spans:boards,...(f.edge?{edge:WALL_FINISH.edges[f.edge]}:{})};
     return d;
@@ -249,6 +250,7 @@ function wallFinishFields(o){
     (kind==='wallpaper'?'<label>Pattern'+pick('wfPattern',[...Object.keys(WALL_FINISH.patterns).map(k=>[k,title(k)]),...(f.image?[['','Its own picture']]:[])],f.image?'':f.pattern||'stripes')+'</label>':'')+
     (kind==='tile'?'<label>Pattern'+pick('wfPattern',[['','Square'],...Object.keys(WALL_FINISH.tiles).map(k=>[k,title(k)])],f.pattern||'')+'</label>':'')+
     '<label>Colour<input id="wfColor" type="color" value="'+escapeText(f.color||colour)+'"></label>'+
+    (DATA.tilings[kind]?'<label>Second colour<input id="wfSecond" type="color" value="'+escapeText(f.second||DATA.tilings[kind].second)+'"></label>':'')+
     '<div class="serviceGrid">'+number('From the floor','wfFrom',f.from??0)+number('Up to','wfTo',f.to??M.ceil)+'</div>'+
     (f.line?'<div class="serviceGrid">'+f.line.map((n,i)=>number(['X','Y','End X','End Y'][i],'wf'+i,n)).join('')+'</div>'+
       (kind==='panels'?'':'<fieldset id="wfCorners"><legend>Round corners</legend>'+WALL_FINISH.corners.map((c,i)=>'<label class="magnet"><input type="checkbox" data-corner="'+c+'"'+(wfCorners(f)[i]?' checked':'')+'>'+title(c)+'</label>').join('')+'</fieldset>'+
@@ -262,10 +264,10 @@ function wallFinishFields(o){
   const mark=o.name.split(' · ')[0], update=(next,said)=>{edit(()=>{plan.wall_finishes[o.i]=next;});$('hint').textContent=said||mark+' updated';};
   const refuse=said=>{fields();$('hint').textContent=said;};
   $('wfKind').onchange=()=>{                               // a pattern, a repeat and a turn belong to the kind they were chosen for, and so does a colour that was its own
-    const {pattern,image,scale,rotation,color,...rest}=own(), next=$('wfKind').value;
+    const {pattern,image,scale,rotation,color,second,...rest}=own(), next=$('wfKind').value;
     wallFinishLast={kind:next};
     if(next==='panels'){delete rest.corners;delete rest.radius;}   // its frames are square
-    update({...rest,kind:next,...(color&&color!==colour?{color}:{})},mark+' is '+WALL_FINISH.kinds[next][0].toLowerCase());
+    update({...rest,kind:next,...(color&&color!==colour?{color}:{}),...(second&&DATA.tilings[next]?{second}:{})},mark+' is '+WALL_FINISH.kinds[next][0].toLowerCase());
   };
   if($('wfPattern')) $('wfPattern').onchange=()=>{
     const {image,...rest}=own(), pattern=$('wfPattern').value;
@@ -275,6 +277,7 @@ function wallFinishFields(o){
     update(pattern?{...(kind==='tile'?plain:rest),pattern}:plain);
   };
   $('wfColor').onchange=()=>{wallFinishLast={kind,...wallFinishLast,color:$('wfColor').value};update({...own(),color:$('wfColor').value});};
+  if($('wfSecond')) $('wfSecond').onchange=()=>update({...own(),second:$('wfSecond').value});
   for(const id of ['wfFrom','wfTo']) $(id).onchange=()=>{
     const low=$('wfFrom').valueAsNumber, high=$('wfTo').valueAsNumber, {from,to,...rest}=own();
     if(!(low>=0&&low<high&&high<=M.ceil)) return refuse('Heights are above the floor, from 0 to the ceiling at '+M.ceil+' mm, with the first below the second');

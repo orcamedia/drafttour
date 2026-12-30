@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, outside, packs, parametric, photofinish, pools, railings, skirting, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -62,11 +62,13 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     data['beams'], data['aimed'] = lights.BEAMS, lights.AIMED
     data['outsideRules'] = dict(roofs=outside.ROOFS, beyond=outside.BEYOND, covers=outside.COVERS, wade=outside.WADE, grounds=outside.GROUNDS, forms=pools.FORMS, corners=pools.CORNERS, entries=pools.ENTRIES, fences=outside.FENCES, leaves=outside.LEAVES, gate=outside.GATE, dormers=outside.DORMERS, plants=outside.PLANTS, climb=outside.CLIMB, bloom=outside.BLOOM, species=outside.SPECIES, lights=outside.LIGHTS, planting=outside.PLANTING, spread=outside.SPREAD, margin=outside.MARGIN, limits=outside.LIMITS, steps=outside.STEPS, spacing=outside.SPACING, walls=outside.WALLS, timber=outside.TIMBER, post=outside.POST, frame=outside.FRAME, along=outside.ALONG, low_wall=levels.LOW_WALL, stone=levels.STONE)
     data['ground'], data['photos'] = web.ground(), photofinish.pictures()
+    data['tilings'] = tilings.KINDS
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
     data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
     own = lightfiles.patterns()
     data['lightFiles'], data['lightPatterns'], data['lightRules'] = {k: q for k, q in m.light_files.items() if q is not own.get(k)}, own, dict(v=lightfiles.V, around=lightfiles.AROUND, most=lightfiles.MOST, takes=lightfiles.TAKES)
+    data['shopfront'] = dict(kinds=shopfront.KINDS, lit=shopfront.LIT, weights=shopfront.WEIGHTS, sign=shopfront.SIGN, limits=shopfront.LIMITS, longest=shopfront.LONGEST, head=shopfront.HEAD, letters=shopfront.letters())
     data['skirting'] = dict(styles=skirting.STYLES, usual=skirting.USUAL, limits=skirting.LIMITS, over=skirting.OVER, formed=list(wall_finishes.FORMED), fitted=skirting.FITTED, reach=skirting.REACH)
     if options:
         data['designs'] = options

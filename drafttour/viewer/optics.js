@@ -66,7 +66,7 @@ function glassQuality(m,quick){
 // Only one room is retained. Capture one cube face per frame with the panes
 // hidden and the ordinary environment on shiny objects, avoiding feedback.
 function walkProbe(T,rend,scene,settings){
-  let cube,eye,job,done,failed=false,quick=false;
+  let cube,eye,job,done,maker,soft,failed=false,quick=false;       // soft: the capture, blurred for every roughness
   const shiny=new Set(),panes=new Set(),origin=new T.Vector3();
   scene.traverse(o=>{
     const m=o.material;
@@ -76,22 +76,22 @@ function walkProbe(T,rend,scene,settings){
   });
   function bind(map){
     for(const m of shiny){
-      // The panorama has its own rotation and strength. Room captures are already oriented.
-      const scenery=m.userData.scenery;
-      if(scenery){
-        if(!map){showScenery(m);continue;}
-        m.envMapRotation.y=0;
-        m.envMapIntensity=scenery.own;
-      }
       if(m.envMap===map)continue;
-      m.envMap=map;
-      m.needsUpdate=true;
+      m.userData.room=!!map;
+      if(map){                                           // the room has the scenery in it, behind its windows, and is never turned
+        m.envMap=map;
+        m.envMapRotation.y=0;
+        if(m.userData.scenery)m.envMapIntensity=m.userData.scenery.own;
+        m.needsUpdate=true;
+      }else showScenery(m);
     }
   }
   function clear(){
     bind(null);
     cube?.dispose();
-    cube=eye=job=done=null;
+    soft?.dispose();
+    maker?.dispose();
+    cube=eye=job=done=maker=soft=null;
   }
   function side(index){
     const old=rend.getRenderTarget(),face=rend.getActiveCubeFace?.()||0,visible=[];
@@ -131,8 +131,12 @@ function walkProbe(T,rend,scene,settings){
       }
       side(job.step++);
       if(job.step<6)return true;
-      cube.texture.needsPMREMUpdate=true;
-      bind(cube.texture);
+      // Made here, and new each time: the copy that Three keeps of a cube can stay that of the capture before
+      const old=soft;
+      maker??=new (rend.isWebGPURenderer?T.WebGPUPMREMGenerator:T.PMREMGenerator)(rend);
+      soft=maker.fromCubemap(cube.texture);
+      bind(soft.texture);
+      old?.dispose();
       done=key;
       job=null;
     }catch(error){

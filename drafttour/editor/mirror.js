@@ -110,6 +110,7 @@ function mirroredObject(key,was,m){
   return structuredClone(mirroredLight(out));
 }
 // ---------- everything a floor holds
+const mirroredSections=(list,m)=>list.map(s=>({...s,at:m.line(s.at),look:m.side(s.look)})); // where the sections are cut
 const mirroredStart=(s,m)=>({...s,...Object.fromEntries(['at','look'].filter(n=>s[n]).map(n=>[n,m.point(s[n])]))});
 const mirroredRotation=o=>o.rotation?{rotation:tenth((360-o.rotation)%360)}:{};
 function mirroredPlan(level,m){
@@ -118,6 +119,8 @@ function mirroredPlan(level,m){
   for(const key of ['walls','doors','windows','partitions','items']) each(key,o=>mirroredObject(key,o,m));
   each('columns',c=>{const [x,y,...size]=c;return keepWallId(c,[...m.point([x,y]),...size]);});
   each('hoods',o=>({...o,at:m.box(o.at),...turns(o,'door')}));
+  each('canopies',o=>({...o,at:m.box(o.at),face:m.side(o.face)}));
+  each('signs',o=>({...o,at:m.point(o.at),face:m.side(o.face)})); // the text still reads from left to right
   each('lifts',o=>({...o,at:m.box(o.at),...turns(o,'door'),...turns(o,'second_door'),...(o.opens&&{opens:o.opens.map(s=>s==='both'?s:m.side(s))})}));
   each('ceiling_openings',o=>mirroredSky(o,m));
   each('stairs',o=>{
@@ -152,6 +155,7 @@ function mirroredPlan(level,m){
   if(level.finishes) out.finishes=Object.fromEntries(Object.entries(level.finishes).map(([name,f])=>[name,{...f,...mirroredRotation(f)}]));
   if(level.start) out.start=mirroredStart(level.start,m);
   if(level.outside) out.outside=mirroredOutside(level.outside,m);
+  if(level.sections) out.sections=mirroredSections(level.sections,m);
   if(level.context) out.context=Object.fromEntries(Object.entries(level.context).map(([key,list])=>[key,(list||[]).map(v=>{
     if(key!=='arcs') return key==='rects'?m.box(v):m.line(v);
     const turn=a=>((m.k?0:180)-a+720)%360;
@@ -220,7 +224,7 @@ async function mirrorFloor(k,every=true){
     }), bases=models.map((b,i)=>touched(i)?mirroredModel(b,m):b);
     const rebuilt=all.floors?rebuildLevels(next,bases):bases;
     remember();
-    all=all.floors?{...all,floors:next,...(all.start&&touched(0)?{start:mirroredStart(all.start,m)}:{}),...(all.outside&&!one?{outside:mirroredOutside(all.outside,m)}:{})}:next[0];
+    all=all.floors?{...all,floors:next,...(all.start&&touched(0)?{start:mirroredStart(all.start,m)}:{}),...(all.outside&&!one?{outside:mirroredOutside(all.outside,m)}:{}),...(all.sections&&!one?{sections:mirroredSections(all.sections,m)}:{})}:next[0];
     models=rebuilt;selected='';picked=[];pickedAs=null;tracing=false;firstPoint=null;
     show();
     const apart=one&&(levels.some(l=>l.lifts?.length)||levels[at].stairs?.length||levels[at-1]?.stairs?.length);

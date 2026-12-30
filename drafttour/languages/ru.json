@@ -690,6 +690,12 @@
   "Green marble": "Зелёный мрамор",
   "Terrazzo": "Терраццо",
   "Zellige": "Зеллидж",
+  "Checkerboard": "Шахматная плитка",
+  "Petal tiles": "Плитка с лепестками",
+  "Star tiles": "Плитка со звёздами",
+  "Scallop tiles": "Плитка «рыбья чешуя»",
+  "Triangle tiles": "Плитка с треугольниками",
+  "Hexagon tiles": "Шестиугольная плитка",
   "Rattan": "Ротанг",
   "Loop wool": "Петлевая шерсть",
   "stripes": "полосы",
@@ -997,6 +1003,16 @@
   "eight sides": "восьмиугольник",
   "quarter of a circle": "четверть круга",
   "L upside down": "перевёрнутая L",
-  "own shape": "своя форма"
+  "own shape": "своя форма",
+  "Section": "Разрез",
+  "Sections": "Разрезы",
+  "Levels": "Отметки",
+  "Eaves": "Карниз",
+  "Ground level": "Уровень земли",
+  "Levels in metres over the ground floor.": "Отметки в метрах над полом первого этажа.",
+  "Cut parts are grey.": "Разрезанные части показаны серым.",
+  "Thin lines lie behind the cut.": "Тонкие линии находятся за разрезом.",
+  "Foundations and the layers of walls and roofs are not shown.": "Фундаменты и слои стен и крыш не показаны.",
+  "The slab on the ground is drawn {n} mm thick.": "Плита по грунту начерчена толщиной {n} мм."
  }
 }

@@ -58,7 +58,7 @@ class Skirting(unittest.TestCase):
 
     def test_what_takes_its_place(self):
         wall, whole = [5400, 5850, 7400, 5850], self.room(self.load()).skirting.length
-        for kind, less in (('paint', 0), ('wallpaper', 0), ('tile', 2), ('wood', 2), ('panels', 2)):
+        for kind, less in (('paint', 0), ('wallpaper', 0), ('tile', 2), ('zellige', 2), ('wood', 2), ('panels', 2)):
             with self.subTest(kind=kind): self.assertAlmostEqual(self.room(self.load(wall_finishes=[dict(room='Bedroom', line=wall, kind=kind)])).skirting.length, whole - less, places=2)
         high = self.load(wall_finishes=[{'room': 'Bedroom', 'line': wall, 'kind': 'tile', 'from': 900}])
         self.assertAlmostEqual(self.room(high).skirting.length, whole, places=2)                                 # it starts above the skirting

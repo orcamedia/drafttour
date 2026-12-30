@@ -12,13 +12,14 @@ from types import SimpleNamespace as NS
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import arches, photofinish
+from . import arches, photofinish, tilings
 
 # What a finish is called, its colour when the plan gives none, how rough it is, how wide one repeat of its pattern is in metres, and how thick it is
 FLAT = dict(paint=('Paint', '#e9e2d6', .9, 1, 3), wallpaper=('Wallpaper', '#e4dccb', .85, None, 3), tile=('Tiles', '#ece9e2', .3, .3, 10), wood=('Wood', '#b9966b', .55, 2, 14),
             marble=('Marble', '#eeeae3', .25, 1.5, 18), concrete=('Concrete', '#b8b5ae', .92, 2, 12))
 # From photos: as thick as what they are a kind of
 PHOTOS = {kind: (q['name'], q['color'], q['rough'], q['size'], FLAT.get(q['like'], FLAT['wallpaper'])[4]) for kind, q in photofinish.KINDS.items()}
+TWO = {kind: (q['name'], q['color'], q['rough'], q['size'], FLAT[q['like']][4]) for kind, q in tilings.KINDS.items()}         # tiles in two colours
 # These stand out from their backing: battens with a gap between them, a reeded panel, and frames of moulding
 FORMED = dict(slats=('Slats', '#b9966b', .6, 1, 6), fluted=('Fluted panel', '#ddd0bb', .7, 1, 4), panels=('Panelling', '#e7e0d3', .6, 1, 10))
 GLOW = 45                                                  # a finish with a glow stands this far off the wall, and the light is behind its ends
@@ -26,8 +27,8 @@ BOARD = 30                                                 # one with round corn
 CORNERS = ('top_left', 'top_right', 'bottom_left', 'bottom_right')          # as you look at the wall from the room
 ROUND = 200                                                # their radius when the plan gives none
 EDGES = dict(brass='brass', black='black', steel='silver')                  # a thin strip of metal along the free sides, and what the tour calls it
-KINDS = FLAT | FORMED | PHOTOS
-FLAT |= PHOTOS
+KINDS = FLAT | FORMED | PHOTOS | TWO
+FLAT |= PHOTOS | TWO
 PATTERNS = dict(stripes=.24, lattice=.3, grasscloth=.6, leaves=.9)          # of wallpaper: the width of one repeat in metres
 TILES = dict(handmade=1.)                                  # of tiles: tall glazed ones that all differ a little, 16 across and 4 up in one repeat
 FACES = dict(up=(0, -1), down=(0, 1), left=(-1, 0), right=(1, 0))
@@ -57,6 +58,9 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         low, high = low + up, min(ceiling, high + up) if 'to' in o else ceiling
         color = o.get('color', KINDS[kind][1])
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(color)): bad.append(f'{w}: color needs to be written like "#c2a37d"'); continue
+        second = o.get('second', tilings.KINDS[kind]['second'] if kind in TWO else None)
+        if 'second' in o and kind not in TWO: bad.append(f'{w}: only tiles in two colours have a second one: {", ".join(TWO)}'); continue
+        if second and not re.fullmatch(r'#[0-9a-fA-F]{6}', str(second)): bad.append(f'{w}: second needs to be written like "#2b2a28"'); continue
         image = o.get('image')                             # a wallpaper of the plan's own: a picture kept in the plan, as for the finish of a whole level
         if image is not None and (kind != 'wallpaper' or 'pattern' in o or not isinstance(image, str) or len(image) > 2_000_000 or not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', image)):
             bad.append(f'{w}: ' + ('image is an embedded JPEG picture, in place of a pattern' if kind == 'wallpaper' else 'only wallpaper has an image')); continue
@@ -80,7 +84,7 @@ def read(raw, rooms, ceiling, keys, nums, number, bad, warn):
         if edge is not None and edge not in tuple(EDGES): bad.append(f'{w}: edge must be one of {", ".join(EDGES)}'); continue
         if (corners or edge) and line is None: bad.append(f'{w}: {"corners need" if corners else "edge needs"} a line, because a board covers a part of one wall'); continue
         if corners and kind == 'panels': bad.append(f'{w}: panels have frames of their own. Choose another kind for round corners'); continue
-        out.append(NS(n=i + 1, room=room, corners=[c in corners for c in CORNERS], radius=radius, edge=edge, boards=[], line=line, kind=kind, color=str(color).lower(), low=low, high=high, pattern=pattern, image=image, scale=scale, rotation=turn,
+        out.append(NS(n=i + 1, room=room, corners=[c in corners for c in CORNERS], radius=radius, edge=edge, boards=[], line=line, kind=kind, color=str(color).lower(), second=second and str(second).lower(), low=low, high=high, pattern=pattern, image=image, scale=scale, rotation=turn,
                       face=o.get('face'), glow=bool(o.get('glow')), runs=[], glows=[], area=0))
     return out
 
@@ -266,6 +270,7 @@ def data(finishes):
         if not f.runs: continue
         d = dict(kind=f.kind, color=f.color, rough=KINDS[f.kind][2], deep=max(KINDS[f.kind][4], GLOW if f.glow else 0, BOARD if f.boards else 0), runs=f.runs)
         if f.kind in FLAT and f.kind != 'paint': d['finish'] = dict(kind='custom' if f.image else f.pattern or f.kind, color=f.color, scale=f.scale, rotation=f.rotation, **({'image': f.image} if f.image else {}))
+        if f.second: d['finish'] = tilings.laid(d['finish'] | dict(second=f.second)); d['color'] = d['finish']['color']
         if f.glows: d['glow'] = f.glows
         if f.boards: d['board'] = dict(corners=f.corners, spans=f.boards, **({'edge': EDGES[f.edge]} if f.edge else {}))
         out.append(d)
