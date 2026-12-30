@@ -1003,6 +1003,16 @@
   "eight sides": "otto lati",
   "quarter of a circle": "quarto di cerchio",
   "L upside down": "L capovolta",
-  "own shape": "forma propria"
+  "own shape": "forma propria",
+  "Section": "Sezione",
+  "Sections": "Sezioni",
+  "Levels": "Quote",
+  "Eaves": "Gronda",
+  "Ground level": "Quota del terreno",
+  "Levels in metres over the ground floor.": "Quote in metri sopra il piano terra.",
+  "Cut parts are grey.": "Le parti sezionate sono in grigio.",
+  "Thin lines lie behind the cut.": "Le linee sottili sono dietro il taglio.",
+  "Foundations and the layers of walls and roofs are not shown.": "Le fondazioni e gli strati di pareti e tetti non sono rappresentati.",
+  "The slab on the ground is drawn {n} mm thick.": "La soletta sul terreno è disegnata con spessore {n} mm."
  }
 }

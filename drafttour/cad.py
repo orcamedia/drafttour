@@ -9,7 +9,7 @@ from ezdxf.addons.drawing import Frontend, RenderContext
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
 from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.enums import TextEntityAlignment as TA
-from shapely.geometry import box
+from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 from . import brand, cabinets, curtains, floorlevels, levels, lifts, openinglist, openings, railings, roomnames, sheetwords, shopfront, showers, stairs, switches, symbols, tubs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
@@ -31,7 +31,8 @@ def named(opts, key):
 
 def fit(m):
     x0, d0, x1, d1 = m.extent
-    need = max((x1 - x0 + 500) / VW, (d1 - d0 + 500) / VH)
+    marks = 22 if getattr(m, 'sections', None) else 0      # beside the sizes, in mm on the sheet
+    need = max((x1 - x0 + 500) / (VW - marks), (d1 - d0 + 500) / (VH - marks))
     return next((s for s in SCALES if s >= need), math.ceil(need))
 
 
@@ -352,6 +353,22 @@ def draw(m, out, stem, scale=None):
         for s, pos, col in ((f'{mm:.0f}{star}', up, 7), (ft_in(mm), dn, 150)):
             blk.add_mtext(s, dxfattribs={'style': 'PLAN', 'char_height': th, 'insert': pos, 'attachment_point': 5,
                                          'rotation': lean if q.free else 90 if q.v else 0, 'color': col, 'layer': 'A-DIM'})
+
+    if getattr(m, 'sections', None):                       # where each section is cut, and which way it looks
+        from . import sections                             # it needs this module
+        doc.layers.add('A-SECTION-MARK', color=7, lineweight=50); mm = scale
+        for q in m.sections:
+            around = [min(9.5 * mm, max(0, (w * scale - (b - a)) / 2 - mm)) for w, a, b in ((VW, x0, x1), (VH, d0, d1))]      # past the sizes, where the sheet has room
+            seen = LineString([q.at[:2], q.at[2:]]); u = [(b - a) / seen.length for a, b in zip(q.at[:2], q.at[2:])]; far = 2 * (x1 - x0 + d1 - d0)
+            ends = [p if m.shell.covers(Point(p)) else (p[0] + s * u[0] * far, p[1] + s * u[1] * far) for p, s in ((q.at[:2], -1), (q.at[2:], 1))]
+            seen = LineString(ends).intersection(box(x0 - around[0], d0 - around[1], x1 + around[0], d1 + around[1])); n = sections.WAYS[q.look]
+            if seen.is_empty or seen.length < 1: continue
+            ends = seen.coords[0], seen.coords[-1]; u = [(b - a) / seen.length for a, b in zip(*ends)]
+            for (x, d), s in zip(ends, (1, -1)):
+                put = lambda along, out: (x + s * u[0] * along * mm + n[0] * out * mm, d + s * u[1] * along * mm + n[1] * out * mm)
+                line(*put(0, 0), *put(7, 0), 'A-SECTION-MARK'); line(*put(1.5, 0), *put(1.5, 3), 'A-SECTION-MARK')
+                solid([[put(.4, 2.6), put(2.6, 2.6), put(1.5, 5)]], 'A-SECTION-MARK')
+                msp.add_text(own(q.name), height=3.2 * mm, dxfattribs={'layer': 'A-SECTION-MARK', 'style': 'PLAN'}).set_placement(P(*put(1.5, -2.8)), align=TA.MIDDLE_CENTER)
 
     sheet(doc, m, scale, (x0 + x1) / 2, H - (d0 + d1) / 2)
     doc.set_modelspace_vport(height=VH * scale, center=((x0 + x1) / 2, H - (d0 + d1) / 2))
