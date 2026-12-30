@@ -236,7 +236,8 @@ def begin(layers, scale):
     for n, c, lw in layers: doc.layers.add(n, color=c, lineweight=lw)
     doc.layers.get('S-VIEWPORT').dxf.plot = 0
     doc.linetypes.add('HINGE', [3, 2, -1], description='Hinge side __ __ __')       # in mm on the sheet
-    doc.layers.get('E-HINGE').dxf.linetype = 'HINGE'; doc.header['$LTSCALE'] = 1; doc.header['$PSLTSCALE'] = 1
+    if 'E-HINGE' in doc.layers: doc.layers.get('E-HINGE').dxf.linetype = 'HINGE'
+    doc.header['$LTSCALE'] = 1; doc.header['$PSLTSCALE'] = 1
     ds = doc.dimstyles.new('ELEVATION')
     for key, value in dict(dimtxsty='PLAN', dimtxt=2.2 * scale, dimlfac=1, dimscale=1, dimdec=0, dimzin=8, dimtad=1, dimgap=.6 * scale, dimtsz=.9 * scale, dimasz=.9 * scale, dimexo=1.2 * scale, dimexe=1.2 * scale, dimdle=0,
                            dimclrd=8, dimclre=8, dimclrt=7, dimtih=0, dimtoh=0, dimtix=1, dimtofl=1, dimse1=1, dimse2=1).items(): ds.dxf.set(key, value)

@@ -134,6 +134,10 @@ for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
 f.tLight = []; { let o = 0; for (const t of f.TH) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); f.tLight.push([V, o, a]); } o += t.p.n; add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
+if (optics.rays) {
+  f.beam = windowRays(T, P.windows, P.outline, P.solid, PLAN.sun || defaultSun);
+  if (f.beam) f.g.ceil.add(f.beam);
+}
 const shadeStart = f.g.base.children.length;
 sheet('base', whole(P.floor), 0, true, fm); for (const q of [...(P.floorLevels || []), ...(P.treads || [])]) sheet('base', whole(q.polys), M(q.h), true, fm);
 const laid = roomFloors(P), tiled = laid.filter(l => !l.finish && !l.up).flatMap(l => whole(l.polys)); if (tiled.length) sheet('base', tiled, .004, true, tm); for (const l of laid) if (!l.finish && l.up) sheet('base', whole(l.polys), .004 + l.up, true, tm);
@@ -152,7 +156,7 @@ if (!f.i) { const k = 1024 / (SIZE * 1.3), o = SIZE * .15, t = tex(1024, 1024, g
 FL.forEach(raise); scene.updateMatrixWorld(true);
 // ---------- what lies around the building (outside.js): the roof in a group of its own, so that it can be taken away
 const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), face = FL[0].SC.MATS.wall.c, { parts, mats } = buildOutside(T, OUT, OUT.planting === 'realistic', 400), made = {}, flat = [], outer = [];
-  mats.outerwall.c = OUT.walls?.color || face; const kept = {}, shines = [], glows = [], bulbs = [], laid = [], glow = gardenGlow(T, OUT, FL[0].P.outline, BAKED ? .09 : 0, FL[0].g.site.children.filter(m => m.isMesh && m.castShadow).map(m => ({ geo: m.geometry, at: m.matrix }))); let drift = 0;
+  mats.outerwall.c = OUT.walls?.color || face; const kept = {}, shines = [], glows = [], bulbs = [], laid = [], glow = gardenGlow(T, OUT, FL[0].P.outline, BAKED ? .09 : 0, FL[0].g.site.children.filter(m => m.isMesh && m.castShadow).map(m => ({ geo: m.geometry, at: m.matrix }))); let drift = 0; const foliage = gardenMotion();
   const sun = new T.Vector3(...(PLAN.sun || defaultSun)).normalize(), rim = OUT.beyond ? 24 : 9, b = OUT.bounds.map(M), shade = BAKED ? sunShade(T, rend, { box: [b[0] - rim, b[1] - rim, b[2] + rim, b[3] + rim], high: M(Math.max(OUT.top, OUT.roof?.top || 0)) + 6, sun: sun.toArray(), soft: PLAN.lighting?.softness, size: Math.min(matchMedia('(pointer: coarse)').matches ? 2048 : 4096, textureLimit(rend)) }) : null;
   let soon = 0; const shadeSoon = () => { if (!BAKED) return; clearTimeout(soon); soon = setTimeout(() => { shadows(); redraw(); }, 60); }; // again when the picture of a leaf arrives, as its shadow has the same holes
   const look = (n, name) => made[n] ||= (() => { const m = drawn(n), map = glow?.of(name, n); if (map) { laid.push([m, map]); if (!BAKED) { m.lightMap = map; m.lightMapIntensity = 0; } } return m; })();
@@ -163,7 +167,7 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     const m = new T.MeshStandardMaterial({ ...o, envMapIntensity: d.clear ? .45 : .35, dithering: true }); if (m.emissiveMap) { m.userData.lit = d.lit; glows.push(m); } return m; };
   const sea = OUT.shore && rend.isWebGLRenderer ? seaWater(T, kept, OUT, aniso, SKY.material.map, sun.toArray()) : null; if (sea) { sea.name = 'Sea'; yard.add(sea); mats.seabed.c = OUT.shore.sand; }      // it has the colour of the water itself
   for (const { name, mat, geo, level } of parts) { if (sea && /^(watersea|foam)$/.test(mat)) continue; const m = new T.Mesh(geo, look(mat, name)); if (glow?.of(name, mat)) glow.lay(geo); if (m.material.userData.finish) finishUV(T, geo); const under = mats[mat].under; if (under !== undefined) underWater(T, geo, under); if (BAKED && m.material.vertexColors) { const deep = geo.attributes.color, n = geo.attributes.normal, c = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.fill(SUNLIT.sky + SUNLIT.up * n.getY(i) + SUNLIT.sun * Math.max(0, n.getX(i) * sun.x + n.getY(i) * sun.y + n.getZ(i) * sun.z), i * 3, i * 3 + 3); if (deep) for (let i = 0; i < c.length; i++) c[i] *= deep.array[i]; geo.setAttribute('color', new T.BufferAttribute(c, 3)); }
-    m.castShadow = !mats[mat].clear && !/^(ground|pool|seabed|far)/.test(mat); m.receiveShadow = !mats[mat].clear; m.matrixAutoUpdate = false; if (mats[mat].clear) m.renderOrder = 2; m.name = name; if (level !== undefined) { m.position.y = -FL[level].y; m.updateMatrix(); } const home = level !== undefined ? FL[level].g.base : name === 'Roof' ? roof : yard; home.add(m); if (mat === 'outerwall') outer.push(m); if (name === 'Plants' || name.startsWith('Beyond ')) inPieces(T, m, 3000, 3);
+    m.castShadow = !mats[mat].clear && !/^(ground|pool|seabed|far)/.test(mat); m.receiveShadow = !mats[mat].clear; m.matrixAutoUpdate = false; if (mats[mat].clear) m.renderOrder = 2; m.name = name; if (level !== undefined) { m.position.y = -FL[level].y; m.updateMatrix(); } const home = level !== undefined ? FL[level].g.base : name === 'Roof' ? roof : yard; home.add(m); if (optics.breeze) foliage.add(m, mat); if (mat === 'outerwall') outer.push(m); if (name === 'Plants' || name.startsWith('Beyond ')) inPieces(T, m, 3000, 3);
     if (mats[mat].waves) { const s = mats[mat].far ? seaShine(T, kept, OUT, aniso) : new T.Mesh(geo, waterShine(T, kept, aniso)); shines.push(s); s.name = name; s.position.copy(m.position); s.updateMatrix(); s.matrixAutoUpdate = false; s.renderOrder = 3; home.add(s); } } // a pool on a floor is there whenever that floor is
   if (!OUT.sea) { const land = OUT.shore ? new T.Shape(shoreLand(OUT, 400e3, true).ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000))) : new T.Shape().absarc((OUT.bounds[0] + OUT.bounds[2]) / 2000, -(OUT.bounds[1] + OUT.bounds[3]) / 2000, 400, 0, 2 * Math.PI); if (!OUT.shore) for (const p of OUT.pools) if (p.y === undefined) for (const [ring] of p.water) land.holes.push(new T.Path(ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000)))); // open where a pool goes down through it, or the ground does
   if (!OUT.shore) { const pits = (OUT.pits || []).flatMap(q => q.hi === 0 ? q.polys : []); for (const [ring] of pits) { land.holes = land.holes.filter(h => !withinRing(ring, h.getPoint(0).x * 1000, -h.getPoint(0).y * 1000)); land.holes.push(new T.Path(ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000)))); } }
@@ -179,7 +183,14 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     const maker = new (rend.isWebGPURenderer ? T.WebGPUPMREMGenerator : T.PMREMGenerator)(rend), map = maker.fromScene(scene, 0, .1, 120, { size: 512, position: at }).texture; maker.dispose();
     seen.forEach((q, i) => { q.visible = was[i]; }); for (const q of shines) q.visible = !plainer; scene.background = back; for (const m of new Set(shines.map(q => q.material))) { m.envMap = map; m.needsUpdate = true; } };
   let plainer = false; const simple = on => { plainer = on; for (const q of shines) q.visible = !on; sea?.simple(on); shade?.simple(on); }; // for a slow device: water without its mirror, and shadows with a plain edge
-  return { shadows, lightAt, reflect, simple, mirror: () => shines.map(q => [q.visible, !!q.material.envMap]), shaded: (x, y, d) => shade?.at(M(x), M(y), M(d)), yard, roof, outer, belts: yard.children.filter(m => m.name.startsWith('Beyond ')).map(m => [m.name.slice(7), m]), sea: () => !!sea, flow: dt => { if (!kept.ripples) return; drift += dt; sea?.flow(drift); kept.ripples.offset.set(drift * .03, drift * .02); kept.shimmer?.offset.set(Math.sin(drift * .5) * .05, drift * .015); }, light: () => { OPEN.value = lighting.night ? 1 : .24; LEAST.value = lighting.night ? 0 : .05; for (const m of facades) m.lightMapIntensity = KL * (lighting.night ? 1 : .42); shade?.show(!lighting.night); for (const m of glows) { m.emissiveIntensity = lighting.night ? m.userData.lit ? .4 : 0 : .3; m.emissive.set(lighting.night ? '#58c4d6' : '#ffffff'); }
+  return { shadows, lightAt, reflect, simple, mirror: () => shines.map(q => [q.visible, !!q.material.envMap]), shaded: (x, y, d) => shade?.at(M(x), M(y), M(d)), yard, roof, outer, belts: yard.children.filter(m => m.name.startsWith('Beyond ')).map(m => [m.name.slice(7), m]), sea: () => !!sea, moving: () => foliage.active() || !!(optics.ripples && kept.ripples),
+    flow: dt => {
+      if (foliage.active()) foliage.move(dt, optics.breeze);
+      if (!kept.ripples) return;
+      drift += dt * (optics.ripples ? .3 + 2 * optics.ripples : 1);
+      sea?.flow(drift);
+      waterDrift(kept, drift);
+    }, light: () => { OPEN.value = lighting.night ? 1 : .24; LEAST.value = lighting.night ? 0 : .05; for (const m of facades) m.lightMapIntensity = KL * (lighting.night ? 1 : .42); shade?.show(!lighting.night); for (const m of glows) { m.emissiveIntensity = lighting.night ? m.userData.lit ? .4 : 0 : .3; m.emissive.set(lighting.night ? '#58c4d6' : '#ffffff'); }
     for (const [m, c] of bulbs) m.color.copy(c).multiplyScalar(lighting.night ? 2.4 : .8);
     for (const [m, map] of laid) if (!BAKED) m.lightMapIntensity = lighting.night ? 3.2 : 0; else if (!!m.lightMap !== !!lighting.night) { m.lightMap = lighting.night ? map : null; m.lightMapIntensity = Math.PI; m.needsUpdate = true; }
     sea?.tell({ night: lighting.night, haze: daylightSky(T, lighting), bright: lighting.night ? .1 : BAKED ? 1.45 : 1 });
@@ -330,6 +341,11 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
   daylight?.update(PLAN.sun,lighting,w,liveFittings(F.SC.lights,sty),F.y);
   rend.toneMappingExposure = w ? glowHere() : lighting.exposure * (BAKED ? 1.2 : 1);
   scene.background = w || out ? daylightSky(T,lighting) : null; if (OUT) { const f = scene.fog ||= new T.Fog(0xffffff); if (w || out) f.color.copy(scene.background); const by = OUT.shore ? [90, 390] : [0, 0]; /* a beach goes on for 400 m, beside a sea that stays blue */ f.near = w || out ? Math.max(45, OS * 1.4, by[0]) : 1e5; f.far = w || out ? Math.max(170, OS * 4, by[1]) : 2e5; } SKY.visible = w || out; if (scene.background) SKY.tint(scene.background, rend); // always the same one: another, or none, and every material has to be prepared again
+  if (optics.rays) for (const f of FL) lightRays(f.beam, w && f === F && optics.rays, lighting);
+  if (optics.haze) {
+    if (w || out) airHaze(T,scene,optics.haze,scene.background);
+    else if (!OUT) scene.fog = null;
+  }
   if (panorama.apply(scene, environment.texture, PLAN.environment, w || out, lighting.night, apply)) SKY.visible = false;
   redraw(true);
 };
@@ -506,7 +522,8 @@ const draw = () => { follow = false; aim(); const own = mode === 'walk';
   }
   if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().mode === 'fast'); if (own && person.near()) person.show(false); sight.without(own && !climb && !ride && !shadowsDue() ? sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)) : [], () => prepare(() => rend.render(scene, cam))); if (follow) dirty = true; };
 // The sea goes on while someone stands and looks at it: outside, on a device that has power to spare, and not faster than 30 pictures a second
-let waved = 0, calm = false; const waves = t => { if (dead || still || calm || !SITE?.sea() || mode !== 'walk' || dirty || t - waved < 32 || indoors(me.x, me.d)) return false; const q = quality.state(); if (q.saving) calm = true; return q.mode !== 'fast' && !q.level && !q.plain && !calm; };
+let waved = 0, calm = false; const waves = t => { if (dead || still || calm || !SITE || dirty || t - waved < 32) return false;
+  if (SITE.moving() ? mode !== 'walk' && mode !== 'out' : !SITE.sea() || mode !== 'walk' || indoors(me.x, me.d)) return false; const q = quality.state(); if (q.saving) calm = true; return q.mode !== 'fast' && !q.level && !q.plain && !calm; };
 let last = 0; const frame = t => { const dt = Math.min(.05, (t - last) / 1000); last = t; if (rend.xr.isPresenting) { mirrors.rest(); person.show(false); requestAnimationFrame(frame); return; } step(dt); movePerson(dt); if (!dead && quality.frame(t, dirty)) { dirty = false; if (!still) SITE?.flow(dt); draw(); overlay(); } else if (waves(t)) { SITE.flow(Math.min(.1, (t - waved) / 1000)); draw(); } else { requestAnimationFrame(frame); return; } waved = t; requestAnimationFrame(frame); };
 $('mOut').hidden = !OUT; me.yaw = face(...PLAN.start.look); if (!FL.some(f => f.P.items.some(i => i.added))) $('tSty').parentElement.hidden = true; if (!FL.some(f => f.P.dims.length)) $('tDim').parentElement.hidden = true;
 // ---------- virtual reality (vr.js)
