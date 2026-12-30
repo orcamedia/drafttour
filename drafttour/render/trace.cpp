@@ -54,8 +54,22 @@ struct Surface {
         return s*s*color;
     }
 };
-struct Lamp {V p,u,v,dir,power;float edge=0,gain=0;};       // edge: the tangent of the angle at which a cone ends, or 0
+struct Lamp {V p,u,v,dir,power;float edge=0,gain=0;int table=-1;V start;};       // edge: the tangent of the angle at which a cone ends, or 0
 vector<Lamp> lamps;
+// A lamp with a light file, as gain() in lightfiles.py measures it: rows for the directions around it, against the clock from above, and in a row a number for every degree away from its axis.
+struct Table {int around=1,away=91;vector<float> gain;};
+vector<Table> tables;
+float measured(const Lamp& lamp,V l){                      // l: from the surface to the lamp
+    const auto& q=tables[lamp.table];
+    V side{lamp.start.z,0,-lamp.start.x};
+    float a=acosf(clamp(-dot(lamp.dir,l),-1.f,1.f))*57.29578f,b=atan2f(-dot(side,l),-dot(lamp.start,l))/6.2831853f;
+    if(a>=q.away-1)return 0;
+    b=(b-floorf(b))*q.around;
+    int i=int(a),j=int(b)%q.around,k=(j+1)%q.around;
+    float s=a-i,t=b-floorf(b);
+    auto at=[&](int row){return q.gain[row*q.away+i]*(1-s)+q.gain[row*q.away+i+1]*s;};
+    return at(j)*(1-t)+at(k)*t;
+}
 vector<Surface> materials;
 vector<Triangle> tris;
 struct Node {
@@ -149,6 +163,7 @@ V direct(V p,V n){
         float c=min(1.f,-dot(lamp.dir,l));
         weight*=max(0.f,lamp.edge-sqrtf(1-c*c)/c)*lamp.gain;
     }
+    if(lamp.table>=0 && weight>0)weight*=measured(lamp,l);
     block.t=sqrtf(d2)-eps;
     if(weight>0 && !intersect(p,l,block,true))
         light=light+lamp.power*(weight*lamps.size()/max(.03f,d2));
@@ -234,7 +249,15 @@ int main(){
     }
     in>>count;
     lamps.resize(count);
-    for(auto& l:lamps)if(!(in>>l.p>>l.u>>l.v>>l.dir>>l.power>>l.edge>>l.gain))return 5;
+    for(auto& l:lamps)if(!(in>>l.p>>l.u>>l.v>>l.dir>>l.power>>l.edge>>l.gain>>l.table>>l.start))return 5;
+    in>>count;
+    tables.resize(count);
+    for(auto& q:tables){
+        if(!(in>>q.around>>q.away)||q.around<1||q.around>360||q.away<2||q.away>181)return 5;
+        q.gain.resize(q.around*q.away);
+        for(auto& x:q.gain)if(!(in>>x))return 5;
+    }
+    for(auto& l:lamps)if(l.table>=count)return 5;
     for(auto& t:tris)if(!(t.a.id>=0&&t.a.id<materials.size()))return 6;
     build(0,int(tris.size()));
     int w,h,samples,pano;

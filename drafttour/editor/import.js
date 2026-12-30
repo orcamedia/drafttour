@@ -181,8 +181,8 @@ function applyImport(spec){
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
   const corner=cropping?.[0]&&[cropping[0][0]*w,cropping[0][1]*h];
-  const markers=(corner?[corner]:calibration).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#8a5236" stroke="white" stroke-width="2"/>`).join('');
-  const line=calibration.length===2?`<line x1="${calibration[0][0]}" y1="${calibration[0][1]}" x2="${calibration[1][0]}" y2="${calibration[1][1]}" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'';
+  const markers=(corner?[corner]:calibration).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(w,h)/90}" fill="#96532c" stroke="white" stroke-width="2"/>`).join('');
+  const line=calibration.length===2?`<line x1="${calibration[0][0]}" y1="${calibration[0][1]}" x2="${calibration[1][0]}" y2="${calibration[1][1]}" stroke="#96532c" stroke-width="3" vector-effect="non-scaling-stroke"/>`:'';
   $('paper').setAttribute('viewBox','0 0 '+w+' '+h);
   $('paper').innerHTML=`<image href="${image.src}" width="${w}" height="${h}"/>`+(pendingFile.matches?'':sizeMarks())+line+markers;
 }

@@ -38,6 +38,8 @@ On Windows use `.venv\Scripts\python`, and follow "Install" in the README instea
 | Studio: the server | `studio.py`, `workspace.py`, `jobs.py`, `team.py` | `tests.test_studio`, `tests.test_workspace`, `tests.test_jobs`, `tests.test_team` |
 | Studio: the editor | `editor/`, one file for each tool; `editor/app.js` is the frame | `tests.test_editor`, `editor_browser` |
 | Calculated light and pictures | `bake/`, `render/` | `tests.test_lighting`, `tests.test_render` |
+| Lamps, their beams and light files | `lights.py`, `lightfiles.py`, `editor/lightfile.js` | `tests.test_lights`, `tests.test_light_files` |
+| Skirting | `skirting.py`, `editor/skirting.js` | `tests.test_skirting` |
 | Furniture models | `models.py`, `packs.py`, `collection.py` | `tests.test_models`, `tests.test_packs`, `tests.test_collection` |
 | The apps | `mac/`, `windows/` | made and tried on GitHub |
 

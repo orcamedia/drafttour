@@ -40,7 +40,10 @@ function updateLighting(world,live,recast=true){
   for(const shade of shades||[])setLampShade(shade,settings.lamps);
   for(const o of world.children) o.userData.night?.(nightPreview);                                // the lamps of the garden
   if(world.userData.halo)setHalo(world.userData.halo,settings.lamps);
-  for(const material of materials) material.envMapIntensity=.55*settings.sky;
+  for(const material of materials){
+    material.envMapIntensity=.55*settings.sky;
+    if(material.userData.scenery)material.userData.scenery.own=material.envMapIntensity;
+  }
   world.background=live?daylightSky(THREE,settings):null;
   if(live&&all.environment?.haze)airHaze(THREE,world,all.environment.haze,world.background);
   const data=world.userData;

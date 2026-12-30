@@ -1,10 +1,11 @@
 """Package an offline editor with this project's plan and CAD symbols."""
+import hashlib
 import json
 from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, doors, firm, languages, levels, lights, model, models, outside, packs, parametric, photofinish, pools, railings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, outside, packs, parametric, photofinish, pools, railings, skirting, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -24,7 +25,9 @@ def scripts():
     return [(name, HERE / 'estimate.js' if name == 'estimate' else EDITOR / f'{name}.js') for name in [*ORDER, *rest, 'app']]
 
 
-def write(m, out, studio=None, home=None, profile=None):
+def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
+    if pwa and studio is not None:
+        raise ValueError("Installable editors must be independent of Studio.")
     raw = yaml.safe_load(m.path.read_text(encoding='utf-8'))
     if studio:
         workspace.embed(raw, home or m.path.parent)
@@ -62,6 +65,9 @@ def write(m, out, studio=None, home=None, profile=None):
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
     data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
+    own = lightfiles.patterns()
+    data['lightFiles'], data['lightPatterns'], data['lightRules'] = {k: q for k, q in m.light_files.items() if q is not own.get(k)}, own, dict(v=lightfiles.V, around=lightfiles.AROUND, most=lightfiles.MOST, takes=lightfiles.TAKES)
+    data['skirting'] = dict(styles=skirting.STYLES, usual=skirting.USUAL, limits=skirting.LIMITS, over=skirting.OVER, formed=list(wall_finishes.FORMED), fitted=skirting.FITTED, reach=skirting.REACH)
     if options:
         data['designs'] = options
         for entry, design in zip(options['alternatives'], m.alternatives, strict=True):
@@ -75,10 +81,17 @@ def write(m, out, studio=None, home=None, profile=None):
         data['studio'] = studio
     else:
         data['viewer'] = dict(page=web.template(), scripts=web.viewer_scripts())
+    if pwa:
+        data['pwa'] = hashlib.sha256(m.path.read_bytes()).hexdigest()[:20]
     parts = [web.three_script(), (HERE / 'viewer/scene.js').read_text(encoding='utf-8'), web.daylight(), (HERE / 'viewer/mirrors.js').read_text(encoding='utf-8'),
              (HERE / 'viewer/finishes.js').read_text(encoding='utf-8'), (HERE / 'viewer/things.js').read_text(encoding='utf-8'), (HERE / 'viewer/glb.js').read_text(encoding='utf-8'), (HERE / 'viewer/plants.js').read_text(encoding='utf-8'), (HERE / 'viewer/outside.js').read_text(encoding='utf-8'),
              'const DATA=' + json.dumps(data, default=str, allow_nan=False).replace('<', r'\u003c')[:-1] + ',"library":' + models.script(library) + '};',
              *(file.read_text(encoding='utf-8') for _, file in scripts())]
     page = brand.studio((EDITOR / 'index.html').read_text(encoding='utf-8'))
+    if pwa:
+        page = page.replace('<!--install-->', '<link rel="manifest" href="./manifest.webmanifest">'
+                            '<link rel="apple-touch-icon" href="./icon-180.png">'
+                            '<meta name="theme-color" content="#29221e">'
+                            '<meta name="apple-mobile-web-app-capable" content="yes">')
     page = page.replace('<!--scripts-->', ''.join('<script>' + part.replace('</script', r'<\/script') + '</script>' for part in parts))
     out.write_text(page, encoding='utf-8')

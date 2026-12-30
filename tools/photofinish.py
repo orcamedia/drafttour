@@ -1,4 +1,5 @@
 """Makes the photo finishes of drafttour/viewer/photos: python tools/photofinish.py FOLDER, with FOLDER/<kind>/colour, normal and rough as JPEG or PNG.
+Without a folder it makes only those that we draw ourselves, such as zellige, and leaves the photos as they are.
 A finish has a colour in the plan. So a picture says only how much lighter, darker or of another hue each spot is, and its average is exactly that colour."""
 import json
 import sys
@@ -6,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+import zellige
 
 OUT = Path(__file__).resolve().parent.parent / 'drafttour/viewer/photos'
 HAVEN, TEXTURES = 'https://polyhaven.com/a/', 'https://3dtextures.me/'
@@ -23,7 +26,9 @@ KINDS = dict(
     green_marble=('Green marble', 'marble', None, 1.5, .15, 0, 1024, 70, TEXTURES + '2026/09/02/green-marble-gold-encrusted-001/', 'Katsukagi'),
     terrazzo=('Terrazzo', 'marble', '#d9d6d0', 1, .2, 0, 1024, 72, TEXTURES + '2019/07/03/terrazzo-001/', 'Katsukagi'),
     wicker=('Rattan', 'carpet', '#ab9070', .5, .6, 0, 1024, 58, TEXTURES + '2025/10/30/wood-wicker-012/', 'Katsukagi'),
-    loop_rug=('Loop wool', 'carpet', '#a39c90', .4, 1, .4, 1024, 58, TEXTURES + '2019/08/22/rug-005/', 'Katsukagi'))
+    loop_rug=('Loop wool', 'carpet', '#a39c90', .4, 1, .4, 1024, 58, TEXTURES + '2019/08/22/rug-005/', 'Katsukagi'),
+    zellige=('Zellige', 'tile', '#e6dfd0', 1, .1, 0, 1024, 72, 'tools/zellige.py', 'DraftTour'))
+DRAWN = dict(zellige=zellige.draw)
 
 
 def light(v): return np.where(v <= .04045, v / 12.92, ((v + .055) / 1.055) ** 2.4)
@@ -31,14 +36,18 @@ def seen(v): return np.where(v <= .0031308, v * 12.92, 1.055 * np.maximum(v, 1e-
 
 
 def main(folder):
-    said, OUT_KB = {}, 0
+    said, OUT_KB = json.loads((OUT / 'photos.json').read_text(encoding='utf-8')) if not folder else {}, 0
     OUT.mkdir(exist_ok=True)
-    for old in OUT.glob('*.webp'): old.unlink()
     for kind, (name, like, color, size, rough, sheen, px, quality, source, author) in KINDS.items():
-        photo, bumps = (Image.open(next(Path(folder, kind).glob(n + '.*'))).convert('RGB') for n in ('colour', 'normal'))
-        c = light(np.asarray(photo, float) / 255); mean = c.mean((0, 1))
+        if not folder and kind not in DRAWN: continue
+        for old in (OUT / f'{kind}.webp', OUT / f'{kind}-bumps.webp'): old.unlink(missing_ok=True)
+        if kind in DRAWN: c, bumps = DRAWN[kind](); bumps = bumps * 255
+        else:
+            photo, bumps = (Image.open(next(Path(folder, kind).glob(n + '.*'))).convert('RGB') for n in ('colour', 'normal'))
+            c = light(np.asarray(photo, float) / 255)
+        mean = c.mean((0, 1))
         q = c / mean                                       # 1 on average in each of red, green and blue
-        if px < photo.width: q = np.stack([np.asarray(Image.fromarray(q[..., k].astype('f4')).resize((px, px), Image.BOX)) for k in range(3)], -1)
+        if px < c.shape[1]: q = np.stack([np.asarray(Image.fromarray(q[..., k].astype('f4')).resize((px, px), Image.BOX)) for k in range(3)], -1)
         top = float(np.percentile(q, 99.7)); q = np.clip(q / top, 0, 1); gain = float(1 / q.mean())      # the colour is multiplied by gain, so the average comes out right
         q *= 1 / gain / q.mean((0, 1))
         for _ in range(4):                                 # squeezing it small shifts the average a little, most of all in a dark stone with bright veins
@@ -47,7 +56,7 @@ def main(folder):
         n = np.asarray(bumps, float) / 127.5 - 1
         files = [f'{kind}.webp']
         if n[..., :2].std() > .02:                         # a polished stone and planed wood are flat
-            Image.fromarray(((n + 1) * 127.5).round().clip(0, 255).astype('uint8')).resize((512, 512), Image.LANCZOS).save(OUT / f'{kind}-bumps.webp', quality=86, method=6)
+            Image.fromarray(((n + 1) * 127.5).round().clip(0, 255).astype('uint8')).resize((512, 512), Image.LANCZOS).save(OUT / f'{kind}-bumps.webp', quality=92 if kind in DRAWN else 86, method=6)          # in a glaze every flaw of the relief shows
             files.append(f'{kind}-bumps.webp')
         said[kind] = dict(name=name, like=like, color=color or '#%02x%02x%02x' % tuple((seen(mean) * 255).round().astype(int)), size=size, gain=round(gain, 3), rough=rough, sheen=sheen, source=source, by=author, licence='CC0')
         sizes = [(OUT / f).stat().st_size // 1024 for f in files]; OUT_KB += sum(sizes)
@@ -57,4 +66,4 @@ def main(folder):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1] if sys.argv[1:] else None)
