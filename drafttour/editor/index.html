@@ -796,6 +796,21 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #roomStyling .styleFoot{bottom:0;border-top:1px solid var(--line)}
 #roomStyling button{margin:0;min-height:42px;font-size:13px}
 #roomStyling small{display:block;font-size:12px;line-height:1.4;font-weight:400;margin-top:3px}
+#lookSource{margin:12px 16px 0;padding:10px 12px;background:var(--sand-95);border-radius:12px}
+#lookSource .lookBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#lookSource small{flex:1;min-width:125px}
+#lookSource button[hidden],#lookSource [hidden]{display:none}
+#roomStyling #lookChoose{background:#164f47;color:white;padding-inline:14px}
+#lookStatus{display:block;font-size:13px;font-weight:600;color:#164f47}
+#lookStatus:not(:empty){margin-top:8px}
+#lookPair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#lookPair canvas,#lookArt svg{display:block;width:100%;height:clamp(84px,16dvh,155px);object-fit:contain;border-radius:7px}
+#lookPaint{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0}
+#roomStyling #lookPaint label{display:grid;flex:1;gap:3px;min-width:44px;font-size:12px}
+#lookPaint input[type=color]{width:100%;height:40px;padding:2px;margin:0;cursor:pointer}
+#roomStyling #lookPaint label:last-child{min-width:104px}
+#lookPaint select{width:100%;margin:0;height:40px}
+#lookPanel .lookBar{margin-top:8px}
 #styleChoices{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px}
 #styleChoices button{padding:3px 3px 6px;min-width:0;font-size:12px;border:2px solid transparent}
 #styleChoices svg{display:block;border-radius:6px;margin-bottom:5px;width:100%}
@@ -917,6 +932,19 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </dialog>
 <dialog id="roomStyling" aria-label="Style room">
 <div class="styleHead"><div><b>Style room</b><small id="styleHeading"></small></div><button id="styleClose">Close</button></div>
+<section id="lookSource" aria-label="Reference photo">
+<div class="lookBar"><input id="lookFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="lookChoose">Match a photo</button><small>Pick a room photo to match its colours on this device. The photo stays out of your project.</small></div>
+<span id="lookStatus" role="status"></span>
+<div id="lookPanel" hidden>
+<div id="lookPair"><canvas id="lookPhoto" aria-label="Reference photo"></canvas><div id="lookArt" aria-label="Palette illustration"></div></div>
+<div id="lookPaint">
+<label>Walls<input type="color" id="look-wall"></label><label>Floor<input type="color" id="look-floor"></label>
+<label>Wood<input type="color" id="look-wood"></label><label>Fabric<input type="color" id="look-fabric"></label>
+<label>Flooring<select id="lookMaterial"><option value="wood">Wood</option><option value="tile">Tile</option><option value="marble">Marble</option><option value="concrete">Concrete</option><option value="carpet">Carpet</option></select></label></div>
+<label><input type="checkbox" id="lookExisting"> Recolour matching wood and fabric on existing pieces</label>
+<div class="lookBar"><button id="lookAI" hidden>Analyse with Ollama</button><small id="lookPrivacy" hidden>Sends a small copy to your configured model. Use a local vision model for private photos.</small><button id="lookRemove">Clear photo</button></div>
+</div></section>
 <div id="styleChoices" role="group" aria-label="Furniture collection"></div>
 <b id="styleProgress" aria-live="polite"></b>
 <output id="styleCost" class="liveCost" hidden></output><ul id="styleRows"></ul>

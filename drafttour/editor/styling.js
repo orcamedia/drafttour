@@ -116,8 +116,8 @@ function styleProposal(room,use,key){
   return {rows,staged};
 }
 
-function styleSurfaces(room,key){
-  const {floor,wall}=collectionTheme(key).finishes;
+function styleSurfaces(room,key,match){
+  const {floor,wall}=photoTheme(key,match).finishes;
   const list=plan.wall_finishes||[],paint={room:room.name,kind:'paint',color:wall.color};
   const base=list.find(f=>f.room===room.name&&!f.line&&!f.from&&!f.to&&!f.glow&&!wfIsBoard(f));
   const repaint=base?(base.kind||'paint')==='paint'&&base.color!==wall.color:
@@ -150,6 +150,7 @@ function openRoomStyling(){
   $('styleClose').onclick=()=>dialog.close();
   dialog.onkeydown=e=>e.stopPropagation();
   $('styleChoices').innerHTML=keys.map(k=>'<button id="collection-'+k+'">'+styleArt(collectionTheme(k))+escapeText(collectionTitle(k))+'</button>').join('');
+  const reference=setupReference(keys,k=>show(k||key));
   function show(k){
     key=k;
     selected.set(room.name,key);
@@ -158,7 +159,20 @@ function openRoomStyling(){
       button.setAttribute('aria-pressed',String(name===k));
       button.onclick=()=>show(name);
     }
-    const {rows,staged}=styleProposal(room,use,key),surfaces=styleSurfaces(room,key);
+    const match=reference();
+    $('lookArt').innerHTML=match?styleArt(photoTheme(key,match)):'';
+    const {rows,staged}=styleProposal(room,use,key),surfaces=styleSurfaces(room,key,match);
+    const recolour=[];
+    if(match){
+      for(const {item} of staged)photoColours({obj:item},match)?.();
+      if($('lookExisting').checked){
+        for(const o of records()){
+          if(o.key!=='items'||!inRoom(room,[o.x+o.w/2,o.y+o.h/2]))continue;
+          const change=photoColours(o,match);
+          if(change)recolour.push(change);
+        }
+      }
+    }
     const extras=staged.map(({item})=>({key:'model:'+item.model,name:pieceLabel(item.model),room:room.name,level:'Floor '+(floor+1)}));
     liveEstimate('styleCost',all.pricing&&estimateCosts(all.pricing,[...costPlacements(),...extras]),'With makeover · ');
     const complete=rows.filter(r=>r.have===r.count).length;
@@ -170,15 +184,16 @@ function openRoomStyling(){
       return '<li><div><b>'+r.label+(r.count>1?' ('+r.have+'/'+r.count+')':'')+'</b><small>'+escapeText(detail)+'</small></div>'+
         (first?'<button id="styleAdd-'+i+'" aria-label="'+action+' · '+r.label+'">'+action+'</button>':'<strong>'+action+'</strong>')+'</li>';
     }).join('');
-    function apply(pieces,finish){
-      if(isHeld('items')||room!==decorating?.room||!pieces.length&&!finish)return;
+    function apply(pieces,finish,changes=[]){
+      if(isHeld('items')||room!==decorating?.room||!pieces.length&&!finish&&!changes.length)return;
       edit(()=>{
         if(pieces.length)(plan.items??=[]).push(...pieces.map(p=>p.item));
+        for(const change of changes)change();
         if(finish)finish();
       });
       dialog.close();
       decorRoom(false);
-      $('decorNote').textContent=collectionTitle(key)+' · '+pieces.length+' added'+(finish?' · Finishes updated':'')+'. Undo restores the room.';
+      $('decorNote').textContent=collectionTitle(key)+' · '+pieces.length+' added'+(changes.length?' · '+changes.length+' recoloured':'')+(finish?' · Finishes updated':'')+'. Undo restores the room.';
     }
     rows.forEach((r,i)=>{
       if(!r.pieces.length)return;
@@ -188,11 +203,11 @@ function openRoomStyling(){
     const check=$('styleSurfaces'),button=$('styleApply');
     check.disabled=!surfaces;
     check.onchange=()=>{
-      button.disabled=!staged.length&&!(check.checked&&surfaces);
-      button.textContent=staged.length?'Make over room · Add '+staged.length:button.disabled?'No changes':'Apply finishes';
+      button.disabled=!staged.length&&!recolour.length&&!(check.checked&&surfaces);
+      button.textContent=staged.length?'Make over room · Add '+staged.length:button.disabled?'No changes':recolour.length?'Apply palette':'Apply finishes';
     };
     check.onchange();
-    button.onclick=()=>apply(staged,check.checked&&surfaces);
+    button.onclick=()=>apply(staged,check.checked&&surfaces,recolour);
   }
   show(key);
   dialog.showModal();
