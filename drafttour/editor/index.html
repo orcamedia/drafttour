@@ -1163,6 +1163,17 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <button type="button" id="viewDay" aria-pressed="true">Day</button>
 <button type="button" id="viewNight" aria-pressed="false">Night</button></div>
 <p id="nightNote" hidden>Night preview uses warm lamps and a dark sky. Return to Day to edit the saved lighting.</p>
+<details class="lookPanel">
+<summary>Interior details</summary>
+<p>Use Walk to see light reflected from floors, textured fabrics and window trim.</p>
+<label>Light bounce <output id="env-bounceRead" for="env-bounce"></output><input type="range" id="env-bounce" min="0" max="100"></label>
+<label for="interior-textile">Curtains &amp; upholstery</label>
+<select id="interior-textile"><option value="">Original fabrics</option><option value="linen">Woven linen</option><option value="velvet">Soft velvet</option></select>
+<label for="interior-casing">Window trim</label>
+<select id="interior-casing"><option value="">No extra trim</option><option value="simple">Simple casing &amp; sill</option><option value="classic">Stepped casing &amp; apron</option></select>
+<button id="interiorPreset">Apply warm interior</button>
+<button id="interiorReset">Reset interior details</button>
+</details>
 <div id="dayControls">
 <div id="lightPresets" role="group" aria-label="Lighting presets"></div>
 <div id="sunGuide"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
