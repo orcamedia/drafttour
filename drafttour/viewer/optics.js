@@ -72,13 +72,18 @@ function walkProbe(T,rend,scene,settings){
     const m=o.material;
     if(!m?.isMeshStandardMaterial)return;
     if(m.userData.pane)panes.add(o);
-    if(settings.reflections&&!m.envMap&&(m.userData.pane||!settings.glassOnly&&(m.roughness<.43||m.metalness>.35)))shiny.add(m);
+    if(settings.reflections&&(!m.envMap||m.userData.scenery)&&(m.userData.pane||!settings.glassOnly&&(m.roughness<.43||m.metalness>.35)))shiny.add(m);
   });
   function bind(map){
     for(const m of shiny){
       if(m.envMap===map)continue;
-      m.envMap=map;
-      m.needsUpdate=true;
+      m.userData.room=!!map;
+      if(map){                                           // the room has the scenery in it, behind its windows, and is never turned
+        m.envMap=map;
+        m.envMapRotation.y=0;
+        if(m.userData.scenery)m.envMapIntensity=m.userData.scenery.own;
+        m.needsUpdate=true;
+      }else showScenery(m);
     }
   }
   function clear(){

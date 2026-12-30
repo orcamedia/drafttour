@@ -1,5 +1,5 @@
 {
- "schema": 33,
+ "schema": 39,
  "known": {
   "arches": [
    "corners",
@@ -255,6 +255,8 @@
    "door",
    "floors",
    "id",
+   "opens",
+   "second_door",
    "width"
   ],
   "light directions": [
@@ -442,7 +444,8 @@
    "walnut_veneer",
    "white_marble",
    "wicker",
-   "woven_linen"
+   "woven_linen",
+   "zellige"
   ],
   "railings": [
    "bars",
@@ -546,6 +549,8 @@
    "height",
    "id",
    "length",
+   "light_file",
+   "light_turn",
    "line",
    "material",
    "shine",
@@ -619,6 +624,8 @@
    "island",
    "lamp",
    "left",
+   "light_file",
+   "light_turn",
    "material",
    "metal",
    "mirror",
@@ -875,6 +882,7 @@
    "shape",
    "short",
    "size",
+   "skirting",
    "stand"
   ],
   "settings of sales_plan": [
@@ -901,7 +909,8 @@
    "shape",
    "turn",
    "up",
-   "width"
+   "width",
+   "winders"
   ],
   "settings of start": [
    "at",
@@ -934,6 +943,7 @@
    "level_steps",
    "levels",
    "lifts",
+   "light_files",
    "lighting",
    "name",
    "north",
@@ -950,6 +960,7 @@
    "scale",
    "schema",
    "services",
+   "skirting",
    "stairs",
    "start",
    "sun",
@@ -1063,7 +1074,8 @@
    "white_marble",
    "wicker",
    "wood",
-   "woven_linen"
+   "woven_linen",
+   "zellige"
   ],
   "wall light directions": [
    "around",
@@ -1100,6 +1112,14 @@
    "opens",
    "opens_in",
    "rows"
+  ],
+  "worktop and splashback finishes": [
+   "green_marble",
+   "oak_planks",
+   "terrazzo",
+   "walnut_veneer",
+   "white_marble",
+   "zellige"
   ]
  }
 }

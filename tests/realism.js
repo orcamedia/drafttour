@@ -7,24 +7,32 @@
   assert.throws(()=>radianceMap(T,source.slice(0,-8)),/scanline/);
   hdr.dispose();
   const env=panoramaView(T),studio=new T.Texture(),world=new T.Scene();
+  const shape=o=>{const mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial({envMapIntensity:.55,...o}));world.add(mesh);return mesh.material;};
+  const wall=shape({roughness:.9}),stone=shape({roughness:.1}),steel=shape({roughness:.3,metalness:1}),water=shape({roughness:.04,color:0}),pane=shape({roughness:.1,transparent:true});
   assert.ok(env.apply(world,studio,all.environment,true,false));
-  assert.equal(world.environment,world.background);
+  assert.equal(world.environment,studio);                       // the scenery does not colour the light in a room
+  for(const m of [wall,stone])assert.deepEqual([m.envMap,m.envMapIntensity],[null,.55]);
+  for(const m of [steel,water,pane])assert.equal(m.envMap,world.background);
+  assert.equal(steel.envMapRotation.y,Math.PI/2);
+  assert.ok(Math.abs(steel.envMapIntensity-.675)<1e-9);
   assert.equal(world.background.mapping,T.EquirectangularReflectionMapping);
   assert.equal(world.backgroundRotation.y,Math.PI/2);
-  assert.equal(world.environmentIntensity,.75);
+  assert.equal(world.environmentIntensity,1);
   env.apply(world,studio,all.environment,true,true);
-  assert.equal(world.environmentIntensity,.12);
+  assert.equal(world.environmentIntensity,.16);
+  assert.ok(Math.abs(steel.envMapIntensity-.045)<1e-9);
   env.apply(world,studio,{},false,false);
   assert.equal(world.environment,studio);
-  assert.equal(world.environmentRotation.y,0);
+  assert.deepEqual([steel.envMap,steel.envMapIntensity],[null,.55]);
 
   for(const preset of ['coast','hills']){
     assert.ok(env.apply(world,studio,{preset},true,false));
-    const map=world.environment;
+    const map=world.background;
     assert.equal(map.image.width,2*map.image.height);
     assert.ok(map.image.data.some(v=>v>0x3c00));
     env.apply(world,studio,{preset,rotation:90},true,false);
-    assert.equal(map,world.environment);
+    assert.equal(map,world.background);
+    assert.equal(steel.envMap,map);
   }
   env.clear();
   const walls=[[0,0,100,1000]],item={x:700,d:500,w:300,l:180,turn:1};
@@ -67,7 +75,7 @@
   assert.equal(m.material.roughness,.26);
   assert.equal(m.material.aoMap.channel,2);
   assert.equal(m.geometry.attributes.uv2.count,m.geometry.attributes.position.count);
-  assert.equal(scene.background,scene.environment);
+  assert.notEqual(scene.background,scene.environment);
   assert.equal(scene.backgroundRotation.y,Math.PI);
   const tex='data:image/jpeg;base64,AAAA';
   T.TextureLoader.prototype.load=()=>new T.Texture({width:8,height:8});

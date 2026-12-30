@@ -30,7 +30,7 @@ def rows(m):
             if r.level: finish = (finish + ' · ' if finish != '—' else '') + f'{abs(r.level):g} mm ' + ('higher' if r.level > 0 else 'lower')
             if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,
-                            area=r.area, finish=finish, ceiling='sky' if r.sky else tuple(h - r.level for h in r.heights) if r.heights[0] != r.heights[1] else r.heights[0] - r.level))
+                            area=r.area, finish=finish, skirting=r.skirting.length if r.skirting else 0, ceiling='sky' if r.sky else tuple(h - r.level for h in r.heights) if r.heights[0] != r.heights[1] else r.heights[0] - r.level))
     return out
 
 
@@ -58,21 +58,23 @@ def split(lines, last=LAST):
 def write(m, out, stem):
     """PDF and PNG of the schedule, plus a CSV of the same numbers. Extra sheets are numbered from 2."""
     lines, many = rows(m), len(m.floors) > 1
-    pages = split(lines, LAST - 1 if parts(lines) else LAST)      # the areas indoors and outdoors take a row more
+    boards = sum(r['skirting'] for r in lines)
+    pages = split(lines, LAST - bool(parts(lines)) - bool(boards))      # the areas indoors and outdoors take a row more, and so does skirting
     figures = (sheet(m, page, lines, many, i, len(pages)) for i, page in enumerate(pages, 1))
     pdf = book(figures, out, stem)
     with (out / f'{stem}.csv').open('w', newline='', encoding='utf-8-sig') as f:    # the mark tells Excel that accents are UTF-8
         w = csv.writer(f)
         w.writerow(['floor', 'room', 'across_mm', 'down_mm', 'across_approx', 'down_approx', 'across_ft', 'down_ft',
-                    'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft'])
+                    'area_sqm', 'area_sqft', 'floor_finish', 'ceiling_mm', 'ceiling_ft', *(['skirting_m'] if boards else [])])
         for r in lines:
             w.writerow([plain(r['floor']), plain(r['room']), r['across'], r['down'], int(r['across_approx']), int(r['down_approx']),
                         mark(r['across'], r['across_approx']), mark(r['down'], r['down_approx']),
-                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", plain(r['finish']), *high(r['ceiling'])])
+                        f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}", plain(r['finish']), *high(r['ceiling']), *([f"{r['skirting']:.2f}"] if boards else [])])
         rooms = sum(r['area'] for r in lines)
         for name, area in parts(lines):
             w.writerow(['', name, '', '', '', '', '', '', f'{area:.2f}', f'{area * SQFT:.1f}', '', '', ''])
         w.writerow(['', 'Rooms total', '', '', '', '', '', '', f'{rooms:.2f}', f'{rooms * SQFT:.1f}', '', '', ''])
+        if boards: w.writerow(['', 'Skirting', *[''] * 11, f'{boards:.2f}'])
         gross = sum(f.gross for f in m.floors)
         w.writerow(['', 'Outline', '', '', '', '', '', '', f'{gross:.2f}', f'{gross * SQFT:.1f}', '', '', ''])
     return pdf
@@ -185,6 +187,11 @@ def sheet(m, page, lines, many, n, pages):
         text('Outline', cols[1][1] if many else cols[0][1], y, 8, MUTED)
         text(f'{gross:.2f}', area_m[1], y, 8, MUTED, ha=area_m[2])
         text(f'{gross * SQFT:.1f}', area_f[1], y, 8, IMP, ha=area_f[2])
+        if boards := sum(r['skirting'] for r in lines):
+            y -= 8
+            text('Skirting', cols[1][1] if many else cols[0][1], y, 8)
+            text(f'{boards:.1f} m', area_m[1], y, 8, ha=area_m[2])
+            text(f'{boards * 3.28084:.0f} ft', area_f[1], y, 8, IMP, ha=area_f[2])
 
     line(18, 36, 402, 36, RULE, .4)
     notes = ['Sizes marked ~ were scaled from the image, or are the overall extent of a room with no written size.',

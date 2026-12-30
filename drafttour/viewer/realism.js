@@ -75,6 +75,16 @@ function landscapeMap(T,dusk){
   return map;
 }
 
+// What shows the scenery as a reflection only: metal, clear glass and water have no light of their own colour to give back,
+// so the scenery does not tint them. Everything else keeps the neutral studio, or a green coast would make white walls green.
+const mirrorsScenery=m=>!!m.isMeshStandardMaterial&&(m.metalness>=.5&&m.roughness<.6||m.roughness<.3&&(m.transmission>0||m.transparent||m.color.getHex()===0));
+function showScenery(m){
+  if(m.userData.room)return;                             // it shows the room around it: see walkProbe
+  const s=m.userData.scenery,next=s?.map||null;
+  if(m.envMap!==next){m.envMap=next;m.needsUpdate=true;}
+  if(s){m.envMapRotation.y=s.angle;m.envMapIntensity=s.strength;}
+}
+
 // Keep a single decoded image across editor rebuilds. Three prefilters it for PBR.
 function panoramaView(T){
   let source,map,ready=false;
@@ -107,9 +117,22 @@ function panoramaView(T){
       }
     }
     const angle=ready?(s.rotation||0)*Math.PI/180:0;
-    scene.environment=ready?map:studio;
-    scene.environmentRotation.y=scene.backgroundRotation.y=angle;
-    scene.environmentIntensity=(night ? .16:1)*(ready?s.intensity??1:1);
+    scene.environment=studio;
+    scene.environmentIntensity=night ? .16:1;
+    scene.backgroundRotation.y=angle;
+    const seen=new Set();
+    scene.traverse(o=>{for(const m of [o.material].flat())if(m)seen.add(m);});
+    for(const m of seen){
+      const was=m.userData.scenery;
+      if(ready&&(was||!m.envMap&&mirrorsScenery(m))){
+        m.userData.scenery={map,angle,strength:(night ? .06:.9)*(s.intensity??1),own:was?was.own:m.envMapIntensity}; // own: how strongly it shows the studio
+        showScenery(m);
+      }else if(was){
+        delete m.userData.scenery;
+        showScenery(m);
+        m.envMapIntensity=was.own;
+      }
+    }
     if(ready&&visible){
       scene.background=map;
       scene.backgroundIntensity=(night ? .06:1)*(s.brightness??1);
