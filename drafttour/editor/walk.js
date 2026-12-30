@@ -253,7 +253,7 @@ function togglePlacement(on){
 let frameId=0,lastStep=0;
 function walkingFrame(now){
   frameId=0;
-  if(!walking||(!held.size&&!touches.size)) return;
+  if(!walking||interior?.pointer?.move||(!held.size&&!touches.size)) return;
   const dt=Math.min(50,now-lastStep);lastStep=now;
   const keys=new Set([...held,...touches.values()]);
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
@@ -293,7 +293,7 @@ function setupWalk(){
   window.addEventListener('keydown',e=>{
     if($('tourDialog').open||$('importDialog').open||!walking||e.ctrlKey||e.altKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName)) return;
     if(e.key==='Escape'&&placing) togglePlacement(false);
-    if(!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) return;
+    if(interior?.pointer?.move||!['KeyW','KeyA','KeyS','KeyD'].includes(e.code)) return;
     e.preventDefault();held.add(e.code);startSteps();
   });
   window.addEventListener('keyup',e=>held.delete(e.code));
@@ -301,6 +301,7 @@ function setupWalk(){
   for(const key of ['KeyW','KeyA','KeyS','KeyD']){
     const button=$(key);
     button.onpointerdown=e=>{
+      if(interior?.pointer?.move)return;
       button.setPointerCapture(e.pointerId);
       touches.set(e.pointerId,key);startSteps();
     };

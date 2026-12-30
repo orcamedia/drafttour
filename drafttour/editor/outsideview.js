@@ -159,12 +159,15 @@ function outsideCamera(aspect){
 }
 function outsideButtons(){
   const shown=!!all.outside&&modelView();
-  $('modelUI').hidden=!shown;
+  $('modelUI').hidden=!modelView()||!!decorating;
+  $('justRooms').hidden=$('fromOutside').hidden=!shown;
+  $('cutEdit').hidden=outsideOn();
   $('fromOutside').setAttribute('aria-pressed',String(fromOutside));$('fromOutside').classList.toggle('active',fromOutside);
   $('justRooms').setAttribute('aria-pressed',String(!fromOutside));$('justRooms').classList.toggle('active',!fromOutside);
 }
 function lookFromOutside(on){
   if(on===fromOutside) return;
+  if(interior)insideMode(false);
   if(on){modelUp(true);if(directTool){directTool=null;directUI();}if(libraryOpen) showFurniture(false);cancelPiece();}
   fromOutside=on;zoom=1;
   $('hint').textContent=on?'Drag to turn the house · Choose Rooms to move things':modelHint;

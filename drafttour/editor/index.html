@@ -842,6 +842,28 @@ main>article>nav #floor{flex:1 1 0;min-width:110px}
 main>article>nav #floor:not([hidden])~.seg{order:3;flex:1 1 100%;display:flex}
 main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 }
+#stage.insideWalk #drawing{visibility:hidden;pointer-events:none}
+#stage.insideWalk #model,#stage.insideWalk #walkUI{inset:0;width:100%;height:100%}
+#stage.insideWalk #placeView,#stage.insideWalk #viewFor{display:none}
+#stage.insideWalk .pad{bottom:auto;top:60px;left:auto;right:8px}
+#stage>#insideDock,#decorDialog>#insideDock{box-sizing:border-box;width:min(540px,calc(100% - 16px));height:auto;max-height:48%;overflow:auto;touch-action:auto;background:var(--sand-100);color:var(--sand-11);padding:9px 12px;border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 26px #152d282b}
+#stage>#insideDock{z-index:5;bottom:9px;left:50%;transform:translateX(-50%)}
+#decorDialog>#insideDock{justify-self:center;max-height:39dvh;margin:6px 0}
+#insideDock .insideRow,#insideChoices{display:flex;gap:6px;align-items:center;overflow-x:auto;overscroll-behavior:contain}
+#insideDock .insideRow+div:not([hidden]),#insideChoices+div:not([hidden]){margin-top:5px}
+#insideDock #insideTitle{flex:1;font-size:13px;line-height:1.25}
+#insideDock :is(button,select,label){flex:none;margin:0;font-size:13px;min-height:37px;white-space:nowrap;width:auto}
+#insideDock label{display:flex;align-items:center;gap:5px}
+#insideDock input{margin:0}
+#insideDock #insideClose,#stage :is(#walkEdit,#cutEdit)[aria-pressed=true],#decorDialog #decorEdit[aria-pressed=true]{background:#175d51;color:white}
+#insideDock #insideDelete{color:#a43b25}
+#insideChoices{padding-block:4px}
+#insideChoices button{display:grid;justify-items:center;gap:3px;padding:4px;max-width:122px;overflow:hidden;text-overflow:ellipsis}
+#insideChoices canvas{width:75px;height:44px;border-radius:6px;object-fit:cover}
+#insideChoices [aria-pressed=true]{outline:2px solid #166456;outline-offset:-2px}
+#insideChoices label{padding:4px 8px;background:var(--sand-95);border-radius:9px}
+#insideChoices input[type=color]{width:38px;height:36px;padding:1px}
+@media(max-height:520px) and (orientation:landscape){#decorDialog>#insideDock{grid-column:2;max-height:100%}#stage.insideWalk .pad{top:48px}}
 </style>
 <header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="tourMenu" aria-expanded="false" aria-controls="tourActions">Tour ▾</button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
@@ -865,7 +887,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <strong>Decorate</strong>
 <select id="decorRoom" aria-label="Room"></select>
 <select id="decorUse" aria-label="Room layout"></select>
-<button id="decorUndo">Undo</button><button id="decorDone">Done</button>
+<button id="decorEdit" aria-pressed="false">Edit</button><button id="decorUndo">Undo</button><button id="decorDone">Done</button>
 </div>
 <div id="decorScene">
 <div id="decorPins"></div>
@@ -1116,10 +1138,21 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
 <svg id="wallDrawing" xmlns="http://www.w3.org/2000/svg" aria-label="One wall from the front" style="display:none"></svg>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>
-<div id="modelUI" hidden><div class="walkTop" role="group" aria-label="What the 3D view shows"><button id="justRooms" aria-pressed="true">Rooms</button><button id="fromOutside" aria-pressed="false">From outside</button></div></div>
+<div id="modelUI" hidden><div class="walkTop" role="group" aria-label="What the 3D view shows"><button id="cutEdit" aria-pressed="false">Edit interiors</button><button id="justRooms" aria-pressed="true">Rooms</button><button id="fromOutside" aria-pressed="false">From outside</button></div></div>
 <div id="wallUI" hidden><div class="walkTop"><select id="wallRoom" aria-label="Room"></select><button id="wallBefore" aria-label="Wall to the left">‹</button><select id="wallSide" aria-label="Wall"></select><button id="wallAfter" aria-label="Wall to the right">›</button><button id="wallPrint" title="Draw walls with their sizes, to print and for CAD">PDF &amp; CAD</button></div></div>
+<section id="insideDock" aria-label="Interior editing" hidden>
+<div class="insideRow"><strong id="insideTitle" role="status"></strong><button id="insideUndo">Undo</button><button id="insideClose">Done</button></div>
+<div id="insideChoices" hidden></div>
+<div id="insideActions" class="insideRow" hidden>
+<button id="insideFinish">Finish</button><button id="insideTurn">Rotate</button><button id="insideCopy">Duplicate</button><button id="insideSize">Resize</button><button id="insideSwap">Swap</button><button id="insideDelete">Delete</button>
+</div>
+<div class="insideRow"><button id="insideAdd">＋ Furniture</button>
+<label><input id="insideMagnet" type="checkbox" checked> Snap</label>
+<select id="insideGap" aria-label="Furniture spacing"><option value="0">Flush</option><option value="50" selected>50 mm gap</option><option value="100">100 mm gap</option><option value="300">300 mm gap</option><option value="600">600 mm gap</option></select>
+</div>
+</section>
 <div id="walkUI" hidden>
-<div class="walkTop"><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
+<div class="walkTop"><button id="walkEdit" aria-pressed="false">Edit interiors</button><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
 <div class="pad" aria-label="Walk controls">
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>

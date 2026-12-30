@@ -1613,6 +1613,24 @@ It measures corridors, doors, the space behind desks and in front of cupboards, 
 walk to the way out, lists what is tight, and draws it on the plan. Give it several plans to compare them. The targets
 are planning guidance, not the building rules of your country.
 
+### Edit interiors from eye level or above
+
+Open **Walk → Edit interiors** to use the whole viewport for first-person editing.
+You can also choose **3D model → Edit interiors** or **Decorate → Edit**.
+
+- Tap a room floor, the inside face of a wall or the ceiling to open the finish swatches.
+  A wall finish covers the selected room edge. Ceiling changes apply across the level.
+  Floors outside a named room use the general floor finish.
+- Tap furniture for **Finish**, **Rotate**, **Duplicate**, **Resize**, **Swap** and **Delete**.
+  Available actions depend on the piece. Finish lets you change a part's colour and, where
+  supported, choose a fabric, wood or stone. Use **＋ Furniture** in Walk or the cutaway to add pieces.
+- Drag furniture to reposition it. Drag empty space to turn the view. A blocked drop restores
+  the previous position. **Snap** aligns centres and edges, finds equal gaps between neighbours
+  and attracts pieces to horizontal or vertical walls on the plan. Choose a spacing for nearby
+  furniture or duplicates. Hold Alt to bypass alignment while dragging.
+- **Undo** reverses a change. **Done** leaves interior editing with changes in the draft.
+  Use the regular save or export controls to keep the project.
+
 ### Decorate a room in 3D
 
 Choose a floor, then **Decorate** in the view bar. Pick a room and check its suggested use.
