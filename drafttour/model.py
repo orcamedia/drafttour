@@ -503,9 +503,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if k not in MATERIALS: bad.append(f'palette: unknown material "{k}". Available: {", ".join(MATERIALS)}')
         elif not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v)): bad.append(f'palette: {k} needs a colour such as "#c2a37d"')
     m.environment = raw.get('environment') or {}
-    limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1, rays=1, haze=1, breeze=1, ripples=1)
+    limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1, rays=1, haze=1, breeze=1, ripples=1, bounce=1)
     optics = dict(fov=(40, 90), ior=(1, 2.4), thickness=(1, 50))
-    choices = dict(glass=('clear', 'smoke', 'frosted'), tone=('aces', 'agx', 'neutral'))
+    choices = dict(glass=('clear', 'smoke', 'frosted'), tone=('aces', 'agx', 'neutral'),
+                   textile=('linen', 'velvet'), casing=('simple', 'classic'))
     for key, value in m.environment.items():
         if key in ('reflections', 'auto_exposure'):
             if not isinstance(value, bool): bad.append(f'environment: {key} must be true or false')

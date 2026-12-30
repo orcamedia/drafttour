@@ -184,9 +184,7 @@ function paintWalk(){
   }
   markView();
   if(!renderer||!scene||!w||!h) return;
-  const pixelRatio=Math.min(1.5,devicePixelRatio);
-  if(renderer.getPixelRatio()!==pixelRatio) renderer.setPixelRatio(pixelRatio);
-  if(canvas.width!==Math.floor(w*pixelRatio)||canvas.height!==Math.floor(h*pixelRatio)) renderer.setSize(w,h,false);
+  const graphics=previewGraphics.size(w,h);
   const room=roomAtView(view.x,view.y),data=scene.userData,camera=walkCamera(w/h);
   let target=.92*(all.lighting?.exposure??1)*(room?.brightness||1),again=false;
   if(data.meter){
@@ -210,8 +208,8 @@ function paintWalk(){
     }
     data.eye.copy(camera);
     data.liveMirrors.rest();
-    if(data.probe.draw(room?camera.position:null,room?.name))again=true;
-    data.liveMirrors.draw(true,w<700);
+    if(data.probe.draw(room?camera.position:null,room?.name,graphics.simple))again=true;
+    data.liveMirrors.draw(true,graphics.simple||graphics.mode==='auto'&&w<700);
   }
   renderer.render(scene,camera);
   if(again&&!data.nextPaint)data.nextPaint=requestAnimationFrame(()=>{

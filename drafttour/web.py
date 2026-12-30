@@ -18,7 +18,7 @@ FONT = VIEWER.parent / 'vendor/instrument-sans'
 
 
 def daylight():
-    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'realism.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'optics.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'nature.js').read_text(encoding='utf-8')
+    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'realism.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'optics.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'nature.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'interiors.js').read_text(encoding='utf-8')
 
 
 def three_script():

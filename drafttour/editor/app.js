@@ -663,8 +663,20 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   const stands=levelScene(items,doors);
   const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,niches:nicheData(live?Infinity:1050),skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],...(live?shopData():{canopies:undefined,signs:undefined}),slab:null});
-  const mats=new Map();
-  function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
+  const mats=new Map(),textile=textileFinish(T,all.environment?.textile);
+  function mesh(geo,mat,cloth=building.MATS[mat]?.cloth,dye=null){
+    if(!cloth&&all.environment?.textile){
+      const key=dye?'woven '+dye+' '+mat:mat;
+      if(!mats.has(key)){
+        const opacity=building.MATS[mat]?.clear;
+        const fabric=textile(dye||mat,building.MATS[mat]?.c||mat,opacity?{transparent:true,opacity,depthWrite:false}:{});
+        if(fabric)mats.set(key,fabric);
+      }
+      if(mats.get(key)?.isMeshPhysicalMaterial){
+        scene.add(new T.Mesh(layCloth(T,geo),mats.get(key)));
+        return;
+      }
+    }
     if(cloth&&!geo.attributes.uv) geo=layCloth(T,geo,undefined,cloth.grain);
     if(cloth&&!mats.has(mat)){
       const material=new T.MeshStandardMaterial({...finishOptions(T,cloth,paint),side:T.DoubleSide});
@@ -695,7 +707,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   }
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
     if(p.cloth) mesh(geo.clone().applyMatrix4(matrix),'cloth '+p.cloth.kind+' '+p.c,p.cloth);
-    else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean);
+    else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean,undefined,p.diffuser||p.shade||p.clear?null:p.dye);
   }
   const panels=live?[...building.panels,...building.lamps.map(l=>({...l,mat:'lamp'}))]:building.panels.filter(p=>p.g!=='ceil');
   const boards={};      // the faces of a board go together, for its grain
@@ -775,6 +787,15 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     addGarden(scene,live);
   }
   if(live&&!only&&!shut){
+    const env=all.environment||{};
+    if(env.casing||env.bounce){
+      const openings=insideWindows(T,windows,M.outline);
+      if(env.casing){
+        const trim=windowCasing(T,openings,env.casing,M.ceil/1000);
+        if(trim)scene.add(trim);
+      }
+      if(env.bounce)Object.assign(scene.userData,{bounce:floorBounce(T,scene),windows:openings,tints:building.MATS});
+    }
     if(all.environment?.rays){
       scene.userData.openings=[windows,M.outline,boxWalls()];
       scene.userData.beamSun=null;
@@ -865,8 +886,11 @@ function paint(){
   if(!scene||canvas.hidden) return;
   if(wallView) return paintWall();
   if(walking) return paintWalk();
-  const w=canvas.clientWidth,h=canvas.clientHeight,camera=cutawayCamera(w/h);
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(w,h,false);renderer.render(scene,camera);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const camera=cutawayCamera(w/h);
+  previewGraphics.size(w,h);
+  renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
   modelInk();
 }
@@ -1025,6 +1049,7 @@ setupComments();
 setupPricing();
 setupSales();
 setupOutside();
+const previewGraphics=setupPreviewGraphics();
 setupLighting();
 setupMaterials();setupSkirting();
 setupFurniture();
