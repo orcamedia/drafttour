@@ -51,6 +51,7 @@ VERSIONS = {
     38: 'surroundings behind the windows, shadows on the floor, and how rough or shiny a finish is',
     39: 'room reflections, walkthrough cameras and glass',
     40: 'sun shafts, atmospheric haze, wind and moving water',
+    41: 'indirect light, woven fabrics and window casings',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', cladding='cladding',
