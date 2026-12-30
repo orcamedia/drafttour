@@ -2,19 +2,20 @@
 // the tour too. Cladding and the surroundings are ink on the plan and the CAD sheet. The plan keeps them under columns,
 // hoods, cladding and context.
 let structTool=null, columnLast=[300,300];
-const structTools={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Window surround',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
-const structWords={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Surround',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
+const structTools={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Window surround',canopy:'Canopy',sign:'Sign',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
+const structWords={level:'Floor level',steps:'Steps',column:'Column',sky:'Ceiling opening',surround:'Surround',canopy:'Canopy',sign:'Sign',cladding:'Cladding',lines:'Line',rects:'Rectangle',arcs:'Arc'};
 const columnSize=c=>c.length===3?[...c,c[2]]:c.slice();          // a size alone is a square
 const floorColumns=()=>(plan.columns||[]).map(columnSize);
 const floorSurrounds=()=>(plan.hoods||[]).map(o=>({at:o.at,sill:o.sill??250,head:o.head??2400}));
 const columnBox=c=>{const [x,y,w,l]=columnSize(c);return [x-w/2,y-l/2,x+w/2,y+l/2];};
-const boxOf=v=>Array.isArray(v)?v:v.at;                          // a list has a method at, so ask what it is first
-const structKeys={column:'columns',surround:'hoods',sky:'ceiling_openings',cladding:'cladding',level:'levels',steps:'level_steps'};
-const structList=kind=>kind==='level'?plan.levels:kind==='steps'?plan.level_steps:kind==='column'?plan.columns:kind==='surround'?plan.hoods:kind==='sky'?plan.ceiling_openings:kind==='cladding'?plan.cladding:plan.context?.[kind];
+const boxOf=v=>Array.isArray(v)?v:v.text!==undefined?signBox(v):v.at;                          // a list has a method at, so ask what it is first
+const structKeys={column:'columns',surround:'hoods',canopy:'canopies',sign:'signs',sky:'ceiling_openings',cladding:'cladding',level:'levels',steps:'level_steps'};
+const structList=kind=>kind==='level'?plan.levels:kind==='steps'?plan.level_steps:kind==='column'?plan.columns:kind==='surround'?plan.hoods:kind==='canopy'?plan.canopies:kind==='sign'?plan.signs:kind==='sky'?plan.ceiling_openings:kind==='cladding'?plan.cladding:plan.context?.[kind];
 const structEntries=()=>Object.keys(structTools).flatMap(kind=>(structList(kind)||[]).map((value,i)=>({
   id:'st-'+kind+'-'+i,i,kind,struct:true,value,obj:value,name:structWords[kind]+' '+(i+1)+structSize(kind,value)})));
 function structSize(kind,v){
   if(kind==='cladding') return '';
+  if(kind==='sign') return ' · '+v.text;
   if(kind==='level'&&v.shape) return ' · '+levelText(v.level);
   if(kind==='lines') return ' · '+Math.round(gapTo(v.slice(0,2),v.slice(2)))+' mm';
   if(kind==='arcs') return ' · radius '+Math.round(v[2])+' mm';
@@ -24,7 +25,7 @@ function structSize(kind,v){
 function putStruct(kind,i,value){                                 // the list is made when it is the first
   const key=structKeys[kind], list=(structList(kind)||[]).slice();
   if(value===null) list.splice(i,1);else list[i]=keepWallId(list[i],value);
-  if(key){if(list.length||!['level','steps'].includes(kind)) plan[key]=list;else delete plan[key];}else plan.context={...plan.context,[kind]:list};
+  if(key){if(list.length||!['level','steps','canopy','sign'].includes(kind)) plan[key]=list;else delete plan[key];}else plan.context={...plan.context,[kind]:list};
 }
 const arcPoint=([x,y,r],angle)=>[x+r*Math.cos(angle*Math.PI/180),y-r*Math.sin(angle*Math.PI/180)]; // counter-clockwise, as in the CAD file
 const arcAngle=([x,y],p)=>((Math.round(Math.atan2(y-p[1],p[0]-x)*180/Math.PI)%360)+360)%360;
@@ -36,6 +37,7 @@ function arcPath(v){
 // Why a shape cannot be, or nothing.
 function structProblem(kind,v){
   if(kind==='sky') return skyFault(v);
+  if(kind==='canopy'||kind==='sign') return shopProblem(kind,v);
   const numbers=kind==='level'?[v.level,...(v.at||v.shape.flat())]:kind==='steps'?v.at:kind==='surround'?[...v.at,v.sill??250,v.head??2400]:v.flat();
   if(!numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=200000)) return 'Use numbers within 200000 mm';
   if(kind==='column'){
@@ -78,10 +80,11 @@ const structRing=o=>o.kind==='cladding'?o.value:o.kind==='level'?o.value.shape:n
 function withBox(o,[a,b,c,d]){
   const box=[a,b,c,d].map(tenth);
   if(o.kind==='column') return [(a+c)/2,(b+d)/2,c-a,d-b].map(tenth);
-  return ['surround','sky','level','steps'].includes(o.kind)?{...o.value,at:box}:box;
+  return ['surround','canopy','sky','level','steps'].includes(o.kind)?{...o.value,at:box}:box;
 }
 function shiftStruct(o,handle,dx,dy){
   const by=p=>[tenth(p[0]+dx),tenth(p[1]+dy)], v=o.value;
+  if(o.kind==='sign') return setStruct(o,{...v,at:by(v.at)});
   const ring=structRing(o);
   if(ring){
     const put=r=>setStruct(o,o.kind==='level'?{...v,shape:r}:r);
@@ -107,6 +110,7 @@ const arcMiddle=v=>v[3]+(((v[4]-v[3])%360+360)%360||360)/2;
 // ---------- the panel
 function structValues(o){
   const v=o.value;
+  if(o.kind==='canopy'||o.kind==='sign') return shopValues(o.kind,v);
   if(o.kind==='column'){const [x,y,w,l]=columnSize(v);return {x,y,width:w,depth:l};}
   if(o.kind==='surround'){const [a,b,c,d]=v.at;return {left:a,top:b,width:c-a,depth:d-b,bottom:v.sill??250,high:v.head??2400};}
   if(o.kind==='sky'){const [a,b,c,d]=v.at;return {left:a,top:b,width:c-a,depth:d-b};}
@@ -118,6 +122,7 @@ function structValues(o){
   return Object.fromEntries(v.flatMap(([x,y],i)=>[['x'+i,x],['y'+i,y]]));
 }
 function structFrom(o,q){
+  if(o.kind==='canopy'||o.kind==='sign') return shopFrom(o.kind,o.value,q);
   if(o.kind==='column') return [q.x,q.y,q.width,q.depth];
   if(o.kind==='surround') return {...o.value,at:[q.left,q.top,q.left+q.width,q.top+q.depth].map(tenth),sill:q.bottom,head:q.high};
   if(o.kind==='sky') return {...o.value,at:[q.left,q.top,q.left+q.width,q.top+q.depth].map(tenth)};
@@ -127,7 +132,7 @@ function structFrom(o,q){
   if(o.kind==='cladding') return o.value.map((_,i)=>[q['x'+i],q['y'+i]]);
   return Object.values(q);
 }
-const structLabels={level:'Level, over the floor',x:'X',y:'Y',endX:'End X',endY:'End Y',bottom:'Bottom, from the floor',high:'Top, from the floor',from:'From °',to:'To °'};
+const structLabels={level:'Level, over the floor',x:'X',y:'Y',endX:'End X',endY:'End Y',bottom:'Bottom, from the floor',high:'Top, from the floor',under:'Under it, from the floor',thick:'Thickness',drop:'Lower at the front',letters:'Height of the letters',from:'From °',to:'To °'};
 const structNotes={sky:'It goes through the ceiling and the roof over it, in the 3D view, the tour and the drawings.',
   level:'A part of the floor that lies higher, or lower with a minus. More than 200 mm needs steps. A door stands on the higher side.',
   steps:'They stand on the lower floor, with their high end against the higher one. Their number follows from the height.',
@@ -139,12 +144,12 @@ function syncStruct(o){
   for(const [k,v] of Object.entries(structValues(o))) if($('st-'+k)) $('st-'+k).value=tenth(v);
 }
 function structFields(o){
-  const values=structValues(o), corners=o.kind==='cladding';
-  const number=k=>'<label>'+(corners?(k[0]==='x'?'Corner '+(+k.slice(1)+1)+', X':'Y'):structLabels[k]||title(k))+'<input id="st-'+k+'" type="number"'+(k==='from'||k==='to'?'':' data-mm')+' step="any"></label>';
-  $('fields').innerHTML='<div class="serviceGrid">'+Object.keys(values).map(number).join('')+'</div>'+
+  const values=structValues(o), corners=o.kind==='cladding', shop=o.kind==='canopy'||o.kind==='sign', named=o.kind==='sign'?{...structLabels,high:'Bottom, from the floor'}:structLabels;
+  const number=k=>'<label>'+(corners?(k[0]==='x'?'Corner '+(+k.slice(1)+1)+', X':'Y'):named[k]||title(k))+'<input id="st-'+k+'" type="number"'+(k==='from'||k==='to'?'':' data-mm')+' step="any"></label>';
+  $('fields').innerHTML=(shop?shopFields(o.kind,o.value):'')+'<div class="serviceGrid">'+Object.keys(values).map(number).join('')+'</div>'+
     (o.kind==='steps'?'<label>They go up to the<select id="st-up">'+Object.entries(LEVEL_UPS).map(([k,t])=>'<option value="'+k+'"'+(k===o.value.up?' selected':'')+'>'+t+'</option>').join('')+'</select></label>':'')+
     (corners&&o.value.length>3?'<label>Take out a corner<select id="st-out"><option value="">Choose…</option>'+o.value.map((_,i)=>'<option value="'+i+'">Corner '+(i+1)+'</option>').join('')+'</select></label>':'')+
-    (o.kind==='sky'?skyFields(o.obj):'')+'<p>'+(structNotes[o.kind]||structNotes.context)+'</p><div class="row"><button id="st-copy">Duplicate</button><button id="remove">Delete</button></div>';
+    (o.kind==='sky'?skyFields(o.obj):'')+'<p>'+(shop?shopNote(o.kind,o.value):structNotes[o.kind]||structNotes.context)+'</p><div class="row"><button id="st-copy">Duplicate</button><button id="remove">Delete</button></div>';
   syncStruct(o);
   if(o.kind==='sky') wireSky();
   const change=(value,said)=>{
@@ -152,6 +157,7 @@ function structFields(o){
     if(!setStruct(now,value)){syncStruct(now);$('hint').textContent=structWrong;return;}
     remember(before);refresh();$('hint').textContent=said+(o.kind==='level'?levelHelp(value.level):'');
   };
+  if(shop) wireShop(o.kind,change);
   for(const k of Object.keys(values)) $('st-'+k).onchange=()=>{
     const now=current(), q=structValues(now), v=$('st-'+k).valueAsNumber;
     if(v===q[k]) return;
@@ -167,7 +173,9 @@ function structFields(o){
     const now=current(), n=structList(o.kind).length, before=snapshot();
     // beside the first one, or on the other side of it where there is no room
     const [a,b,c,d]=['lines','arcs'].includes(o.kind)||structRing(now)?[0,0,250,0]:structBox(now), step=c-a+(o.kind==='column'?1000:200);
-    for(const [dx,dy] of [[step,0],[-step,0],[0,d-b+200],[0,b-d-200],[0,0]]) if(shiftStruct({...now,i:n},null,dx,dy)) break;
+    const ways=[[step,0],[-step,0],[0,d-b+200],[0,b-d-200]];
+    if(['left','right'].includes(now.value.face)) ways.reverse();       // along its wall
+    for(const [dx,dy] of [...ways,[0,0]]) if(shiftStruct({...now,i:n},null,dx,dy)) break;
     remember(before);selected='st-'+o.kind+'-'+n;refresh();
     $('hint').textContent='Drag the copy into place, or type where it goes';
   };
@@ -175,14 +183,14 @@ function structFields(o){
 }
 function structStatus(){
   const count=(kind,one,many)=>{const n=structList(kind)?.length||0;return n&&n+' '+(n>1?many:one);}, around=['lines','rects','arcs'].reduce((n,k)=>n+(structList(k)?.length||0),0);
-  $('stCount').textContent=[count('level','part at its own level','parts at their own level'),count('steps','flight of steps','flights of steps'),count('column','column','columns'),count('sky','ceiling opening','ceiling openings'),count('surround','surround','surrounds'),count('cladding','piece of cladding','pieces of cladding'),around&&around+' around the building'].filter(Boolean).join(' · ')||'Nothing here on this floor yet';
+  $('stCount').textContent=[count('level','part at its own level','parts at their own level'),count('steps','flight of steps','flights of steps'),count('column','column','columns'),count('sky','ceiling opening','ceiling openings'),count('surround','surround','surrounds'),count('canopy','canopy','canopies'),count('sign','sign','signs'),count('cladding','piece of cladding','pieces of cladding'),around&&around+' around the building'].filter(Boolean).join(' · ')||'Nothing here on this floor yet';
   for(const k in structTools) $('st-tool-'+k).setAttribute('aria-pressed',String(structTool?.type===k));
   const n=structTool?.points.length||0;
   $('stStop').hidden=!structTool;
   $('stFinish').hidden=!(structTool?.type==='cladding'&&n>2);
   $('stPrompt').textContent=!structTool?'Choose what to draw, or select something on the plan.':{
     level:n?'Tap the opposite corner':'Tap a corner of the part that lies higher or lower',steps:n?'Tap the opposite corner':'Tap a corner of the steps, on the lower floor',
-    column:'Tap where the middle of the column goes',surround:'Tap a window. It gets a frame on the outside',
+    column:'Tap where the middle of the column goes',surround:'Tap a window. It gets a frame on the outside',canopy:'Tap a door, a window or an outer wall',sign:'Tap the outer wall where the middle of the sign goes',
     cladding:!n?'Tap the first corner':n<3?'Tap the next corner':'Tap the next corner, or the first one to finish',
     lines:n?'Tap the other end':'Tap where the line starts',rects:n?'Tap the opposite corner':'Tap a corner',sky:n?'Tap the opposite corner':'Tap a corner of the opening, in a room',
     arcs:['Tap the middle of the circle','Tap where the arc starts','Tap where it ends'][n]}[structTool.type];
@@ -225,6 +233,11 @@ function structPick(e){
     if((plan.hoods||[]).some(o=>overlaps(o.at,made.at))){$('stPrompt').textContent='This window has a surround already.';return;}
     return addStruct(type,made);
   }
+  if(type==='canopy'||type==='sign'){
+    const p=point(e), made=(type==='sign'?signFor:canopyFor)([p.x,p.y]);
+    if(typeof made==='string'){$('stPrompt').textContent=made+'.';return;}
+    return addStruct(type,made);
+  }
   if(type==='cladding'&&n>2&&gapTo(points[0],at)<=snapRadius()) return finishCladding();
   if(n&&gapTo(points.at(-1),at)<1) return;
   points.push(at);
@@ -250,30 +263,30 @@ function structHover(e){structTool.hover=structPoint(e);structPaint();}
 function structPaint(){
   const ink=$('structInk');
   if(!ink||!structTool) return;
-  const {type,points,hover}=structTool, px=1/drawing.getScreenCTM().a, all=hover?[...points,hover]:points;
+  const {type,points,hover}=structTool, onWall=['surround','canopy','sign'].includes(type), px=1/drawing.getScreenCTM().a, all=hover?[...points,hover]:points;
   let shape='', said='';
   if(type==='column'&&hover){const [a,b,c,d]=columnBox([...hover,...columnLast]);shape=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;said=showLength(c-a)+' × '+lengthText(d-b);}
   else if(['rects','sky','level','steps'].includes(type)&&all.length===2){const [a,b,c,d]=bounds(all);shape=`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;said=showLength(tenth(c-a))+' × '+lengthText(tenth(d-b));}
   else if(type==='arcs'&&all.length===3) shape=`<path fill="none" d="${arcPath(arcThrough(all))}"/>`;
-  else if(all.length>1&&type!=='surround'){shape=`<polyline fill="${type==='cladding'?'#8a523622':'none'}" points="${all.join(' ')}"/>`;said=lengthText(tenth(gapTo(all.at(-2),all.at(-1))));}
+  else if(all.length>1&&!onWall){shape=`<polyline fill="${type==='cladding'?'#96532c22':'none'}" points="${all.join(' ')}"/>`;said=lengthText(tenth(gapTo(all.at(-2),all.at(-1))));}
   const at=all.at(-1);
-  ink.innerHTML=`<g fill="#8a523622" stroke="#8a5236" stroke-width="${2*px}">${shape}${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${5*px}" fill="white"/>`).join('')}</g>`+
-    (hover&&type!=='surround'?`<path stroke="#ae4800" stroke-width="${2*px}" d="M${hover[0]-10*px} ${hover[1]}h${20*px}M${hover[0]} ${hover[1]-10*px}v${20*px}"/>`:'')+
-    (said?`<text x="${at[0]}" y="${at[1]-16*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${13*px}" fill="#6f4a37" stroke="white" stroke-width="${4*px}" paint-order="stroke">${said}</text>`:'');
+  ink.innerHTML=`<g fill="#96532c22" stroke="#96532c" stroke-width="${2*px}">${shape}${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${5*px}" fill="white"/>`).join('')}</g>`+
+    (hover&&!onWall?`<path stroke="#ae4800" stroke-width="${2*px}" d="M${hover[0]-10*px} ${hover[1]}h${20*px}M${hover[0]} ${hover[1]-10*px}v${20*px}"/>`:'')+
+    (said?`<text x="${at[0]}" y="${at[1]-16*px}" text-anchor="middle" font-family="Menlo,monospace" font-size="${13*px}" fill="#743f21" stroke="white" stroke-width="${4*px}" paint-order="stroke">${said}</text>`:'');
 }
 
 // ---------- on the plan
 function structInk(){                                             // on every layer. The columns are in structureSymbols, with the stairs
   const {lines=[],rects=[],arcs=[]}=plan.context||{}, own=levelInk(), rect=([a,b,c,d])=>`<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}"/>`;
-  if(!lines.length&&!rects.length&&!arcs.length&&!plan.cladding?.length&&!plan.hoods?.length) return own;
+  if(!lines.length&&!rects.length&&!arcs.length&&!plan.cladding?.length&&!plan.hoods?.length&&!plan.canopies?.length&&!plan.signs?.length) return own;
   return own+'<g pointer-events="none" fill="none"><g stroke="#8b99a3" stroke-width="12">'+lines.map(([a,b,c,d])=>`<path d="M${a} ${b}L${c} ${d}"/>`).join('')+rects.map(rect).join('')+arcs.map(v=>`<path d="${arcPath(v)}"/>`).join('')+'</g>'+
     (plan.cladding||[]).map(v=>`<polygon points="${v.join(' ')}" fill="#c9b79f" stroke="#7d6a52" stroke-width="10"/>`).join('')+
-    (plan.hoods||[]).map(({at:[a,b,c,d]})=>`<g stroke="#4f4a45" stroke-width="12">${rect([a,b,c,d])}${c-a>120&&d-b>120?rect([a+50,b+50,c-50,d-50]):''}</g>`).join('')+'</g>';
+    (plan.hoods||[]).map(({at:[a,b,c,d]})=>`<g stroke="#4f4a45" stroke-width="12">${rect([a,b,c,d])}${c-a>120&&d-b>120?rect([a+50,b+50,c-50,d-50]):''}</g>`).join('')+shopInk()+'</g>';
 }
 function structOverlay(px){
-  const dot=(p,key,cursor,small)=>`<circle data-handle="${key}" cx="${p[0]}" cy="${p[1]}" r="${(small?4:6)*px}" fill="${small?'#8a5236':'white'}" stroke="#8a5236" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
+  const dot=(p,key,cursor,small)=>`<circle data-handle="${key}" cx="${p[0]}" cy="${p[1]}" r="${(small?4:6)*px}" fill="${small?'#96532c':'white'}" stroke="#96532c" stroke-width="${2*px}" style="cursor:${cursor}"/>`;
   return structEntries().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected)).map(o=>{
-    const active=o.id===selected, color=active?'#8a5236':'#6b635a', v=o.value, open=o.kind==='lines'||o.kind==='arcs';
+    const active=o.id===selected, color=active?'#96532c':'#6b635a', v=o.value, open=o.kind==='lines'||o.kind==='arcs';
     let d='', handles='';
     const ring=structRing(o);
     if(ring){
@@ -288,7 +301,7 @@ function structOverlay(px){
     }else{
       const [x,y,b,e]=structBox(o), u=(x+b)/2, w=(y+e)/2;
       d=`M${x} ${y}H${b}V${e}H${x}Z`;                               // what is small has fewer handles, so that it can still be dragged
-      if(active) handles=[['n',u,y,'ns'],['s',u,e,'ns'],['e',b,w,'ew'],['w',x,w,'ew'],['nw',x,y,'nwse'],['ne',b,y,'nesw'],['se',b,e,'nwse'],['sw',x,e,'nesw']]
+      if(active&&o.kind!=='sign') handles=[['n',u,y,'ns'],['s',u,e,'ns'],['e',b,w,'ew'],['w',x,w,'ew'],['nw',x,y,'nwse'],['ne',b,y,'nesw'],['se',b,e,'nwse'],['sw',x,e,'nesw']]
         .filter(([h])=>{const wide=b-x>40*px, deep=e-y>40*px;return wide&&deep||(wide?'ew':deep?'ns':'se').includes(h)&&(wide||deep||h==='se');}).map(([h,i,j,c])=>dot([i,j],h,c+'-resize')).join('');
     }
     return `<g data-id="${o.id}"><title>${escapeText(showUnits(o.name))}</title><path d="${d}" fill="none" stroke="transparent" stroke-width="${16*px}"/><path d="${d}" fill="${open?'none':color}" fill-opacity="${active?.3:.12}" stroke="${color}" stroke-width="${(active?3:2)*px}"/>${handles}</g>`;

@@ -1,4 +1,4 @@
-# Make the Windows app and its installer in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
+# Make the Windows app, its installer and, where the Windows SDK is, its package for the Microsoft Store in dist\. Needs uv, git, Inno Setup 6 and a C++ compiler (g++ or clang++).
 # The app gets Cycles as well, which draws the room pictures. windows/cycles.ps1 makes it the first time, in dist\cycles, and needs more: see there.
 # It works in a new temporary folder and deletes nothing: only what the app needs is copied into it.
 # -Check <file>: also make, as that file, an app that tests/app_window.py can try. It runs beside the installed DraftTour.exe.
@@ -54,7 +54,9 @@ Push-Location "$app\program"
 Pop-Location
 
 Write-Host 'App'
-& "$app\python\python.exe" -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])" mac/icon.png "$work\DraftTour.ico"
+foreach ($pair in @('icon', "$work\DraftTour.ico"), @('project', "$app\DraftTourProject.ico")) {      # of the app, and of a project file
+    & "$app\python\python.exe" -c "import sys; from PIL import Image; big, small = map(Image.open, sys.argv[1:3]); sizes = (16, 24, 32, 48, 64, 128, 256); big.save(sys.argv[3], sizes=[(s, s) for s in sizes], append_images=[small.resize((s, s), Image.LANCZOS) for s in sizes if s <= 32])" "mac/$($pair[0]).png" "mac/$($pair[0])-small.png" $pair[1]
+}
 # WebView2 shows Studio's pages in the window. Windows has the browser part of it; this is Microsoft's small library that talks to it.
 $webview = '1.0.4402.50'
 Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$webview/microsoft.web.webview2.$webview.nupkg" -OutFile "$work\webview2.zip"
@@ -63,7 +65,7 @@ Expand-Archive "$work\webview2.zip" "$work\webview2"
 Copy-Item "$work\webview2\lib\net462\Microsoft.Web.WebView2.Core.dll", "$work\webview2\lib\net462\Microsoft.Web.WebView2.WinForms.dll", "$work\webview2\runtimes\win-x64\native\WebView2Loader.dll" $app
 Copy-Item "$work\webview2\LICENSE.txt" "$app\WebView2 licence.txt"
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\DraftTour.ico", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
+$how = '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:x64', "/win32icon:$work\DraftTour.ico", "/resource:mac\icon.png,icon.png", "/r:$app\Microsoft.Web.WebView2.Core.dll", "/r:$app\Microsoft.Web.WebView2.WinForms.dll"
 & $csc @how "/out:$app\DraftTour.exe" windows\DraftTour.cs
 if ($Check) { & $csc @how /define:CHECK /r:System.Web.Extensions.dll "/out:$Check" windows\DraftTour.cs }
 
@@ -72,4 +74,6 @@ $inno = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $inno) { $inno = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
 & $inno /Q "/DVersion=$version" "/DSource=$app" "/DWork=$work" "/DOutput=$dist" windows\DraftTour.iss
 Get-ChildItem $dist -Filter '*.exe' | ForEach-Object { '{0}  {1:N0} MB' -f $_.FullName, ($_.Length / 1MB) }
+Write-Host 'Package for the Microsoft Store'
+& "$PSScriptRoot\store.ps1" -App $app -Version $version -Work $work
 Write-Host "The working files are in $work. You can delete that folder."

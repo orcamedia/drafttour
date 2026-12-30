@@ -120,21 +120,32 @@ function threadedLinen(map,bumps){
     B.data[i]+=-dx*16;B.data[i+1]+=dy*16;}
   g.putImageData(A,0,0);h.putImageData(B,0,0);return[a,b];
 }
+const finishProperties=['roughness','metalness','relief','normal','roughness_map'];
+const finishRoughness=s=>s.roughness??(s.roughness_map?1:s.kind==='handmade' ? .16 : finishPhotos[s.kind]?.rough??finishPresets[s.kind]?.[3]??.75);
 function finishOptions(T,s,redraw){
-  const {kind,color,scale,rotation}=s;
-  const options={color,roughness:kind==='handmade'?.16:finishPresets[kind]?.[3]??.75};
-  if(kind==='paint') return options;
-  const photo=finishPhotos[kind];
-  if(photo){
-    const laid=(src,colour)=>{const t=new T.TextureLoader().load(src,()=>redraw());if(colour)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;t.repeat.set(1/scale,1/scale);t.rotation=rotation*Math.PI/180;return t;};
-    return {...options,color:finishColour(new T.Color(),s),map:laid(photo.map,true),...(photo.bumps?{normalMap:laid(photo.bumps)}:{})};
+  const {kind,color,scale,rotation}=s,photo=finishPhotos[kind];
+  const options={color,roughness:finishRoughness(s)};
+  if(s.metalness!==undefined)options.metalness=s.metalness;
+  function laid(src,colour=false){
+    const t=src?new T.TextureLoader().load(src,texture=>{
+      finishRepeat(texture,1/texture.repeat.x);
+      redraw();
+    }):new T.CanvasTexture(finishPattern(kind));
+    if(colour)t.colorSpace=T.SRGBColorSpace;
+    t.wrapS=t.wrapT=T.RepeatWrapping;
+    t.anisotropy=8;
+    finishRepeat(t,scale);
+    t.rotation=rotation*Math.PI/180;
+    return t;
   }
-  const map=kind==='custom'?new T.TextureLoader().load(s.image,texture=>{finishRepeat(texture,1/texture.repeat.x);redraw();}):new T.CanvasTexture(finishPattern(kind));
-  map.colorSpace=T.SRGBColorSpace;
-  map.wrapS=map.wrapT=T.RepeatWrapping;
-  finishRepeat(map,scale);
-  map.rotation=rotation*Math.PI/180;
-  return {...options,map};
+  if(photo)options.color=finishColour(new T.Color(),s);
+  if(kind!=='paint')options.map=laid(photo?.map||s.image,true);
+  if(s.normal||photo?.bumps){
+    options.normalMap=laid(s.normal||photo.bumps);
+    options.normalScale=new T.Vector2().setScalar(s.relief??1);
+  }
+  if(s.roughness_map)options.roughnessMap=laid(s.roughness_map);
+  return options;
 }
 
 // Project world coordinates onto each face, keeping grain aligned across openings. On a curved wall the pattern runs along the curve.

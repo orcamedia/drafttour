@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, model, models, openings, outside, photofinish, pools, railings, stairs, symbols, wall_finishes
+from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, openings, outside, photofinish, pools, railings, shopfront, skirting, stairs, symbols, tilings, wall_finishes
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -18,7 +18,7 @@ FONT = VIEWER.parent / 'vendor/instrument-sans'
 
 
 def daylight():
-    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8')
+    return 'const lightDefaults=' + json.dumps(LIGHT_DEFAULTS) + ';\n' + (VIEWER / 'daylight.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'realism.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'optics.js').read_text(encoding='utf-8') + '\n' + (VIEWER / 'nature.js').read_text(encoding='utf-8')
 
 
 def three_script():
@@ -56,6 +56,7 @@ def whole(m):
     """Everything the page needs: what the floors share, then each floor."""
     e = [f.extent for f in m.floors]
     around = {'outside': m.outside.data} if getattr(m, 'outside', None) else {}      # only in plans that have it, so that other pages stay as they are
+    if m.environment: around["environment"] = m.environment
     return dict(**around, name=m.name, accent=m.accent, sun=m.sun, lighting=m.lighting, tour=m.tour, start=m.start, X=max(f.width for f in m.floors), Y=max(f.depth for f in m.floors),
                 extent=[min(q[0] for q in e), min(q[1] for q in e), max(q[2] for q in e), max(q[3] for q in e)], floors=[data(f, m.floors) for f in m.floors])
 
@@ -90,7 +91,7 @@ def data(m, floors=()):
 
     def steps(st):
         return dict(flights=[vars(f) for f in st.flights], landings=[vars(g) for g in st.landings], rails=st.rails, line=st.line, foot=st.foot, head=st.head,
-                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}), **({'color': st.color} if st.color else {}), **({'spiral': st.spiral} if st.spiral else {}))
+                    rise=st.rise, width=st.width, at=st.at, hole=ring(st.hole), symbol=stairs.symbol(st), **({'inside': 1} if st.inside else {}), **({'color': st.color} if st.color else {}), **({'spiral': st.spiral} if st.spiral else {}), **({'winders': [vars(g) for g in st.winders]} if st.winders else {}))
 
     def slab():                                            # between this floor and the one below. Where that floor is larger it is a flat roof
         if not m.below and not m.level: return None
@@ -124,6 +125,9 @@ def data(m, floors=()):
     if m.opens: special['open'] = [dict(polys=polys(r.hole), rise=m.height, top=r.top) for r in m.opens]
     if m.doors_open: special['doorsOpen'] = True
     if wall_finishes.data(m.wall_finishes): special['wallFinishes'] = wall_finishes.data(m.wall_finishes)
+    if m.lights_used: special['lightFiles'] = lightfiles.data(m.light_files, m.lights_used)
+    if skirts := skirting.data(m): special['skirting'] = skirts
+    special |= shopfront.data(m)
     return dict(
         **special,
         title=m.title, level=m.level, y=m.elevation, floor=polys(m.shell.difference(unary_union(holes + [g for _, g in m.uneven]))), roof=polys(m.shell.difference(unary_union([q.hole for q in m.stairs] + [r.region for r in m.tall] + [r.hole for r in m.opens] + m.skies + m.pierced + (ceilings.lower(m) if 'under' in special else [])))),
@@ -135,8 +139,8 @@ def data(m, floors=()):
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness, **({'shown': p.shown} if p.doors else {}), **({'base': b} if m.uneven and (b := floorlevels.under(m, [p.pose.out(*p.line[:2]), p.pose.out(*p.line[2:])] if p.pose else [p.line[:2], p.line[2:]])) else {})) for p in m.partitions],
         items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
-        palette=m.palette, finishes=m.finishes, sun=m.sun,
-        rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness, **(dict(finish=r.finish) if r.finish else {}), **laid(r)) for r in m.rooms],
+        palette=m.palette, finishes={k: tilings.laid(s) for k, s in m.finishes.items()}, sun=m.sun,
+        rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness, **(dict(finish=tilings.laid(r.finish)) if r.finish else {}), **laid(r)) for r in m.rooms],
         grid=dict(cell=100, nx=m.nx, ny=m.ny, runs=m.runs))
 
 
@@ -165,7 +169,7 @@ def things(m):
         for kind, i, name, o in f.named:
             if name in seen: continue
             seen.add(name)
-            if kind in ('hoods', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
+            if kind in ('hoods', 'canopies', 'signs', 'cladding', 'wall_finishes', 'services', 'dimensions', 'labels'): continue
             thing = dict(id=name, kind=kind, i=i, at=ids.middle(kind, o))
             if kind == 'items': shape, thing['name'] = f.items[i].area, models.entry(f.items[i].model).get('name') or f.items[i].type.replace('_', ' ')
             elif kind == 'rooms': shape = []

@@ -308,12 +308,12 @@ class FoldingDoors(unittest.TestCase):
 
 class Stairs(unittest.TestCase):
     def test_every_shape_and_direction(self):
-        size = dict(straight=(1000, 4200), l=(2600, 3000), u=(2100, 3200))
+        size = dict(straight=(1000, 4200), l=(2600, 3000), u=(2100, 3000), three=(3100, 2600))
         for up in stairs.AHEAD:
             for shape, (a, b) in size.items():
                 at = [1000, 1000, 1000 + (a if up in ('up', 'down') else b), 1000 + (b if up in ('up', 'down') else a)]
-                for turn in ('right', 'left') if shape != 'straight' else (None,):
-                    st = stairs.build(at, up, shape, turn or 'right', None, 3000)
+                for turn, winders in [(t, w) for t in ('right', 'left') for w in (False, True)] if shape != 'straight' else [(None, False)]:
+                    st = stairs.build(at, up, shape, turn or 'right', None, 3000, None, winders)
                     segs = [NS(a=tuple(q[:2]), b=tuple(q[2:]), kind='stair') for q in stairs.symbol(st)]
                     for word in ('UP', 'DOWN', None):                                # None: only the arrow tells
                         names = []
@@ -321,9 +321,9 @@ class Stairs(unittest.TestCase):
                             (x, d), (x1, d1) = (st.line[0][:2], st.line[1][:2]) if word == 'UP' else (st.line[-1][:2], st.line[-2][:2])
                             k = 180 / max(1, math.hypot(x1 - x, d1 - d))
                             names = [NS(text=word, at=(x - (x1 - x) * k, d - (d1 - d) * k))]
-                        with self.subTest(up=up, shape=shape, turn=turn, word=word):
+                        with self.subTest(up=up, shape=shape, turn=turn, word=word, winders=winders):
                             found, notes = dxf_stairs.find(segs, [], names, Polygon(), dxf.axis_lines)
-                            self.assertEqual([(q.up, q.shape, q.turn, q.sure) for q in found], [(up, shape, turn, True)])
+                            self.assertEqual([(q.up, q.shape, q.turn, q.sure, q.winders) for q in found], [(up, shape, turn, True, winders)])
                             self.assertTrue(all(abs(u - v) < 3 for u, v in zip(found[0].at, at)))
 
     def test_written_as_comments(self):

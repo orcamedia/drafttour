@@ -8,6 +8,7 @@ from collections import Counter
 from types import SimpleNamespace as NS
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
+from . import dxf_spirals
 from .stairs import AHEAD
 
 DEEP = 170, 420                                            # a step is this deep
@@ -79,6 +80,14 @@ def find(segs, tips, names, solid, axis_lines):
     groups = [(g, [(s, q) for s, q in zip(segs, lines_of) if g.contains(q)]) for g in getattr(whole, 'geoms', [whole])]
     words = [NS(down=bool(DOWN.search(n.text)), at=n.at) for n in names if UP.search(n.text) or DOWN.search(n.text)]
     for g, own in groups:
+        by = sorted((w for w in words if g.distance(Point(w.at)) < 1500 and min(groups, key=lambda q: q[0].distance(Point(w.at)))[0] is g), key=lambda w: g.distance(Point(w.at)))
+        st = dxf_spirals.find([s for s, _ in own], tips, by)
+        if st and st.up:
+            found.append(st)
+            continue
+        if st:
+            notes.append(f'The spiral stairs near {(st.at[0] + st.at[2]) / 2:.0f}, {(st.at[1] + st.at[3]) / 2:.0f} (drawing position in mm) were left out: they must be at least {2 * dxf_spirals.LEAST} mm across.')
+            continue
         lines, _ = axis_lines([s for s, _ in own])
         fs = flights(lines)
         part = unary_union([box(*f.rect) for f in fs])
@@ -94,16 +103,18 @@ def find(segs, tips, names, solid, axis_lines):
         where = f'{(x0 + x1) / 2:.0f}, {(d0 + d1) / 2:.0f}'
         if not fs:
             if len(own) >= 5 and max(x1 - x0, d1 - d0) > 1000:
-                notes.append(f'Something on the stair layer near {where} (drawing position in mm) was not understood. Spiral stairs, stairs at an angle and stairs narrower than 600 mm cannot be made.')
+                notes.append(f'Something on the stair layer near {where} (drawing position in mm) was not understood. Stairs at an angle and stairs narrower than 600 mm cannot be made.')
             continue
         for st in build(fs, lines, (x0, d0, x1, d1), where, notes):
             orient(st, word, mine, solid)
+            st.winders = st.shape != 'straight' and winding([s for s, _ in own], st)
+            if st.winders: st.n += 3 if st.shape == 'l' else 6
             found.append(st)
     return found, notes
 
 
 def build(fs, lines, whole, where, notes):
-    """Put flights together: straight, L or U. Which end is the foot is decided later."""
+    """Put flights together: straight, L, U or three around a well. Which end is the foot is decided later."""
     over = lambda p, q: min(p[1], q[1]) - max(p[0], q[0])
     cover = lambda *rs: [min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs)]
     straight = lambda f, **more: NS(shape='straight', v=f.v, at=list(f.rect), n=f.n, note='', **more)
@@ -136,8 +147,25 @@ def build(fs, lines, whole, where, notes):
             corner = box(f.side[0], g.side[0], f.side[1], g.side[1])
             if all(corner.distance(box(*q.rect)) < 100 and corner.intersection(box(*q.rect)).area < .2 * corner.area for q in (f, g)):
                 return [NS(shape='l', v=0, at=cover(f.rect, g.rect, corner.bounds), n=f.n + g.n, flights=[f, g], corner=corner.centroid.coords[0], note='')]
-    notes.append(f'The stairs near {where} (drawing position in mm) have {len(fs)} flights in a shape that cannot be made. They can be straight, L or U.')
+    if len(fs) == 3 and sum(q.v for q in fs) in (1, 2):    # two side by side, and a third across one end of them
+        mid = next(q for q in fs if sum(o.v == q.v for o in fs) == 1)
+        f, g = sorted((q for q in fs if q is not mid), key=lambda q: q.side)
+        far, wide = mid.side[0] > (f.lo + f.hi) / 2, [q.side[1] - q.side[0] for q in (f, g, mid)]
+        if over(f.side, g.side) < -100 and max(wide) < 1.25 * min(wide) and all(abs(mid.side[0] - q.hi if far else q.lo - mid.side[1]) < 200 for q in (f, g)) and mid.lo > f.side[1] - 200 and mid.hi < g.side[0] + 200:
+            return [NS(shape='three', v=f.v, at=cover(f.rect, g.rect, mid.rect), n=f.n + g.n + mid.n, flights=[f, g], mid=mid, far=far, note='')]
+    notes.append(f'The stairs near {where} (drawing position in mm) have {len(fs)} flights in a shape that cannot be made. They can be straight, L, U or three flights around a well.')
     return []
+
+
+def winding(segs, st):
+    """Whether the stairs turn on winders: two slanted lines or more that start at one inner corner, beside the flights."""
+    flights, ends = [box(*f.rect) for f in [*st.flights, *([st.mid] if st.shape == 'three' else [])]], []
+    for s in segs:
+        (x, d), (u, v) = s.a, s.b
+        long, turn = math.dist(s.a, s.b), math.degrees(math.atan2(v - d, u - x)) % 180
+        if long < 500 or not 8 < turn % 90 < 82 or any(f.contains(Point((x + u) / 2, (d + v) / 2)) for f in flights) or not box(*st.at).buffer(50).contains(LineString([s.a, s.b])): continue
+        ends += [(s.a, turn), (s.b, turn)]
+    return any(math.dist(p, q) < 160 and 8 < abs(a - b) < 172 for i, (p, a) in enumerate(ends) for q, b in ends[:i])
 
 
 def orient(st, word, tips, solid):
@@ -166,7 +194,7 @@ def orient(st, word, tips, solid):
         t = (word.at[i] - lo) / (hi - lo) if word else .5
         st.far = t < .5 if word and not .35 < t < .65 else a.b[i] > a.a[i] if a else True
     middle = lambda q: ((q.rect[0] + q.rect[2]) / 2, (q.rect[1] + q.rect[3]) / 2)
-    goal = {id(q): unit(1 if st.far else -1, i) if st.shape == 'u' else unit(1 if st.corner[1 - q.v] > middle(q)[1 - q.v] else -1, 1 - q.v) for q in (f, g)}  # towards the landing
+    goal = {id(q): unit(1 if st.far else -1, i) if st.shape != 'l' else unit(1 if st.corner[1 - q.v] > middle(q)[1 - q.v] else -1, 1 - q.v) for q in (f, g)}  # towards the landing
 
     def mouth(q):                                          # where people step on or off this flight
         (x, d), (ux, ud) = middle(q), goal[id(q)]
@@ -182,10 +210,11 @@ def orient(st, word, tips, solid):
         if first is None and q:
             on = (a.b[0] - a.a[0]) * goal[id(q)][0] + (a.b[1] - a.a[1]) * goal[id(q)][1] > 0
             first = q if on != st.down else (g if q is f else f)
+        if first is None and st.shape == 'three' and box(*st.mid.rect).buffer(60).contains(Point(a.b)): first = f if (a.b[1 - i] > a.a[1 - i]) != st.down else g     # on the flight between them
     if first is None:
         st.sure, first = False, f
     second = g if first is f else f
     ahead = goal[id(first)]
     side = (middle(second)[0] - middle(first)[0]) * -ahead[1] + (middle(second)[1] - middle(first)[1]) * ahead[0]
     st.up, st.turn = WAY[ahead], 'right' if side > 0 else 'left'
-    st.width = round(first.side[1] - first.side[0]) if st.shape == 'l' else None
+    st.width = round(first.side[1] - first.side[0]) if st.shape != 'u' else None

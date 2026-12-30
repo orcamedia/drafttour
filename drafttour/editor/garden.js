@@ -134,6 +134,24 @@ function outsideSummary(){
   const o=all.outside, kind=typeof o?.roof==='string'?o.roof:o?.roof?.type||'flat';
   $('outsideBadge').textContent=o?[kind==='none'?outsideNames()[0]:DATA.outsideRules.roofs[kind]+' roof',o.pools?.length&&(o.pools.length>1?o.pools.length+' pools':'Pool')].filter(Boolean).join(' · '):'Off';
 }
+// Fill gaps around a new specimen with independently editable shrubs. Keep
+// clear of buildings, pool edges, paths, hard landscaping and existing plants.
+function aroundPlant(o,outline,at){
+  const plot=outsidePlot(o,outline),dry=onDeck(o),coast=shoreOf(o,plot),added=[];
+  const clear=(ring,p,gap)=>!insideRing(ring,p)&&edgeDistance(ring,p)>gap;
+  const hard=[...(o.steps||[]),...(o.low_walls||[]),...(o.areas||[]).filter(a=>!['grass','sand','soil','flowerbed'].includes(a.type))];
+  const nearby=[...(o.plants||[]),...(o.lights||[]),...(o.posts||[])];
+  for(let i=0;i<8&&added.length<5;i++){
+    const angle=2.4*i,r=1050+150*(i%3);
+    const p=[Math.cos(angle),Math.sin(angle)].map((v,k)=>Math.round((at[k]+v*r)/50)*50);
+    if(!insideRing(plot,p)||edgeDistance(plot,p)<450||!clear(outline,p,800)||!dry(...p)||coast?.fall(...p)<0)continue;
+    if(hard.some(q=>!clear(q.shape||boxRing(q.at),p,450)))continue;
+    if((o.pools||[]).some(q=>!q.floor&&!clear(poolRing(q),p,poolEdge(q)+450)))continue;
+    if([...nearby,...added].some(q=>Math.hypot(q.at[0]-p[0],q.at[1]-p[1])<850))continue;
+    added.push({type:'shrub',at:p,height:650+(i*3%5)*100});
+  }
+  return added;
+}
 function setupOutside(){
   const rules=DATA.outsideRules, dialog=$('outsideDialog'), board=$('ouBoard'), copy=v=>JSON.parse(JSON.stringify(v)), LISTS={area:'areas',steps:'steps',low:'low_walls',pool:'pools',plant:'plants',light:'lights',post:'posts',gate:'gates',dormer:'dormers',window:'windows'}, UP=['dormer','window'];
   const choices=(id,list)=>{$(id).innerHTML=Object.entries(list).map(([k,v])=>`<option value="${k}">${Array.isArray(v)?v[0]:v}</option>`).join('');};
@@ -211,25 +229,25 @@ function setupOutside(){
     for(const kind of Object.keys(words)) $('ouDraw-'+kind).setAttribute('aria-pressed',String(tool===kind));
     $('ouDraw-gate').disabled=!o.fence;for(const kind of UP) $('ouDraw-'+kind).disabled=!sloped();
     $('ouUndo').disabled=!undone.length;$('ouDelete').disabled=!chosen||!!tool||chosen.kind==='plot'&&!o.plot;
-    $('ouNewRow').hidden=!['area','plant','light'].includes(tool);$('ouNewNameRow').hidden=tool!=='plant';if(tool==='plant') species($('ouNew').value);
+    $('ouNewRow').hidden=!['area','plant','light'].includes(tool);$('ouNewNameRow').hidden=$('ouClusterRow').hidden=tool!=='plant';if(tool==='plant') species($('ouNew').value);
     if(!on) return check();
     board.setAttribute('viewBox',view.join(' '));                 // first, because the lines are as thick as the view says
     const u=px(), path=r=>'M'+r.map(p=>p.join(' ')).join('L')+'Z', is=(kind,i)=>chosen?.kind===kind&&chosen.i===i, mark=(kind,i)=>`data-kind="${kind}"${i===undefined?'':` data-i="${i}"`} style="cursor:${tool?'crosshair':'move'}"`;
-    const line=(kind,i)=>is(kind,i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#0004" stroke-width="${u}"`, edge=o.fence?`stroke="${o.fence.color||rules.fences[o.fence.type]?.[2]||'#8a6746'}" stroke-width="${4*u}"`:`stroke="#0005" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${4*u}"`;
-    const dot=(p,name,small)=>`<circle ${name} cx="${p[0]}" cy="${p[1]}" r="${(small?4:7)*u}" fill="${small?'#8a5236':'#fff'}" stroke="#8a5236" stroke-width="${2*u}" style="cursor:move"/>`;
+    const line=(kind,i)=>is(kind,i)&&!tool?`stroke="#96532c" stroke-width="${3*u}"`:`stroke="#0004" stroke-width="${u}"`, edge=o.fence?`stroke="${o.fence.color||rules.fences[o.fence.type]?.[2]||'#8a6746'}" stroke-width="${4*u}"`:`stroke="#0005" stroke-width="${1.5*u}" stroke-dasharray="${6*u} ${4*u}"`;
+    const dot=(p,name,small)=>`<circle ${name} cx="${p[0]}" cy="${p[1]}" r="${(small?4:7)*u}" fill="${small?'#96532c':'#fff'}" stroke="#96532c" stroke-width="${2*u}" style="cursor:move"/>`;
     const ring=chosen&&!tool&&['plot','area','steps','low','pool'].includes(chosen.kind)?chosen.kind==='pool'&&boxed(chosen)?boxRing(thing().at):ringOf(chosen):null;
     const mids=ring&&chosen.kind!=='steps'&&!(chosen.kind==='pool'&&(thing().form||'rectangle')!=='rectangle'), drawing=[...points,...(hover&&tool?[hover]:[])], pulled=held?.box&&hover?boxRing([...held.box,...hover]):null;
     const treadMark=q=>{let into;try{into=poolInside(q);}catch{return '';}                      // what does not fit is said below the board
       const {treads,ladder}=into, bars=ladder?[-250,250].map(s=>{const [x,d]=ladder.at, [a,b]=ladder.way;return `M${x+b*s-a*300} ${d+a*s-b*300}L${x+b*s+a*350} ${d+a*s+b*350}`;}).join('')+(([x,d],[a,b])=>`M${x-b*250-a*120} ${d-a*250-b*120}L${x+b*250-a*120} ${d+a*250-b*120}`)(ladder.at,ladder.way):'';
       return `<path pointer-events="none" d="${treads.map(t=>t.shape.map(poly=>poly.map(path).join('')).join('')).join('')}${bars}" fill="none" stroke="#fff" stroke-width="${1.5*u}"/>`;};
     const seaMark=(path,u)=>{const c=o.shore&&shoreOf(o,plot());if(!c) return '';const {side,start,edge:e,sand,color}=c.data, k=['left','right'].includes(side)?0:1, s=Math.sign(e-start), r=bounds(plot());r[k]=Math.min(e,e+s*2500);r[k+2]=Math.max(e,e+s*2500);return `<g pointer-events="none"><path d="${path(c.region[0][0])}" fill="${sand}"/><path d="${path(boxRing(r))}" fill="${color}" fill-opacity=".6"/><text x="${(r[0]+r[2])/2}" y="${(r[1]+r[3])/2}" text-anchor="middle" dominant-baseline="middle" font-size="${12*u}" fill="#2b2a28">Sea</text></g>`;};
-    const poolMark=(q,i)=>`<path ${mark('pool',i)} d="${path(poolRing(q))}" fill="${q.color||'#4fb6c9'}" stroke="#fff" stroke-width="${3*u}"/>`+treadMark(q)+(is('pool',i)&&!tool?`<path pointer-events="none" d="${path(poolRing(q))}" fill="none" stroke="#8a5236" stroke-width="${2*u}"/>`:'');
+    const poolMark=(q,i)=>`<path ${mark('pool',i)} d="${path(poolRing(q))}" fill="${q.color||'#4fb6c9'}" stroke="#fff" stroke-width="${3*u}"/>`+treadMark(q)+(is('pool',i)&&!tool?`<path pointer-events="none" d="${path(poolRing(q))}" fill="none" stroke="#96532c" stroke-width="${2*u}"/>`:'');
     const top=levels[roofLevel(o,levels.length)], up=tool?UP.includes(tool):UP.includes(chosen?.kind), shown=up?top:levels[(!tool&&thing()?.floor||1)-1]||levels[0];      // a pool on a floor is shown between its walls, and a dormer on its slope
     const faces=up||UP.some(kind=>listOf(kind).length)?bareRoof():[];
     const house=()=>`<g pointer-events="none"><path d="${path(outline)}" fill="#fbfaf7" stroke="#8f8c85" stroke-width="${u}"/>${shown===levels[0]?'':`<path d="${path(shown.outline)}" fill="#fff" stroke="#8f8c85" stroke-width="${u}"/>`}${up?faces.map(f=>f.shape.map(q=>`<path d="${q.map(path).join('')}" fill="${roof().color||'#8f4f3c'}" fill-opacity=".35" fill-rule="evenodd" stroke="#8f4f3c" stroke-width="${u}"/>`).join('')).join(''):(shown.walls||[]).filter(w=>Array.isArray(w)&&w.length===4).map(w=>`<path d="${path(boxRing(w))}" fill="#4a4741"/>`).join('')}</g>`;
     const roofMark=(kind,q,i)=>{
       let foot=null;try{[foot]=roofFoot(faces,kind,q,'');}catch{}
-      const lit=is(kind,i)&&!tool, look=`fill="${kind==='window'?'#7fa6b8':'#c9c2b4'}" ${lit?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${u}"`}`;
+      const lit=is(kind,i)&&!tool, look=`fill="${kind==='window'?'#7fa6b8':'#c9c2b4'}" ${lit?`stroke="#96532c" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${u}"`}`;
       return (foot?`<path ${mark(kind,i)} d="${path(foot)}" ${look}/>`:'')+(lit||!foot?`<circle ${mark(kind,i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${(foot?5:9)*u}" ${look}/>`:'');
     };
     board.innerHTML=`<path ${mark('plot')} d="${path(plot())}" fill="${o.ground_color||rules.grounds[o.ground||'grass'][1]}" fill-opacity=".55" ${edge}/>`+seaMark(path,u)+
@@ -242,11 +260,11 @@ function setupOutside(){
       listOf('pool').map((q,i)=>q.floor?'':poolMark(q,i)).join('')+
       house()+listOf('pool').map((q,i)=>q.floor?poolMark(q,i):'').join('')+UP.flatMap(kind=>listOf(kind).map((q,i)=>roofMark(kind,q,i))).join('')+
       listOf('plant').map((q,i)=>`<circle ${mark('plant',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${Math.max(7*u,(q.height||rules.plants[q.type]?.[1]||3000)*(q.type==='shrub'?.5:q.type==='palm'?.35:.22))}" fill="${{pine:'#3f6244',palm:'#7fa35c'}[q.type]||'#5d7f42'}" fill-opacity=".85" ${line('plant',i)}/>`).join('')+
-      listOf('post').map((q,i)=>`<circle ${mark('post',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${Math.max((q.width??rules.post.width)/2,5*u)}" fill="${q.color||rules.timber}" ${is('post',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
-      listOf('light').map((q,i)=>`<circle pointer-events="none" cx="${q.at[0]}" cy="${q.at[1]}" r="${q.type==='path'?1200:700}" fill="#ffd27a" fill-opacity=".35"/><circle ${mark('light',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${6*u}" fill="${q.type==='path'?'#ffc24d':'#fff3d6'}" ${is('light',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
-      listOf('gate').map((q,i)=>`<path pointer-events="none" d="M${along(q.at,q.width||1200).map(p=>p.join(' ')).join('L')}" stroke="#fff" stroke-width="${6*u}"/><circle ${mark('gate',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${8*u}" fill="#fff" ${is('gate',i)&&!tool?`stroke="#8a5236" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
-      (ring?`<path pointer-events="none" d="${path(ring)}" fill="none" stroke="#8a5236" stroke-width="${2*u}"/>`+(mids?ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return dot([(p[0]+q[0])/2,(p[1]+q[1])/2],`data-mid="${i}"`,true);}).join(''):'')+ring.map((p,i)=>dot(p,`data-corner="${i}"`)).join(''):'')+
-      (pulled?`<path pointer-events="none" d="${path(pulled)}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>`:drawing.length?`<g pointer-events="none"><polyline points="${drawing.join(' ')}" fill="#8a523622" stroke="#8a5236" stroke-width="${2*u}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${5*u}" fill="#fff" stroke="#8a5236" stroke-width="${2*u}"/>`).join('')}</g>`:'');
+      listOf('post').map((q,i)=>`<circle ${mark('post',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${Math.max((q.width??rules.post.width)/2,5*u)}" fill="${q.color||rules.timber}" ${is('post',i)&&!tool?`stroke="#96532c" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
+      listOf('light').map((q,i)=>`<circle pointer-events="none" cx="${q.at[0]}" cy="${q.at[1]}" r="${q.type==='path'?1200:700}" fill="#ffd27a" fill-opacity=".35"/><circle ${mark('light',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${6*u}" fill="${q.type==='path'?'#ffc24d':'#fff3d6'}" ${is('light',i)&&!tool?`stroke="#96532c" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
+      listOf('gate').map((q,i)=>`<path pointer-events="none" d="M${along(q.at,q.width||1200).map(p=>p.join(' ')).join('L')}" stroke="#fff" stroke-width="${6*u}"/><circle ${mark('gate',i)} cx="${q.at[0]}" cy="${q.at[1]}" r="${8*u}" fill="#fff" ${is('gate',i)&&!tool?`stroke="#96532c" stroke-width="${3*u}"`:`stroke="#4a4741" stroke-width="${1.5*u}"`}/>`).join('')+
+      (ring?`<path pointer-events="none" d="${path(ring)}" fill="none" stroke="#96532c" stroke-width="${2*u}"/>`+(mids?ring.map((p,i)=>{const q=ring[(i+1)%ring.length];return dot([(p[0]+q[0])/2,(p[1]+q[1])/2],`data-mid="${i}"`,true);}).join(''):'')+ring.map((p,i)=>dot(p,`data-corner="${i}"`)).join(''):'')+
+      (pulled?`<path pointer-events="none" d="${path(pulled)}" fill="#96532c22" stroke="#96532c" stroke-width="${2*u}"/>`:drawing.length?`<g pointer-events="none"><polyline points="${drawing.join(' ')}" fill="#96532c22" stroke="#96532c" stroke-width="${2*u}"/>${points.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${5*u}" fill="#fff" stroke="#96532c" stroke-width="${2*u}"/>`).join('')}</g>`:'');
     const size=pulled?bounds(pulled):ring?bounds(ring):null, said=size?' · '+Math.round(size[2]-size[0])+' × '+Math.round(size[3]-size[1])+' mm':'';
     $('ouPrompt').textContent=(tool?['plant','light','post'].includes(tool)?'Tap where it stands'+(tool==='light'&&$('ouNew').value==='spot'?', beside the plant it shines at':''):UP.includes(tool)?tool==='dormer'?'Tap the roof where its front stands':'Tap the roof where it goes':tool==='gate'?'Tap the edge of the plot':points.length>2?'Tap the next corner, or the first one to finish':points.length?'Tap the next corner':words[tool]+(tool==='steps'?': drag a box where they go':tool==='low'?': drag along the line where it goes, or tap its corners':': drag a box, or tap its corners'):
       chosen?words[chosen.kind]+(chosen.kind==='dormer'?': drag it. The dot is the middle of its front':ring?': drag it or its corners'+(mids?'. A small dot adds a corner':''):': drag it'):'Tap something to change it, or choose what to add')+said;
@@ -407,7 +425,18 @@ function setupOutside(){
     if(e.button!==0||held) return;
     e.preventDefault();board.focus({preventScroll:true});board.setPointerCapture(e.pointerId);
     const p=under(e), d=e.target.dataset||{};
-    if(tool==='plant'||tool==='light'){const type=$('ouNew').value, name=tool==='plant'?$('ouNewName').value.trim():'';if(tool==='plant') planted={type,name};add(tool,{type,at:p.map(near),...(name&&{name})});tool=null;return paint();}
+    if(tool==='plant'||tool==='light'){const type=$('ouNew').value, name=tool==='plant'?$('ouNewName').value.trim():'';if(tool==='plant') planted={type,name};const at=p.map(near);
+      add(tool,{type,at,...(name&&{name})});
+      if(tool==='plant'&&$('ouCluster').checked){
+        const shrubs=aroundPlant(o,outline,at);
+        setList('plant',[...listOf('plant'),...shrubs]);
+        o.planting='realistic';
+        settings();
+        tool=null;paint();
+        $('ouPrompt').textContent=shrubs.length?'Added '+shrubs.length+' shrubs. Select any plant to edit it.':'No clear space for shrubs. Added the selected plant only.';
+        return;
+      }
+      tool=null;return paint();}
     if(tool==='post'){add('post',{at:p.map(near)});tool=null;return paint();}
     if(UP.includes(tool)){add(tool,{at:p.map(near),...(tool==='dormer'&&dormerFits(p.map(near)))});tool=null;return paint();}
     if(tool==='gate'){add('gate',{at:onEdge(p),width:1200});tool=null;return paint();}

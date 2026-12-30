@@ -15,6 +15,7 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+import zipfile
 from http.server import ThreadingHTTPServer
 
 import ezdxf
@@ -26,9 +27,15 @@ import yaml
 
 import plans
 import outside_shapes
+import test_dxf_lifts
 from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
+
+
+def workspace_files(file):
+    """What is in a project file."""
+    with zipfile.ZipFile(file) as z: return z.namelist()
 
 
 expect.set_options(timeout=30000)                          # a slow computer needs its time
@@ -847,6 +854,18 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#stPrompt')).to_have_text('This window has a surround already.')
             page.click('#stStop')
 
+            page.click('#st-tool-canopy'); tap(2500, 3000)
+            expect(page.locator('#stPrompt')).to_have_text('Tap a door, a window or a straight outer wall.')
+            tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            page.select_option('#st-kind', 'awning'); page.check('#st-hasStripe'); type_in('#st-under', '2600')
+            self.assertEqual(page.evaluate("(({kind,stripe,height,thickness})=>[kind,stripe,height,thickness??null])(plan.canopies[0])"), ['awning', '#f3efe4', 2600, None])
+            page.click('#st-tool-sign'); tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
+            type_in('#st-text', 'Bread & tea'); page.select_option('#st-lit', 'front'); page.check('#st-hasBoard')
+            type_in('#st-text', 'ކެފޭ')
+            expect(page.locator('#hint')).to_contain_text('There is no letter for')
+            self.assertEqual(page.evaluate("[plan.signs[0].text,plan.signs[0].lit,plan.signs[0].board,$('st-text').value]"), ['Bread & tea', 'front', '#20322a', 'Bread & tea'])
+            self.assertEqual(page.evaluate("[tourData().floors[0].canopies.length,tourData().floors[0].signs[0].text]"), [1, 'Bread & tea'])
+
             page.click('#st-opening')                            # a hole in a wall with a sill, among the doors and windows
             wall = page.evaluate("plan.walls.filter(Array.isArray).map(w=>[w,Math.max(w[2]-w[0],w[3]-w[1])]).filter(([w])=>w[0]>500&&w[1]>500&&w[2]<M.X-500&&w[3]<M.Y-500).sort((a,b)=>b[1]-a[1])[0]?.[0]||null")
             spots = page.evaluate("([a,b,c,d])=>Array.from({length:19},(_,i)=>{const t=(i+1)/20;return [d-b>c-a?(a+c)/2:a+(c-a)*t,d-b>c-a?b+(d-b)*t:(b+d)/2];})", wall or page.evaluate('plan.walls.filter(Array.isArray)[1]'))
@@ -880,12 +899,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('plan.cladding[0].length'), 5)
             page.select_option('#st-out', '1')
             self.assertEqual(page.evaluate('plan.cladding[0].length'), 4)
-            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 piece of cladding · 3 around the building')
+            expect(page.locator('#stCount')).to_have_text('3 columns · 1 surround · 1 canopy · 1 sign · 1 piece of cladding · 3 around the building')
 
             made = Path(folder) / 'plan.yaml'
             made.write_text(page.evaluate('yaml()'), encoding='utf-8')
             m = model.load(made)
-            self.assertEqual([len(m.columns), len(m.hoods), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1])
+            self.assertEqual([len(m.columns), len(m.hoods), len(m.canopies), len(m.signs), len(m.cladding), len(m.context.lines), len(m.context.rects), len(m.context.arcs)], [3, 1, 1, 1, 1, 1, 1, 1])
             self.assertEqual([page.evaluate('floorColumns()'), [w.hatch for w in m.windows][-1]], [m.columns, True])
             for _ in range(100):
                 if page.is_disabled('#undo'): break
@@ -1501,6 +1520,10 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate("$('cabNew').click()")                              # wood and stone: in the plan, in the model, and there again on the next visit
             page.fill('#cabSplash', '600')
             page.select_option('#cabMade-base', 'walnut_veneer')
+            self.assertEqual(page.evaluate("['base','wall','tall','worktop','splashback','plinth'].filter(k=>$('cabMade-'+k).querySelector('[value=zellige]'))"), ['worktop', 'splashback'])
+            page.select_option('#cabMade-splashback', 'zellige')
+            expect(page.locator('#cab-splashback')).to_have_value(page.evaluate('DATA.photos.zellige.color'))
+            page.select_option('#cabMade-splashback', '')
             page.select_option('#cabMade-worktop', 'green_marble')
             expect(page.locator('#cab-base')).to_have_value(page.evaluate('DATA.photos.walnut_veneer.color'))
             expect(page.locator('#cab-splashback')).to_have_value(page.evaluate('DATA.photos.green_marble.color'))
@@ -1788,6 +1811,31 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_the_bars_on_a_phone(self):
+        """The name of the floor can be read, the sign of DraftTour is there, and so is what the button of the menu says."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
+            browser, html = launch(p), Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            wide = lambda at: page.locator(at).bounding_box()['width']
+            line = lambda *ids: {round(page.locator(at).bounding_box()['y'] / 10) for at in ids}
+            for dark in ('light', 'dark'):
+                page = browser.new_context(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True, color_scheme=dark).new_page()
+                page.goto(html.as_uri())
+                self.assertGreater(wide('#floor'), 200)
+                self.assertEqual(len(line('#floor', '#undo', '#redo')), 1)
+                self.assertGreater(page.locator('#plan').bounding_box()['y'], page.locator('#floor').bounding_box()['y'] + 30)
+                self.assertEqual(round(wide('header .logo')), 26)
+                self.assertEqual(len(line('#importFile', '#export', '#tourMenu')), 1)
+                ink, paper = page.evaluate("""(()=>{const s=getComputedStyle(document.querySelector('#tourMenu')),d=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),
+                    light=c=>{d.fillStyle=c;d.fillRect(0,0,1,1);const [r,g,b]=d.getImageData(0,0,1,1).data;return .2126*r+.7152*g+.0722*b;};return [light(s.color),light(s.backgroundColor)];})()""")
+                self.assertGreater(abs(ink - paper), 120)
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+                page.evaluate("for(const i of ['home','save','saveAs'])document.getElementById(i).hidden=false")      # as in Studio
+                expect(page.locator('header .logo')).to_be_hidden()
+                self.assertEqual(len(line('#importFile', '#save', '#export', '#tourMenu')), 1)
+            browser.close()
+
     def test_a_turned_phone_shows_the_whole_plan(self):
         """Turned from wide to upright and back, the tour shows as much as before, also after zooming in."""
         with self.tour_of(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml')) as page:
@@ -1919,6 +1967,41 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_the_picture_of_a_project(self):
+        """The editor keeps a picture of the project for the start screen, and a file that was double-clicked is shown before it opens."""
+        import test_project_files
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder).resolve(); projects = base / 'projects'; (projects / 'flat').mkdir(parents=True)
+            (projects / 'flat/plan.yaml').write_text(test_project_files.PLAN, encoding='utf-8'); seen = projects / 'flat' / workspace.PICTURE
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler); self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None); server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime, drawn=True); page, errors = browser.new_page(), []; page.set_default_timeout(60000)
+            page.on('pageerror', lambda error: errors.append(str(error))); home = f'http://{server.host}/'
+            page.goto(home + 'p/flat/'); before = page.evaluate('[floor,nightPreview,selected]')
+            page.evaluate('PICTURE.quiet=300;edit(()=>{all.sun=[1,2,3];});savePlan()')                      # by itself, a while after the plan was saved
+            for _ in range(600):
+                if seen.exists(): break
+                page.wait_for_timeout(100)
+            with Image.open(seen) as im:
+                self.assertEqual((im.format, im.size), ('JPEG', (800, 600))); self.assertGreater(len(im.convert('RGB').getcolors(1 << 20)), 500)     # it is not empty
+            self.assertEqual(page.evaluate('[floor,nightPreview,selected]'), before)
+            page.goto(home); page.wait_for_function('document.querySelector("[data-project=flat] img").naturalWidth===800')
+            page.goto(home + 'p/flat/'); page.click('#saveAs'); page.uncheck('#savePicture')
+            for _ in range(100):
+                if not seen.exists(): break
+                page.wait_for_timeout(50)
+            self.assertFalse(seen.exists()); page.goto(home); expect(page.locator('[data-project=flat] svg')).to_have_count(1)
+            # double-clicked: cancelled, and then opened
+            file = base / 'From Ann.drafttour'; file.write_bytes(workspace.pack(projects / 'flat'))
+            server.desk.offered = file; page.goto(home); expect(page.locator('#seenFile')).to_have_text('From Ann.drafttour'); page.click('#seenClose')
+            for _ in range(100):
+                if not server.desk.offered: break
+                page.wait_for_timeout(50)
+            page.goto(home); expect(page.locator('#seenDialog')).to_be_hidden()
+            server.desk.offered = file; page.goto(home); expect(page.locator('#seenName')).to_have_text('Beach flat'); page.click('#seenGo'); page.wait_for_url('**/p/beach-flat/')
+            self.assertEqual(errors, []); browser.close()
+
     def test_save_as_and_other_places(self):
         """A copy under another name, a project as one file and back, and a project that stays in another folder."""
         import test_project_files
@@ -1970,7 +2053,12 @@ class EditorBrowser(unittest.TestCase):
             with page.expect_download() as download:
                 card('flat').get_by_role('button', name='Save as file').click()
             self.assertEqual(download.value.suggested_filename, 'Beach flat.drafttour')
-            page.set_input_files('#projectFile', kept)
+            self.assertIn('drafttour-preview.jpg', workspace_files(kept))
+            page.set_input_files('#projectFile', kept)                    # first what is in it
+            expect(page.locator('#seenName')).to_have_text('Beach flat'); expect(page.locator('#seenText')).to_contain_text('1 floor · ')
+            page.wait_for_function('document.getElementById("seenPicture").naturalWidth===800')
+            page.click('#seenClose'); expect(page.locator('#seenDialog')).to_be_hidden(); self.assertFalse((projects / 'beach-flat').exists())
+            page.set_input_files('#projectFile', kept); page.click('#seenGo')
             page.wait_for_url('**/p/beach-flat/')
             self.assertEqual(sun('beach-flat'), [1, 2, 3])
             page.goto(home)
@@ -2024,6 +2112,14 @@ class EditorBrowser(unittest.TestCase):
             Image.new('RGB', (100, 100), '#bfd7af').save(texture)
             page.set_input_files('#textureFile', texture)
             expect(page.locator('#finishHint')).to_contain_text('Uploaded texture')
+            page.select_option('#materialCollection', 'catalog')
+            page.click('[data-kind="checkerboard"]')
+            expect(page.locator('#finishSecond')).to_have_value('#2b2a28')
+            page.evaluate("$('finishSecond').value='#7a2f2f';$('finishSecond').oninput({target:$('finishSecond')});$('finishSecond').onchange()")
+            self.assertEqual(page.evaluate("[plan.finishes.floor,scene.children.filter(m=>m.material?.userData.surface==='floor').length>0]"),
+                             [dict(kind='checkerboard', color='#ece7dc', second='#7a2f2f', scale=.6, rotation=0), True])
+            page.click('#undo'); page.click('#undo')
+            expect(page.locator('#finishSecondRow')).to_be_hidden()
             page.click('#resetFinish')
             page.click('#undo')
             with page.expect_download() as download:
@@ -2356,6 +2452,103 @@ class EditorBrowser(unittest.TestCase):
             self.assertFalse(yaml.safe_load(page.evaluate('yaml()'))['floors'][0].get('lifts'))
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_stairs_that_turn_and_a_lift_with_two_doors(self):
+        """Three flights, winders and a second door for a lift are set in the panel, built the same as from the plan, and used in the tour."""
+        shell = [[0, 0], [12000, 0], [12000, 8000], [0, 8000]]
+        walls = [[0, 0, 12000, 200], [0, 7800, 12000, 8000], [0, 0, 200, 8000], [11800, 0, 12000, 8000]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[200, 200, 11800, 7800]])]) for n in ('Low', 'Middle', 'High')]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            src, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            src.write_text(yaml.safe_dump(dict(name='Turns', start=dict(at=[6000, 6000]), floors=floors)), encoding='utf-8')
+            editor.write(model.load(src), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1400, height=900))
+            page.set_default_timeout(10000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(html.as_uri())
+            page.click('#browseLevels')
+            expect(page.locator('#windersField')).to_be_hidden()
+            page.select_option('#stairShape', 'three')
+            expect(page.locator('#widthField')).to_be_visible()
+            page.check('#stairWinders')
+            self.assertEqual(page.locator('#stairWinders').bounding_box()['width'], 18)
+            for key, value in dict(X=200, Y=200, W=3000, D=2700).items(): page.fill(f'#stair{key}', str(value))
+            expect(page.locator('#stairStats')).to_contain_text('17 steps')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('Connected to Middle.')
+            expect(page.locator('#stairIndex')).to_contain_text('Stair 1 · Three flights')
+            before = page.evaluate('staircase(stairInput(),3000).line')
+            page.click('#turnStair')                           # from the other end: the same way backwards
+            after = page.evaluate('staircase(stairInput(),3000).line')
+            for a, b in zip(before, after[::-1]): self.assertLess(math.dist(a[:2], b[:2]), 1)
+            page.click('#turnStair')
+            page.select_option('#stairIndex', '1')
+            page.select_option('#stairShape', 'lift')
+            page.select_option('#stairUp', 'left')
+            expect(page.locator('#liftOpens')).to_be_hidden()
+            page.select_option('#liftSecond', 'left')
+            expect(page.locator('#stairStats')).to_have_text('Choose another side for the second door.')
+            page.select_option('#liftSecond', 'right')
+            for key, value in dict(X=6000, Y=3000, W=1800, D=1800).items(): page.fill(f'#stair{key}', str(value))
+            self.assertEqual(page.locator('#liftOpens label span').all_text_contents(), ['Low', 'Middle', 'High'])
+            page.locator('#liftOpens select').nth(0).select_option('left')
+            page.locator('#liftOpens select').nth(2).select_option('right')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_have_text('The lift serves Low, Middle, High.')
+            raw = yaml.safe_load(page.evaluate('yaml()'))
+            self.assertEqual(bare(raw['floors'][0]['lifts']), [dict(at=[6000, 3000, 7800, 4800], door='left', second_door='right', opens=['left', 'both', 'right'])])
+            self.assertEqual(bare(raw['floors'][0]['stairs']), [dict(at=[200, 200, 3200, 2900], shape='three', up='up', turn='right', winders=True)])
+            self.assertEqual(page.evaluate("[$('liftSecond').value,...[...document.querySelectorAll('#liftOpens select')].map(s=>s.value)]"), ['right', 'left', 'both', 'right'])
+            turned = page.evaluate('mirroredPlan(plan,mirrorOf(M.X,0)).lifts[0]')
+            self.assertEqual((turned['door'], turned['second_door'], turned['opens']), ('right', 'left', ['right', 'both', 'left']))
+            built = model.parse(copy.deepcopy(raw), src)
+            self.assertEqual(built.warnings, [])
+            made = page.evaluate('tourData().floors.map(f=>({lifts:f.lifts,doors:f.doors.map(d=>d.lift),steps:f.stairs.map(s=>s.winders.map(w=>w.h))}))')
+            for a, f in zip(made, built.floors):
+                self.assertEqual(a['lifts'], [lifts.data(l) for l in f.lifts])
+                self.assertEqual(a['doors'], [0] * len(f.lifts[0].used))
+                self.assertEqual([[round(h) for h in s] for s in a['steps']], [[round(g.h) for g in s.winders] for s in f.stairs])
+            page.click('#closeLevels')
+            page.click('#walk')
+            page.wait_for_function('walking && !walkTimer')
+            self.assertTrue(page.evaluate('setView([5500,3900])'))
+            page.evaluate('updateWalk()')
+            page.click('#crossLevel')                          # up in the lift, and out on the first side that opens there
+            self.assertEqual(page.evaluate('floor'), 1)
+            self.assertTrue(page.evaluate('setView([8300,3900])'))
+            page.evaluate('updateWalk()')
+            expect(page.locator('#crossLevel')).to_have_text('Take the lift to High')       # from its other side
+            page.click('#crossLevel')
+            self.assertEqual(page.evaluate('[floor,Math.round(view.x)>7800]'), [2, True])
+            page.evaluate('mode(false)')
+            page.click('#browseLevels')                        # without its top floor, the lift says nothing of it
+            page.on('dialog', lambda d: d.accept())
+            page.click('#removeLevel')
+            self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['opens'], ['left', 'both'])
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_a_lift_with_two_doors_in_the_tour(self):
+        src = Path(__file__).resolve().parents[1] / 'examples/room.yaml'
+        shell = [[0, 0], [9000, 0], [9000, 8000], [0, 8000]]
+        walls = [[0, 0, 9000, 150], [0, 7850, 9000, 8000], [0, 150, 150, 7850], [8850, 150, 9000, 7850]]
+        floors = [dict(name=n, outline=shell, walls=walls, rooms=[dict(name=f'{n} room', rects=[[150, 150, 8850, 7850]])]) for n in ('Low', 'Middle', 'High')]
+        floors[0] |= dict(lifts=[dict(at=[5000, 5000, 6800, 6800], door='left', second_door='right', opens=['left', 'both', 'right'])],
+                          stairs=[dict(at=[150, 150, 3150, 2850], up='up', shape='three', winders=True), dict(at=[5000, 150, 7100, 3150], up='up', shape='u', winders=True, color='#8a4a2b')])
+        floors[1]['stairs'] = [dict(at=[150, 4900, 3050, 7800], up='down', shape='three')]
+        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src)) as page:
+            for i in range(3):
+                for up in (True, False):
+                    walked = page.evaluate('([i,up])=>__kit.climb(i,up)', [i, up])
+                    self.assertTrue(walked['free'])
+                    self.assertEqual(walked['floor'], (i == 2) + up)
+                    self.assertLess(max(abs(a - b) for a, b in zip(walked['ys'], walked['ys'][1:])), .1)
+            for a, b, right in ((0, 1, False), (1, 2, True), (2, 0, False), (0, 2, True)):
+                with self.subTest(a=a, b=b):
+                    self.assertEqual(page.evaluate('([a,b])=>__kit.ride(0,a,b)', [a, b]), dict(floor=b, free=True, out=True))
+                    self.assertEqual(page.evaluate('__kit.at()[0]>5900'), right)       # out on the side that opens there
 
     def test_footprint_walls_and_partitions(self):
         root = Path(__file__).resolve().parents[1]
@@ -3425,6 +3618,56 @@ class EditorBrowser(unittest.TestCase):
                     context.close()
             browser.close()
 
+    def test_import_a_spiral_and_a_lift(self):
+        """Both wait for a floor above, are offered then, and are placed as they were drawn."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder)
+            shutil.copytree(Path(__file__).resolve().parents[1] / 'projects/_starter', base / 'projects/_starter')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(base / 'projects', None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            test_dxf_lifts.drawing(panel=True, stairs_at=(6300, 2600)).saveas(base / 'both.dxf')
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/_starter/')
+            page.click('#importFile')
+            page.set_input_files('#file', base / 'both.dxf')
+            expect(page.locator('#importNow')).to_be_enabled(timeout=20000)
+            expect(page.locator('#summary')).to_contain_text('1 staircase · 1 lift')
+            expect(page.locator('#cadChecks')).to_contain_text('1 lift(s) were read. Lifts need several floors, so add a floor first')
+            page.click('#importNow')
+            expect(page.locator('#hint')).to_contain_text('All layers imported')
+            waiting = page.evaluate('yaml()')
+            for words in '# stairs:', '"leave":"right"', '# lifts:', '"door":"down"': self.assertIn(words, waiting)
+            turned = page.evaluate('[0,1].map(k=>mirroredModel(M,mirrorOf(k?M.Y:M.X,k)).found.map(s=>[s.up,s.leave,s.turn,s.door].map(v=>v??null)))')
+            self.assertEqual(turned, [[['up', 'left', 'left', None], [None, None, None, 'down']], [['down', 'right', 'left', None], [None, None, None, 'up']]])
+            page.click('#browseLevels')
+            expect(page.locator('#floorNote')).to_contain_text('a staircase and a lift')
+            page.click('#addLevel')
+            page.select_option('#floor', '0')
+            self.assertEqual([page.input_value(q) for q in ('#stairShape', '#stairUp', '#stairTurn', '#stairLeave')], ['spiral', 'up', 'right', 'right'])
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('Connected')
+            page.select_option('#stairIndex', 'f0')
+            self.assertEqual([page.input_value(q) for q in ('#stairShape', '#stairUp')], ['lift', 'down'])
+            expect(page.locator('#saveStair')).to_have_text('Add lift')
+            page.click('#saveStair')
+            expect(page.locator('#floorNote')).to_contain_text('The lift serves')
+            self.assertEqual(page.evaluate('foundOn(0).length'), 0)
+            done = page.evaluate('yaml()')
+            self.assertNotIn('# lifts:', done)
+            (base / 'done.yaml').write_text(done, encoding='utf-8')
+            ground = model.load(base / 'done.yaml').floors[0]
+            self.assertEqual(([q.at for q in ground.stairs], [q.at for q in ground.lifts]), ([[5400, 1700, 7200, 3500]], [[2900, 2200, 4700, 4100]]))
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_import_all_layers(self):
         projects = Path(__file__).resolve().parents[1] / 'projects'
         server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
@@ -4021,6 +4264,92 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_build_files_with_the_360_tour(self):
+        """Ticked once and remembered: it starts when the other files are ready, one can edit meanwhile, and it joins the list."""
+        import test_pano
+        go, told, wrong = threading.Event(), [], ['']
+
+        def drawn(*args, **more):
+            told.append(args[5])                                           # the width of its pictures
+            go.wait(60)
+            return test_pano.drawn(*args, **more)
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime, patch('drafttour.render.run', side_effect=drawn), patch('drafttour.render.missing', side_effect=lambda *a: wrong[0]):
+            projects = Path(folder)
+            (projects / 'flat').mkdir()
+            (projects / 'flat/plan.yaml').write_text(yaml.safe_dump(test_pano.plan()), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            self.addCleanup(go.set)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page, errors = browser.new_page(), []
+            page.set_default_timeout(30000)
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            ready = lambda: expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            row = page.locator('.built', has_text='flat-360.html')
+
+            page.click('#buildFiles')                                      # not ticked: nothing more is made
+            ready()
+            expect(page.locator('#aroundToo')).not_to_be_checked()
+            expect(page.locator('#aroundNow')).to_be_hidden()
+            self.assertEqual(told, [])
+            page.check('#aroundToo')                                       # ticked when the files are there: it waits for the button
+            page.select_option('#aroundQuality', 'draft')
+            expect(page.locator('#aroundNow')).to_be_visible()
+            self.assertEqual(told, [])
+            page.click('#closeBuild')
+
+            page.reload()
+            page.click('#buildFiles')                                      # remembered, and it starts by itself
+            ready()
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            page.evaluate("TALK.use('de',GERMAN)".replace('GERMAN', (Path(studio.__file__).parent / 'languages/studio/de.json').read_text(encoding='utf-8')))
+            expect(page.locator('#aroundStatus')).to_have_text(re.compile(r'^Der 360°-Rundgang wird erstellt · \d+%.*Sie können dieses Fenster schließen und weiterarbeiten\.$'))
+            expect(page.locator('#buildAround label')).to_have_text('Auch den 360°-Rundgang erstellen')
+            page.evaluate("TALK.use('en',{})")
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            expect(page.locator('#aroundQuality')).to_be_disabled()
+            expect(page.locator('#jobDialog')).to_be_hidden()
+            expect(row).to_have_count(0)
+            go.set()
+            expect(page.locator('#aroundStatus')).to_have_text('The 360° tour is ready.')
+            expect(page.locator('#jobDialog')).to_be_hidden()
+            self.assertEqual(told, [1024])
+            self.assertEqual(page.evaluate("[...document.querySelectorAll('#buildList h3')].findIndex(h=>h.compareDocumentPosition([...document.querySelectorAll('.built')].find(r=>r.textContent.includes('flat-360')))&2)"), 1)      # still under the first heading
+            with page.expect_popup() as tour:
+                row.locator('a', has_text='Open').click()
+            expect(tour.value.locator('#help')).to_contain_text('Drag to look around')
+            tour.value.close()
+            page.click('#closeBuild')
+
+            go.clear()                                                     # closed meanwhile: the window of the work comes when it is ready
+            page.click('#buildFiles')
+            ready()
+            expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
+            page.click('#closeBuild')
+            expect(page.locator('#jobPill')).to_be_visible()
+            page.click('#buildFiles')                                      # and built again while it is made
+            ready()
+            expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
+            page.wait_for_timeout(1500)                                    # not only until the next word of how far it is
+            expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
+            page.click('#closeBuild')
+            go.set()
+            expect(page.locator('#jobText')).to_contain_text('The 360° tour is ready: 3 rooms.')
+            page.click('#closeJob')
+
+            wrong[0] = 'Install Blender or Node first.'                    # what is missing is said, and the files are there all the same
+            page.click('#buildFiles')
+            ready()
+            expect(page.locator('#aroundStatus')).to_have_text('Install Blender or Node first.')
+            expect(page.locator('#aroundNow')).to_be_visible()
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_the_360_tour(self):
         """Made from the dialog, then walked through: the names at the doors, the plan, the arrow keys, and the night."""
         import test_pano
@@ -4534,7 +4863,7 @@ class EditorBrowser(unittest.TestCase):
                 page.click('#detect')
                 expect(page.locator('#matchCount')).to_contain_text('4 walls · 0 doors')   # steps are not walls
                 return page.evaluate('pendingFile.matches.stairs')
-            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000)):
+            for shape, at, width in (('straight', [2000, 1500, 3000, 5700], None), ('u', [200, 200, 2300, 3700], None), ('l', [3000, 2000, 6200, 5200], 1000), ('three', [3000, 2000, 6100, 4600], 1000)):
                 for up in stairs.AHEAD:
                     for turn in ('left', 'right') if shape != 'straight' else (None,):
                         box = at if up in ('up', 'down') else [at[1], at[0], at[3], at[2]]
@@ -5144,7 +5473,7 @@ class EditorBrowser(unittest.TestCase):
             press(4100, 5200, shift=True)
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 0])
             expect(page.locator('#selection')).to_have_text('2 objects selected')
-            expect(page.locator('#drawing rect[fill="#b98a6c33"]')).to_have_count(2)
+            expect(page.locator('#drawing rect[fill="#c97f4e33"]')).to_have_count(2)
             pull((4100, 5200), (4300, 4900))                # drag one: both move, in one step to undo
             self.assertEqual([at(0), at(2)], [[500, 300, 1400, 2300], [3700, 4600, 4950, 5230]])
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 1])
@@ -5660,7 +5989,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.type('Sliding door')
             page.keyboard.press('Enter')
             self.assertEqual([notes()[1], page.evaluate('[selected,past.length]')], [dict(text='Sliding door', at=[6400, 2500], to=[4900, 3600]), ['note-1', 4]])
-            self.assertEqual(page.locator('#drawing polygon[fill="#8a5236"]').count(), 1)       # its arrowhead, in the colour of the selection
+            self.assertEqual(page.locator('#drawing polygon[fill="#96532c"]').count(), 1)       # its arrowhead, in the colour of the selection
             # the text is dragged and the arrow keeps its point; the point is dragged by its handle; the arrow keys move the text
             dragged((6400, 2500), (6600, 2300))
             self.assertEqual([notes()[1], page.evaluate('past.length')], [dict(text='Sliding door', at=[6600, 2300], to=[4900, 3600]), 5])
@@ -5789,7 +6118,7 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('Escape')
             self.assertIsNone(menu())
             page.mouse.click(*at(*middle('items-1')), button='right')
-            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Swap f', 'Mirror', 'Mirror', 'Delete']])
+            self.assertEqual([page.evaluate('[selected,picked.length]'), [t[:6] for t in menu()]], [['items-1', 0], ['Duplic', 'Copy' + menu()[1][4:6], 'Cut' + menu()[2][3:6], 'Rotate', 'Colour', 'Swap f', 'Mirror', 'Mirror', 'Delete']])
             expect(page.locator('#planMenu button').first).to_be_focused()
             page.keyboard.press('ArrowDown')                # Copy, by the keyboard
             page.keyboard.press('Enter')
@@ -5799,7 +6128,7 @@ class EditorBrowser(unittest.TestCase):
             # on open floor: paste where the pointer was, select everything, fit
             count = page.evaluate('plan.items.length')
             page.mouse.click(*at(2400, 4300), button='right')
-            self.assertEqual([page.evaluate('selected'), [t.split('Ctrl')[0].split('⌘')[0] for t in menu()]], ['', ['Paste here', 'Select all', 'Mirror the floor left to right', 'Mirror the floor top to bottom', 'Fit planF']])
+            self.assertEqual([page.evaluate('selected'), [t.split('Ctrl')[0].split('⌘')[0] for t in menu()]], ['', ['Rename…', 'Floor finish…', 'Skirting…', 'Ceiling…', 'Walk from here', 'Paste here', 'Select all', 'Mirror the floor left to right', 'Mirror the floor top to bottom', 'Fit planF']])
             page.click('#planMenu button >> text=Paste here')
             hint('1 object pasted')
             self.assertEqual([page.evaluate('plan.items.length'), middle(f'items-{count}'), page.evaluate('selected')], [count + 1, [2400, 4300], f'items-{count}'])
@@ -5820,12 +6149,12 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('plan.items.length'), count - 2)
             page.click('#undo')
             self.assertEqual(page.evaluate('planYaml()'), before)
-            # with nothing copied Paste is off; on the other layers the plan has no menu of its own
+            # with nothing copied Paste is off; the layers without commands have no menu
             page.evaluate('copied=null')
             page.mouse.click(*at(2400, 4300), button='right')
-            self.assertEqual(menu()[0][:10] + menu()[0][-6:], 'Paste here (off)')
+            self.assertEqual(menu()[5][:10] + menu()[5][-6:], 'Paste here (off)')
             page.keyboard.press('Escape')
-            page.click('#layer-rooms')
+            page.click('#layer-outline')
             page.mouse.click(*at(2400, 4300), button='right')
             self.assertIsNone(menu())
             expect(page.locator('#pickSeveral')).to_be_hidden()
@@ -6410,6 +6739,164 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_right_click_actions(self):
+        """What a right-click offers on a room, a wall, a door, a window and a lamp, and that each command does it there."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8'))
+            raw['fittings'] = [dict(type='downlight', at=[2000, 2000]), dict(type='pendant', at=[3000, 3000])]
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000); page.goto(html.as_uri())
+            menu = lambda: page.evaluate('$("planMenu").hidden?null:[...$("planMenu").querySelectorAll("button")].map(b=>b.dataset.do+(b.disabled?" off":""))')
+            def right(x, y):
+                page.mouse.click(*page.evaluate('([x,y])=>{const m=drawing.getScreenCTM();return [m.a*x+m.e,m.d*y+m.f];}', [x, y]), button='right'); return menu()
+            do = lambda what: page.click(f'#planMenu [data-do="{what}"]')
+            value = page.evaluate; before = value('planYaml()'); saved = lambda: model.parse(yaml.safe_load(value('planYaml()')), plan)
+            room = value('String(plan.rooms.find(r=>inRoom(r,[2400,4300])).name)')
+            # a room, from the layer of objects
+            self.assertEqual(right(2400, 4300)[:5], ['roomName', 'roomFloor', 'roomSkirting', 'roomCeiling', 'walkHere']); self.assertEqual(page.text_content('#planMenu strong'), room)
+            do('roomName'); expect(page.locator('#r-name')).to_be_focused(); self.assertEqual([value('layer'), page.input_value('#r-name')], ['rooms', room])
+            # and from the layer of rooms, where Delete is there too
+            self.assertEqual(right(2400, 4300)[-1], 'r-delete'); do('roomCeiling'); expect(page.locator('#c-kind')).to_be_focused()
+            self.assertEqual(right(2400, -400), ['addRoom', 'findRooms', 'fit']); page.keyboard.press('Escape')
+            page.click('#layer-objects'); right(2400, 4300); do('roomFloor'); self.assertEqual(value('[materialsOpen,surface,floorRoom]'), [True, 'floor', room])
+            page.click('#plan'); right(2400, 4300); do('roomSkirting'); expect(page.locator('#skirtingStyle')).to_be_focused(); self.assertEqual(page.input_value('#skirtingRoom'), room)
+            page.select_option('#skirtingStyle', 'plain'); self.assertEqual([r.name for r in saved().rooms if r.skirting], [room]); page.click('#undo')
+            value('showMaterials(false)'); page.click('#plan'); right(2400, 4300); do('walkHere'); self.assertEqual(value('walking'), True)
+            self.assertTrue(value('Math.hypot(view.x-2400,view.y-4300)<60')); page.click('#plan')
+            # a wall: a door and a window go in where the pointer was
+            wall = value('plan.walls.findIndex(w=>w[1]===0&&w[2]-w[0]>4000)'); x, y = value('i=>middle(plan.walls[i])', wall)
+            spot = value("([x,y])=>{for(let u=700;u<9000;u+=100)if(directFit('window',[u,y],1200)&&directFit('door',[u,y],900)&&Math.abs(middle(directFit('window',[u,y],1200).obj.at)[0]-u)<60)return u;}", [x, y])
+            self.assertEqual(right(spot, y)[:4], ['doorHere', 'windowHere', 'wallFinish', 'front']); count = value('plan.windows.length'); do('windowHere')
+            self.assertEqual(value('[plan.windows.length,selected]'), [count + 1, f'windows-{count}']); self.assertAlmostEqual(value('middle(plan.windows.at(-1).at)[0]'), spot, delta=60); saved()
+            # a window and a door
+            self.assertEqual(right(spot, y)[:2], ['look', 'front']); do('front'); self.assertTrue(value('!!wallView&&wallThings(wallState().w).some(t=>t.o?.id===selected||t.id===selected)')); page.click('#plan')
+            page.click('#undo'); self.assertEqual(value('planYaml()'), before)
+            door = value('plan.doors.findIndex(d=>d.swing&&!d.passage&&!d.slide)'); swing = value('i=>plan.doors[i].swing', door); dx, dy = value('i=>middle(plan.doors[i].at)', door)
+            self.assertEqual(right(dx, dy)[:5], ['side', 'end', 'doorType', 'look', 'front']); do('side'); self.assertNotEqual(value('i=>plan.doors[i].swing', door), swing)
+            right(dx, dy); do('doorType'); expect(page.locator('#opens')).to_be_focused(); page.click('#undo')
+            # the finish of a wall: a new one, and the same again the second time
+            right(spot, y); do('wallFinish'); self.assertEqual(value('[layer,plan.wall_finishes.length,selected]'), ['wallfinish', 1, 'wf-0']); saved()
+            page.click('#layer-objects'); right(spot, y); do('wallFinish'); self.assertEqual(value('[plan.wall_finishes.length,selected]'), [1, 'wf-0']); page.click('#undo')
+            self.assertEqual(value('planYaml()'), before)
+            # lamps
+            page.click('#layer-services'); self.assertEqual(right(2000, 2000), ['lightPattern', 'serviceCopy', 'remove']); do('lightPattern'); expect(page.locator('#lightFile')).to_be_focused()
+            self.assertEqual(right(3000, 3000), ['lightPattern', 'svcTurn', 'serviceCopy', 'remove']); do('svcTurn'); self.assertEqual(value('plan.fittings[1].along'), 'down')
+            right(3000, 3000); do('serviceCopy'); self.assertEqual(value('[plan.fittings.length,plan.fittings[2].at,plan.fittings[2].along,selected]'), [3, [3300, 3300], 'down', 'fittings-2']); saved()
+            self.assertEqual(value('new Set(plan.fittings.map(f=>f.id).filter(Boolean)).size'), value('plan.fittings.filter(f=>f.id).length'))
+            right(2400, 4300); do('downlightHere'); self.assertEqual(value('plan.fittings.at(-1).type'), 'downlight'); right(2400, 4300); do('remove'); self.assertEqual(value('plan.fittings.length'), 3)
+            page.click('#serviceButtons button'); self.assertTrue(value('!!serviceTool')); right(2400, 4300); self.assertEqual([value('serviceTool'), menu()], [None, None])      # it puts the tool down
+            for _ in range(4): page.click('#undo')
+            self.assertEqual([value('planYaml()'), errors], [before, []]); browser.close()
+
+    def test_right_click_colours(self):
+        """Colour and material in the menu leads to the settings of a sofa, of two together, of a door and of a window."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8')); n = len(raw['items'])
+            raw['windows'][0].update(columns=2, frame='#222222')
+            raw['items'] += [dict(type='sofa', at=[2300, 3900, 3300, 4500]), dict(type='sofa', at=[2300, 4700, 3300, 5300])]
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000); page.goto(html.as_uri()); value = page.evaluate
+            def look(ident):
+                spot = value('id=>{const o=records().find(o=>o.id===id),m=drawing.getScreenCTM();return [m.a*(o.x+o.w/2)+m.e,m.d*(o.y+o.h/2)+m.f];}', ident)
+                page.mouse.click(*spot, button='right'); page.click('#planMenu [data-do="look"]'); return value('document.activeElement.id')
+            def colour(ident, now): value('([id,c])=>{$(id).value=c;$(id).dispatchEvent(new Event("change"));}', [ident, now])
+            saved = lambda: model.parse(yaml.safe_load(value('planYaml()')), plan)
+            before = value('planYaml()')
+            # one sofa, also with the panel closed
+            page.click('#panelToggle'); field = look(f'items-{n}'); self.assertRegex(field, '^p[cm]-'); self.assertEqual(page.get_attribute('#panelToggle', 'aria-expanded'), 'true')
+            colour(field, '#336655'); self.assertEqual(value('i=>Object.values(plan.items[i].colors)', n), ['#336655']); saved()
+            # two of them together
+            value('n=>{pick(["items-"+n,"items-"+(n+1)],"items-"+n);refresh();}', n); field = look(f'items-{n}'); colour(field, '#884422')
+            self.assertEqual(value('n=>[n,n+1].map(i=>Object.values(plan.items[i].colors)[0])', n), ['#884422'] * 2); saved()
+            # a door, a window with a design of its own, and one without
+            door = value('plan.doors.findIndex(d=>d.swing&&!d.passage&&!d.slide)'); self.assertEqual(look(f'doors-{door}'), 'doorGlass')
+            page.select_option('#doorGlass', 'walnut_veneer'); self.assertEqual(value('i=>plan.doors[i].finish', door), 'walnut_veneer'); saved()
+            self.assertEqual(look('windows-0'), 'winFrame'); colour('winFrame', '#aa5533'); self.assertEqual(value('plan.windows[0].frame'), '#aa5533'); saved()
+            self.assertEqual(look('windows-1'), 'winDesign'); expect(page.locator('#hint')).to_contain_text('My own design')
+            for _ in range(4): page.click('#undo')
+            self.assertEqual([value('planYaml()'), errors], [before, []]); browser.close()
+
+    def test_light_files(self):
+        """The file of a lamp's maker, loaded for one lamp and chosen for another, turned, copied and mirrored. What Studio draws is what the build makes."""
+        from test_light_files import FILES
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            base = Path(folder); html = base / 'editor.html'; raw = model.read_yaml(start.read_text(encoding='utf-8'))
+            raw['fittings'] = [dict(type='downlight', at=[2000, 2000], beam='narrow'), dict(type='pendant', at=[3000, 3000])]
+            raw['items'].append(dict(type='wall_light', at=[1000, 150, 1060, 260]))
+            plan = base / 'plan.yaml'; plan.write_text(yaml.safe_dump(raw), encoding='utf-8'); editor.write(model.load(plan), html)
+            for name, text in (('Leans.ies', FILES['leans']), ('same again.IES', FILES['leans']), ('broken.ies', FILES['cut']), ('round.ldt', FILES['ldt round'])): (base / name).write_bytes(text.encode())
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            choose = lambda name: page.evaluate("id=>{layer=id.startsWith('items')?'objects':'services';selected=id;refresh();}", name)
+            def same():
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), plan); made = json.loads(json.dumps(web.data(m, m.floors)))
+                got = page.evaluate('({files:lightFileData()||null,hung:hangFittings().map(f=>[f.type,f.light_file,f.light_turn||0,f.beam].map(v=>v??null))})')
+                self.assertEqual(got['hung'], [[f['type'], f.get('light_file'), f.get('light_turn', 0), f.get('beam')] for f in m.fittings])
+                self.assertEqual(got['files'], made.get('lightFiles'))
+            choose('fittings-0'); page.set_input_files('#lightFilePick', base / 'broken.ies'); expect(page.locator('#hint')).to_contain_text('it stops too early')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            page.set_input_files('#lightFilePick', base / 'Leans.ies'); expect(page.locator('#lightFileNote')).to_contain_text('188 lumens')
+            self.assertEqual(page.evaluate('(({id,...f})=>f)(plan.fittings[0])'), dict(type='downlight', at=[2000, 2000], light_file='Leans')); self.assertEqual(page.locator('#svcBeam').count(), 0)
+            page.fill('#lightTurn', '30'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            page.fill('#lightTurn', '400'); page.press('#lightTurn', 'Tab'); self.assertEqual(page.evaluate('plan.fittings[0].light_turn'), 30)
+            choose('fittings-1'); page.set_input_files('#lightFilePick', base / 'same again.IES'); expect(page.locator('#lightFile')).to_have_value('Leans')      # not kept twice
+            wall = page.evaluate("'items-'+(plan.items.length-1)"); choose(wall); page.set_input_files('#lightFilePick', base / 'round.ldt'); expect(page.locator('#lightFile')).to_have_value('round')
+            self.assertEqual(page.locator('#lightTurn').count(), 0); page.select_option('#lightFile', 'Leans'); page.fill('#lightTurn', '20'); page.press('#lightTurn', 'Tab')
+            self.assertEqual(page.evaluate('Object.keys(all.light_files)'), ['Leans', 'round']); same()
+            self.assertEqual(page.evaluate("buildScene(THREE,{...M,items:[],lightFiles:lightFileData(),fittings:hangFittings()}).lights.filter(l=>l.file).map(l=>l.file)"), ['Leans', 'Leans'])
+            page.evaluate("edit(()=>{const had=all.light_files;picked=['"+wall+"'];selected='"+wall+"';copyChosen();all.light_files={round:had.round};plan.items.pop();plan.fittings=plan.fittings.map(({light_file,light_turn,...f})=>f);pasteCopied();})")
+            self.assertEqual(page.evaluate('[Object.keys(all.light_files),plan.items.at(-1).light_file]'), [['round', 'Leans'], 'Leans'])      # as in another project
+            page.evaluate("edit(()=>{plan.fittings[0]={type:'downlight',at:[2000,2000],light_file:'Leans',light_turn:30};})")
+            turn = "[plan.fittings[0].light_turn,plan.items.at(-1).light_turn]"
+            page.evaluate('mirrorFloor(0)'); page.wait_for_function('plan.fittings[0].light_turn===150'); self.assertEqual(page.evaluate(turn), [150, 340]); same()
+            page.evaluate('mirrorFloor(1)'); page.wait_for_function('plan.fittings[0].light_turn===210'); self.assertEqual(page.evaluate(turn), [210, 20])
+            choose('fittings-0'); self.assertNotIn('up and down', page.locator('#lightFile option').evaluate_all('q=>q.map(o=>o.value)'))
+            had = page.evaluate('Object.keys(all.light_files)'); page.select_option('#lightFile', 'wall washer'); self.assertEqual(page.input_value('#lightTurn'), '0'); same()
+            page.evaluate("()=>{picked=[];selected='fittings-0';}"); self.assertEqual(page.evaluate('Object.keys(all.light_files)'), had)      # its name is enough
+            self.assertEqual(page.evaluate("keepLight('wall washer',lightFile('wall washer'))"), 'wall washer'); self.assertEqual(page.evaluate("keepLight('scallop',{...lightFile('round'),cd:[[1]]})"), 'scallop 2'); page.evaluate("()=>{delete all.light_files['scallop 2'];}")
+            choose('fittings-0'); page.select_option('#lightFile', ''); self.assertNotIn('light_file', page.evaluate('plan.fittings[0]')); same()
+            self.assertEqual(errors, []); browser.close()
+
+    def test_skirting(self):
+        """Skirting for the home and for one room, set in the panel. What Studio draws is what the build makes, also past the end of a curved wall."""
+        root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'
+        flat = lambda data: sorted((q['style'], q['color'], q['deep'], *(round(v) for v in r)) for q in data or [] for r in q['runs'])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(start), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=1440, height=900)); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(5000)
+            page.goto(html.as_uri()); before = page.evaluate('yaml()')
+            def same(source=start):
+                m = model.parse(yaml.safe_load(page.evaluate('planYaml()')), source)
+                got, made = flat(page.evaluate('skirtingData()')), flat(web.data(m, m.floors).get('skirting'))
+                self.assertEqual(len(got), len(made)); self.assertTrue(got)
+                for a, b in zip(got, made): self.assertEqual(a[:3], b[:3]); self.assertTrue(all(abs(u - v) <= 1 for u, v in zip(a[3:], b[3:])), (a, b))
+            page.click('#browseMaterials', timeout=30000); page.set_default_timeout(20000); page.click('#skirting summary')      # each change draws the 3D view again, without a graphics card
+            self.assertEqual(page.input_value('#skirtingStyle'), 'none'); self.assertFalse(page.is_visible('#skirtingHeight'))
+            page.select_option('#skirtingStyle', 'classic'); self.assertEqual(page.evaluate('all.skirting'), dict(height=100, style='classic', color='#f4f2ee', depth=15))
+            page.fill('#skirtingHeight', '150'); page.press('#skirtingHeight', 'Tab'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            page.fill('#skirtingHeight', '10'); page.press('#skirtingHeight', 'Tab'); expect(page.locator('#skirtingNote')).to_contain_text('40 to 400'); self.assertEqual(page.evaluate('all.skirting.height'), 150)
+            same()
+            page.select_option('#skirtingRoom', 'Bathroom'); self.assertEqual(page.input_value('#skirtingStyle'), 'home')
+            page.select_option('#skirtingStyle', 'none'); page.select_option('#skirtingRoom', 'Bedroom'); page.select_option('#skirtingStyle', 'rounded')
+            self.assertEqual(page.evaluate("plan.rooms.map(r=>[r.name,r.skirting?.style??r.skirting??null])"), [['Living room', None], ['Bathroom', False], ['Bedroom', 'rounded']])
+            same()
+            page.evaluate('mode(true)'); page.wait_for_function('scene'); self.assertTrue(page.evaluate("makeModel(true).children.length>0"))
+            page.evaluate('mode(false)')
+            for _ in range(4): page.click('#undo')
+            self.assertEqual(page.evaluate('yaml()'), before)
+            curved = root / 'examples/curved-wall.yaml'; raw = model.read_yaml(curved.read_text(encoding='utf-8'))
+            editor.write(model.load(curved), html); page.goto(html.as_uri()); page.evaluate('()=>{all.skirting=true;}')
+            made = flat(web.data(model.parse(dict(raw, skirting=True), curved), None)['skirting']); got = flat(page.evaluate('skirtingData()'))
+            self.assertEqual(len(got), len(made)); self.assertTrue(all(abs(u - v) <= 50 for a, b in zip(got, made) for u, v in zip(a[3:], b[3:])))
+            self.assertEqual(errors, []); browser.close()
+
     def test_wall_finishes_layer(self):
         """A finish is put on one wall and on a whole room, changed, cut to part of the wall, and it goes where its wall goes."""
         root = Path(__file__).resolve().parents[1]
@@ -6468,6 +6955,11 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#wfPattern', 'leaves')
             page.evaluate("$('wfColor').value='#9fb8a0';$('wfColor').onchange()")
             self.assertEqual(finishes()[1], dict(room='Living room', kind='wallpaper', pattern='leaves', color='#9fb8a0'))
+            page.select_option('#wfKind', 'petal_tiles')
+            page.evaluate("$('wfSecond').value='#224466';$('wfSecond').onchange()")
+            self.assertEqual(finishes()[1], dict(room='Living room', kind='petal_tiles', color='#9fb8a0', second='#224466'))
+            self.assertEqual(page.evaluate('wallFinishData()[1].finish.kind'), 'petal_tiles #9fb8a0 #224466')
+            page.click('#undo'); page.click('#undo')
             expect(page.locator('#wfTop')).to_be_disabled()   # it is the last one: it shows where finishes meet
             expect(page.locator('#wfCount')).to_have_text('2 finishes · 47.5 m²')
             m = built()
@@ -8237,7 +8729,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
 
             page.uncheck('#magnet')
             page.evaluate("pick(['items-0','items-2'],'items-2');refresh()")
-            expect(page.locator('#modelInk path[fill="#b98a6c"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
+            expect(page.locator('#modelInk path[fill="#c97f4e"]')).to_have_count(2); expect(page.locator('#modelInk [data-lift]')).to_have_count(0)
             middle = lambda i: page.evaluate("i=>{const o=records().find(o=>o.id==='items-'+i);return [o.x+o.w/2,o.y+o.h/2,thingBox(o).z1];}", i)
             sofa, was = middle(0), at(0, 2)
             drag(spot(sofa), spot([sofa[0] + 200, sofa[1] + 100, sofa[2]]))

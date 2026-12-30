@@ -17,7 +17,7 @@ function tourFloor(){
     const [a,b,c,d]=bounds(roomRings(r).flat());
     const size=r.size?.map(v=>[Number(String(v).replace(/^~/,'')),!String(v).startsWith('~')]);
     return {name:r.name,rects:r.rects,poly:r.shape||curvesHere(r)&&r.rects.length===1?roomRings(r)[0]:undefined,short:r.short,pin,spot,area:areaOf(r),size,
-      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:floorFinish(r)}:{}),...((floorFinish(r)||roomTiled(r))&&laidOf(r)?{laid:laidOf(r)}:{})};
+      box:[c-a,d-b],look:tourLook(r,spot),tile:roomTiled(r),bright:r.brightness,...(floorFinish(r)?{finish:laidFinish(floorFinish(r))}:{}),...((floorFinish(r)||roomTiled(r))&&laidOf(r)?{laid:laidOf(r)}:{})};
   });
   const {items:here,windows,doors}=sceneObjects(true), items=inTheGarden(here), stands=levelScene(items,doors);
   const used=records().filter(o=>o.key==='items');
@@ -66,9 +66,9 @@ function tourFloor(){
     return [...line,o.mm+dimensionMark(o),Math.floor(inches/120)+"' "+(inches%120/10)+'"',o.tour_only?1:0];
   });
   const extent=bounds([...M.outline,...dims.flatMap(d=>[d.slice(0,2),d.slice(2,4)])]);
-  const wallFinishes=wallFinishData(), railings=levelRails(railingData()), curtains=curtainData();
+  const skirting=skirtingData(), wallFinishes=wallFinishData(), railings=levelRails(railingData()), curtains=curtainData();
   const ends=M.under&&joinRegions([...bands[1].polys,...floorColumns().map(([x,y,w,l])=>[[[x-w/2,y-l/2],[x+w/2,y-l/2],[x+w/2,y+l/2],[x-w/2,y+l/2]]])].map(([r])=>[[leftTurning(r)]]));
-  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),wallFinishes:wallFinishes.length?wallFinishes:undefined,railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:plan.finishes||{},y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
+  return {...M,...(ends&&{wallTops:wallEnds(ends,M.under,M.ceil).map(k=>({polys:regionRound(k.polys),plane:k.plane}))}),...openSides(),...stands,columns:floorColumns(),hoods:floorSurrounds(),...shopData(),wallFinishes:wallFinishes.length?wallFinishes:undefined,skirting:skirting.length?skirting:undefined,lightFiles:lightFileData(),railings:railings.length?railings:undefined,curtains:curtains.length?curtains:undefined,palette:all.palette||{},sun:all.sun||defaultSun,finishes:Object.fromEntries(Object.entries(plan.finishes||{}).map(([on,s])=>[on,laidFinish(s)])),y:M.y??0,extent,rooms,items,doors,windows,dims,plan:walls,bands,fullWalls,lowWalls,
     fittings:hangFittings(),lifts:liftData(),solid:boxWalls(),curves:curveData(plan),leans:openWalls([]).parts.map(p=>posedBox(p.pose,p.box)),grid:{nx,ny,cell:100,runs}};
 }
 
@@ -83,7 +83,7 @@ function tourData(){
     const tour=(all.tour?.length?all.tour:names).filter(n=>names.includes(n));
     const extent=bounds(floors.flatMap(f=>[f.extent.slice(0,2),f.extent.slice(2)]));
     return {name:all.name,X,Y,extent,floors,tour:tour.length?tour:names,
-      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),accent:all.accent||'#6f4a37',...(outside&&{outside})};
+      start:startOf(0),sun:all.sun||defaultSun,lighting:planLighting(),...(all.environment?{environment:all.environment}:{}),accent:all.accent||'#6f4a37',...(outside&&{outside})};
   }finally{({floor,M,plan,obstacles}=saved);}
 }
 
@@ -106,7 +106,7 @@ function groundsOf(o){
 // Only the photos of the finishes that these floors show, as used in photofinish.py
 function photosOf(floors){
   const shown=new Set(floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish),...f.items.flatMap(i=>Object.values(i.cloth||{}))]).map(s=>s?.kind));
-  return Object.fromEntries(Object.entries(DATA.photos).filter(([kind])=>shown.has(kind)));
+  return Object.fromEntries(Object.entries(finishPhotos).filter(([kind])=>shown.has(kind)));
 }
 // A sentence that the tour can say in another language, as says() in web.py
 const tourSays=(text,put={})=>`<span data-say="${escapeText(text)}" data-put="${escapeText(JSON.stringify(put))}">${escapeText(text.replace(/\{(\w+)\}/g,(_,k)=>put[k]))}</span>`;

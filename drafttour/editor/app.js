@@ -45,9 +45,9 @@ function place(o,x,y,w=o.w,h=o.h) {
 // Reference images are immutable and may be large. Share them across undo states.
 function cloneFloor(fields){
   const own=fields.rooms?.some(floorFinish);
-  if(!fields.reference&&!fields.finishes&&!own) return structuredClone(fields);
+  if(!fields.reference&&!fields.finishes&&!fields.environment&&!own) return structuredClone(fields);
   // Finish settings are replaced on edit, so history can share each embedded image.
-  const {reference,finishes,...rest}=fields;
+  const {reference,finishes,environment,...rest}=fields;
   const copy={...fields,...structuredClone(rest)};
   if(finishes) copy.finishes={...finishes};
   if(own) copy.rooms=fields.rooms.map(room=>{const {floor,...rest}=room;return {...room,...structuredClone(rest)};});
@@ -358,7 +358,7 @@ function draw(){
     (firstPoint?`<circle cx="${firstPoint[0]}" cy="${firstPoint[1]}" r="${6/drawing.getScreenCTM().a}" fill="#d44d11"/>`:'')+
     (layer==='rooms'?'':plan.rooms.map(r=>label(...nameSpot(r,r.name,span*.017/1.3,true),r.name)).join(''))+(layer==='dimensions'?'':notesInk())+
     (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
-    (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#b98a6c33" stroke="#8a5236" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
+    (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#c97f4e33" stroke="#96532c" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
   if(checkOpen) drawing.insertAdjacentHTML('beforeend',layoutInk());
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
@@ -530,7 +530,7 @@ function section(now,before,text){ // the settings of a plan or of one floor, re
     const names=now.rooms.map(r=>String(r.name)), kept=now.wall_finishes.filter(f=>names.includes(String(f.room)));
     if(kept.length!==now.wall_finishes.length) now={...now,wall_finishes:kept};
   }
-  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
+  for(const key of [...Object.keys(types),'outline','rooms','dimensions','columns','hoods','canopies','signs','cladding','ceiling_openings','labels','stairs','lifts','services','fittings','context','start','wall_finishes','railings','levels','level_steps']){
     if(now[key]===undefined){if(before[key]!==undefined) delete parts[key];continue;} // the last one was deleted
     if(JSON.stringify(now[key])===JSON.stringify(before[key])) continue;
     const rows=Array.isArray(now[key])&&key!=='outline'?now[key].map(o=>'  - '+JSON.stringify(o)):null;
@@ -569,12 +569,12 @@ function planYaml(){
   if(all.floors&&models!==DATA.models) return levelsYaml();
   if(sheetModel) return Object.entries(fileDoc(all)).map(([k,v])=>k+': '+JSON.stringify(v)).join('\n')+'\n';
   const fields={...source.plan};
-  for(const key of ['sun','lighting','palette','pricing']){
+  for(const key of ['sun','lighting','environment','palette','pricing']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','schema']){
+  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','sections','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -597,9 +597,11 @@ function yaml(includeOptions=true){
     return Object.entries(doc).filter(([,v])=>v!==undefined).map(([k,v])=>k+': '+JSON.stringify(v)+'\n').join('')+
       placedModels([all,...plans.map(p=>p.plan)]);
   }
-  const notes=models.flatMap((m,i)=>(m.found||[]).filter(({at})=>!(planAt(i).stairs||[]).some(s=>overlaps(s.at,at))).map(({sure,steps,note,...s})=>
-    '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:'')));
-  return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'');
+  const found=models.flatMap((m,i)=>foundOn(i)), notes=found.filter(s=>s.shape!=='lift').map(({sure,steps,note,...s})=>
+    '#   - '+JSON.stringify(s)+(sure?'':'  # check which way is up')+(note?'  # '+note:''));
+  const shafts=found.filter(s=>s.shape==='lift').map(({at,door,sure})=>'#   - '+JSON.stringify({at,door})+(sure?'':'  # check the side of the door'));
+  return planYaml()+placedModels()+(notes.length?'\n# Stairs found in the scan. They need a floor to lead to: put these lines in the lower of the two floors.\n# stairs:\n'+notes.join('\n')+'\n':'')+
+    (shafts.length?'\n# Lifts found in the drawing. They need several floors: put these lines in the lowest floor that the lift serves.\n# lifts:\n'+shafts.join('\n')+'\n':'');
 }
 const planAt=i=>all.floors?.[i]||all;
 let saved=yaml();
@@ -652,15 +654,15 @@ function sceneObjects(live){
   const designs=designsOf(plan.windows||[]), corners=windowCorners(plan.windows||[]), free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,wall:corners[i]?.wall,arch:windowArch(o),form:windowForm(o,free),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1],v:!o.pose&&vertical(o.at)}));
-  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().map(l=>({...doorGeometry(l.entry),lift:l.id}))]:[];
+  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().flatMap(l=>l.used.map(s=>({...doorGeometry(s.entry),lift:l.id})))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const stands=levelScene(items,doors);
-  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
-    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],slab:null});
+  const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
+    rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],...(live?shopData():{canopies:undefined,signs:undefined}),slab:null});
   const mats=new Map();
   function mesh(geo,mat,cloth=building.MATS[mat]?.cloth){
     if(cloth&&!geo.attributes.uv) geo=layCloth(T,geo,undefined,cloth.grain);
@@ -671,7 +673,12 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     }
     if(!mats.has(mat)){
       const onWall=/^wf\d+$/.test(mat)&&wallFinishes[mat.slice(2)]?.finish, ofRoom=/^rf\d+$/.test(mat)?plan.rooms[mat.slice(2)]:null, finish=onWall||(ofRoom?floorFinish(ofRoom):plan.finishes?.[mat]);
-      const options=finish?finishOptions(T,finish,paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      const options=finish?finishOptions(T,laidFinish(finish),paint):{color:mat==='lamp'?0xffffff:building.MATS[mat]?.c||mat.replace(/^(shade|clear) /,'')};
+      if(all.environment?.reflections&&!finish&&building.MATS[mat]){
+        const {r,m}=building.MATS[mat];
+        if(r!==undefined)options.roughness=r;
+        if(m!==undefined)options.metalness=m;
+      }
       if(building.MATS[mat]?.clear)Object.assign(options,{transparent:true,opacity:building.MATS[mat].clear,depthWrite:false});
       if(mat.startsWith('clear '))Object.assign(options,{transparent:true,opacity:.25,depthWrite:false});
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
@@ -718,7 +725,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
     for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
-    const glass=new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
+    const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))]);
@@ -748,10 +755,10 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   if(live) batchSurfaces(scene);
   if(live&&building.halos.length){const glow=haloMesh(T,building.halos);scene.add(glow);scene.userData.halo=glow.material;}
   for(const mesh of scene.children){
-    if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && mesh.material.map) finishUV(T,mesh.geometry);
+    if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && (mesh.material.map||mesh.material.normalMap||mesh.material.roughnessMap)) finishUV(T,mesh.geometry);
   }
   for(const mesh of scene.children){
-    if(mesh.isMesh&&!mesh.material.transparent&&mesh.material.isMeshStandardMaterial){
+    if(mesh.isMesh&&!mesh.material.transparent&&!mesh.material.transmission&&mesh.material.isMeshStandardMaterial){
       mesh.castShadow=mesh.receiveShadow=true;
     }
   }
@@ -760,7 +767,24 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   scene.userData.lamp=mats.get('lamp');
   scene.userData.shades=[...mats].filter(([key])=>String(key).startsWith('shade ')).map(([,material])=>material);
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
-  if(!only&&!shut) addGarden(scene,live);
+  if(!only&&!shut){
+    if(all.environment?.contact||all.environment?.occlusion){
+      const map=floorShade(T,X,Y,boxWalls(),items,all.environment);
+      for(const mesh of scene.children)if(mesh.material?.userData.surface==='floor')shadeFloorMesh(T,mesh,map,X,Y);
+    }
+    addGarden(scene,live);
+  }
+  if(live&&!only&&!shut){
+    if(all.environment?.rays){
+      scene.userData.openings=[windows,M.outline,boxWalls()];
+      scene.userData.beamSun=null;
+    }
+    if(all.environment?.auto_exposure)scene.userData.meter=windowMeter(windows);
+    if(all.environment?.reflections){
+      scene.userData.mirrorShapes=building.mirrors;
+      scene.userData.probe=walkProbe(T,renderer,scene,all.environment);
+    }
+  }
   updateLighting(scene,live);
   return scene;
 }
@@ -779,10 +803,18 @@ function disposeModel(){
   dropScene(previous);
 }
 function dropScene(previous){
+  if(previous.userData.natureFrame)cancelAnimationFrame(previous.userData.natureFrame);
+  previous.userData.probe?.clear();
+  previous.userData.liveMirrors?.dispose();
   previous.userData.daylight.sun.shadow.dispose();
   const materials=new Set();
   previous.traverse(o=>{if(o.userData.garden) return;o.geometry?.dispose();if(o.material) materials.add(o.material);});
-  for(const material of materials){material.map?.dispose();material.dispose();}
+  const textures=new Set();
+  for(const material of materials){
+    for(const t of [material.map,material.normalMap,material.roughnessMap,material.aoMap])if(t)textures.add(t);
+    material.dispose();
+  }
+  for(const t of textures)t.dispose();
 }
 function recoverPreview(lost,info){
   if(renderer!==lost)return;
@@ -795,7 +827,7 @@ function recoverPreview(lost,info){
   delete next.dataset.renderer;
   canvas.replaceWith(next);
   bindModelCanvas(next);
-  try{disposeModel();environment?.dispose();}
+  try{disposeModel();editorPanorama.clear();environment?.dispose();}
   catch(error){console.warn('Could not release the old scene.',error);}
   environment=null;
   try{lost.dispose();}catch(error){console.warn('Could not release the lost device.',error);}
@@ -817,7 +849,7 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();scene.environment=environment.texture;paint();
+    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();animateOutside(scene);
   }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
 }
 function cutawayCamera(aspect){
@@ -994,7 +1026,7 @@ setupPricing();
 setupSales();
 setupOutside();
 setupLighting();
-setupMaterials();
+setupMaterials();setupSkirting();
 setupFurniture();
 setupSwap();
 const openCabinetry=setupCabinetry();

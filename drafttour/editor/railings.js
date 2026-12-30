@@ -5,7 +5,7 @@ const RAIL=DATA.railings;                                  // types, widths on t
 let railTool=null, railLast={}, railSeen=null;
 const balconyOf=room=>room.balcony===true?'glass':room.balcony||null;          // a kind of railing, none, or nothing for a room indoors
 const railingOf=room=>RAIL.types[balconyOf(room)]?[balconyOf(room),room.railing_height??RAIL.height]:null;
-const floorFinish=room=>room.floor&&typeof room.floor==='object'?{scale:1,rotation:0,...room.floor}:null;      // the finish that a room has for its own floor
+const floorFinish=room=>room.floor&&typeof room.floor==='object'?{scale:DATA.tilings[room.floor.kind]?.size??1,rotation:0,...room.floor}:null;      // the finish that a room has for its own floor
 const roomTiled=room=>(room.floor??(balconyOf(room)||room.ceiling==='sky'?'tile':''))==='tile';      // a balcony or a terrace has tiles unless the plan says otherwise
 const railPath=o=>o.line?[o.line.slice(0,2),o.line.slice(2)]:o.path;
 const railLength=path=>path.slice(1).reduce((n,q,i)=>n+gapTo(path[i],q),0);
@@ -216,15 +216,15 @@ function railingOverlay(px){
   const art=[];
   plan.rooms.forEach((room,i)=>{
     if(!balconyOf(room)) return;
-    const id='deck-'+i, active=id===selected, color=active?'#8a5236':'#6b635a', [u,v]=roomCentre(room);
+    const id='deck-'+i, active=id===selected, color=active?'#96532c':'#6b635a', [u,v]=roomCentre(room);
     art.push([active,`<g data-id="${id}"><title>${escapeText(room.name)}</title>`+roomRings(room).map(r=>`<polygon points="${r.join(' ')}" fill="${color}" fill-opacity="${active?.2:.09}" stroke="${color}" stroke-width="${px*(active?2.5:1.2)}"/>`).join('')+'</g>'+
       text(u,v+span*.024,railingOf(room)?RAIL.types[railingOf(room)[0]]:'No railing',color)+
       balconyRails(i).map(q=>`<path d="M${q.path.map(p=>p.join(' ')).join('L')}" fill="none" stroke="${color}" stroke-width="${(active?4:2)*px}" pointer-events="none"/>`).join('')]);
   });
   (plan.railings||[]).forEach((o,i)=>{
-    const id='rail-'+i, active=id===selected, path=railPath(o), d='M'+path.map(p=>p.join(' ')).join('L'), color=active?'#8a5236':'#1d1b19';
+    const id='rail-'+i, active=id===selected, path=railPath(o), d='M'+path.map(p=>p.join(' ')).join('L'), color=active?'#96532c':'#1d1b19';
     art.push([active,`<g data-id="${id}" fill="none"><title>${escapeText(railingEntries().find(q=>q.id===id).name)}</title><path d="${d}" stroke="transparent" stroke-width="${18*px}"/><path d="${d}" stroke="${color}" stroke-width="${(active?4:2.5)*px}"/>`+
-      (active?path.map(([x,y],k)=>`<circle data-handle="${k}" cx="${x}" cy="${y}" r="${7*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:move"/>`).join(''):'')+'</g>']);
+      (active?path.map(([x,y],k)=>`<circle data-handle="${k}" cx="${x}" cy="${y}" r="${7*px}" fill="white" stroke="#96532c" stroke-width="${2*px}" style="cursor:move"/>`).join(''):'')+'</g>']);
   });
   return art.sort((p,q)=>p[0]-q[0]).map(p=>p[1]).join('')+(railTool?.from?`<circle cx="${railTool.from[0]}" cy="${railTool.from[1]}" r="${6*px}" fill="#d44d11" pointer-events="none"/>`:'');
 }

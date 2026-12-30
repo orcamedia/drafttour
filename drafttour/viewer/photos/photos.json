@@ -142,5 +142,17 @@
   "source": "https://3dtextures.me/2019/08/22/rug-005/",
   "by": "Katsukagi",
   "licence": "CC0"
+ },
+ "zellige": {
+  "name": "Zellige",
+  "like": "tile",
+  "color": "#e6dfd0",
+  "size": 1,
+  "gain": 1.306,
+  "rough": 0.1,
+  "sheen": 0,
+  "source": "tools/zellige.py",
+  "by": "DraftTour",
+  "licence": "CC0"
  }
 }

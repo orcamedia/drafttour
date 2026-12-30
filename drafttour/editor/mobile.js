@@ -282,7 +282,7 @@ function setupMobile(){
   };
 
   setupPinch(drawing);
-  if(DATA.pwa)setupProjects();
+  if(DATA.pwa){setupProjects();setupCapture();}
 }
 function foldDock(folded){
   $('dock').classList.toggle('folded',folded);

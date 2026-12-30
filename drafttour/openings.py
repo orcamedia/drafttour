@@ -9,7 +9,7 @@ from types import SimpleNamespace as NS
 
 OPENS = dict(fixed='does not open', left='turns on its left side', right='turns on its right side', top='turns on its top side', bottom='turns on its bottom side',
              slide_left='slides to the left', slide_right='slides to the right', louvre='slats that let air through')
-GLASS = dict(clear='clear', frosted='lets light in, not the view', tinted='dark, against the sun')
+GLASS = dict(clear='clear', frosted='lets light in, not the view', tinted='dark, against the sun', ribbed='upright ribs that blur what is behind them')
 NONE = 'none'                                             # a window with no glass and no frame, such as a serving hatch
 KEYS = 'columns', 'rows', 'opens', 'frame', 'frame_width', 'glass', 'opens_in', 'inside'
 SIDES = dict(down=(0, 1), up=(0, -1), right=(1, 0), left=(-1, 0))

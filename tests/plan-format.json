@@ -1,5 +1,5 @@
 {
- "schema": 32,
+ "schema": 43,
  "known": {
   "arches": [
    "corners",
@@ -149,6 +149,7 @@
   ],
   "ids": [
    "areas",
+   "canopies",
    "ceiling_openings",
    "cladding",
    "columns",
@@ -173,6 +174,7 @@
    "railings",
    "rooms",
    "services",
+   "signs",
    "skylights",
    "stairs",
    "steps",
@@ -255,6 +257,8 @@
    "door",
    "floors",
    "id",
+   "opens",
+   "second_door",
    "width"
   ],
   "light directions": [
@@ -442,7 +446,8 @@
    "walnut_veneer",
    "white_marble",
    "wicker",
-   "woven_linen"
+   "woven_linen",
+   "zellige"
   ],
   "railings": [
    "bars",
@@ -480,6 +485,17 @@
    "height",
    "lens",
    "look"
+  ],
+  "settings of canopy": [
+   "at",
+   "color",
+   "drop",
+   "face",
+   "height",
+   "id",
+   "kind",
+   "stripe",
+   "thickness"
   ],
   "settings of ceiling_opening": [
    "at",
@@ -546,6 +562,8 @@
    "height",
    "id",
    "length",
+   "light_file",
+   "light_turn",
    "line",
    "material",
    "shine",
@@ -556,6 +574,7 @@
    "width"
   ],
   "settings of floor": [
+   "canopies",
    "ceiling",
    "ceiling_openings",
    "cladding",
@@ -581,6 +600,7 @@
    "reference",
    "rooms",
    "services",
+   "signs",
    "stairs",
    "wall_finishes",
    "walls",
@@ -619,6 +639,8 @@
    "island",
    "lamp",
    "left",
+   "light_file",
+   "light_turn",
    "material",
    "metal",
    "mirror",
@@ -875,12 +897,18 @@
    "shape",
    "short",
    "size",
+   "skirting",
    "stand"
   ],
   "settings of sales_plan": [
    "key_plan",
    "subtitle",
    "units"
+  ],
+  "settings of section": [
+   "at",
+   "look",
+   "name"
   ],
   "settings of service": [
    "amps",
@@ -893,6 +921,19 @@
    "line",
    "type"
   ],
+  "settings of sign": [
+   "at",
+   "board",
+   "color",
+   "depth",
+   "face",
+   "height",
+   "id",
+   "lit",
+   "size",
+   "text",
+   "weight"
+  ],
   "settings of stairs": [
    "at",
    "color",
@@ -901,7 +942,8 @@
    "shape",
    "turn",
    "up",
-   "width"
+   "width",
+   "winders"
   ],
   "settings of start": [
    "at",
@@ -912,6 +954,7 @@
    "accent_dark",
    "area",
    "brand",
+   "canopies",
    "ceiling",
    "ceiling_openings",
    "cladding",
@@ -923,6 +966,7 @@
    "door_height",
    "doors",
    "doors_open",
+   "environment",
    "finishes",
    "fittings",
    "floors",
@@ -933,6 +977,7 @@
    "level_steps",
    "levels",
    "lifts",
+   "light_files",
    "lighting",
    "name",
    "north",
@@ -948,7 +993,10 @@
    "sales_plan",
    "scale",
    "schema",
+   "sections",
    "services",
+   "signs",
+   "skirting",
    "stairs",
    "start",
    "sun",
@@ -981,6 +1029,7 @@
    "room",
    "rotation",
    "scale",
+   "second",
    "to"
   ],
   "settings of window": [
@@ -1016,6 +1065,14 @@
    "pocket",
    "wall"
   ],
+  "tiles in two colours": [
+   "checkerboard",
+   "hexagon_tiles",
+   "petal_tiles",
+   "scallop_tiles",
+   "star_tiles",
+   "triangle_tiles"
+  ],
   "tub metals": [
    "black",
    "brass",
@@ -1043,26 +1100,33 @@
   ],
   "wall finishes": [
    "boucle",
+   "checkerboard",
    "concrete",
    "fluted",
    "green_marble",
    "herringbone",
+   "hexagon_tiles",
    "limewash",
    "loop_rug",
    "marble",
    "oak_planks",
    "paint",
    "panels",
+   "petal_tiles",
    "saddle_leather",
+   "scallop_tiles",
    "slats",
+   "star_tiles",
    "terrazzo",
    "tile",
+   "triangle_tiles",
    "wallpaper",
    "walnut_veneer",
    "white_marble",
    "wicker",
    "wood",
-   "woven_linen"
+   "woven_linen",
+   "zellige"
   ],
   "wall light directions": [
    "around",
@@ -1078,6 +1142,7 @@
   "window glass": [
    "clear",
    "frosted",
+   "ribbed",
    "tinted"
   ],
   "window opens": [
@@ -1099,6 +1164,14 @@
    "opens",
    "opens_in",
    "rows"
+  ],
+  "worktop and splashback finishes": [
+   "green_marble",
+   "oak_planks",
+   "terrazzo",
+   "walnut_veneer",
+   "white_marble",
+   "zellige"
   ]
  }
 }

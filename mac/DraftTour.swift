@@ -19,6 +19,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
     var projects: URL?                                     // the folder Studio keeps them in
     var job = ""                                           // the long task Studio is busy with
     var said = "", line = ""
+    var file: URL?                                         // a project file that was double-clicked, until Studio knows it
     let logFile = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/DraftTour.log")
     var log: FileHandle?                                   // what Studio says since its last start
     var asking = false, agreed = false, quitting = false
@@ -93,9 +94,24 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
             if one.hasPrefix("Projects are kept in ") { projects = URL(fileURLWithPath: String(one.dropFirst(21))) }
             if address == nil, one.hasPrefix("Open http://127.0.0.1:"), let found = URL(string: String(one.dropFirst(5).prefix { $0 != " " })) {
                 address = found
-                web.load(URLRequest(url: found))
+                if file == nil { web.load(URLRequest(url: found)) } else { offer() }
             }
+            if one == "Offered", let address { web.load(URLRequest(url: address)) }    // the start screen shows what is in the file
         }
+    }
+
+    /// Project files that were double-clicked, or dropped on the app's icon. One at a time: the start screen asks about it.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let one = urls.first(where: { $0.isFileURL && !$0.path.contains("\n") }) else { return }
+        file = one
+        if address != nil { offer() }
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func offer() {
+        guard let file, let keep else { return }
+        self.file = nil
+        try? keep.fileHandleForWriting.write(contentsOf: Data("Open \(file.path)\n".utf8))
     }
 
     func ended() {
@@ -623,6 +639,9 @@ extension App {
                                                 context: nil, characters: words[0], charactersIgnoringModifiers: flags.contains(.shift) ? words[0].uppercased() : words[0], isARepeat: false, keyCode: UInt16(words.last ?? "") ?? 0) { NSApp.sendEvent(event) }
             }
             then("sent")
+        case "file":
+            application(NSApp, open: [URL(fileURLWithPath: rest)])
+            then("opened")
         case "again":
             again.performClick(nil)
             then("pressed")

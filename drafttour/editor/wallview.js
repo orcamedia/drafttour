@@ -43,7 +43,7 @@ function pieceRing({x,y,w,h,obj}){
   return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([a,b])=>[mid[0]+a*Math.cos(t)+b*Math.sin(t),mid[1]-a*Math.sin(t)+b*Math.cos(t)]);
 }
 // The lowest and the highest point of a piece as it is built, from its own underside, and whether above_floor lifts it.
-const pieceHeights=new Map(), BUILDING=['plan','fullWalls','lowWalls','doors','windows','partitions','columns','solid','lifts','stairs','rises','skyholes','open','voids','leans','hoods','fittings','curves','curtains','railings','wallFinishes']; // left out: the piece alone is built
+const pieceHeights=new Map(), BUILDING=['plan','fullWalls','lowWalls','doors','windows','partitions','columns','solid','lifts','stairs','rises','skyholes','open','voids','leans','hoods','canopies','signs','fittings','curves','curtains','railings','wallFinishes','skirting']; // left out: the piece alone is built
 function pieceTall(item){
   const key=JSON.stringify({...item,x:0,d:0,above_floor:0});
   if(pieceHeights.has(key)) return pieceHeights.get(key);
@@ -280,12 +280,12 @@ function wallInk(w,high,things){
   out.push(text(w.long/2,28*px,lengthText(Math.round(w.long))),text(-26*px,Y(high/2),lengthText(Math.round(high)),'middle',true));
   const size=t=>(t.u1-t.u0)*(t.z1-t.z0);
   for(const t of things.slice().sort((a,b)=>size(b)-size(a))){             // the small ones over the large ones
-    const held=t.key!=='services'&&isHeld(t.key),on=t===q,point=t.key==='services',color=on?'#8a5236':point?serviceColors[serviceTypes[t.obj.type][1]]:'#6b635a';
+    const held=t.key!=='services'&&isHeld(t.key),on=t===q,point=t.key==='services',color=on?'#96532c':point?serviceColors[serviceTypes[t.obj.type][1]]:'#6b635a';
     const grow=Math.max(0,(18*px-(t.u1-t.u0))/2),rise=Math.max(0,(18*px-(t.z1-t.z0))/2);                              // a finger has to find it
     const more=point?Math.max(0,16*px-(t.z1-t.z0))/2:0;                                                               // and an eye has to read it
     out.push(`<g data-id="${t.id}"${held?' pointer-events="none"':''} style="cursor:${held?'default':'grab'}"><title>${escapeText(t.name+(t.open?' · height not set':''))}</title>`+
       `<rect x="${t.u0-grow}" y="${Y(t.z1)-rise}" width="${t.u1-t.u0+2*grow}" height="${t.z1-t.z0+2*rise}" fill="transparent"/>`+
-      `<rect class="wallThing" x="${t.u0-more}" y="${Y(t.z1)-more}" width="${t.u1-t.u0+2*more}" height="${t.z1-t.z0+2*more}" fill="${on?'#b98a6c33':point?'#ffffffd9':'transparent'}" stroke="${color}" stroke-width="${(on?2.5:point?1.5:1)*px}"${t.open?` stroke-dasharray="${4*px} ${3*px}"`:''}${on||point?'':' stroke-opacity=".35"'}/>`+
+      `<rect class="wallThing" x="${t.u0-more}" y="${Y(t.z1)-more}" width="${t.u1-t.u0+2*more}" height="${t.z1-t.z0+2*more}" fill="${on?'#c97f4e33':point?'#ffffffd9':'transparent'}" stroke="${color}" stroke-width="${(on?2.5:point?1.5:1)*px}"${t.open?` stroke-dasharray="${4*px} ${3*px}"`:''}${on||point?'':' stroke-opacity=".35"'}/>`+
       (point?`<text x="${(t.u0+t.u1)/2}" y="${Y((t.z0+t.z1)/2)}" text-anchor="middle" dominant-baseline="central" font-family="Menlo,monospace" font-weight="700" font-size="${(t.z1-t.z0+2*more)*.55}" fill="${color}" pointer-events="none">${escapeText(serviceTypes[t.obj.type][3])}</text>`:'')+'</g>');
   }
   for(const [k,at] of wallDrag?.guides||[]) out.push(`<path pointer-events="none" stroke="#ac4c08" stroke-width="${1.5*px}" stroke-dasharray="${6*px} ${4*px}" d="${k==='u'?`M${at} ${Y(z)}v${tall}`:`M${u} ${Y(at)}h${wide}`}"/>`);
@@ -293,10 +293,10 @@ function wallInk(w,high,things){
     // How far it is from the floor, from the ceiling and from what is beside it.
     const mid=(q.u0+q.u1)/2,level=(q.z0+q.z1)/2,beside=things.filter(t=>t!==q&&t.z0<q.z1&&t.z1>q.z0&&!wallRiders(things,q).includes(t));
     const left=Math.max(0,...beside.filter(t=>t.u1<=q.u0+1).map(t=>t.u1)),right=Math.min(w.long,...beside.filter(t=>t.u0>=q.u1-1).map(t=>t.u0)),low=q.middle?level:q.z0;
-    const upright=(x,a,b)=>b-a>20?`<path pointer-events="none" stroke="#8a5236" stroke-width="${px}" d="M${x} ${Y(a)}V${Y(b)}M${x-5*px} ${Y(a)}h${10*px}M${x-5*px} ${Y(b)}h${10*px}"/>`+text(x+7*px,Y((a+b)/2),lengthText(Math.round(b-a)),'start'):'';
-    const across=(a,b,h)=>b-a>20?`<path pointer-events="none" stroke="#8a5236" stroke-width="${px}" d="M${a} ${Y(h)}H${b}M${a} ${Y(h)-5*px}v${10*px}M${b} ${Y(h)-5*px}v${10*px}"/>`+text((a+b)/2,Y(h)-9*px,lengthText(Math.round(b-a))):'';
+    const upright=(x,a,b)=>b-a>20?`<path pointer-events="none" stroke="#96532c" stroke-width="${px}" d="M${x} ${Y(a)}V${Y(b)}M${x-5*px} ${Y(a)}h${10*px}M${x-5*px} ${Y(b)}h${10*px}"/>`+text(x+7*px,Y((a+b)/2),lengthText(Math.round(b-a)),'start'):'';
+    const across=(a,b,h)=>b-a>20?`<path pointer-events="none" stroke="#96532c" stroke-width="${px}" d="M${a} ${Y(h)}H${b}M${a} ${Y(h)-5*px}v${10*px}M${b} ${Y(h)-5*px}v${10*px}"/>`+text((a+b)/2,Y(h)-9*px,lengthText(Math.round(b-a))):'';
     out.push(upright(mid,0,low),upright(mid,q.z1,high),across(left,q.u0,level),across(q.u1,right,level));
-    for(const edge of isLocked(q.key)?[]:q.edges||[]) out.push(`<rect data-edge="${edge}" x="${mid-16*px}" y="${Y(edge==='top'?q.z1:q.z0)-5*px}" width="${32*px}" height="${10*px}" rx="${4*px}" fill="white" stroke="#8a5236" stroke-width="${2*px}" style="cursor:ns-resize"><title>${edge==='top'?'Drag its top':'Drag its sill'}</title></rect>`);
+    for(const edge of isLocked(q.key)?[]:q.edges||[]) out.push(`<rect data-edge="${edge}" x="${mid-16*px}" y="${Y(edge==='top'?q.z1:q.z0)-5*px}" width="${32*px}" height="${10*px}" rx="${4*px}" fill="white" stroke="#96532c" stroke-width="${2*px}" style="cursor:ns-resize"><title>${edge==='top'?'Drag its top':'Drag its sill'}</title></rect>`);
   }
   return out.join('');
 }
@@ -312,7 +312,7 @@ function drawWall(){
   $('scale').textContent=Math.round(zoom*100)+'% · '+w.name;
   wallView.wall=w;wallView.deep=wallDeep(things);
   wallView.items=new Set(things.filter(t=>t.key==='items').map(t=>t.i));
-  const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.palette,plan.finishes,plan.wall_finishes,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
+  const version=JSON.stringify([floor,wallView.room,wallView.side,all.lighting,all.environment,all.palette,plan.finishes,plan.wall_finishes,plan.walls,plan.windows,plan.doors,plan.partitions,plan.fittings,plan.rooms,[...wallView.items].map(i=>plan.items[i])]);
   if(version===wallVersion) return paint();
   wallVersion=version;
   if(!wallTimer) wallTimer=setTimeout(()=>{wallTimer=null;if(wallView) renderModel();},wallDrag?90:0); // the outlines go at once, the model follows

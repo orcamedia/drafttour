@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 from shapely.geometry import Polygon
 
-from .. import bake, jobs, models, photofinish, web
+from .. import bake, jobs, lightfiles, models, photofinish, web
 from ..model import LIGHT_DEFAULTS
 from . import cycles, looks, view
 
@@ -148,12 +148,14 @@ def surfaces(folder, m):
         if photo := photofinish.pictures([kind]).get(kind):     # its colour is taken as light, not as rgb ** 2.2, so that its average comes out right
             light = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4) * photo['gain']
             material |= dict(image=photo['map'], r=photo['rough'], gain=[float(c) for c in light], **({'normal': photo['bumps']} if 'bumps' in photo else {}))
-            repeat, sheen, wander = photo['size'], photofinish.KINDS[kind]['sheen'], .02
+            repeat, sheen, wander = photo['size'], photofinish.KINDS.get(kind, {}).get('sheen', 0), .02
         angle = math.radians(material.get('rotation', 0))
         materials.append(dict(
             color=material.get('gain') or [float(c) for c in rgb**2.2], rough=material.get('r', rough), metal=material.get('m', 0), holes=material.get('holes', 0),
             scale=material.get('scale', repeat), cos=math.cos(angle), sin=math.sin(angle), kind=kind or 'plain', own=bool(material.get('image')),
             relief=relief, sheen=sheen or (looks.spec('fabric')[3] if material.get('cloth') else 0), wander=wander, box=bool(material.get('box')), model=bool(material.get('model'))))
+    files = {k: q for f in m.floors for k, q in lightfiles.data(f.light_files, f.lights_used).items()}
+    lightfiles.prepare(folder, scene['lights'], files)
     return scene['lights'], settings, materials, scene['materials']
 
 
@@ -177,8 +179,8 @@ def write_job(folder, m):
             there, image = first[key]
             if image and there == i:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4, 'leaf': 5, 'tint': 6}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
-        row(len(lights))
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'ribbed': 3, 'tinted': 4, 'water': 4, 'leaf': 5, 'tint': 6}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
+        row(len(lights)); tables, files = {}, {k: q for f in m.floors for k, q in lightfiles.data(f.light_files, f.lights_used).items()}
         for lamp in lights:
             direction = np.array(lamp['dir'], float)
             direction /= np.linalg.norm(direction)
@@ -186,7 +188,11 @@ def write_job(folder, m):
             side /= np.linalg.norm(side)
             power = np.array(lamp['c']) * lamp['e'] * settings['lamps'] / math.pi**2
             half = lamp.get('spread', math.pi)/2           # a cone fades to nothing at this angle. The lamp gives as much light as without one
-            row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power, *((math.tan(half), 1/(math.tan(half) - half)) if half < 1.57 else (0, 0)))
+            row(*lamp['p'], *np.cross(side, direction)*lamp['w'], *side*lamp['l'], *direction, *power, *((math.tan(half), 1/(math.tan(half) - half)) if half < 1.57 else (0, 0)), tables.setdefault(lamp['ies'], len(tables)) if lamp.get('ies') else -1, *lamp.get('a0', (0, 0, 0)))
+        row(len(tables))                                   # how much brighter than an even lamp each measured one is, for every degree away from its axis and every direction around
+        for name in tables:
+            given = lightfiles.gain(*next((files[l['file']], l['up']) for l in lights if l.get('ies') == name))
+            row(len(given), len(given[0]), *(f'{x:.6g}' for r in given for x in r))
 
 
 def write_photo(folder, m, shots, samples):

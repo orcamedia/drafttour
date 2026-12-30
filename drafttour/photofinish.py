@@ -1,4 +1,5 @@
-"""Finishes from photos: herringbone, terrazzo, linen and others. viewer/photos has their pictures, which tools/photofinish.py made, and photos.json says of each
+"""Finishes from photos: herringbone, terrazzo, linen and others, and zellige, which tools/zellige.py draws. viewer/photos has their pictures, which
+tools/photofinish.py made, and photos.json says of each
 
     name    what people call it
     like    which of the drawn finishes it is a kind of. What knows only those, such as the sales plan, treats it as one
@@ -12,13 +13,20 @@ import functools
 import json
 from pathlib import Path
 
+from . import tilings
+
 FOLDER = Path(__file__).parent / 'viewer/photos'
 KINDS = json.loads((FOLDER / 'photos.json').read_text(encoding='utf-8'))
 
 
 def family(kind):
     """The drawn finish that this one is a kind of: wood for herringbone."""
-    return KINDS[kind]['like'] if isinstance(kind, str) and kind in KINDS else kind
+    return (KINDS | tilings.KINDS)[kind]['like'] if isinstance(kind, str) and kind in KINDS | tilings.KINDS else kind
+
+
+def called(kind):
+    """What people call it, or None for a drawn finish."""
+    return (KINDS | tilings.KINDS).get(kind, {}).get('name')
 
 
 @functools.lru_cache(None)
@@ -33,7 +41,7 @@ def pictures(kinds=None):
         if kinds is not None and kind not in kinds: continue
         out[kind] = {k: q[k] for k in ('name', 'like', 'color', 'size', 'gain', 'rough')} | dict(map=_picture(f'{kind}.webp'))
         if bumps := _picture(f'{kind}-bumps.webp'): out[kind]['bumps'] = bumps
-    return out
+    return out | {kind: tilings.picture(kind) for kind in sorted(kinds or (), key=str) if tilings.family(kind)}
 
 
 # What a part of a piece of furniture can be made of. Not herringbone, which is laid on floors, and not limewash
@@ -41,6 +49,8 @@ FABRICS = [kind for kind, q in KINDS.items() if q['like'] == 'carpet']
 WOODS, STONES = ['oak_planks', 'walnut_veneer'], [kind for kind, q in KINDS.items() if q['like'] == 'marble']
 COVERS = [*FABRICS, *WOODS, *STONES]
 CABINETS = [*WOODS, *STONES]                            # and the fronts, worktop, splashback and plinth of a run of cabinets
+TILED = ('worktop', 'splashback')                       # the parts of a run that can have tiles as well
+TOPS = [*CABINETS, *(kind for kind, q in KINDS.items() if q['like'] == 'tile')]
 
 
 def cloth(opts):
@@ -60,4 +70,4 @@ def door(d):
 def used(floors):
     """The kinds that these floors show, as web.data has the floors: only their pictures go into a tour."""
     specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []), *(s for i in f.get('items') or [] for s in (i.get('cloth') or {}).values()), *(d.get('cloth') for d in f.get('doors') or []))]
-    return {s['kind'] for s in specs if s and s.get('kind') in KINDS}
+    return {s['kind'] for s in specs if s and (s.get('kind') in KINDS or tilings.family(s.get('kind')))}

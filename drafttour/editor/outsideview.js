@@ -56,11 +56,13 @@ function forgetGarden(group){
 const groundPictures={};                                            // kept for as long as the page is open
 // low: without trees and what else would hide the rooms from above
 function gardenGroup(data,low){
-  const seen=low?roomsSeen:gardenSeen, look=JSON.stringify([plan.finishes?.wall,all.palette]);
+  const seen=low?roomsSeen:gardenSeen, look=JSON.stringify([plan.finishes?.wall,all.palette,all.environment?.breeze,all.environment?.ripples]);
   if(seen?.look===look) return seen.group;
   if(seen) forgetGarden(seen.group);
   const T=THREE, group=new T.Group(), {parts,mats}=buildOutside(T,low?{...data,roof:null,bands:data.bands.filter(b=>b.z0<=0),plants:data.plants.filter(p=>p.type==='shrub')}:data,data.planting==='realistic'), made={}, glow=gardenGlow(T,data,models[0].outline), night=[];
-  mats.outerwall.c=data.walls?.color||plan.finishes?.wall?.color||'#ede6d9';
+  mats.outerwall.c=data.walls?.color||laidFinish(plan.finishes?.wall)?.color||'#ede6d9';
+  const foliage=gardenMotion();
+  let water=false;
   for(const {name,mat,geo,level} of parts){
     const d=mats[mat];
     if(!made[mat]){
@@ -77,7 +79,8 @@ function gardenGroup(data,low){
     const mesh=new T.Mesh(geo,made[mat]);
     mesh.castShadow=!d.clear&&!/^(ground|pool|seabed)/.test(mat);mesh.receiveShadow=!d.clear;mesh.userData={garden:true,part:name,level};
     group.add(mesh);
-    if(d.waves){const shine=new T.Mesh(geo,waterShine(T,groundPictures,8));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
+    if(!low&&all.environment?.breeze)foliage.add(mesh,mat);
+    if(d.waves){water=true;const shine=new T.Mesh(geo,waterShine(T,groundPictures,8));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
   }
   if(!data.sea){
   // The edge of the land, like the side of a scale model, so that nobody looks under the ground into a pool
@@ -89,11 +92,34 @@ function gardenGroup(data,low){
   land.userData={garden:true,part:'Land'};group.add(land);
   }
   group.userData={night:on=>night.forEach(f=>f(on)),drop:()=>glow?.drop()};
+  if(!low&&(foliage.active()||water&&all.environment?.ripples)){
+    let drift=0;
+    group.userData.motion=dt=>{
+      if(foliage.active())foliage.move(dt,all.environment?.breeze||0);
+      if(water&&all.environment?.ripples){
+        drift+=dt*(.3+2*all.environment.ripples);
+        waterDrift(groundPictures,drift);
+      }
+    };
+  }
   const kept={look,group};
   if(low) roomsSeen=kept;else gardenSeen=kept;
   return group;
 }
 // Around the rooms of the floor on screen: the garden, seen from the height of this floor, and the pools that stand on it
+function animateOutside(world){
+  const move=world.children.find(o=>o.userData.motion)?.userData.motion;
+  if(!move||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  let last=performance.now();
+  const tick=now=>{
+    if(scene!==world||canvas.hidden)return;
+    if(!document.hidden&&now-last>=50){
+      move(Math.min(.1,(now-last)/1000));last=now;paint();
+    }
+    world.userData.natureFrame=requestAnimationFrame(tick);
+  };
+  world.userData.natureFrame=requestAnimationFrame(tick);
+}
 function addGarden(scene,live){
   const data=outsideParts();
   if(!data) return;

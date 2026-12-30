@@ -1,6 +1,7 @@
 // Make every file in the project's output folder. Only Studio can do this, with the same code as build.py.
 const buildKinds=[ // heading, what it is for, which files. The first match wins
   ['For your client','Interactive tour',/-tour\.html$/],
+  ['For your client','360° tour · every room as a picture to look around in',/-360\.html$/],
   ['For your client','Client packet · plans, areas, furniture and tour in one file',/-packet\.html$/],
   ['For your client','Review tour · the client can pin comments and sign off',/-review\.html$/],
   ['For your client','Sales plan · in colour and furnished, with room sizes and areas',/-sales-plan(-[a-z0-9-]+)?\.pdf$/],
@@ -26,6 +27,9 @@ const buildKinds=[ // heading, what it is for, which files. The first match wins
   ['Drawings','Garden schedule · plants, lights, paving, fence, pools and furniture',/-garden-schedule\.pdf$/],
   ['Drawings','Spreadsheet of the garden, for quotes and orders',/-garden-schedule\.csv$/],
   ['Drawings','Picture of the garden schedule',/-garden-schedule(-\d+)?\.png$/],
+  ['Drawings','Sections · the building cut from the ground to the roof',/-sections\.pdf$/],
+  ['Drawings','Sections for CAD',/-sections\.dxf$/],
+  ['Drawings','Picture of the sections',/-sections(-\d+)?\.png$/],
   ['Drawings','A3 sheet · print at 100%',/\.pdf$/],
   ['Drawings','Editable CAD drawing',/\.dxf$/],
   ['For you','Your plan in red over the original drawing',/^check-against-original.*\.png$/],
@@ -63,10 +67,62 @@ function showBuilt(result){
   $('buildTests').hidden=false;
   $('buildFolder').textContent='Saved in '+result.folder;
 }
+// The 360° tour takes minutes, so it is made after the other files, as work that goes on while one edits.
+let aroundHeard=null; // told how that work goes, by the window that shows it
+function setupAround(){ // returns what to do when a build starts, and when its files are there
+  const too=$('aroundToo'),quality=$('aroundQuality'),now=$('aroundNow'),says=(...lines)=>$('aroundStatus').replaceChildren(...lines.filter(Boolean).map(line=>Object.assign(document.createElement('span'),{textContent:line})));
+  const slow=DATA.studio.slow?'Without Blender this PC draws the pictures on its processor, which can take minutes for each. Start with Preview.':'';
+  let ready=false,making=false,older=false;               // older: the files were built again since that work started
+  $('buildAround').hidden=!!DATA.studio.off?.includes('render');
+  too.checked=localStorage.getItem('drafttour-360')==='yes';
+  quality.value=localStorage.getItem('drafttour-360-quality')||'standard';
+  if(!quality.value) quality.value='standard';
+  function shows(){
+    quality.hidden=!too.checked;
+    quality.disabled=making;
+    now.hidden=!too.checked||!ready||making;
+  }
+  async function make(){
+    making=true;older=false;shows();
+    try{
+      if(jobRuns()) throw Error('Studio is busy with “'+jobSeen.title+'”. Wait until it is ready.');
+      aroundHeard=heard;
+      await startJob('render',{draft:yaml(false),room:'',kind:'tour',quality:quality.value},true);
+    }catch(error){aroundHeard=null;making=false;says(error.message);shows();}
+  }
+  function heard(job){
+    if(['running','stopping'].includes(job.state)) return says((older?'Making the 360° tour of the plan as it was before':'Making the 360° tour')+' · '+Math.floor(job.part*100)+'%'+jobLeft(job),'You can close this window and go on editing.');
+    aroundHeard=null;making=false;
+    says(job.state==='done'?'The 360° tour is ready.':job.state==='failed'?job.error:'Stopped.');
+    if(job.state==='done'&&ready){
+      const row=buildRow({name:job.result.file,size:job.result.size},buildKinds.find(k=>k[2].test(job.result.file))[1]);
+      const last=[...$('buildList').children].findIndex((e,i)=>i&&e.tagName==='H3');
+      $('buildList').insertBefore(row,$('buildList').children[last]||null);   // at the end of what is for the client
+    }
+    shows();
+    if(job.state==='done') now.hidden=true;
+  }
+  too.onchange=()=>{localStorage.setItem('drafttour-360',too.checked?'yes':'');if(!making) says(too.checked&&!ready?'It starts when the other files are ready.':'',too.checked?slow:'');shows();};
+  quality.onchange=()=>{localStorage.setItem('drafttour-360-quality',quality.value);shows();};
+  now.onclick=make;
+  return {
+    starts(){ready=false;if(!making) says(too.checked?'It starts when the other files are ready.':'',too.checked?slow:'');shows();},
+    ends(built){
+      ready=built;
+      if(!built&&!making) says('');
+      shows();
+      if(built&&too.checked&&!$('buildAround').hidden){
+        if(making){older=true;says('Making the 360° tour of the plan as it was before');}
+        else make();
+      }
+    }
+  };
+}
 function setupBuild(){
   const dialog=$('buildDialog');
   $('buildFiles').hidden=!savable();
   if(!savable()) return;
+  const around=setupAround();
   let busy=false;
   dialog.oncancel=e=>{if(busy) e.preventDefault();};
   $('closeBuild').onclick=()=>dialog.close();
@@ -81,11 +137,14 @@ function setupBuild(){
     $('buildChecks').hidden=$('buildTests').hidden=true;
     $('buildFolder').textContent='';
     $('buildStatus').textContent='Making the drawings, room schedule and tours…';
+    around.starts();
     dialog.showModal();
+    let built=false;
     try{
       const response=await studioRequest('build',JSON.stringify({version:DATA.studio.version})).catch(e=>{throw e instanceof TypeError?Error('Studio is not running. Start it again, then build.'):e;});
       showBuilt(await response.json());
+      built=true;
     }catch(e){$('buildStatus').textContent=e.message;}
-    finally{busy=$('closeBuild').disabled=false;}
+    finally{busy=$('closeBuild').disabled=false;around.ends(built);}
   };
 }

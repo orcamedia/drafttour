@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, shopfront, showers, stairs, switches, tilings, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -25,15 +25,15 @@ SEATS = 100                                               # at one table, desk, 
 SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
-    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
-        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside schema',
-    floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
-          'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn width leave id color',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
-    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam flipped switch id', service='type at line label height count amps lights id',
-    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
-    sales_plan='subtitle units key_plan', key_plan='floor unit parts',
-    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge id')
+    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods canopies signs '
+        'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting environment notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files sections schema',
+    floor='id name height ceiling door_height reference outline walls columns doors windows hoods canopies signs cladding partitions railings items rooms labels dimensions '
+          'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn winders width leave id color',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id', canopy='at face height kind thickness drop color stripe id', sign='text at face height size depth weight color board lit id',
+    partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam light_file light_turn flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam light_file light_turn flipped switch id', service='type at line label height count amps lights id',
+    room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level skirting id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
+    sales_plan='subtitle units key_plan', key_plan='floor unit parts', section='name at look',
+    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color second from to pattern image scale rotation glow face corners radius edge id')
 
 
 # Editor name, drawing layer, geometry, plan abbreviation.
@@ -224,6 +224,7 @@ def parse_design(raw, path, home=None):
         raw = {**raw, 'tour': [t for t in stops if t not in around]}
     m = _parse_design(raw, path, home)
     m.warnings += copies
+    from . import sections                                 # it needs this module
     m.outside, m.garden = None, {}
     if raw.get('outside') is not None:
         if twice := sorted({r.name for f in m.floors for r in f.rooms} & {*around}):
@@ -240,6 +241,11 @@ def parse_design(raw, path, home=None):
         wrong, over = [], outside.roofed(m.garden, len(m.floors)) if m.outside and m.outside.data['roof'] else None
         for i, (f, above) in enumerate(zip(m.floors, [*m.floors[1:], None])): ceilingholes.build(f, m.outside.data['roof'] if i == over else None, above, wrong)
         if wrong: raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
+    m.sections = []
+    if raw.get('sections') is not None:
+        wrong = []; m.sections = sections.read(raw, m.floors, wrong, m.warnings)
+        if wrong: raise PlanError(f'{path} has {len(wrong)} problem(s):\n' + '\n'.join('  - ' + w for w in wrong))
+        for f in m.floors: f.sections = m.sections
     # A library fixture starts off unless the plan already specifies an intensity.
     # All floors share the switch. Older plans keep their existing lighting.
     if 'lamps' not in m.lighting and any(models.entry(i.model).get('lampWatts')
@@ -291,7 +297,7 @@ def _parse_design(raw, path, home=None):
         if 'height' in f and (type(f['height']) not in (int, float) or not 0 < f['height'] < 1e5):
             raise PlanError(f'{path}: {title}: height must be a number of mm, from this floor to the next')
         try:
-            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [l for l in shafts if l.lo <= i <= l.hi], i == outside.roofed(raw.get('outside'), len(raw['floors'])))
+            m = load_floor(one, path, title, below, i == len(raw['floors']) - 1, f.get('height'), home, [lifts.on(l, i) for l in shafts if l.lo <= i <= l.hi], i == outside.roofed(raw.get('outside'), len(raw['floors'])))
         except PlanError as e:
             raise PlanError(f'{title}: {e}')
         m.level, m.elevation, m.title = i, up, title
@@ -404,10 +410,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
     stop()
-    for key in 'outline walls rooms columns doors windows hoods partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
+    for key in 'outline walls rooms columns doors windows hoods canopies signs partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
-    for key in 'start context reference palette finishes lighting brand sales_plan'.split():
+    for key in 'start context reference palette finishes lighting environment brand sales_plan'.split():
         if raw.get(key) is not None and not isinstance(raw[key], dict):
             bad.append(f'{key}: expected key: value settings')
     stop()
@@ -424,6 +430,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append(str(e))
         mark = {}
     stop()
+    light_files = lightfiles.read(raw.get('light_files'), home or path.parent, bad)
     if not raw['rooms']: bad.append('rooms: add at least one room')
     if len(raw['outline']) < 3: bad.append('outline: give at least three points')
     for key in ('ceiling', 'door_height'):
@@ -464,14 +471,23 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append(f'pricing: {e}')
     m.finishes = raw.get('finishes') or {}
     def finish_of(spec, w):                                # the finish of a surface: of the whole level, or the floor of one room
-        if spec.get('kind') not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom', *photofinish.KINDS):
-            bad.append(f'{w}: unknown texture. Use wood, tile, marble, carpet, concrete, paint, {", ".join(photofinish.KINDS)} or custom')
+        if spec.get('kind') not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom', *photofinish.KINDS, *tilings.KINDS):
+            bad.append(f'{w}: unknown texture. Use wood, tile, marble, carpet, concrete, paint, {", ".join([*photofinish.KINDS, *tilings.KINDS])} or custom')
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec.get('color'))):
             bad.append(f'{w} needs a colour such as "#c2a37d"')
         for key, low, high in [('scale', .1, 10), ('rotation', 0, 360)]:
             if not number(spec.get(key)) or not low <= spec[key] <= high:
                 bad.append(f'{w}: {key} must be between {low} and {high}')
-        if set(spec) - {'kind', 'color', 'scale', 'rotation', 'image'}:
+        if 'second' in spec and spec.get('kind') not in tilings.KINDS: bad.append(f'{w}: only tiles in two colours have a second one: {", ".join(tilings.KINDS)}')
+        elif 'second' in spec and not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec['second'])): bad.append(f'{w}: second needs a colour such as "#2b2a28"')
+        for key, high in [('roughness', 1), ('metalness', 1), ('relief', 2)]:
+            if key in spec and (not number(spec[key]) or not 0 <= spec[key] <= high):
+                bad.append(f'{w}: {key} must be between 0 and {high}')
+        for key in ('normal', 'roughness_map'):
+            if key in spec and (not isinstance(spec[key], str) or len(spec[key]) > 2_000_000 or
+                                not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', spec[key])):
+                bad.append(f'{w}: {key} needs an embedded JPEG texture')
+        if set(spec) - {'kind', 'color', 'second', 'scale', 'rotation', 'image', 'roughness', 'metalness', 'relief', 'normal', 'roughness_map'}:
             bad.append(f'{w}: unexpected setting')
         if spec.get('kind') == 'custom':
             image = spec.get('image')
@@ -486,6 +502,33 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     for k, v in m.palette.items() if isinstance(m.palette, dict) else [(m.palette, '')]:
         if k not in MATERIALS: bad.append(f'palette: unknown material "{k}". Available: {", ".join(MATERIALS)}')
         elif not re.fullmatch(r'#[0-9a-fA-F]{6}', str(v)): bad.append(f'palette: {k} needs a colour such as "#c2a37d"')
+    m.environment = raw.get('environment') or {}
+    limits = dict(rotation=360, intensity=3, brightness=3, contact=1, occlusion=1, rays=1, haze=1, breeze=1, ripples=1)
+    optics = dict(fov=(40, 90), ior=(1, 2.4), thickness=(1, 50))
+    choices = dict(glass=('clear', 'smoke', 'frosted'), tone=('aces', 'agx', 'neutral'))
+    for key, value in m.environment.items():
+        if key in ('reflections', 'auto_exposure'):
+            if not isinstance(value, bool): bad.append(f'environment: {key} must be true or false')
+            continue
+        if key in choices:
+            if value not in choices[key]: bad.append(f'environment: {key} must be one of {", ".join(choices[key])}')
+            continue
+        if key in optics:
+            low, high = optics[key]
+            if not number(value) or not low <= value <= high:
+                bad.append(f'environment: {key} must be between {low} and {high}')
+            continue
+        if key == 'preset':
+            if value not in ('coast', 'hills') or 'image' in m.environment:
+                bad.append('environment: use coast or hills as the preset, or provide an image')
+        elif key == 'image':
+            if not isinstance(value, str) or len(value) > 24_000_000 or not re.fullmatch(
+                    r'data:image/(?:jpeg|vnd\.radiance);base64,[A-Za-z0-9+/]+={0,2}', value):
+                bad.append('environment: use an embedded Radiance HDR or JPEG panorama')
+        elif key not in limits:
+            bad.append(f'environment: unknown setting "{key}". Allowed: preset, image, reflections, auto_exposure, {", ".join([*limits, *optics, *choices])}')
+        elif not number(value) or not 0 <= value <= limits[key]:
+            bad.append(f'environment: {key} must be between 0 and {limits[key]}')
     m.lighting = raw.get('lighting') or {}
     limits = dict(direct=(0, 2), sky=(0, 2), warmth=(0, 1), softness=(0, 1), lamps=(0, 2), exposure=(.5, 2))
     for key, value in m.lighting.items():
@@ -585,7 +628,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             m.columns.append([*c, c[2]] if len(c) == 3 else list(c))
 
     own = raw.get('doors') or []
-    for i, o in enumerate([*own, *(l.entry for l in m.lifts)] if isinstance(own, list) else own):
+    for i, o in enumerate([*own, *(q for l in m.lifts for q in l.entries)] if isinstance(own, list) else own):
         w = f'door {i + 1}'
         if not keys(o, 'door', w, ('swing',)) or o.get('swing') not in tuple(TURN):
             if isinstance(o, dict) and o.get('swing') not in tuple(TURN): bad.append(f'{w}: swing must be up, down, left or right')
@@ -670,7 +713,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                           slide=kind, fold=folded, **{'arrow': [], 'park': [], 'back': [], 'block': [], 'rail': None, **extra}))
     if m.door_height > m.ceiling and any(d.tall is None for d in m.doors):
         bad.append(f'door_height: the doors are {m.door_height:g} mm high and the ceiling is at {m.ceiling:g}. Give a door_height that fits under it')
-    for l, d in zip(m.lifts[::-1], m.doors[::-1] if not bad else ()): d.lift = l
+    for l, d in zip([l for l in m.lifts for _ in l.entries][::-1], m.doors[::-1] if not bad else ()): d.lift = l
     m.ceiling_holes, m.pierced, m.sky_data = ceilingholes.read(raw.get('ceiling_openings'), keys, bad), [], []
     for i, o in enumerate(raw.get('windows') or []):
         w = f'window {i + 1}'
@@ -696,6 +739,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             sill, head = o.get('sill', 250), o.get('head', 2400)
             if not 0 <= sill < head: bad.append(f'hood {i + 1}: head {head} must be above sill {sill}, and sill cannot be below the floor'); continue
             m.hoods.append(NS(at=o['at'], sill=sill, head=head))
+    shopfront.read(raw, m, keys, nums, bad)
     m.cladding = raw.get('cladding') or []
     if not isinstance(m.cladding, list): bad.append('cladding: expected a list of shapes'); m.cladding = []
     for i, points in enumerate(m.cladding):
@@ -822,7 +866,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if not isinstance(c, dict) or not c: bad.append(f'{w} ({t}): finishes needs one for each material, such as {{fabric: boucle}}'); continue
             if wrong := [k for k in c if not row and k not in MATERIALS and not (got and re.fullmatch(r'part[1-9]\d?', str(k)))]:
                 bad.append(f'{w} ({t}): finishes: unknown material "{wrong[0]}". Available: {", ".join(MATERIALS)}' + (', or part1, part2 and so on for the parts of a model' if got else '')); continue
-            if wrong := [k for k, v in c.items() if v not in photofinish.COVERS]: bad.append(f'{w} ({t}): finishes: {wrong[0]} must be one of {", ".join(photofinish.COVERS)}'); continue
+            if wrong := [k for k, v in c.items() if not row and v not in photofinish.COVERS]: bad.append(f'{w} ({t}): finishes: {wrong[0]} must be one of {", ".join(photofinish.COVERS)}'); continue
             opts['finishes'] = dict(c)
         if wrong := basics.problem(o, t, not got and not row and 'parametric' not in o, m.ceiling): bad.append(f'{w} ({t}): {wrong}'); continue
         if not got and not row and 'parametric' not in o: basics.settle(opts, t)
@@ -837,10 +881,11 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'switch' in o and (t != 'wall_light' or not switches.good(o['switch'])): bad.append(f'{w} ({t}): switch is for a wall_light, the name of the switch that works it: {switches.WORDS}'); continue
         if t == 'wall_light':
             if got: bad.append(f'{w} ({t}): leave model out. The lamps of the library are type: decor'); continue
-            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', 'switch', *walllights.USUAL}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
+            if extra := o.keys() - {'type', 'at', 'face', 'angle', 'added', 'switch', *walllights.USUAL, 'light_file', 'light_turn'}: bad.append(f'{w} ({t}): remove {", ".join(sorted(extra))}'); continue
             if error := walllights.problem(o, b if r % 2 else a, a if r % 2 else b, m.ceiling): bad.append(f'{w} ({t}): {error}'); continue
-            opts = walllights.settings(o)
-        elif lost := [k for k in ('shine', 'tone', 'beam') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
+            if error := lightfiles.problem(o, light_files): bad.append(f'{w} ({t}): {error}'); continue
+            opts = walllights.settings(o) | {k: o[k] for k in ('light_file', 'light_turn') if o.get(k)}
+        elif lost := [k for k in ('shine', 'tone', 'beam', 'light_file', 'light_turn') if k in o]: bad.append(f'{w} ({t}): {lost[0]} is for a wall_light'); continue
         elif (lost := [k for k in ('glass', 'opening', 'metal') if k in o and not (k == 'metal' and t == 'tub')]) and (t != 'shower' or got): bad.append(f'{w} ({t}): {lost[0]} is for a shower without a model'); continue
         if wrong := tubs.problem(o, t, b if r % 2 else a, a if r % 2 else b, not got): bad.append(f'{w} ({t}): {wrong}'); continue
         if t == 'tub' and opts.get('metal') == 'chrome': del opts['metal']      # what its tap is anyway
@@ -931,16 +976,18 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         w = f'stairs {i + 1}'
         if not keys(o, 'stairs', w, ('at', 'up')) or not rects([o['at']], w): continue
         if o['up'] not in tuple(TURN): bad.append(f'{w}: up is the way you walk on the first steps: up, down, left or right (on the page)'); continue
-        if o.get('shape', 'straight') not in ('straight', 'l', 'u', 'spiral'): bad.append(f'{w}: shape must be straight, l, u or spiral'); continue
+        if o.get('shape', 'straight') not in ('straight', 'l', 'u', 'three', 'spiral'): bad.append(f'{w}: shape must be straight, l, u, three or spiral'); continue
         if o.get('turn', 'right') not in ('left', 'right'): bad.append(f'{w}: turn must be left or right'); continue
         if last: bad.append(f'{w}: there is no floor above to lead to'); continue
         if 'leave' in o and (o.get('shape') != 'spiral' or o['leave'] not in tuple(TURN)): bad.append(f'{w}: leave is for spiral stairs, the way you walk off at the top: up, down, left or right'); continue
+        if 'winders' in o and (type(o['winders']) is not bool or o['winders'] and o.get('shape') not in ('l', 'u', 'three')): bad.append(f'{w}: winders is true or false, for stairs that turn: l, u and three'); continue
         if o.get('shape') == 'spiral' and 'width' in o: bad.append(f'{w}: a spiral takes its width from at, so leave width out'); continue
         if o.get('shape') == 'spiral' and min(o['at'][2] - o['at'][0], o['at'][3] - o['at'][1]) < 1200: bad.append(f'{w}: spiral stairs need at least 1200 by 1200 mm'); continue
-        if 'color' in o and (o.get('shape') == 'spiral' or not re.fullmatch(r'#[0-9a-fA-F]{6}', str(o['color']))): bad.append(f'{w}: color is that of timber stairs, such as "#8a4a2b", for straight, l and u'); continue
-        try: st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'))
+        if 'color' in o and (o.get('shape') == 'spiral' or not re.fullmatch(r'#[0-9a-fA-F]{6}', str(o['color']))): bad.append(f'{w}: color is that of timber stairs, such as "#8a4a2b", for straight, l, u and three'); continue
+        try: st = stairs.build(o['at'], o['up'], o.get('shape', 'straight'), o.get('turn', 'right'), o.get('width'), m.height, o.get('leave'), bool(o.get('winders')))
         except ValueError as e: bad.append(f'{w}: {e}'); continue
         if st.width < (500 if st.spiral else 600) or st.going < 120: bad.append(f'{w}: {o["at"]} is too small for {st.steps} steps up {m.height} mm'); continue
+        if st.winders and st.width < 700: bad.append(f'{w}: stairs with winders must be at least 700 mm wide, and these are {st.width:.0f}. Make them wider, or leave winders out'); continue
         if st.going < (170 if st.spiral else 220): warn.append(f'{w}: the steps are only {st.going:.0f} mm deep. That is steep: {"190 mm or more where you walk" if st.spiral else "220 mm or more"} is usual{". Make it wider, or try the other turn or leave" if st.spiral else ""}')
         stairs.rails(st, solid_walls); st.color = o.get('color')
         m.stairs.append(st)
@@ -952,6 +999,8 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if at.difference(shell).area > 1e4: bad.append(f'{where}: part of the shaft lies outside the outline of this floor')
         if any(at.intersection(st.hole).area > 1 for st in m.stairs + m.below): bad.append(f'{where}: the shaft overlaps the stairs')
         if any(at.intersection(box(*o.at)).area > 1 for o in m.lifts[:i]): bad.append(f'{where}: the shaft overlaps another lift')
+    home_skirt, wrong = skirting.read(raw.get('skirting'), 'plan')
+    if wrong: bad.append(wrong)
     names = set()
     for i, o in enumerate(raw['rooms']):
         w = f'room {i + 1}'
@@ -1026,13 +1075,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if not isinstance(o.get('brightness', 1), (int, float)) or not .3 <= o.get('brightness', 1) <= 3: bad.append(f'{w}: brightness must be between 0.3 and 3 (1 is normal)'); continue
         if not isinstance(o.get('label'), (str, int, float, type(None))): bad.append(f'{w}: label must be text'); continue
         if wrong := floorlevels.height(o.get('level', 0)): bad.append(f'{w}: {wrong}'); continue
+        skirt, wrong = skirting.read(o.get('skirting'), w, home_skirt)
+        if wrong: bad.append(wrong); continue
         own = o.get('floor')                               # tile, or a finish that this room has for itself
         if isinstance(own, dict):
-            own = dict(scale=1, rotation=0) | own; finish_of(own, f'{w}: floor')
+            own = dict(scale=tilings.KINDS.get(str(own.get('kind')), {}).get('size', 1), rotation=0) | own; finish_of(own, f'{w}: floor')
         elif own is not None and not isinstance(own, str): bad.append(f'{w}: floor is tile, or a finish such as {{kind: marble, color: "#eeeae3"}}'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor', 'tile' if deck or sky else None) == 'tile', finish=own if isinstance(own, dict) else None, outdoor=bool(deck) or sky, sky=sky, railing=(deck, o.get('railing_height', railings.HEIGHT)) if deck in railings.TYPES else None, label='' if (label := o.get('label', str(o['name']).upper())) is None else str(label), label_height=o.get('label_height', 220),
-                          pin=o.get('pin', c), pinned='pin' in o, stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo'), camera=o.get('camera') or {}, level=o.get('level', 0)))
+                          pin=o.get('pin', c), pinned='pin' in o, stand=o.get('stand', c), look=o.get('look'), U=U, over=over, heights=(m.ceiling, m.ceiling), short=str(o['short']) if o.get('short') else None, brightness=o.get('brightness', 1), photo=o.get('photo'), camera=o.get('camera') or {}, level=o.get('level', 0), skirt=skirt))
     # railings: on the open sides of balconies, then the ones the plan draws
     m.railings = []
     stands = [[[a, b], [c, b], [c, e], [a, e]] for a, b, c, e in m.walls + [[x - cw / 2, d - cl / 2, x + cw / 2, d + cl / 2] for x, d, cw, cl in m.columns]] + [railings.band(q[:2], q[2:], t) for q, t in m.slants]
@@ -1152,7 +1203,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if w.design and shapes.panes(w.form, w.design)[1]: bad.append(f'window {i + 1}: a pane that opens has to be a whole rectangle, and its shape cuts one. Let that pane be fixed, or change columns and rows')
     m.wall_finishes = wall_finishes.read(raw.get('wall_finishes'), m.rooms, m.ceiling, keys, nums, number, bad, warn)
     curved = [(o.cut if hasattr(o, 'cut') else shape_of(o), o.arch, top) for them in ([(d, d.base + d.high) for d in m.doors], [(w, w.head) for w in m.windows]) for o, top in them if o.arch]
-    warn += wall_finishes.resolve(m, m.wall_finishes, [(f, 0, solid_walls) for f in [min([0, *(h for h, _ in m.uneven)])] if f] + solid_bands, curved, [c for c, _ in m.curved], [(shape_of(w), w) for w in m.windows if w.form])
+    onto = lambda them: wall_finishes.resolve(m, them, [(f, 0, solid_walls) for f in [min([0, *(h for h, _ in m.uneven)])] if f] + solid_bands, curved, [c for c, _ in m.curved], [(shape_of(w), w) for w in m.windows if w.form])
+    warn += onto(m.wall_finishes)
+    skirting.place(m, raw, onto)
     m.skies = []                                           # what is open to the sky: the room, and on to the edge of the building where it stops short of it
     for r in m.rooms:
         if not r.sky: continue
@@ -1300,9 +1353,9 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if 'at' in st: warn.append(f"start.at: moved to free floor at {m.start['at']}")
     ways = [(q.head, 'the top') for q in m.below] + [(q.foot, 'the foot') for q in m.stairs]
     arrive = [(l.inside, 'lift') for l in m.lifts if below and l.lo < below.level + 1]      # people can also come from a lift
-    for l in m.lifts:
-        c = near(l.front)
-        if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), l.front) > 250: warn.append(f'the front of the lift near {l.front[0]:.0f}, {l.front[1]:.0f} is blocked. Leave about 800 mm free there')
+    for front in [s.front for l in m.lifts for s in l.used]:
+        c = near(front)
+        if math.dist(((c % m.nx + .5) * CELL, (c // m.nx + .5) * CELL), front) > 250: warn.append(f'the front of the lift near {front[0]:.0f}, {front[1]:.0f} is blocked. Leave about 800 mm free there')
     m.feet_outside = [] if below or raw.get('outside') is None else [q.foot for q in m.stairs if not shell.contains(Point(q.foot))]      # outside.read() looks whether these are free
     for p, where in ways:
         if p in m.feet_outside: continue
@@ -1426,6 +1479,10 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if t not in lights.AIMED: bad.append(f'{w} ({t}): beam is for a downlight or a track')
             elif o['beam'] not in lights.BEAMS: bad.append(f'{w} ({t}): beam must be {", ".join(lights.BEAMS[:-1])} or {lights.BEAMS[-1]}')
             hangs['beam'] = o['beam']
+        if 'light_file' in o or 'light_turn' in o:
+            if t not in lightfiles.TAKES: bad.append(f'{w} ({t}): light_file is for {", ".join(lightfiles.TAKES[:-1])} and {lightfiles.TAKES[-1]}'); continue
+            if error := lightfiles.problem(o, light_files): bad.append(f'{w} ({t}): {error}'); continue
+            hangs |= {k: o[k] for k in ('light_file', 'light_turn') if o.get(k)}
         if 'surface' in o:                                 # a downlight that sits on the ceiling, as under a slab: the height of its can
             if t != 'downlight' or not number(o['surface']) or not 20 <= o['surface'] <= 300: bad.append(f'{w} ({t}): surface is for a downlight, the height of its can from 20 to 300 mm')
             hangs['surface'] = o['surface']
@@ -1443,7 +1500,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if raw.get('fittings') is None: m.fittings = [f for f in m.fittings if not at_of(f).intersects(holes)]
         else: warn += [f'fitting {i + 1}: it hangs in an opening of the ceiling' for i, f in enumerate(m.fittings) if f['type'] != 'aircon' and at_of(f).intersects(holes)]
     for f in m.fittings:
-        if f['type'] not in lights.AIMED: continue
+        if f['type'] not in lights.AIMED or 'light_file' in f: continue
         beam = f.pop('beam', m.lighting.get('beam', 'even'))
         if beam != 'even': f['beam'] = beam
     # extents including dimension lines, for the sheet and the top view
@@ -1466,6 +1523,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
     xs = [0, m.width] + [d.line for d in m.dims if d.v] + [p[0] for p in tilted + written]
     ds = [0, m.depth] + [d.line for d in m.dims if not d.v and not d.free] + [p[1] for p in tilted + written]
     m.extent = [min(xs), min(ds), max(xs), max(ds)]
+    m.light_files, m.lights_used = light_files, {q for q in [*(f.get('light_file') for f in m.fittings), *((i.opts or {}).get('light_file') for i in m.items if i.type == 'wall_light')] if q}
     m.notes = notes_of(raw)
     return m
 
