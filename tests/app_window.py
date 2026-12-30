@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import plans
@@ -53,6 +54,7 @@ class Window:
         self.answers()
         env = dict(os.environ, DRAFTTOUR_CHECK=str(self.box), DRAFTTOUR_HOME=str(self.folder / 'home'))
         program = Path(app) / 'Contents/MacOS/DraftTour' if MAC else Path(app)
+        self.program, self.env = program, env
         self.process = subprocess.Popen([program], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def send(self, word, rest='', seconds=60):
@@ -326,6 +328,24 @@ def run(w, pictures):
     assert set(w.asked('outside')) == {HELP} and w.js('return location.pathname') == '/p/villa/', w.asked('outside')
     assert not w.state()['previews']
     said('a web address is handed to the browser')
+
+    # a project file that is double-clicked: the start screen shows what is in it, and opens it as a new project
+    file = Path(w.folder) / 'From Ann.drafttour'
+    with zipfile.ZipFile(file, 'w') as z:                  # made by hand: this test runs where the packages of DraftTour are not installed
+        z.writestr('drafttour.json', '{"format": 1}')
+        z.write(Path(state['projects']) / 'villa/plan.yaml', 'plan.yaml')
+    if MAC:
+        assert w.send('file', str(file)) == 'opened'
+    else:                                                  # Windows starts the app once more, which tells the one that runs
+        subprocess.run([w.program, str(file)], env=w.env, timeout=30, check=True)
+    w.until('what is in the file', lambda: w.js('return location.pathname==="/"&&el("seenDialog").open&&el("seenPicture").naturalWidth>0'), 60)
+    assert w.js('return [el("seenName").textContent,el("seenFile").textContent]') == ['Villa', 'From Ann.drafttour']
+    keep('5b-project-file.png')
+    w.click('seenGo')
+    w.until('the project from the file', lambda: w.js('return location.pathname==="/p/villa-2/"&&typeof unsavedWork==="function"&&document.readyState==="complete"'), 60)
+    w.js('setTimeout(()=>{location.href="/p/villa/"},50)')
+    w.until('the plan again', lambda: w.js(ON_PLAN))
+    said('a project file that is double-clicked shows what it is, and opens')
 
     # quitting in the middle of a job asks
     w.click('roomImages')

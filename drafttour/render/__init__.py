@@ -148,7 +148,7 @@ def surfaces(folder, m):
         if photo := photofinish.pictures([kind]).get(kind):     # its colour is taken as light, not as rgb ** 2.2, so that its average comes out right
             light = np.where(rgb <= .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4) * photo['gain']
             material |= dict(image=photo['map'], r=photo['rough'], gain=[float(c) for c in light], **({'normal': photo['bumps']} if 'bumps' in photo else {}))
-            repeat, sheen, wander = photo['size'], photofinish.KINDS[kind]['sheen'], .02
+            repeat, sheen, wander = photo['size'], photofinish.KINDS.get(kind, {}).get('sheen', 0), .02
         angle = math.radians(material.get('rotation', 0))
         materials.append(dict(
             color=material.get('gain') or [float(c) for c in rgb**2.2], rough=material.get('r', rough), metal=material.get('m', 0), holes=material.get('holes', 0),
@@ -179,7 +179,7 @@ def write_job(folder, m):
             there, image = first[key]
             if image and there == i:
                 (folder/f'{i}.rgba').write_bytes(image.tobytes())
-            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'tinted': 4, 'water': 4, 'leaf': 5, 'tint': 6}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
+            row(*o['color'], o['rough'], o['metal'], o['holes'], o['scale'], o['cos'], o['sin'], {'glass': 1, 'lamp': 2, 'sheer': 3, 'ribbed': 3, 'tinted': 4, 'water': 4, 'leaf': 5, 'tint': 6}.get(o['kind'], 0), *(image.size if image else (0, 0)), there)
         row(len(lights)); tables, files = {}, {k: q for f in m.floors for k, q in lightfiles.data(f.light_files, f.lights_used).items()}
         for lamp in lights:
             direction = np.array(lamp['dir'], float)

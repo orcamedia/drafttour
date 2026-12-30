@@ -347,7 +347,6 @@ const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; d
     else if (!OUT) scene.fog = null;
   }
   if (panorama.apply(scene, environment.texture, PLAN.environment, w || out, lighting.night, apply)) SKY.visible = false;
-  probe?.refresh();
   redraw(true);
 };
 const card = r => { sel = r; $('go').textContent = tr(r?.out ? 'Walk here' : 'Walk into this room'); $('card').hidden = !r; $('room').value = r ? ROOMS.indexOf(r) : ''; if (r) { const z = r.size || r.box.map(v => [v, false]), size = z.map(([v, g]) => (g ? '' : '~') + v).join(' × ') + ' mm'; $('cn').textContent = called(r.name); $('cm').textContent = r.size ? SPEECH.apart(size) : tr('Irregular shape, up to {size}', { size }); $('cf').textContent = SPEECH.apart(z.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')); $('ca').textContent = SPEECH.area(r.area); } redraw(); };
@@ -543,7 +542,7 @@ const hitAt = (cx, cy) => { const floor = floorAt(cx, cy), list = FL.flatMap(f =
 window.__view = { behind: () => sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)), shaded: (x, y, d) => SITE?.shaded(x, y, d), sky: () => [SKY.visible, SKY.material.color.toArray()], mirror: () => SITE?.mirror(), $, esc, say, proj, below: (x, d) => { SITE.yard.updateMatrixWorld(true); ray.set(new T.Vector3(M(x), 50, M(d)), new T.Vector3(0, -1, 0)); return ray.intersectObjects(SITE.yard.children, false).map(h => [h.object.name, h.point.y]); },
   // Capture the rendered frame before WebGL releases its drawing buffer.
   night: () => lighting.night,
-  roomPhoto: async i => { await window.tourReady; quality.full(); enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); reflections.settle(around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); }); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
+  roomPhoto: async i => { await window.tourReady; quality.full(); enter(ROOMS[i]); size(); const met = person.on(); person.use(false); draw(); if (probe) for (let k = 0; k < 6; k++) draw(); /* the six sides of what glass shows */ reflections.settle(around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); }); draw(); person.use(met); return cv.toDataURL('image/jpeg', .88); },
   many: MANY, floor: () => F.i, mode: () => mode, setFloor, canvas: () => cv, size: () => [W, Hh], hit: hitAt,
   stand: (x, d) => { setMode('walk'); [me.x, me.d] = near(x, d); say(''); redraw(); }, face: (x, d, pitch = 0) => { look = null; me.yaw = Math.atan2(me.x - x, me.d - d); me.pitch = pitch; redraw(); }, mirrors: () => mirrors.count(), reflections: () => reflections.state(), person: () => person.state(), lookAt: (x, d) => { if (mode === 'walk') setMode('over'); tween({ ...V, y: F.y, x: M(x), z: M(d), span: Math.max(6, V.span * .7) }); } };
 window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.title), floor: () => F.i, eye: () => cam.position.y, height: () => F.y + M(me.h), setFloor, stairs: STAIRS.length, lifts: LIFTS.map(l => l.floors.map(f => f.i)),

@@ -205,8 +205,8 @@ const FORMED = [], outlined = (r, v, form, lo, hi) => { const mid = M(v ? r[0] +
     f([...a, thick], [...b, thick], [...c, thick], [...d, thick], [0, 0, 1]); f([...b, -thick], [...a, -thick], [...d, -thick], [...c, -thick], [0, 0, -1]); } sides(f, q, thick, true); }),
   frame: (mat, wide, t) => lay(mat, f => { const r = buildScene.inset(q, wide); q.forEach((a, i) => { const k = (i + 1) % q.length, b = q[k], c = r[k], d = r[i]; f([...a, t], [...b, t], [...c, t], [...d, t], [0, 0, 1]); f([...b, -t], [...a, -t], [...d, -t], [...c, -t], [0, 0, -1]); }); sides(f, r, t); }) }; };
 /*endForm*//*design*/// a pane of glass that is not clear, or that belongs to a designed window: seen from both sides, and light goes through it
-MATS.frosted = { c: '#e8eeec', r: .6, clear: .78 }; MATS.tinted = { c: '#39464a', r: .15, clear: .55 };
-const sheer = (look, put, u0, u1, y0, y1, t) => { if (!look || look === 'clear') { put(pane, u0, u1, y0, y1, t - .004, t + .004); return; } const n = panels.length; put((...p) => pan(look, ...p, p[1] - p[0] > p[5] - p[4] ? 'tbew' : 'tbns'), u0, u1, y0, y1, t - .004, t + .004); for (let i = n; i < panels.length; i++) panels[i].free = 1; };
+MATS.frosted = { c: '#e8eeec', r: .6, clear: .78 }; /*rib*/MATS.ribbed = { c: '#cddbd6', r: .12, clear: .62 }; /*endRib*/MATS.tinted = { c: '#39464a', r: .15, clear: .55 };
+const sheer = (look, put, u0, u1, y0, y1, t) => { if (!look || look === 'clear') { put(pane, u0, u1, y0, y1, t - .004, t + .004); return; }/*rib*/ if (look === 'ribbed') { put((x0, x1, y0, y1, z0, z1) => { const turned = z1 - z0 > x1 - x0, g = buildScene.ribs(T, turned ? z1 - z0 : x1 - x0, y1 - y0); if (turned) g.rotateY(-PI / 2); part(look, g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); parts.at(-1).free = 1; }, u0, u1, y0, y1, t - .004, t + .004); return; }/*endRib*/ const n = panels.length; put((...p) => pan(look, ...p, p[1] - p[0] > p[5] - p[4] ? 'tbew' : 'tbns'), u0, u1, y0, y1, t - .004, t + .004); for (let i = n; i < panels.length; i++) panels[i].free = 1; };
 const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, glass: look/*corner*/, ends/*endCorner*/ }, name) => { const w = M(wide) / 2, t = .03, side = -k * (inward ? -1 : 1), U = us.map(M), Z = zs.map(z => lo + M(z));
   MATS[name] = { c: frame || MATS.black.c, r: .5 }; const B = (...q) => put((...p) => bar(name, ...p), ...q);
   for (const [i, z] of Z.entries()) B(/*corner*/ends ? M(ends[0]) : /*endCorner*/0, /*corner*/ends ? M(ends[1]) : /*endCorner*/len, i ? z - w : z - w, z + w, -t, t);
@@ -400,6 +400,37 @@ for (const { style, color, deep, runs } of PLAN.skirting || []) { const mat = 's
       if (!back && b[1] > a[1]) { const f = spot(0, 0, [0, a[1]]), g = spot(0, 0, [0, b[1]]); tri(f, E, g); tri(f, A, E); } if (!next && b[1] > a[1]) { const f = spot(L, 0, [0, a[1]]), g = spot(L, 0, [0, b[1]]); tri(f, g, C); tri(f, C, B); } }); }
   if (P.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); part(mat, g); } }
 /*endSkirting*/
+/*canopy*/// ---------- what hangs over the front of a shop. Each one is drawn along x with the wall at z = 0 and its front at z = R, then turned to where it looks
+const FRONT = { down: 0, right: PI / 2, up: PI, left: -PI / 2 };
+for (const { at: [a, b, c, e], face, kind, height, thick, drop, color, stripe } of PLAN.canopies || []) { const across = face === 'up' || face === 'down', W = M(across ? c - a : e - b) / 2, R = M(across ? e - b : c - a), H = M(height), t = M(thick), L = Math.hypot(R, M(drop)), lean = Math.atan2(M(drop), R), n = 'canopy ' + color, metal = /*frame*/FRAME || /*endFrame*/'black';
+  MATS[n] ||= { c: color, r: .7 }; MATS[n + ' wood'] ||= { c: color, t: 'wood', r: .6 };
+  at(across ? M(a + c) / 2 : M(face === 'right' ? a : c), 0, across ? M(face === 'down' ? b : e) : M(b + e) / 2, FRONT[face], () => { const old = mx;
+    mx = old.clone().multiply(new T.Matrix4().makeTranslation(0, H, 0)).multiply(new T.Matrix4().makeRotationX(lean)).multiply(new T.Matrix4().makeTranslation(0, -H, 0));      // from here on y is H and up from its underside, and z goes along its slope
+    if (kind === 'slab') pan(n, -W, W, H, H + t, 0, L);
+    if (kind === 'slats') { const k = Math.min(.05, W / 4), many = Math.max(2, Math.ceil(L / .11)), ribs = Math.max(1, Math.ceil(2 * W / 1.4)), wood = n + ' wood';      // a frame, ribs from the wall to the front, and slats along the wall on top
+      for (const z of [0, L - k]) bar(wood, -W, W, H, H + t, z, z + k); for (let i = 0; i <= ribs; i++) { const x = -W + (2 * W - k) * i / ribs; bar(wood, x, x + k, H, H + t * .65, k, L - k); }
+      for (let i = 1; i < many; i++) { const z = L * i / many; if (z > k + .02 && z < L - k - .02) bar(wood, -W + (W > .3 ? .01 : 0), W - (W > .3 ? .01 : 0), H + t * .65, H + t, z - .0225, z + .0225); } }
+    if (kind === 'shutter') { const wood = n + ' wood', many = Math.max(2, Math.round(2 * W / .16)), w = 2 * W / many, k = .02, rib = Math.min(.09, W / 3);      // boards with a gap of 4 mm on a frame, on hinges
+      for (let i = 0; i < many; i++) pan(wood, -W + w * i + .002, -W + w * (i + 1) - .002, H + k, H + k + t, .01, L); for (const z of [.03, L - rib - .03]) bar(wood, -W + .02, W - .02, H, H + k, z, z + rib);
+      for (const x of [-W * .7, W * .7]) bar(metal, x - .02, x + .02, H + k + t, H + k + t + .006, -.004, .16); }
+    if (kind === 'awning') { const many = stripe ? Math.max(3, 2 * Math.round(W / .22) + 1) : Math.max(2, Math.round(2 * W / .22)), w = 2 * W / many, two = 'canopy ' + (stripe || color);      // an even number of stripes would end in two colours
+      MATS[two] ||= { c: stripe || color, r: .7 }; for (let i = 0; i < many; i++) pan(i % 2 ? two : n, -W + w * i, -W + w * (i + 1), H, H + .006, 0, L, 'nsew');
+      bar(metal, -W, W, H - .03, H - .002, L - .035, L - .008); for (const x of [-W + .02, W - .045]) bar(metal, x, x + .025, H - .03, H - .002, .01, L - .03);
+      mx = old; const y = H - M(drop); for (let i = 0; i < many; i++) { const s = new T.Shape(), r = Math.min(w / 2, t * .4), x = -W + w * i; s.moveTo(x, y + .004); s.lineTo(x, y - t + r); s.quadraticCurveTo(x + w / 2, y - t - r * .55, x + w, y - t + r); s.lineTo(x + w, y + .004);      // its lower edge hangs in bows
+        const g = new T.ExtrudeGeometry(s, { depth: .005, bevelEnabled: false, curveSegments: 8 }); g.translate(0, 0, R - .005); part(i % 2 ? two : n, g); } }
+    mx = old; if (kind === 'shutter' || kind === 'awning') { const z = R * .72, y = H - M(drop) * .72 - (kind === 'awning' ? .02 : 0), low = Math.max(H - R * .55, y - R * .6, .3), far = Math.hypot(z, y - low); if (Math.abs(y - low) > .1) for (const x of [-W + .05, W - .05]) box(metal, x, (y + low) / 2, z / 2 + .01, .016, far, .016, { rx: Math.atan2(z, y - low) }); } }); }      // the two stays that hold it up
+/*endCanopy*/
+/*sign*/// ---------- signs in letters of their own, on the wall or on a board. lit: their faces glow, or they stand off the wall and light it from behind
+for (const { text, at: [x, d], face, height, size, depth, weight, color, board, lit, w } of PLAN.signs || []) at(M(x), M(height), M(d), { down: 0, right: PI / 2, up: PI, left: -PI / 2 }[face], () => { const k = size / 1e6, n = 'sign ' + color, W = M(w), S = M(size), D = M(depth), from = (board ? .02 : 0) + (lit === 'behind' ? .04 : board ? 0 : .02); let u = -W / 2;
+  MATS[n] ||= { c: color, r: .45 }; if (board) { const b = 'sign ' + board, e = S * .35; MATS[b] ||= { c: board, r: .45 }; pan(b, -W / 2 - e, W / 2 + e, -S * .4, S * 1.4, 0, .02); }
+  for (const c of text) { const [wide, pieces] = PLAN.letters[weight][c], shapes = pieces.map(rings => { const line = r => { const out = []; for (let i = 0; i < r.length; i += 2) out.push(new T.Vector2(u + r[i] * k, r[i + 1] * k)); return out; }, s = new T.Shape(line(rings[0])); s.holes = rings.slice(1).map(r => new T.Path(line(r))); return s; });
+    if (shapes.length) { const g = new T.ExtrudeGeometry(shapes, { depth: D, bevelEnabled: false }); g.translate(0, 0, from); part(n, g); if (lit === 'front') { const f = new T.ShapeGeometry(shapes); f.translate(0, 0, from + D + .001); part('lamp', f); }
+      if (lit === 'behind') light(u + wide * k / 2, S / 2, from - .004, Math.max(wide * k * .7, S * .7), S * .7, 45 * S * S, [0, 0, -1]); }
+    u += wide * k; }
+  if (lit === 'front') light(0, S / 2, from + D + .02, Math.max(W, S), S, 9 * W * S, [0, 0, 1]);
+  if (lit === 'behind') { const z = (board ? .02 : 0) + .003, r = Math.min(.35, S * .7), high = board ? S * .9 : S / 2 + r, far = board ? S * .35 : r + S / 4, X = W / 2, wash = (...p) => halos.push({ g: cur, p: p.map(([a, b]) => v3(a, b, z).applyMatrix4(mx).toArray()), c: WARM.map(v => v * .5) });      // without baked light: a glow that fades from the middle line of the letters, and around both ends
+    for (const way of [1, -1]) { wash([-X, S / 2], [X, S / 2], [X, S / 2 + way * high], [-X, S / 2 + way * high]); for (const q of [1, -1]) for (let i = 0; i < 4; i++) { const p = j => [q * (X + far * Math.sin(PI * j / 8)), S / 2 + way * high * Math.cos(PI * j / 8)]; wash([q * X, S / 2], [q * X, S / 2], p(i), p(i + 1)); } } } });
+/*endSign*/
 // ---------- stairs to the next floor, and the railing around the opening they come up through
 const RUN = { right: 0, up: PI / 2, left: PI, down: -PI / 2 };
 const railing = (x0, z0, y0, x1, z1, y1, post = .018/*woodStair*/, wood/*endWoodStair*/) => { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / .13)), tilt = Math.atan2(y1 - y0, len); at(x0, 0, z0, -Math.atan2(z1 - z0, x1 - x0), () => {
@@ -776,4 +807,9 @@ buildScene.relief = (T, kind, W, high, arch, wide) => { const out = [], side = M
   const shape = (line, hole) => { const V = l => l.map(([x, y]) => new T.Vector2(x, y)), s = new T.Shape(V(line)); if (hole) s.holes.push(new T.Path(V(hole))); return s; };
   for (const of of [flat, tall]) for (const [s, t] of [[shape(of(0), of(.028)), .012], [shape(of(.075)), .008]]) for (const back of [0, 1]) { const g = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.translate(0, 0, back ? -.02 - t : .02); out.push(g.index ? g.toNonIndexed() : g); }
   return out; };
-/*endRelief*/if (typeof module !== 'undefined') module.exports = buildScene;
+/*endRelief*//*rib*/// Ribbed glass, wide and high, around 0: upright ribs of about 25 mm on both sides, each rounded, so that light runs down them
+buildScene.ribs = (T, wide, high) => { const P = [], N = [], many = Math.max(1, Math.round(wide / .025)), w = wide / many, cuts = 4;
+  const at = (i, c) => { const s = 2 * c / cuts - 1, a = s * 1.35; return [-wide / 2 + (i + c / cuts) * w, .003 + .004 * (1 - s * s), Math.sin(a), Math.cos(a)]; };
+  for (const side of [1, -1]) for (let i = 0; i < many; i++) for (let c = 0; c < cuts; c++) { const [a, b] = side > 0 ? [at(i, c), at(i, c + 1)] : [at(i, c + 1), at(i, c)]; for (const [q, y] of [[a, -1], [b, -1], [b, 1], [a, -1], [b, 1], [a, 1]]) { P.push(q[0], y * high / 2, side * q[1]); N.push(q[2], 0, side * q[3]); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); return g; };
+/*endRib*/if (typeof module !== 'undefined') module.exports = buildScene;

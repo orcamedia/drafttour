@@ -11,7 +11,7 @@ from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration
 from ezdxf.enums import TextEntityAlignment as TA
 from shapely.geometry import box
 from shapely.ops import unary_union
-from . import brand, cabinets, curtains, floorlevels, levels, lifts, openinglist, openings, railings, roomnames, sheetwords, showers, stairs, switches, symbols, tubs, wall_finishes
+from . import brand, cabinets, curtains, floorlevels, levels, lifts, openinglist, openings, railings, roomnames, sheetwords, shopfront, showers, stairs, switches, symbols, tubs, wall_finishes
 from .model import EXPOSED, LED, SERVICES, ft_in, polys
 from .models import LIBRARY
 from .sheetwords import own, say
@@ -123,6 +123,10 @@ def draw(m, out, stem, scale=None):
         a, b, c, e = h.at
         rect(a, b, c, e, 'A-EXT-FEATURE')
         rect(a + 50, b + 50, c - 50, e - 50, 'A-EXT-FEATURE')
+    for c in m.canopies:                                   # above the plan, so dashed
+        l, t, r, b = c.at
+        for q in ((l, t, r, t), (r, t, r, b), (r, b, l, b), (l, b, l, t)): dashes(*q, 'A-EXT-FEATURE')
+    for s in m.signs: rect(*shopfront.outline(s), 'A-EXT-FEATURE')
     for pts in m.cladding:
         solid([pts], 'A-EXT-FEATURE')
         ring(pts, 'A-EXT-FEATURE')

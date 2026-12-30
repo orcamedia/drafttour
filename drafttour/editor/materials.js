@@ -1,10 +1,11 @@
 // A finish belongs to one surface type on the current level. The floor of a room can have one of its own.
 addFinishPhotos(DATA.photos);
+for(const [kind,q] of Object.entries(DATA.tilings)) finishPresets[kind]=[q.name,q.color,q.size,q.rough];
 const finishTargets={floor:'targetFloor',wall:'targetWalls',ceil:'targetCeiling'};
 let materialsOpen=false,surface='floor',floorRoom='',dragFinish=null,finishGesture=null;
 function presetFinish(kind){
   const [,color,scale]=finishPresets[kind];
-  return {kind,color,scale,rotation:0};
+  return {kind,color,...(DATA.tilings[kind]?{second:DATA.tilings[kind].second}:{}),scale,rotation:0};
 }
 // The room whose floor is chosen, or nothing for the whole level. By name, as the list changes with undo and from floor to floor.
 const finishRoomOf=(key=surface,name=floorRoom)=>key==='floor'&&name?plan.rooms.find(r=>String(r.name)===name):undefined;
@@ -43,7 +44,7 @@ function syncMaterials(){
   $('pbrHint').hidden=!!s;
   $('pbrControls').hidden=!s;
   if(s){
-    for(const [key,v] of Object.entries({roughness:finishRoughness(s),metalness:s.metalness??0,relief:s.relief??1})){
+    for(const [key,v] of Object.entries({roughness:finishRoughness(laidFinish(s)),metalness:s.metalness??0,relief:s.relief??1})){
       $('pbr-'+key).value=Math.round(v*100);
       $('pbr-'+key+'Read').textContent=Math.round(v*100)+'%';
     }
@@ -53,6 +54,8 @@ function syncMaterials(){
     }
   }
   $('finishColor').value=s?.color||all.palette?.[surface]||({floor:'#c5a984',wall:'#e9e2d6',ceil:'#e9e4db'})[surface];
+  $('finishSecondRow').hidden=!DATA.tilings[s?.kind];
+  $('finishSecond').value=s?.second||DATA.tilings[s?.kind]?.second||'#2b2a28';
   $('patternControls').hidden=!s||(s.kind==='paint'&&!s.normal&&!s.roughness_map);
   $('finishScale').value=s?.scale??1;
   $('finishRotation').value=s?.rotation??0;
@@ -79,6 +82,7 @@ function applyFinish(key,s,gesture=null){
     for(const mesh of scene.children){
       const m=mesh.material;
       if(m?.userData.surface!==key||(m.userData.room||'')!==(room?String(room.name):'')) continue;
+      if(DATA.tilings[s.kind]){m.map?.dispose();Object.assign(m,finishOptions(THREE,laidFinish(s),paint));continue;} // its colours are in the picture
       finishColour(m.color,s);
       m.roughness=finishRoughness(s);
       m.metalness=s.metalness??0;
@@ -117,7 +121,7 @@ const materialVariants=[
 ];
 const savedMaterials=new Map();
 let materialStore,storageReady,uploadId=0,managedId=null;
-const sameFinish=(a,b)=>a===b||!!a&&!!b&&['kind','color','scale','rotation','image',...finishProperties].every(k=>a[k]===b[k]);
+const sameFinish=(a,b)=>a===b||!!a&&!!b&&['kind','color','second','scale','rotation','image',...finishProperties].every(k=>a[k]===b[k]);
 const materialStatus=text=>{$('libraryNotice').textContent=text;};
 
 function libraryRequest(store,mode,action){
@@ -194,9 +198,9 @@ function selectCollection(group){
 }
 function sampleCard({name,s,id}){
   const card=document.createElement('button'),sample=document.createElement('canvas');
-  const {kind,color}=s;
-  card.title=name;card.dataset.kind=kind;card.finish=s;
-  card.setAttribute('aria-label',name+' · '+(kind==='custom'?'Uploaded texture':kind));
+  const {kind,color}=laidFinish(s);
+  card.title=name;card.dataset.kind=s.kind;card.finish=s;
+  card.setAttribute('aria-label',name+' · '+(kind==='custom'?'Uploaded texture':s.kind.replace(/_/g,' ')));
   card.setAttribute('aria-pressed',String(sameFinish(finishNow(),s)));
   sample.width=128;sample.height=96;
   const g=sample.getContext('2d');
@@ -382,10 +386,10 @@ function setupMaterials(){
       syncMaterials();
     };
   }
-  for(const [id,key] of Object.entries({finishColor:'color',finishScale:'scale',finishRotation:'rotation'})){
+  for(const [id,key] of Object.entries({finishColor:'color',finishSecond:'second',finishScale:'scale',finishRotation:'rotation'})){
     $(id).oninput=e=>{
       const s=finishNow()||presetFinish('paint');
-      applyFinish(surface,{...s,[key]:key==='color'?e.target.value:e.target.valueAsNumber},e.target);
+      applyFinish(surface,{...s,[key]:e.target.type==='color'?e.target.value:e.target.valueAsNumber},e.target);
     };
     $(id).onchange=$(id).onblur=()=>{finishGesture=null;};
   }

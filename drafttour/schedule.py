@@ -26,7 +26,7 @@ def rows(m):
                 across, down, aa, da = r.box[0], r.box[1], True, True
             # as in the tour: a room's own finish, then that of the whole floor, which also covers the tiled rooms
             kind = str((r.finish or f.finishes.get('floor') or {}).get('kind') or '')
-            finish = photofinish.KINDS[kind]['name'] if kind in photofinish.KINDS else kind.title() or ('Tile' if r.tile else '—')
+            finish = photofinish.called(kind) or kind.title() or ('Tile' if r.tile else '—')
             if r.level: finish = (finish + ' · ' if finish != '—' else '') + f'{abs(r.level):g} mm ' + ('higher' if r.level > 0 else 'lower')
             if r.railing: finish = (finish + ' · ' if finish != '—' else '') + railings.WORDS[r.railing[0]]      # what guards a balcony
             out.append(dict(floor=f.title if many else '', room=r.name, across=across, down=down, across_approx=aa, down_approx=da, outdoor=r.outdoor,
@@ -210,7 +210,7 @@ def foot(text, mark, notes):
 def wall_rows(m):
     """One line per finish on a wall, lowest floor first. The mark is the one on the floor plan."""
     many = len(m.floors) > 1
-    return [dict(floor=f.title if many else '', mark=f'WF{w.n}', room=w.room.name, finish=wall_finishes.words(w), color=w.color,
+    return [dict(floor=f.title if many else '', mark=f'WF{w.n}', room=w.room.name, finish=wall_finishes.words(w), colors=[c for c in (w.color, w.second) if c],
                  low=w.low, high=w.high, area=w.area) for f in m.floors for w in f.wall_finishes if w.runs]
 
 
@@ -231,7 +231,7 @@ def walls(m, out, stem):
         w = csv.writer(f)
         w.writerow(['floor', 'mark', 'room', 'finish', 'colour', 'from_mm', 'to_mm', 'area_sqm', 'area_sqft'])
         for r in lines:
-            w.writerow([plain(r['floor']), r['mark'], plain(r['room']), plain(r['finish']), r['color'], f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
+            w.writerow([plain(r['floor']), r['mark'], plain(r['room']), plain(r['finish']), ' / '.join(r['colors']), f"{r['low']:g}", f"{r['high']:g}", f"{r['area']:.2f}", f"{r['area'] * SQFT:.1f}"])
         total = sum(r['area'] for r in lines)
         w.writerow(['', '', 'Total', '', '', '', '', f'{total:.2f}', f'{total * SQFT:.1f}'])
     return pdf
@@ -241,7 +241,7 @@ def wall_sheet(m, page, lines, many, n, pages):
     fig, ax, text, line, mark = frame(m, 'Wall finishes', n, pages)
     shift = 34 if many else 0
     cols = [('mark', 20, 'left', 'MARK', ''), *([('floor', 40, 'left', 'FLOOR', '')] if many else []), ('room', 44 + shift, 'left', 'ROOM', ''),
-            ('finish', 124 + shift, 'left', 'FINISH', ''), ('color', 236, 'left', 'COLOUR', ''), ('height', 296, 'left', 'HEIGHT', 'mm above the floor'),
+            ('finish', 124 + shift, 'left', 'FINISH', ''), ('colors', 236, 'left', 'COLOUR', ''), ('height', 296, 'left', 'HEIGHT', 'mm above the floor'),
             ('area_m', 372, 'right', 'AREA', 'sq m'), ('area_f', 400, 'right', '', 'sq ft')]
     y = 244
     ax.add_patch(Rectangle((18, y - 10), 384, 16, facecolor=BAND, edgecolor='none'))
@@ -253,10 +253,11 @@ def wall_sheet(m, page, lines, many, n, pages):
     for i, r in enumerate(page):
         if i % 2:
             ax.add_patch(Rectangle((18, y - 7), 384, 14, facecolor='#fafafa', edgecolor='none'))
-        values = dict(r, height=f"{r['low']:g}  –  {r['high']:g}", area_m=f"{r['area']:.2f}", area_f=f"{r['area'] * SQFT:.1f}")
+        values = dict(r, colors=' / '.join(r['colors']), height=f"{r['low']:g}  –  {r['high']:g}", area_m=f"{r['area']:.2f}", area_f=f"{r['area'] * SQFT:.1f}")
         for key, x, ha, *_ in cols:
-            if key == 'color':
-                ax.add_patch(Rectangle((x, y - 3), 9, 6, facecolor=r['color'], edgecolor=RULE, lw=.4))
+            if key == 'colors':
+                wide = 9 / len(r['colors'])
+                for k, c in enumerate(r['colors']): ax.add_patch(Rectangle((x + k * wide, y - 3), wide, 6, facecolor=c, edgecolor=RULE, lw=.4))
                 x += 12
             text(clip(values[key], 26 if key == 'room' else 22 if key == 'floor' else 38), x, y, 8, IMP if key == 'area_f' else INK, ha=ha,
                  weight='bold' if key == 'mark' else 'normal')

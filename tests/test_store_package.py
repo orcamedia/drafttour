@@ -39,6 +39,9 @@ class StorePackage(unittest.TestCase):
                 for scale in (100, 200, 400):
                     with Image.open(Path(folder) / name.replace('\\', '/').replace('.png', f'.scale-{scale}.png')) as picture:
                         self.assertEqual(picture.size, (width * scale // 100, height * scale // 100))
+            kind = self.manifest.find('.//uap:FileTypeAssociation', NS)                                # and a project file has its own
+            self.assertEqual(kind.findtext('uap:SupportedFileTypes/uap:FileType', namespaces=NS), '.drafttour')
+            self.assertTrue((Path(folder) / kind.findtext('uap:Logo', namespaces=NS).replace('\\', '/')).is_file())
             for path in (Path(folder) / 'Assets').glob('*targetsize*'):
                 with Image.open(path) as picture:
                     self.assertEqual(picture.width, int(re.search(r'targetsize-(\d+)', path.name)[1]))

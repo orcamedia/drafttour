@@ -13,7 +13,7 @@ from shapely import prepare, contains_xy
 from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
-from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, showers, stairs, switches, tubs, wall_finishes, walllights
+from . import arches, basics, brand, cabinets, ceilingholes, ceilings, curtains, curves, doors, floorlevels, ids, languages, lifts, lightfiles, lights, models, openings, outside, packs, parametric, photofinish, pricing, railings, skirting, shapes, shopfront, showers, stairs, switches, tilings, tubs, wall_finishes, walllights
 from .symbols import SYMBOLS
 
 TURN = {'down': 0, 'right': 1, 'up': 2, 'left': 3}       # quarter turns; a symbol's front faces down at 0
@@ -25,15 +25,15 @@ SEATS = 100                                               # at one table, desk, 
 SALES_UNITS = ('both', 'metric', 'imperial')              # what the sales plan writes sizes and areas in
 LIGHT_DEFAULTS = dict(direct=1, sky=1, warmth=.4, softness=.35, lamps=1, exposure=1)
 KEYS = dict(
-    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods '
+    top='name language area date accent accent_dark scale ceiling door_height doors_open reference outline walls columns doors windows hoods canopies signs '
         'cladding partitions railings ceiling_openings items rooms labels dimensions context tour start services fittings palette finishes wall_finishes sun lighting environment notes stairs lifts levels level_steps floors custom_models brand pricing north sales_plan outside skirting light_files schema',
-    floor='id name height ceiling door_height reference outline walls columns doors windows hoods cladding partitions railings items rooms labels dimensions '
+    floor='id name height ceiling door_height reference outline walls columns doors windows hoods canopies signs cladding partitions railings items rooms labels dimensions '
           'context services fittings finishes wall_finishes stairs lifts ceiling_openings levels level_steps', ceiling_opening='at shape glass columns rows frame frame_width up id', level='at shape level id', level_step='at up id', wall='at path thickness height bow id', stairs='at up shape turn winders width leave id color',
-    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id',
+    door='at line thickness hinge swing slide fold double inset outside glass curtains panels tracks height arch rise passage finish color relief frame frame_width id', window='at line thickness sill head arch rise shape over glazed joints curtains columns rows opens frame frame_width glass opens_in inside id', hood='at sill head id', canopy='at face height kind thickness drop color stripe id', sign='text at face height size depth weight color board lit id',
     partition='line gaps gaps_on_plan thickness id', item='id type at parametric face added seats headboard pillows size walk_through above_floor plants ends height material chairs computer drawers lamp design mirror wall_lights glass opening metal tint shine tone beam light_file light_turn flipped angle model above fronts left right island depth tall_depth corner splashback wall_start handles plinth under_lights top_panel wood colors finishes switch', fitting='type at line length height along width depth drop surface material form shine tone beam light_file light_turn flipped switch id', service='type at line label height count amps lights id',
     room='name rects shape size floor ceiling label label_height pin stand look short brightness photo balcony railing_height camera level skirting id', camera='at look height lens', railing='line path type height id', dim='across down between offset line from mm suffix tour_only id', label='text at height to id',
     sales_plan='subtitle units key_plan', key_plan='floor unit parts',
-    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color from to pattern image scale rotation glow face corners radius edge id')
+    context='lines rects arcs', reference='image mm_per_px origin_px', start='at look', wall_finish='room line kind color second from to pattern image scale rotation glow face corners radius edge id')
 
 
 # Editor name, drawing layer, geometry, plan abbreviation.
@@ -404,7 +404,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
 
     keys(raw, 'top', 'plan', ('name', 'outline', 'walls', 'rooms'))
     stop()
-    for key in 'outline walls rooms columns doors windows hoods partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
+    for key in 'outline walls rooms columns doors windows hoods canopies signs partitions railings items labels dimensions services fittings tour notes stairs wall_finishes levels level_steps'.split():
         if key in raw and not isinstance(raw[key], list) and (raw[key] is not None or key in ('outline', 'walls', 'rooms')):
             bad.append(f'{key}: expected a list')
     for key in 'start context reference palette finishes lighting environment brand sales_plan'.split():
@@ -465,13 +465,15 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         bad.append(f'pricing: {e}')
     m.finishes = raw.get('finishes') or {}
     def finish_of(spec, w):                                # the finish of a surface: of the whole level, or the floor of one room
-        if spec.get('kind') not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom', *photofinish.KINDS):
-            bad.append(f'{w}: unknown texture. Use wood, tile, marble, carpet, concrete, paint, {", ".join(photofinish.KINDS)} or custom')
+        if spec.get('kind') not in ('wood', 'tile', 'marble', 'carpet', 'concrete', 'paint', 'custom', *photofinish.KINDS, *tilings.KINDS):
+            bad.append(f'{w}: unknown texture. Use wood, tile, marble, carpet, concrete, paint, {", ".join([*photofinish.KINDS, *tilings.KINDS])} or custom')
         if not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec.get('color'))):
             bad.append(f'{w} needs a colour such as "#c2a37d"')
         for key, low, high in [('scale', .1, 10), ('rotation', 0, 360)]:
             if not number(spec.get(key)) or not low <= spec[key] <= high:
                 bad.append(f'{w}: {key} must be between {low} and {high}')
+        if 'second' in spec and spec.get('kind') not in tilings.KINDS: bad.append(f'{w}: only tiles in two colours have a second one: {", ".join(tilings.KINDS)}')
+        elif 'second' in spec and not re.fullmatch(r'#[0-9a-fA-F]{6}', str(spec['second'])): bad.append(f'{w}: second needs a colour such as "#2b2a28"')
         for key, high in [('roughness', 1), ('metalness', 1), ('relief', 2)]:
             if key in spec and (not number(spec[key]) or not 0 <= spec[key] <= high):
                 bad.append(f'{w}: {key} must be between 0 and {high}')
@@ -479,7 +481,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             if key in spec and (not isinstance(spec[key], str) or len(spec[key]) > 2_000_000 or
                                 not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', spec[key])):
                 bad.append(f'{w}: {key} needs an embedded JPEG texture')
-        if set(spec) - {'kind', 'color', 'scale', 'rotation', 'image', 'roughness', 'metalness', 'relief', 'normal', 'roughness_map'}:
+        if set(spec) - {'kind', 'color', 'second', 'scale', 'rotation', 'image', 'roughness', 'metalness', 'relief', 'normal', 'roughness_map'}:
             bad.append(f'{w}: unexpected setting')
         if spec.get('kind') == 'custom':
             image = spec.get('image')
@@ -731,6 +733,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             sill, head = o.get('sill', 250), o.get('head', 2400)
             if not 0 <= sill < head: bad.append(f'hood {i + 1}: head {head} must be above sill {sill}, and sill cannot be below the floor'); continue
             m.hoods.append(NS(at=o['at'], sill=sill, head=head))
+    shopfront.read(raw, m, keys, nums, bad)
     m.cladding = raw.get('cladding') or []
     if not isinstance(m.cladding, list): bad.append('cladding: expected a list of shapes'); m.cladding = []
     for i, points in enumerate(m.cladding):
@@ -1070,7 +1073,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
         if wrong: bad.append(wrong); continue
         own = o.get('floor')                               # tile, or a finish that this room has for itself
         if isinstance(own, dict):
-            own = dict(scale=1, rotation=0) | own; finish_of(own, f'{w}: floor')
+            own = dict(scale=tilings.KINDS.get(str(own.get('kind')), {}).get('size', 1), rotation=0) | own; finish_of(own, f'{w}: floor')
         elif own is not None and not isinstance(own, str): bad.append(f'{w}: floor is tile, or a finish such as {{kind: marble, color: "#eeeae3"}}'); continue
         m.rooms.append(NS(name=str(o['name']), rects=rs, free_form=free_form, polys=[[list(p) for p in o['shape']]] if free_form else [[[a, b], [c1, b], [c1, e], [a, e]] for a, b, c1, e in rs], size=size, box=[round(B[2] - B[0]), round(B[3] - B[1])], area=round(U.area / 1e6, 2),
                           tile=o.get('floor', 'tile' if deck or sky else None) == 'tile', finish=own if isinstance(own, dict) else None, outdoor=bool(deck) or sky, sky=sky, railing=(deck, o.get('railing_height', railings.HEIGHT)) if deck in railings.TYPES else None, label='' if (label := o.get('label', str(o['name']).upper())) is None else str(label), label_height=o.get('label_height', 220),
