@@ -122,7 +122,7 @@ function threadedLinen(map,bumps){
 }
 function finishOptions(T,s,redraw){
   const {kind,color,scale,rotation}=s;
-  const options={color,roughness:kind==='handmade'?.16:finishPresets[kind]?.[3]??.75};
+  const options={color,roughness:kind==='handmade'?.16:finishPhotos[kind]?.rough??finishPresets[kind]?.[3]??.75};
   if(kind==='paint') return options;
   const photo=finishPhotos[kind];
   if(photo){

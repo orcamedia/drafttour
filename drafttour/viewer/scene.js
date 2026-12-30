@@ -205,8 +205,8 @@ const FORMED = [], outlined = (r, v, form, lo, hi) => { const mid = M(v ? r[0] +
     f([...a, thick], [...b, thick], [...c, thick], [...d, thick], [0, 0, 1]); f([...b, -thick], [...a, -thick], [...d, -thick], [...c, -thick], [0, 0, -1]); } sides(f, q, thick, true); }),
   frame: (mat, wide, t) => lay(mat, f => { const r = buildScene.inset(q, wide); q.forEach((a, i) => { const k = (i + 1) % q.length, b = q[k], c = r[k], d = r[i]; f([...a, t], [...b, t], [...c, t], [...d, t], [0, 0, 1]); f([...b, -t], [...a, -t], [...d, -t], [...c, -t], [0, 0, -1]); }); sides(f, r, t); }) }; };
 /*endForm*//*design*/// a pane of glass that is not clear, or that belongs to a designed window: seen from both sides, and light goes through it
-MATS.frosted = { c: '#e8eeec', r: .6, clear: .78 }; MATS.tinted = { c: '#39464a', r: .15, clear: .55 };
-const sheer = (look, put, u0, u1, y0, y1, t) => { if (!look || look === 'clear') { put(pane, u0, u1, y0, y1, t - .004, t + .004); return; } const n = panels.length; put((...p) => pan(look, ...p, p[1] - p[0] > p[5] - p[4] ? 'tbew' : 'tbns'), u0, u1, y0, y1, t - .004, t + .004); for (let i = n; i < panels.length; i++) panels[i].free = 1; };
+MATS.frosted = { c: '#e8eeec', r: .6, clear: .78 }; /*rib*/MATS.ribbed = { c: '#cddbd6', r: .12, clear: .62 }; /*endRib*/MATS.tinted = { c: '#39464a', r: .15, clear: .55 };
+const sheer = (look, put, u0, u1, y0, y1, t) => { if (!look || look === 'clear') { put(pane, u0, u1, y0, y1, t - .004, t + .004); return; }/*rib*/ if (look === 'ribbed') { put((x0, x1, y0, y1, z0, z1) => { const turned = z1 - z0 > x1 - x0, g = buildScene.ribs(T, turned ? z1 - z0 : x1 - x0, y1 - y0); if (turned) g.rotateY(-PI / 2); part(look, g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); parts.at(-1).free = 1; }, u0, u1, y0, y1, t - .004, t + .004); return; }/*endRib*/ const n = panels.length; put((...p) => pan(look, ...p, p[1] - p[0] > p[5] - p[4] ? 'tbew' : 'tbns'), u0, u1, y0, y1, t - .004, t + .004); for (let i = n; i < panels.length; i++) panels[i].free = 1; };
 const designed = (put, v, len, lo, hi, { us, zs, opens, wide, k, inward, frame, glass: look/*corner*/, ends/*endCorner*/ }, name) => { const w = M(wide) / 2, t = .03, side = -k * (inward ? -1 : 1), U = us.map(M), Z = zs.map(z => lo + M(z));
   MATS[name] = { c: frame || MATS.black.c, r: .5 }; const B = (...q) => put((...p) => bar(name, ...p), ...q);
   for (const [i, z] of Z.entries()) B(/*corner*/ends ? M(ends[0]) : /*endCorner*/0, /*corner*/ends ? M(ends[1]) : /*endCorner*/len, i ? z - w : z - w, z + w, -t, t);
@@ -807,4 +807,9 @@ buildScene.relief = (T, kind, W, high, arch, wide) => { const out = [], side = M
   const shape = (line, hole) => { const V = l => l.map(([x, y]) => new T.Vector2(x, y)), s = new T.Shape(V(line)); if (hole) s.holes.push(new T.Path(V(hole))); return s; };
   for (const of of [flat, tall]) for (const [s, t] of [[shape(of(0), of(.028)), .012], [shape(of(.075)), .008]]) for (const back of [0, 1]) { const g = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.translate(0, 0, back ? -.02 - t : .02); out.push(g.index ? g.toNonIndexed() : g); }
   return out; };
-/*endRelief*/if (typeof module !== 'undefined') module.exports = buildScene;
+/*endRelief*//*rib*/// Ribbed glass, wide and high, around 0: upright ribs of about 25 mm on both sides, each rounded, so that light runs down them
+buildScene.ribs = (T, wide, high) => { const P = [], N = [], many = Math.max(1, Math.round(wide / .025)), w = wide / many, cuts = 4;
+  const at = (i, c) => { const s = 2 * c / cuts - 1, a = s * 1.35; return [-wide / 2 + (i + c / cuts) * w, .003 + .004 * (1 - s * s), Math.sin(a), Math.cos(a)]; };
+  for (const side of [1, -1]) for (let i = 0; i < many; i++) for (let c = 0; c < cuts; c++) { const [a, b] = side > 0 ? [at(i, c), at(i, c + 1)] : [at(i, c + 1), at(i, c)]; for (const [q, y] of [[a, -1], [b, -1], [b, 1], [a, -1], [b, 1], [a, 1]]) { P.push(q[0], y * high / 2, side * q[1]); N.push(q[2], 0, side * q[3]); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); return g; };
+/*endRib*/if (typeof module !== 'undefined') module.exports = buildScene;

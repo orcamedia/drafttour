@@ -2066,6 +2066,14 @@ class EditorBrowser(unittest.TestCase):
             Image.new('RGB', (100, 100), '#bfd7af').save(texture)
             page.set_input_files('#textureFile', texture)
             expect(page.locator('#finishHint')).to_contain_text('Uploaded texture')
+            page.select_option('#materialCollection', 'catalog')
+            page.click('[data-kind="checkerboard"]')
+            expect(page.locator('#finishSecond')).to_have_value('#2b2a28')
+            page.evaluate("$('finishSecond').value='#7a2f2f';$('finishSecond').oninput({target:$('finishSecond')});$('finishSecond').onchange()")
+            self.assertEqual(page.evaluate("[plan.finishes.floor,scene.children.filter(m=>m.material?.userData.surface==='floor').length>0]"),
+                             [dict(kind='checkerboard', color='#ece7dc', second='#7a2f2f', scale=.6, rotation=0), True])
+            page.click('#undo'); page.click('#undo')
+            expect(page.locator('#finishSecondRow')).to_be_hidden()
             page.click('#resetFinish')
             page.click('#undo')
             with page.expect_download() as download:
@@ -6901,6 +6909,11 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#wfPattern', 'leaves')
             page.evaluate("$('wfColor').value='#9fb8a0';$('wfColor').onchange()")
             self.assertEqual(finishes()[1], dict(room='Living room', kind='wallpaper', pattern='leaves', color='#9fb8a0'))
+            page.select_option('#wfKind', 'petal_tiles')
+            page.evaluate("$('wfSecond').value='#224466';$('wfSecond').onchange()")
+            self.assertEqual(finishes()[1], dict(room='Living room', kind='petal_tiles', color='#9fb8a0', second='#224466'))
+            self.assertEqual(page.evaluate('wallFinishData()[1].finish.kind'), 'petal_tiles #9fb8a0 #224466')
+            page.click('#undo'); page.click('#undo')
             expect(page.locator('#wfTop')).to_be_disabled()   # it is the last one: it shows where finishes meet
             expect(page.locator('#wfCount')).to_have_text('2 finishes · 47.5 m²')
             m = built()
