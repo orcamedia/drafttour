@@ -242,8 +242,8 @@ function historyButtons(){
   saveButton();
 }
 function refresh(){
-  if(interior){
-    if(interior.floor!==floor||layer!=='objects')insideMode(false,true);
+  if(insideEdit){
+    if(insideEdit.floor!==floor||layer!=='objects')insideMode(false,true);
     else if(!$('insideActions').hidden)insidePiece();
     else $('insideUndo').disabled=!past.length||!!decorating&&decorating.prior.has(past.at(-1));
   }
@@ -665,7 +665,7 @@ function sceneObjects(live){
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
-  const pending=interior?.pointer?.move;
+  const pending=insideEdit?.pointer?.move;
   if(pending?.offset&&!only&&plan.items[pending.o.i]===pending.original){
     const item=every[pending.o.i];
     item.x+=pending.offset[0];item.d+=pending.offset[1];
@@ -885,7 +885,7 @@ async function renderModel(){
     disposeModel();
     scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();animateOutside(scene);
   }catch(e){
-    if(interior)insideMode(false,true);
+    if(insideEdit)insideMode(false,true);
     if(decorating){
       decorating.preview=decorating.walk=false;
       decorating.wall=null;
@@ -916,7 +916,7 @@ function paint(){
   renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
   if(decorating)return decorProject(camera);
-  if(interior?.pointer?.moved){$('modelInk').style.display='none';return;}
+  if(insideEdit?.pointer?.moved){$('modelInk').style.display='none';return;}
   modelInk();
 }
 bindOrbit();
@@ -928,9 +928,9 @@ function bindOrbit(){
     if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     if(drag) return;
     canvas.focus({preventScroll:true});
-    if(interior?.pointer)return;
-    if(interior&&insideDown(e))return canvas.setPointerCapture(e.pointerId);
-    if(!interior&&!decorating&&modelDown(e)) return canvas.setPointerCapture(e.pointerId);
+    if(insideEdit?.pointer)return;
+    if(insideEdit&&insideDown(e))return canvas.setPointerCapture(e.pointerId);
+    if(!insideEdit&&!decorating&&modelDown(e)) return canvas.setPointerCapture(e.pointerId);
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
   };
@@ -945,7 +945,7 @@ function bindOrbit(){
     paint();
   };
   canvas.onpointerup=e=>{
-    if(interior)return insideUp(e);
+    if(insideEdit)return insideUp(e);
     if(!decorating||orbit?.id!==e.pointerId||Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>5)return;
     const o=modelAt(e)?.o;
     if(o?.key==='items')decorSwap(o.id);
@@ -954,7 +954,7 @@ function bindOrbit(){
   canvas.onlostpointercapture=e=>{insideUp(e,true);orbit=null;modelUp();};
 }
 function mode(preview,live=false,wall=null){
-  if(interior)insideMode(false,true);
+  if(insideEdit)insideMode(false,true);
   wallUp(true); // a move that is not finished does not stay
   if(ruler)stopRuler();
   if(directTool&&(preview||wall)){directTool=null;directUI();}
@@ -1006,7 +1006,7 @@ window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw(
 window.addEventListener('keydown',e=>{
   if($('movieDialog').open)return;
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
-  if(interior&&e.key==='Escape'&&!libraryOpen&&!$('modelDialog').open){if(interior.pointer)insideUp(null,true);else insideMode(false);return;}
+  if(insideEdit&&e.key==='Escape'&&!libraryOpen&&!$('modelDialog').open){if(insideEdit.pointer)insideUp(null,true);else insideMode(false);return;}
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}

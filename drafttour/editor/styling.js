@@ -134,7 +134,7 @@ function styleSurfaces(room,key){
 }
 
 function openRoomStyling(){
-  if(!decorating||interior||swap||isHeld('items'))return;
+  if(!decorating||insideEdit||swap||isHeld('items'))return;
   const {room}=decorating,use=$('decorUse').value,dialog=$('roomStyling');
   const keys=Object.keys(roomCollections).filter(k=>library[k+'_loveseat']);
   if(!keys.length){$('decorNote').textContent='No furniture collections available.';return;}
