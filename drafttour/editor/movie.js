@@ -115,6 +115,7 @@ function setupWalkMovie(){
     const shot=current={project,original,guided,width:tall?short:long,height:tall?long:short,chunks:[],version:walkVersion};
     try{
       stopSteps();togglePlacement(false);orbit=null;
+      if(insideEdit)insideMode(false);  // a film has its own shape, so a tap would land beside what it shows
       dialog.close();
       canvas.classList.add('filming');
       $('walkUI').classList.add('filming');

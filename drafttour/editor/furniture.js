@@ -416,7 +416,7 @@ function pieceTarget(e){
     const r=node.getBoundingClientRect();
     return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
   };
-  if(!(interior&&walking)&&drawing.style.display!=='none'&&hit(drawing)){
+  if(!(insideEdit&&walking)&&drawing.style.display!=='none'&&hit(drawing)){
     const p=point(e);
     return {...piecePosition(p.x,p.y),project:([x,y])=>new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM())};
   }
