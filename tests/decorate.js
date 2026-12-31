@@ -10,6 +10,7 @@
     Object.assign($(id),element());
   }
   $('decorDialog').showModal=()=>{};
+  $('decorDialog').append=$('stage').append=()=>{};
   $('decorDialog').close=()=>{};
   $('decorScene').prepend=$('modelInk').before=$('catalogEmpty').before=()=>{};
   $('catalogSearch').value=$('catalogStyle').value='';
@@ -102,6 +103,10 @@
   choose(cards()[0].dataset.model);
   assert.equal(plan.items[1]?.type,'plant');
   assert.ok(plan.items.every(o=>inRoom(plan.rooms[2],o.at)));
+  $('decorEdit').click();
+  assert.ok(insideEdit&&$('decorTray').hidden&&!$('insideDock').hidden);
+  $('insideClose').click();
+  assert.ok(!insideEdit&&!$('decorTray').hidden&&$('insideDock').hidden);
   $('decorDone').click();
   assert.equal(decorating,null);
   assert.equal(swap,null);

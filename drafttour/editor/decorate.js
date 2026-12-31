@@ -214,6 +214,7 @@ function enterDecorate(){
     $('hint').textContent=!plan.rooms.length?'Draw a room or use Find rooms first.':'Show and unlock Furniture before decorating.';
     return;
   }
+  if(insideEdit)insideMode(false,true);
   const roomIndex=current()?.room?current().i:0;
   if(libraryOpen)showFurniture(false);
   if(lightingOpen)showLighting(false);
@@ -247,6 +248,7 @@ function leaveDecorate(){
   const state=decorating;
   if(!state)return;
   if(swap)endSwap();
+  if(insideEdit)insideMode(false,true);
   state.resize?.disconnect();
   decorating=null;
   orbit=null;
@@ -263,7 +265,8 @@ function setupDecorate(){
   $('decorDone').onclick=leaveDecorate;
   $('decorDialog').oncancel=e=>{
     e.preventDefault();
-    if(swap)$('decorRevert').click();
+    if(insideEdit)insideMode(false);
+    else if(swap)$('decorRevert').click();
     else leaveDecorate();
   };
   $('decorDialog').onkeydown=e=>{
@@ -272,8 +275,8 @@ function setupDecorate(){
       e.preventDefault();$('decorUndo').click();
     }
   };
-  $('decorRoom').onchange=()=>decorRoom();
-  $('decorUse').onchange=()=>decorRoom(false);
+  $('decorRoom').onchange=()=>{if(insideEdit)insideMode(false);decorRoom();};
+  $('decorUse').onchange=()=>{if(insideEdit)insideMode(false);decorRoom(false);};
   $('decorExisting').onchange=()=>{if($('decorExisting').value)decorSwap($('decorExisting').value);else decorRoom(false);};
   $('decorType').onchange=()=>decorChoose();
   $('decorSearch').oninput=$('decorStars').onchange=decorFilter;
