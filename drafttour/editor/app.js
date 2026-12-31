@@ -747,7 +747,8 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   });
   if(live){
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
-    for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
+    for(const {polys,plane,bend} of M.tops||[]) if(!bend) for(const part of polys) sheet(part,0,'ceil',plane);
+    const curved=vaultMesh(M.tops);if(curved) mesh(curved,'ceil');
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
     const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));

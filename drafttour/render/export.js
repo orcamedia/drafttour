@@ -77,20 +77,24 @@ for (const [level, floor] of floors.entries()) {
     geometry(geo.clone().applyMatrix4(matrix),id,true);
   }
   // Flat on the plan, or at a slope: plane is the height in mm at 0, 0 and the rise per metre along x and z.
-  function sheet([outer,...holes],plane,dir,name,spec) {
+  function sheet([outer,...holes],plane,dir,name,spec,bend) {
     const [h,sx,sz] = Array.isArray(plane) ? [plane[0]/1000,plane[1],plane[2]] : [plane,0,0];
     const normal = new T.Vector3(-sx,1,-sz).normalize().multiplyScalar(dir).toArray();
+    const round = p => {                                 // a strip of a curved ceiling, with its picture along the curve
+      const {slope:[a,b],flat:[u,v]} = build.round(bend,p.x,p.y);
+      return [...new T.Vector3(-a,1,-b).normalize().multiplyScalar(dir).toArray(),u,v];
+    };
     const id = material(name,spec);
     const ring = points => points.map(([x,z])=>new T.Vector2(x/1000,z/1000));
     const edge = ring(outer), cuts = holes.map(ring);
     const faces = T.ShapeUtils.triangulateShape(edge,cuts), points = edge.concat(...cuts);
     for (const face of faces) for (const i of face)
-      vertex(id,points[i].x,h+sx*points[i].x+sz*points[i].y,points[i].y,...normal);
+      vertex(id,points[i].x,h+sx*points[i].x+sz*points[i].y,points[i].y,...(bend ? round(points[i]) : normal));
   }
   for (const part of floor.floor) sheet(part,0,1,'floor');
   for (const part of floor.roof) sheet(part,floor.ceil/1000,-1,'ceil');
   // Rooms with their own ceiling, and the roof over them. Without these they would stand open to the sky.
-  for (const {polys,plane} of floor.tops||[]) for (const part of polys) sheet(part,plane,-1,'ceil');
+  for (const {polys,plane,bend} of floor.tops||[]) for (const part of polys) sheet(part,plane,-1,'ceil',undefined,bend);
   const outside = {color:'#cfc8bc',kind:'plain'};
   for (const {polys,plane} of floor.caps||[]) for (const part of polys) sheet(part,plane,1,'outside',outside);
   for (const part of floor.slab?.over||[]) sheet(part,-floor.slab.drop/1000,-1,'outside',outside);
