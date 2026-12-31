@@ -12,6 +12,7 @@ from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+import plans
 from drafttour import cad, dxf, dxf_stairs, model, stairs
 
 
@@ -20,7 +21,7 @@ class ReadBack(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.dir = Path(cls.tmp.name)
-        cls.plan = model.load(ROOT / 'projects/lagoon-apartment/plan.yaml')
+        cls.plan = model.load(plans.of('lagoon-apartment'))
         cad.draw(cls.plan, cls.dir, 'demo')
 
     @classmethod

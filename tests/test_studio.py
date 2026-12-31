@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import yaml
 from PIL import Image
 
+import plans
 from drafttour import cad, model, studio
 
 
@@ -239,7 +240,7 @@ class StudioTests(unittest.TestCase):
 
     def test_pdf_page(self):
         with tempfile.TemporaryDirectory() as folder:
-            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            cad.draw(model.load(plans.of('lagoon-apartment')), Path(folder), 'flat')
             data = base64.b64encode((Path(folder) / 'flat.pdf').read_bytes()).decode()
         status, body, _ = self.request('/page', json.dumps(dict(data=data, clip=[0, 0, .5, .5])))
         read = json.loads(body)
@@ -262,7 +263,7 @@ class StudioTests(unittest.TestCase):
     def test_import_dwg(self):
         data = base64.b64encode(b'AC1032 a closed drawing').decode()
         with tempfile.TemporaryDirectory() as folder:
-            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            cad.draw(model.load(plans.of('lagoon-apartment')), Path(folder), 'flat')
             drawing = (Path(folder) / 'flat.dxf').read_bytes()
         with patch('drafttour.dwg.converter', return_value=None):
             read = json.loads(self.request('/import', json.dumps(dict(name='Flat', data=data)))[1])
@@ -274,7 +275,7 @@ class StudioTests(unittest.TestCase):
 
     def test_import_every_layer(self):
         with tempfile.TemporaryDirectory() as folder:
-            cad.draw(model.load(self.project.parent / 'lagoon-apartment/plan.yaml'), Path(folder), 'flat')
+            cad.draw(model.load(plans.of('lagoon-apartment')), Path(folder), 'flat')
             data = base64.b64encode((Path(folder) / 'flat.dxf').read_bytes()).decode()
         before = sorted(self.project.rglob('*'))
         job = dict(name='Flat', data=data)

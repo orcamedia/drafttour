@@ -363,9 +363,11 @@ function outsideShapes(o,floors,ground){
     places.push({name,poly:regionRound([Array.isArray(around)?widest(around):big])[0][0],size:null,box:[Math.round(c-a),Math.round(d-b)],area:+(regionArea(shape)/1e6).toFixed(2),pin:pin.map(Math.round),spot:spot.at,look:look.map(Math.round),reached:spot.reached,...up(spot.at)});
   };
   const [pa,pb,pc,pd]=bounds(plot[0][0]), yard=decks.length?cutRegion(decks,[building]):[], edges=[[0,1,pd-bd],[1,0,pc-bc],[-1,0,ba-pa],[0,-1,bb-pb]].reduce((p,q)=>q[2]>p[2]?q:p), [ex,ey,ev]=edges;
-  const corner=[(ex>0?bc:ex<0?ba:bc)+ex*ev*.8,(ey>0?bd:ey<0?bb:bd)+ey*ev*.8], rims=pools.map(p=>[widest(mixRegions([growRegion(p.water,2500,true),plot,building],has=>has(0)&&has(1)&&!has(2)))]);
+  const corner=[(ex>0?bc:ex<0?ba:bc)+ex*ev*.8,(ey>0?bd:ey<0?bb:bd)+ey*ev*.8], called=areas.filter(q=>q.name).map(q=>q.shape);
+  const apart=s=>called.filter(q=>regionArea(mixRegions([growRegion(s,600,true),q],has=>has(0)&&has(1)))<1);                          // what has a name of its own keeps its ground, unless the pool lies in it
+  const rims=pools.map(p=>[widest(cutRegion(mixRegions([growRegion(p.water,2500,true),plot],has=>has(0)&&has(1)),[building,...apart(p.water)]))]);
   if(regionArea(yard)>1e6){
-    const named=areas.filter(q=>q.name).map(q=>q.shape), own=(x,y)=>regionHas(plot,x,y)&&![...rims,...named].some(r=>regionHas(r,x,y));
+    const own=(x,y)=>regionHas(plot,x,y)&&![...rims,...called].some(r=>regionHas(r,x,y));
     const any=ground&&nearestCell(grid,cells,seen,corner,(x,y)=>own(x,y)&&!regionHas(away,x,y));
     add(String(name),yard,corner,any?own:(x,y)=>regionHas(plot,x,y),middle,'yard');
   }

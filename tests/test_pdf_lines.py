@@ -10,7 +10,6 @@ import plans
 
 from drafttour import cad, dxf, model, pdf, pdf_lines
 
-PROJECTS = Path(__file__).resolve().parents[1] / 'projects'
 ALL = (0, 0, 1, 1)
 
 
@@ -64,7 +63,7 @@ class PdfLines(unittest.TestCase):
         for name in ('lagoon-apartment', '_starter'):
             for turn in (0, 90):
                 with self.subTest(name, turn=turn), tempfile.TemporaryDirectory() as folder:
-                    cad.draw(model.load(PROJECTS / name / 'plan.yaml'), Path(folder), 'flat', 75)
+                    cad.draw(model.load(plans.of(name)), Path(folder), 'flat', 75)
                     page = pdfium.PdfDocument((Path(folder) / 'flat.pdf').read_bytes())
                     page[0].set_rotation(turn)
                     data = io.BytesIO()

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import plans
 from drafttour import cad, dxf, model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +21,7 @@ class ImportSkill(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
         cls.base = Path(temp.name)
-        cad.draw(model.load(ROOT / 'projects/lagoon-apartment/plan.yaml'), cls.base, 'flat', 75)
+        cad.draw(model.load(plans.of('lagoon-apartment')), cls.base, 'flat', 75)
         Image.effect_noise((1400, 1000), 60).convert('RGB').save(cls.base / 'scan.pdf')
 
     def run_it(self, script, *args, fails=False):

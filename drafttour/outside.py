@@ -892,7 +892,8 @@ def read(o, m):
     corner = ((c if x > 0 else a if x < 0 else c) + x * v * .8, (d if y > 0 else b if y < 0 else d) + y * v * .8)
     called = names(dict(outside=o))
     if len({*called}) < len(called): raise Wrong(f'  - outside: every place needs its own name: {", ".join(called)}')
-    around = {p['name']: max(flat(p['shape'].buffer(2500).intersection(plot).difference(building)), key=lambda q: q.area) for p in basins}    # one stands beside a pool, not in it
+    apart = lambda s: [q.shape for q in areas if q.name and s.buffer(600).intersection(q.shape).area < 1]      # what has a name of its own keeps its ground, unless the pool lies in it
+    around = {p['name']: max(flat(minus(p['shape'].buffer(2500).intersection(plot), union([building, *apart(p['shape'])]))), key=lambda q: q.area) for p in basins}    # one stands beside a pool, not in it
     if yard.area > 1e6:
         own = minus(plot, union([*around.values(), Polygon(), *(q.shape for q in areas if q.name)]))
         add(called[0], yard, corner, own if (cells & away & contains_xy(own, X, D)).any() else plot, (middle.x, middle.y))
