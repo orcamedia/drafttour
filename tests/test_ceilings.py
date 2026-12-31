@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 import subprocess
 import unittest
+from unittest import mock
 
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
@@ -196,6 +197,27 @@ console.log(JSON.stringify(s.panels.filter(p=>p.mat==='wall').map(p=>({g:p.g,n:(
         for p in ('_starter', 'reef-house', 'lagoon-apartment'):
             m = model.load(ROOT / 'projects' / p / 'plan.yaml')
             for f in m.floors: self.assertEqual(bake.floor_light(f, m.floors, ROOT / 'projects' / p, False, 1)[1], 'baked')
+
+    def test_light_is_kept_on_another_system(self):            # the last decimal of a slope differs between a Mac and Windows
+        project = ROOT / 'projects/lagoon-apartment'
+        m = model.load(project / 'plan.yaml')
+        plain, seen = web.data, []
+
+        def nudged(v):
+            if isinstance(v, float) and v % 1: seen.append(v); return math.nextafter(v, math.inf)
+            if isinstance(v, dict): return {k: nudged(x) for k, x in v.items()}
+            return [nudged(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+        def moved(by):
+            def data(*a):
+                d = plain(*a)
+                return {**d, 'tops': by(d['tops'])}
+            return mock.patch.object(web, 'data', data)
+
+        said = lambda: [bake.floor_light(m.floors[0], m.floors, project, False, 1, night=n)[1] for n in (False, True)]
+        with moved(nudged): self.assertEqual(said(), ['baked', 'baked'])
+        self.assertTrue(seen)
+        with moved(lambda t: [{**q, 'plane': [q['plane'][0] + 1, *q['plane'][1:]]} for q in t]): self.assertTrue(all('changed' in s for s in said()))      # a millimetre is a change
 
 
 if __name__ == '__main__':

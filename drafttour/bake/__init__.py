@@ -92,6 +92,13 @@ def clean(text):
     return light.get('key'), 'const LIGHT=' + json.dumps(light, separators=(',', ':')) + ';\n'
 
 
+def steady(v):
+    """The same values without their last decimals. Those of a sloped ceiling or an angled wall come from angles, and differ between a Mac and Windows."""
+    if isinstance(v, float): return round(v, 6) + 0. if v % 1 else v
+    if isinstance(v, dict): return {k: steady(x) for k, x in v.items()}
+    return [steady(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+
 def floor_light(m, floors, project, bake, samples, job=None, night=False):
     plan = {k: v for k, v in web.data(m, floors).items() if k in GEOMETRY} | dict(sun=m.sun)
     # Hash effective values so a partial edit and explicit defaults share one bake.
@@ -201,7 +208,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if len(ends) == len(set(ends)): drawn = re.sub(r'/\*bends\*/.*?/\*endBends\*/', '', drawn, flags=re.S)     # no two ducts or pipes meet at their ends
     if not any('drop' in f for f in plan['fittings']):     # no duct, pipe or tray, and no air conditioner that hangs down
         drawn = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', drawn, flags=re.S)
-    key = hashlib.sha256((text + drawn).encode()).hexdigest()[:16]
+    key, before = (hashlib.sha256((t + drawn).encode()).hexdigest()[:16] for t in (json.dumps(steady(plan), sort_keys=True), text))      # light from before January 2027 has the second
     kept = project / 'light' / ('light' + (f'-{m.level + 1}' if m.level else '') + ('-night' if night else '') + '.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)
@@ -216,7 +223,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         had = light = None
     if not light:
         return None, 'simple live light, because the saved light could not be read. Run again with --bake'
-    if had != key:
+    if had not in (key, before):
         return None, 'simple live light, because the layout or lighting changed since the last bake. Run again with --bake'
     return light, 'baked'
 
