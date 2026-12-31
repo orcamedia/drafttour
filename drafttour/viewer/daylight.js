@@ -2,10 +2,12 @@
 const defaultSun=[-15.8,15,13.4];
 // web.daylight() supplies lightDefaults from the same settings as the bake.
 // Only the glass or diffuser emits. Keep the housing lit by its surroundings.
-function setLampSurface(material,intensity){
+// alone: with baked light nothing in the scene lights it, so one that is off shows as pale glass by itself, and not black.
+function setLampSurface(material,intensity,alone=false){
+  const off=alone&&!(intensity>0);
   material.color.setHex(intensity>0 ? 0xffdfa0 : 0xffffff);
-  material.emissive.setHex(0xffc35c);
-  material.emissiveIntensity=3.5*intensity;
+  material.emissive.setHex(off ? 0xe9e6df : 0xffc35c);
+  material.emissiveIntensity=off ? .8 : 3.5*intensity;
 }
 
 // The glow of hidden strips on a ceiling, for a view without baked light: brightest at the strip, fading to nothing.

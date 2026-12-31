@@ -102,7 +102,7 @@ const pictures = new Map(), picture = (src, srgb) => { const key = (srgb ? 'colo
   if (srgb) t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; waiting.push(image(src).then(i => { t.image = i; t.needsUpdate = true; })); return t; }, waiting = [], image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 let linens = null; const threaded = q => linens ||= (() => { const both = [0, 1].map(i => { const t = new T.Texture(); if (!i) t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(.25, .25); t.anisotropy = aniso; return t; }); waiting.push(Promise.all([image(q.map), image(q.bumps)]).then(im => threadedLinen(...im).forEach((c, i) => { both[i].image = c; both[i].needsUpdate = true; }))); return both; })();
 const lampSurface = new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.75}), wallLamp = lampSurface.clone(); // wallLamp: a glow that belongs to a wall, and is lowered with it
-setLampSurface(lampSurface,lighting.lamps); setLampSurface(wallLamp,lighting.lamps);
+setLampSurface(lampSurface,lighting.lamps, !!BAKED); setLampSurface(wallLamp,lighting.lamps, !!BAKED);
 const haloLight = []; // the glow of hidden strips. Baked light has the real one
 const lampShades = []; // the shades of the lamps, which glow with them
 let grained = null; const veneer = () => { if (!grained) { grained = new T.CanvasTexture(finishPattern('grain')); grained.colorSpace = T.SRGBColorSpace; grained.wrapS = grained.wrapT = T.RepeatWrapping; grained.repeat.set(1 / .9, 1 / 2.6); grained.anisotropy = 8; } return grained; };
@@ -431,7 +431,7 @@ if (!BAKED || BOTH) {
     lighting = previewLighting(PLAN.lighting, night);
     // WebGPURenderer looks at a material only when something of the material itself changed, and not when the surroundings did: so change each one a little
     scene.environmentIntensity = night ? .16 : 1; const all = new Set(); scene.traverse(m => { for (const q of [m.material].flat()) if (q?.envMapIntensity !== undefined) all.add(q); }); for (const q of all) q.envMapIntensity += (night ? 1 : -1) * 1e-5;
-    setLampSurface(lampSurface, lighting.lamps); setLampSurface(wallLamp, lighting.lamps);
+    setLampSurface(lampSurface, lighting.lamps, !!BAKED); setLampSurface(wallLamp, lighting.lamps, !!BAKED);
     for (const m of lampShades) setLampShade(m, lighting.lamps);
     for (const m of haloLight) setHalo(m, lighting.lamps); for (const m of lampLit) m.lightMapIntensity = lighting.night ? 3.2 : 0;
     apply(); shineHere();
