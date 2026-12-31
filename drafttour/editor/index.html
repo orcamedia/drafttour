@@ -792,6 +792,59 @@ main:has(>#dock.folded){grid-template-rows:minmax(0,1fr) auto;grid-template-area
 main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage"}
 }
 @media(max-width:365px){header .logo{display:none}header button,header #importFile{padding:5px;font-size:12px}}
+#decorDialog{margin:0;padding:0;border:0;border-radius:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden;background:var(--sand-100)}
+#decorDialog[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+#decorBar,#decorFilter,#decorMessage,#decorTools{display:flex;align-items:center;gap:8px}
+#decorBar{padding:max(8px,env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+#decorBar strong{font-size:17px;letter-spacing:-.4px;margin-right:12px}
+#decorDialog :is(button,select,input[type=search]){margin:0;min-width:0;min-height:40px;font-size:14px}
+#decorDialog select{width:auto;max-width:32%;text-overflow:ellipsis}
+#decorDialog #decorUndo{margin-left:auto}
+#decorDialog #decorDone{background:#164f47;color:white;padding-inline:20px}
+#decorScene{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse,#faf9f4,#dfded5)}
+#decorScene #model,#decorPins{position:absolute;left:0;top:54px;width:100%;height:calc(100% - 54px);touch-action:none}
+#decorPins{pointer-events:none}
+#decorDialog .decorPin{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;padding:0;width:42px;height:42px;font-size:22px;line-height:1;color:white;background:#166456;box-shadow:0 2px 8px #13282255;touch-action:manipulation}
+#decorDialog .decorPin.replace{background:#fffef7;color:#193d39;border-color:#193d39}
+#decorDialog .decorPin[aria-pressed=true]{outline:4px solid #ffbe5f;outline-offset:2px}
+#decorDialog .decorPin.add:is(:hover,:focus-visible,[aria-pressed=true])::after{content:attr(data-label);position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 6px);border-radius:7px;padding:5px 9px;white-space:nowrap;font-size:12px;background:#163c36;color:white;pointer-events:none}
+#decorTools{position:absolute;top:10px;left:10px;right:10px;pointer-events:none}
+#decorTools>*{pointer-events:auto;box-shadow:0 1px 6px #0001;background:var(--sand-100)}
+#decorDialog #decorExisting{margin-left:auto;max-width:40%}
+#decorTray{padding:8px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line);min-width:0;overflow:auto;max-height:48dvh}
+#decorNote{flex:1}
+#decorMessage{justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}
+#decorFilter{margin-bottom:8px}
+#decorFilter label{display:flex;align-items:center;font-size:13px;white-space:nowrap}
+#decorSearch{width:min(290px,40vw);flex:1 1 auto}
+#decorTray #catalogList{display:flex;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;gap:10px;padding-bottom:3px}
+#decorTray .catalogTile{flex:0 0 clamp(136px,16vw,190px);scroll-snap-align:start}
+#decorTray #catalogList [data-model]{cursor:pointer;font-size:13px}
+#decorTray .pieceArt,#decorTray [data-model]{touch-action:pan-x pan-y}
+#decorTray .pieceArt{height:clamp(72px,13dvh,132px)}
+#decorTray .pieceName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+#decorTray .catalogStar{width:38px;font-size:21px}
+@media(max-width:600px){
+#decorBar strong,#decorTray .pieceStyle{display:none}
+#decorDialog :is(button,select,input[type=search]){font-size:12px;padding-inline:6px}
+#decorDialog #decorDone{padding-inline:10px}
+#decorBar,#decorTray{padding-inline:8px}
+#decorBar,#decorFilter,#decorTools{gap:4px}
+#decorMessage{font-size:12px}
+#decorFilter label{font-size:11px}
+nav .seg button{padding-inline:5px}
+main>article>nav{overflow-x:auto}
+nav .seg{gap:0}
+#decorDialog #decorSearch{font-size:16px}
+}
+@media(max-height:520px) and (orientation:landscape){
+#decorDialog[open]{grid-template-columns:1fr 38%;grid-template-rows:auto minmax(0,1fr)}
+#decorBar{grid-column:1/-1}
+#decorTray{max-height:none;grid-column:2;padding:6px}
+#decorFilter{flex-wrap:wrap}
+#decorTools{top:4px;left:4px;right:4px}
+#decorDialog #decorTools>*{font-size:12px;padding-inline:5px}
+}
 /* with more than one floor the list of floors has a line of its own with Undo and Redo, so that its name can be read */
 @media(max-width:520px){
 header:has(#home:not([hidden])) .logo{display:none}      /* in Studio the bar is full, and Projects leads home */
@@ -909,6 +962,26 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <p id="projectError" role="alert"></p>
 <h3>Saved copies</h3><ul id="projectList" aria-live="polite"></ul>
 <button id="closeProjects">Close</button>
+</dialog>
+<dialog id="decorDialog" aria-label="Decorate a room">
+<div id="decorBar">
+<strong>Decorate</strong>
+<select id="decorRoom" aria-label="Room"></select>
+<select id="decorUse" aria-label="Room layout"></select>
+<button id="decorUndo">Undo</button><button id="decorDone">Done</button>
+</div>
+<div id="decorScene">
+<div id="decorPins"></div>
+<div id="decorTools"><button id="decorFit" title="Reset the room view">Fit room</button><button id="decorNext">Next layout</button>
+<select id="decorExisting" aria-label="Swap furniture"></select></div>
+</div>
+<div id="decorTray">
+<div id="decorMessage"><span id="decorNote" role="status"></span><button id="decorRevert" hidden>Revert</button><button id="decorKeep" hidden>Keep</button></div>
+<div id="decorFilter"><select id="decorType" aria-label="Furniture type"></select>
+<input type="search" id="decorSearch" aria-label="Search furniture" placeholder="Search furniture…">
+<label><input type="checkbox" id="decorStars"> Favourites</label></div>
+<p id="decorEmpty" hidden>No matches. Try another type or clear your filters.</p>
+</div>
 </dialog>
 <dialog id="modelDialog" aria-labelledby="modelTitle">
 <form id="modelForm" novalidate>
@@ -1140,7 +1213,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
 </dialog>
 <main><article>
-<nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
+<nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="decorate" aria-haspopup="dialog">Decorate</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
 <button id="undo" title="Undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo" title="Redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
