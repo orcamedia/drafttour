@@ -1084,6 +1084,31 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_a_ceiling_light_that_is_off_is_not_black(self):
+        """With calculated light: a light that is off by day is pale glass, and one that is on glows."""
+        room = dict(name='Room', ceiling=2700, outline=[[0, 0], [5000, 0], [5000, 4000], [0, 4000]], palette=dict(wall='#ffffff', ceil='#ffffff', floor='#ffffff'),
+                    walls=[[0, 0, 5000, 150], [0, 150, 150, 4000], [4850, 150, 5000, 4000], [150, 3850, 4850, 4000]], rooms=[dict(name='Room', rects=[[150, 150, 4850, 3850]])],
+                    fittings=[dict(type='downlight', at=[3500, 2000])])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, browser, seen = Path(folder), launch(runtime, drawn=True), []
+            for lamps in (0, 1):
+                m = model.parse(room | dict(lighting=dict(lamps=lamps)), home / 'plan.yaml')
+                web.write(m, home / 'tour.html')
+                page = browser.new_page(viewport=dict(width=900, height=700)); errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady')
+                web.write(m, home / 'baked.html', even_light(page))
+                page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+                page.click('#mWalk')
+                page.evaluate('() => { __view.stand(1500, 2000); __view.face(3500, 2000, .52); }')      # up at the light
+                page.wait_for_timeout(1200)
+                shot = Image.open(io.BytesIO(page.screenshot(clip=dict(x=350, y=300, width=200, height=120)))).convert('RGB')
+                seen.append([min(max(q) for q in shot.getdata()), max(q[0] - q[2] for q in shot.getdata())])
+                self.assertEqual(errors, [])
+            browser.close()
+        (dark, tint), (_, warm) = seen
+        self.assertGreater(dark, 90); self.assertGreater(warm, tint + 30)
+
     def test_shiny_things_reflect_their_room(self):
         """With calculated light: a red room shows red in a box as smooth as a mirror. An L-shaped room keeps its own outline, and an opened door is seen again."""
         room = dict(name='Rooms', ceiling=2700, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]], palette=dict(wall='#c81414', ceil='#c81414', floor='#c81414'),
