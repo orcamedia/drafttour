@@ -5,6 +5,8 @@
 name: Garden house
 accent: "#4c6b3c"
 ceiling: 2700
+window_style: timber
+door_style: {finish: walnut_veneer, relief: grooves, handle: lever, metal: brass}
 outline: [[0, 0], [14000, 0], [14000, 6000], [7000, 6000], [7000, 11000], [0, 11000]]
 walls:
   - [0, 0, 14000, 200]

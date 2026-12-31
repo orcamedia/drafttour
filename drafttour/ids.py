@@ -57,6 +57,7 @@ VERSIONS = {
     44: 'indirect light, woven fabrics and window casings',
     45: 'niches in walls',
     46: 'curved ceilings',
+    47: 'one style for all windows and one for all doors, and handles and more looks for doors',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', canopies='canopy', signs='sign', cladding='cladding',

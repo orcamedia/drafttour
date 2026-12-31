@@ -64,6 +64,7 @@ def cloth(opts):
 def door(d):
     """What a door is made of, with its frame, for the tour and the pictures: cloth when it is wood or stone, paint when it only has a colour."""
     if d.finish: return dict(cloth=cloth(dict(finishes=dict(door=d.finish), colors=dict(door=d.color) if d.color else {}))['door'])
+    if 'frame' in getattr(d, 'took', ()) and d.trim.get('c'): return dict(paint=d.trim['c'])      # a glass door in the style of the plan: the frame around it too
     return dict(paint=d.color) if d.color else {}
 
 

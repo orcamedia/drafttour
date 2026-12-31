@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, niches, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
+from . import basics, brand, cabinets, doors, firm, languages, levels, lightfiles, lights, model, models, niches, openingstyles, outside, packs, parametric, photofinish, pools, railings, shopfront, skirting, tilings, wall_finishes, walllights, web, workspace
 from .symbols import SYMBOLS, svg
 
 HERE = Path(__file__).parent
@@ -56,7 +56,8 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     data['cabinetRules'] = dict(inside=cabinets.INSIDE, limits=cabinets.LIMITS, split=cabinets.SPLIT, towers=cabinets.TOWERS, colours=cabinets.COLOURS, filler=cabinets.FILLER, boards=cabinets.BOARDS, hob=cabinets.HOB, joined=cabinets.JOINED, low=cabinets.LOW, ends=cabinets.ENDS, flue=cabinets.FLUE, knees=cabinets.KNEES)
     data['furnitureRules'] = dict(limits=parametric.LIMITS, families=parametric.FAMILIES, finishes=parametric.FINISHES, door=parametric.DOOR, sizes=parametric.SIZES, look=parametric.LOOK, strips=parametric.STRIPS)
     data['wallLights'] = dict(usual=walllights.USUAL, metals=walllights.METALS, shines=walllights.SHINES, tones=walllights.TONES, limits=walllights.LIMITS, gap=walllights.GAP, place=walllights.PLACE)
-    data['doorReliefs'] = doors.RELIEFS
+    data['doorReliefs'], data['doorHandles'] = doors.RELIEFS, dict(kinds=doors.HANDLES, metals=doors.METALS, bars=doors.BARS, below=doors.BELOW)
+    data['openingStyles'] = dict(styles=openingstyles.STYLES, vent=openingstyles.VENT, own=openingstyles.OWN, on_top=openingstyles.ON_TOP)
     data['basics'] = dict(heights=basics.HEIGHTS, headboard=basics.HEADBOARD, chairs=basics.CHAIRS, seats=basics.SEATS)
     data['ceilingLights'] = lights.STYLES
     data['beams'], data['aimed'] = lights.BEAMS, lights.AIMED

@@ -4,6 +4,8 @@
 # reed_ (Japandi), cove_ (Mediterranean), atoll_ (Tropical), lagoon_ (Luxury resort).
 name: Styled home
 ceiling: 2700
+window_style: casement                                      # white windows that open into two or three panes, by their size
+door_style: {color: '#f1efe9', relief: shaker, handle: lever, metal: black}
 outline: [[0, 0], [11000, 0], [11000, 8000], [0, 8000]]
 walls:
   - [0, 0, 11000, 150]
