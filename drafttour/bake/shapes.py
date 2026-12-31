@@ -32,6 +32,12 @@ def bent(panels):
     return W(np.array([p['bent'][a] if 'bent' in p else p['n'] for p in panels for a in (0, 1, 1, 0)], float))
 
 
+def flat_normals(m):
+    """The normals of a mesh of triangles, one for each corner of each face."""
+    p = m.at[np.array(m.faces)]; n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); long = np.linalg.norm(n, axis=1, keepdims=True)
+    return np.repeat(n / np.where(long, long, 1), 3, 0)
+
+
 tris = lambda n: np.arange(n).reshape(-1, 3).tolist()
 quads = lambda n: np.arange(n).reshape(-1, 4).tolist()
 
@@ -69,6 +75,14 @@ class Scene:
             nu, nv = (h, w) if turn else (w, h)            # pixels along u and along v
             iu, iv = (min(.008, L * .2) / L for L in p['len'])
             f = lambda a, n, i: i + (a * n - .5) / (n - 1) * (1 - 2 * i)      # patch edge -> place on the panel
+            if 'patch' in p:                               # a piece of a wall under a curved ceiling: only pixels within it, as those above it would see the sky
+                X, Y, wide, high, _ = p['patch']; (su, eu), (sv, ev) = ((x - X, wide), (y - Y, high))[::-1 if turn else 1]
+                inner = lambda a, n, start, end, i: (min(max(start + a * (n - 1), i * (n - 1)), end - 1 - i * (n - 1)) - start) / (n - 1)      # not in the corner with the next wall
+                for a, b in p.get('cut', FULL):
+                    t.append(((x + .5 + (b if turn else a) * (w - 1)) / size, (y + .5 + (a if turn else b) * (h - 1)) / size))
+                    a, b = inner(a, nu, su, eu, iu), inner(b, nv, sv, ev, iv)
+                    q.append(o[k] + u[k] * a + v[k] * b + nrm[k] * .002)
+                continue
             for a, b in p.get('cut', FULL):
                 q.append(o[k] + u[k] * f(a, nu, iu) + v[k] * f(b, nv, iv) + nrm[k] * .002)
                 t.append(((x + (b if turn else a) * w) / size, (y + (a if turn else b) * h) / size))
@@ -93,7 +107,7 @@ class Scene:
         s[flip] = s[flip][:, [0, 2, 1]]
         self.small = Mesh('small', W(s.reshape(-1, 3)), tris(len(pos)), WHITE)
 
-    def sheet(self, name, y, up, color, rings=None, measured=False):
+    def sheet(self, name, y, up, color, rings=None, measured=False, bend=None):
         """A flat polygon of the plan. y: its height, or a slope: the height at 0, 0 and what it gains to the right and down the plan."""
         rings = rings or [self.plan['outline']]
         ring = np.array([p for r in rings for p in r], float) / 1000
@@ -105,7 +119,12 @@ class Scene:
             cw = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0    # x right, d down
             fs.append(list(f if cw != up else f[::-1]))
         uv = np.array([(ring[i] + .1) / self.data['span'] for f in fs for i in f]) if measured else None
-        made = Mesh(name, W(vs), fs, color, uv=uv)
+        normals = None
+        if bend:                                           # a strip of a curved ceiling takes light as if it were round
+            u, v, s, t, a, b = bend[:6]; g = a + (b - a) * np.clip(((ring[:, 0] * u + ring[:, 1] * v) * 1000 - s) / (t - s), 0, 1)
+            n = np.column_stack([-u * g, np.ones(len(g)), -v * g]) * (1 if up else -1); n /= np.linalg.norm(n, axis=1)[:, None]
+            normals = W(np.array([n[i] for f in fs for i in f]))
+        made = Mesh(name, W(vs), fs, color, normals=normals, uv=uv)
         if measured: return made
         self.solid.append(made)
 
@@ -141,11 +160,12 @@ class Scene:
             self.around('shaft', q['hole'], H, top, wall)
         def one(name, many):                               # one measured sheet, made of several
             first = np.cumsum([0] + [len(m.at) for m in many])
-            return Mesh(name, np.concatenate([m.at for m in many]), [[i + n for i in f] for m, n in zip(many, first) for f in m.faces], WHITE, uv=np.concatenate([m.uv for m in many]))
+            return Mesh(name, np.concatenate([m.at for m in many]), [[i + n for i in f] for m, n in zip(many, first) for f in m.faces], WHITE, uv=np.concatenate([m.uv for m in many]),
+                        normals=np.concatenate([flat_normals(m) if m.normals is None else m.normals for m in many]) if any(m.normals is not None for m in many) else None)
         if uneven: self.floor = one('floor', [sheet('floor', h / 1000 + .002, True, WHITE, rings, True) for h, polys in plan['bare'] for rings in polys])
         else: self.floor = sheet('floor', .002, True, WHITE, measured=True)
         if plan.get('tops') or plan.get('open') or plan.get('skyholes'):           # one measured sheet, made of every ceiling
-            many = [sheet('ceil', H - .002, False, WHITE, rings, True) for rings in plan['roof']] + [sheet('ceil', tilt(s['plane'], .002), False, WHITE, rings, True) for s in plan.get('tops', []) for rings in s['polys']]
+            many = [sheet('ceil', H - .002, False, WHITE, rings, True) for rings in plan['roof']] + [sheet('ceil', tilt(s['plane'], .002), False, WHITE, rings, True, s.get('bend')) for s in plan.get('tops', []) for rings in s['polys']]
             self.ceil = one('ceil', many)
         else: self.ceil = sheet('ceil', H - .002, False, WHITE, measured=True)
         k, low, pits = 60, S['ground'], plan.get('gardenPits', [])
@@ -165,6 +185,6 @@ class Scene:
         """For every pixel of the walls a direction made up for its patch. The denoiser gets it, so that light does not leak between patches."""
         rs, out = np.random.default_rng(1), np.zeros((self.size, self.size, 3), np.float32)
         for p in self.data['panels']:
-            x, y, w, h, _ = p['lm']; e = rs.normal(size=3)
+            x, y, w, h, _ = p.get('patch', p['lm']); e = rs.normal(size=3)
             out[max(y - 1, 0):y + h + 1, max(x - 1, 0):x + w + 1] = e / np.linalg.norm(e)
         return out

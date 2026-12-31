@@ -114,7 +114,7 @@ def data(m, floors=()):
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
     if m.railings: special['railings'] = [dict(type=r.type, height=r.height, path=r.path, **({'base': b} if m.uneven and (b := floorlevels.under(m, r.path)) else {})) for r in m.railings]
     if m.uneven: special |= floorlevels.data(m)
-    if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
+    if m.tall: special |= dict(tops=[dict(polys=polys(s), plane=p, **({'bend': p.bend} if getattr(p, 'bend', None) else {})) for s, p in m.tops], caps=[dict(polys=polys(s), plane=p) for s, p in m.caps], rises=m.rises)
     if m.sky_data: special |= dict(skyholes=m.sky_data, rises=m.rises)
     if ceilings.dips(m, m.shell) is not None:
         special['under'] = [dict(polys=polys(s), plane=[round(p[0], 2), round(p[1], 7), round(p[2], 7)]) for s, p in m.under]      # the walls end there
