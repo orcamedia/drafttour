@@ -356,6 +356,47 @@ class EditorBrowser(unittest.TestCase):
                 if button == '#decorate': page.get_by_role('button', name='Done').first.click()
             browser.close()
 
+    def test_moving_in_3d(self):
+        """The 3D views zoom to the pointer and slide, a right-click there has a menu, a sign says that a view is being made, and Walk goes out into the garden."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright, drawn=True); html, errors = Path(folder) / 'edit.html', []
+            editor.write(model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml'), html)
+            page = browser.new_page(viewport=dict(width=1100, height=800)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            expect(page.locator('#opening')).to_be_hidden()
+            ready = lambda: page.wait_for_function('scene&&!viewWait&&$("viewBusy").hidden', timeout=30000)
+            shown = page.evaluate("""() => new Promise(done => { new MutationObserver((_, me) => { me.disconnect(); done([$('viewBusy').hidden, scene ?? null]); }).observe($('viewBusy'), {attributes: true}); $('preview').click(); })""")
+            self.assertEqual(shown, [False, None]); ready()                    # the sign is there before the work starts
+
+            box = page.locator('#model').bounding_box(); far = [round(box['x'] + box['width'] * .75), round(box['y'] + box['height'] * .35)]
+            under = lambda level: page.evaluate('([x,y,z])=>modelLevel({clientX:x,clientY:y},z)', [*far, level])
+            for button, level, centre in ((None, 0, '[cx,cy]'), ('#fromOutside', 1000, 'viewShift'), ('#decorate', 500, 'viewShift')):
+                if button: page.click(button); ready()
+                if button == '#decorate': box = page.locator('#model').bounding_box(); far = [round(box['x'] + box['width'] * .6), round(box['y'] + box['height'] * .45)]
+                page.mouse.move(*far); before = under(level)
+                for _ in range(4): page.mouse.wheel(0, -100)
+                page.wait_for_function('zoom>1.4')
+                for a, b in zip(before, under(level)): self.assertAlmostEqual(a, b, delta=1)
+                was = page.evaluate(centre); page.mouse.down(button='right'); page.mouse.move(far[0] - 60, far[1] - 30, steps=4); page.mouse.up(button='right')
+                self.assertNotEqual(page.evaluate(centre), was); self.assertTrue(page.evaluate('$("planMenu").hidden'))     # a slide is not a click
+                if button == '#fromOutside': page.click('#justRooms'); ready()
+            does = lambda: page.evaluate("[...document.querySelectorAll('#planMenu [data-do]')].map(b=>b.dataset.do)")
+            page.click('#decorFit'); page.mouse.click(*far, button='right'); self.assertIn('zoomHere', does()); page.keyboard.press('Escape'); page.click('#decorDone'); ready()
+
+            page.click('#fit')
+            spot = page.evaluate("""() => { const room = plan.rooms.find(r => freeSpot(roomCentre(r), r)), [x, y] = freeSpot(roomCentre(room), room), r = canvas.getBoundingClientRect(), eye = cutawayCamera(r.width / r.height);
+                eye.updateMatrixWorld(); const v = new THREE.Vector3(x / 1000, 0, y / 1000).project(eye); return [r.left + (1 + v.x) * r.width / 2, r.top + (1 - v.y) * r.height / 2]; }""")
+            page.mouse.click(*spot, button='right'); self.assertLessEqual({'standHere', 'zoomHere', 'fitView', 'showPlan'}, set(does()))
+            page.click('#planMenu [data-do="standHere"]'); page.wait_for_function('walking&&scene&&!viewWait&&view', timeout=30000)
+            self.assertFalse(page.evaluate('inYard()'))
+
+            name = page.evaluate('outsideNames()[0]'); page.select_option('#jump', label=name)
+            page.wait_for_function('inYard()&&scene?.userData.yard===true&&!viewWait', timeout=30000)
+            door = page.evaluate("""() => { const [x, y, b, d] = upright(plan.doors.find(d => d.outside)).at, across = b - x > d - y, at = [(x + b) / 2, (y + d) / 2], step = k => across ? [at[0], at[1] + k] : [at[0] + k, at[1]];
+                const free = [-900, 900].map(k => canStray(...step(k))); return [free, canStray(...at), canStand(...at)]; }""")
+            self.assertEqual(door, [[True, True], True, False])                  # through the open door
+            page.evaluate('setView(freeSpot(roomCentre(plan.rooms[0])));paintWalk()'); page.wait_for_function('scene?.userData.yard===false&&!viewWait', timeout=30000)
+            self.assertEqual(errors, []); browser.close()
+
     def test_pool_types(self):
         """A pool of every type, with its steps where one wants them. What does not fit is said, and what is saved can be built and mirrored."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:

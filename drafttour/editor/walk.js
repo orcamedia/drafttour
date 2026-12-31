@@ -118,6 +118,34 @@ function canStand(x,y){
     return Math.max(a-x,0,x-c)**2+Math.max(b-y,0,y-d)**2<bodyRadius**2;
   });
 }
+// The garden is part of Walk: where one can stand there, and in the ground floor with its outside doors open, comes from the grid that a tour has
+let yardKept=null;
+const inYard=()=>walking&&!!view&&!floor&&!!all.outside&&!insideRing(M.outline,[view.x,view.y]);
+function yardData(){
+  if(floor||!all.outside) return null;
+  const key=JSON.stringify([all.outside,all.floors?.map(f=>[f.outline,f.rooms])])+walkVersion;
+  if(yardKept?.key!==key){
+    let data=null;
+    try{
+      if(!outsideProblem(all.outside)){
+        data=outsideData();
+        const {nx,ny,runs}=data.grid, free=new Uint8Array(nx*ny);
+        let at=0;runs.forEach((n,i)=>{if(i%2)free.fill(1,at,at+n);at+=n;});
+        Object.assign(data,{free,height:gardenHeight(data)});
+      }
+    }catch(error){console.warn('The garden cannot be walked in.',error);}
+    yardKept={key,data};
+  }
+  return yardKept.data;
+}
+function canStray(x,y){
+  if(canStand(x,y)) return true;
+  const data=yardData();
+  if(!data) return false;
+  const {cell,x0,y0,nx,ny}=data.grid, i=Math.floor((x-x0)/cell), j=Math.floor((y-y0)/cell);
+  return i>=0&&j>=0&&i<nx&&j<ny&&!!data.free[j*nx+i];
+}
+const yardPlace=(x,y)=>yardData()?.places.filter(p=>insideRing(p.poly,[x,y])).sort((a,b)=>a.area-b.area)[0];
 const roomAtView=(x,y)=>plan.rooms.find(r=>inRoom(r,[x,y]));
 function freeSpot([x,y],room){
   const fits=(a,b)=>(!room||inRoom(room,[a,b]))&&canStand(a,b);
@@ -130,7 +158,7 @@ function freeSpot([x,y],room){
   return spot;
 }
 function setView(at,look,room){
-  const spot=freeSpot(at,room);
+  const spot=!room&&canStray(...at)?at:freeSpot(at,room);
   if(!spot) return false;
   const [x,y]=spot;
   view={x,y,yaw:look?Math.atan2(look[0]-x,y-look[1]):view?.yaw??0,pitch:look?-.08:view?.pitch??-.08};
@@ -141,14 +169,16 @@ function syncFloor(){
   const original=startOf(floor);
   const start=original??{at:models[floor-1]?.stairs[0]?.head||[X/2,Y/2]};
   if(!view) setView(start.at,start.look);
-  else if(!canStand(view.x,view.y)){
+  else if(!canStray(view.x,view.y)){
     const at=[view.x,view.y], room=roomAtView(...at);
     if(!setView(at,null,room)&&!setView(at)) view=null;
   }
 }
 function walkCamera(aspect){
   const camera=new THREE.PerspectiveCamera(walkLens(all.environment,aspect,aspect<1?82:70),aspect,.025,Math.max(100,span/300));
-  camera.position.set(view.x/1000,Math.min(1.6+heightIn(uneven(),view.x,view.y)/1000,ceilingOver([view.x,view.y])/1000-.1),view.y/1000);
+  const yard=inYard()&&yardData();
+  if(yard){camera.far=Math.max(camera.far,600);camera.updateProjectionMatrix();}
+  camera.position.set(view.x/1000,yard?1.6+(yard.height(view.x,view.y)-yard.drop)/1000:Math.min(1.6+heightIn(uneven(),view.x,view.y)/1000,ceilingOver([view.x,view.y])/1000-.1),view.y/1000);
   camera.rotation.set(view.pitch,-view.yaw,0,'YXZ');
   return camera;
 }
@@ -159,9 +189,10 @@ function moveView(forward,side,ms){
   const steps=Math.max(1,Math.ceil(dist/40));
   const dx=(forward*s+side*c)*dist/steps,dy=(-forward*c+side*s)*dist/steps;
   for(let i=0;i<steps;i++){
-    if(canStand(view.x+dx,view.y)) view.x+=dx;
-    if(canStand(view.x,view.y+dy)) view.y+=dy;
+    if(canStray(view.x+dx,view.y)) view.x+=dx;
+    if(canStray(view.x,view.y+dy)) view.y+=dy;
   }
+  if(!floor&&!all.outside&&(plan.doors||[]).some(d=>d.outside&&edgeDistance(boxRing(upright(d).at),[view.x,view.y])<500)) $('hint').textContent='To walk out of the house, turn on Outside in the panel first';
 }
 function markView(){
   const mark=$('walker');
@@ -172,7 +203,7 @@ function markView(){
   mark.setAttribute('visibility',view?'visible':'hidden');
   if(!view) return;
   mark.setAttribute('transform','translate('+view.x+' '+view.y+') rotate('+(view.yaw*180/Math.PI)+') scale('+(1/drawing.getScreenCTM().a)+')');
-  $('location').textContent=roomAtView(view.x,view.y)?.name||'Doorway';
+  $('location').textContent=roomAtView(view.x,view.y)?.name||(inYard()?yardPlace(view.x,view.y)?.name||outsideNames()[0]:'Doorway');
 }
 function paintWalk(){
   if(!walking) return;
@@ -184,6 +215,7 @@ function paintWalk(){
   }
   markView();
   if(!renderer||!scene||!w||!h) return;
+  if(scene.userData.yard!==undefined&&scene.userData.yard!==inYard()) return void renderModel(); // through an outside door: the other floors, the roof and the garden, or the rooms
   const shot=walkMovie.shot();
   const graphics=shot?previewGraphics.state():previewGraphics.size(w,h);
   const room=roomAtView(view.x,view.y),data=scene.userData,camera=walkCamera(shot?shot.width/shot.height:w/h);
@@ -221,9 +253,10 @@ function paintWalk(){
 function updateWalk(){
   if(!walking) return;
   markView();
-  const version=JSON.stringify([floor,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.canopies,plan.signs,plan.niches,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
+  const version=JSON.stringify([floor,all.outside,all.sun,all.lighting,all.environment,Object.keys(all.light_files||{}),all.palette,plan.finishes,plan.wall_finishes,all.skirting,plan.rooms.map(r=>r.skirting),plan.outline,plan.partitions,plan.levels,plan.level_steps,plan.rooms.map(r=>r.level),plan.walls,plan.columns,plan.hoods,plan.canopies,plan.signs,plan.niches,plan.ceiling_openings,plan.windows,plan.doors,plan.items,plan.fittings||automaticLights(),plan.rooms.map((r,i)=>[i,r]).filter(([,r])=>roomTiled(r)||floorFinish(r)||r.ceiling!==undefined).map(([i,r])=>[i,r.ceiling,floorFinish(r),roomRings(r)]),railingData(),M.voids.length,M.doorH]);
   if(walkVersion===version) return;
   walkVersion=version;
+  jumpList();
   syncFloor();
   markView();
   // Throttle expensive scene generation during drags. Always use the latest draft.
@@ -233,7 +266,7 @@ function updateWalk(){
   },drag?100:0);
 }
 function positionView(p){
-  if(!canStand(p.x,p.y)){
+  if(!canStray(p.x,p.y)){
     $('hint').textContent='Choose clear floor away from walls and furniture';
     return;
   }
@@ -273,7 +306,10 @@ function stopSteps(){
 function newFloor(){ // another floor on screen: its rooms, and a fresh place to stand
   walkMovie.reset();
   view=null;
-  $('jump').replaceChildren(new Option('Go to room…',''),...plan.rooms.map((r,i)=>new Option(r.name,i)));
+  jumpList();
+}
+function jumpList(){
+  $('jump').replaceChildren(new Option('Go to room…',''),...plan.rooms.map((r,i)=>new Option(r.name,i)),...(floor?[]:outsideNames().map(name=>new Option(name,'out '+name))));
 }
 function setupWalk(){
   $('crossLevel').onclick=crossLevel;
@@ -282,8 +318,14 @@ function setupWalk(){
   setupRoomViews();
   newFloor();
   $('jump').onchange=e=>{
-    const room=plan.rooms[e.target.value];
+    const to=e.target.value, room=plan.rooms[to];
     e.target.value='';
+    if(to.startsWith('out ')){
+      const place=yardData()?.places.find(p=>p.name===to.slice(4));
+      if(place&&setView(place.spot,place.look)){togglePlacement(false);paintWalk();}
+      else $('hint').textContent='No clear standing space there';
+      return canvas.focus({preventScroll:true});
+    }
     if(!room) return;
     if(setView(tourStand(room),tourLook(room),room)){
       togglePlacement(false);paintWalk();

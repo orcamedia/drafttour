@@ -43,7 +43,13 @@ dialog{border:1px solid var(--sand-88);border-radius:12px;padding:22px;width:min
 .grid b,.grid small{display:block;padding:0 14px;overflow-wrap:anywhere}.grid b{margin-top:12px}.grid small{margin:3px 0 14px;color:var(--sand-40)}
 /* small plans are drawn on paper */.grid svg{color-scheme:light}
 header{border-bottom:1px solid var(--sand-20)}input[type=checkbox]{accent-color:var(--sand-11)}
-header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}#talk{width:auto;max-width:170px;margin:0;padding:5px 8px;font-size:13px}[data-right] :is(p,label,button,h1,h2,h3,span,small,b,option,div){unicode-bidi:plaintext}</style></head><body>
+header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}#talk{width:auto;max-width:170px;margin:0;padding:5px 8px;font-size:13px}[data-right] :is(p,label,button,h1,h2,h3,span,small,b,option,div){unicode-bidi:plaintext}#opening{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--sand-95);font-weight:600;font-size:17px;animation:opening .15s .1s both}
+#opening[hidden]{display:none}
+#opening i{width:22px;height:22px;border-radius:50%;border:3px solid var(--sand-85);border-top-color:var(--walnut-60);animation:turning .8s linear infinite}
+@keyframes opening{from{opacity:0}}
+@keyframes turning{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){#opening i{animation-duration:3s}}
+</style></head><body>
 <header><strong class="logo"><!--logo--></strong><nav aria-label="Studio"><a href="/" aria-current="page">Projects</a><a href="/library/" id="library" data-sense="models">Library</a></nav><label id="talkChoice">Language <select id="talk" aria-label="Language" translate="no"></select></label><form id="out" method="post" action="/logout" hidden><span id="me" translate="no"></span><button>Sign out</button></form></header>
 <main>
 <h1>Projects</h1>
@@ -79,6 +85,7 @@ header #talkChoice{display:flex;align-items:center;gap:8px;font-size:13px;margin
 <img id="seenPicture" alt="What the home looks like"><h2 id="seenName" translate="no"></h2><p id="seenText"></p><p id="seenFile" translate="no"></p>
 <p>It becomes a new project. Nothing you have is replaced.</p><p id="seenStatus" role="alert"></p>
 <div class="row"><button class="main" id="seenGo">Open this project</button><button type="button" id="seenClose">Cancel</button></div></form></dialog>
+<div id="opening" role="status" hidden><i></i><span>Opening</span><span id="openingName"></span></div>
 <script>/*speech*/</script>
 <script>
 const DATA=/*data*/;
@@ -182,7 +189,16 @@ async function ask(action,body,more={}){
   return response;
 }
 const send=async(action,job)=>(await ask(action,JSON.stringify(job))).json();
-const visit=folder=>{location.href='/p/'+encodeURIComponent(folder)+'/';};
+// Making the page of a project takes a moment, and until it comes this page is still the one on screen
+function opening(name=''){
+  $('openingName').translate=false;$('openingName').textContent=name;
+  $('opening').hidden=false;
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest?.('a[href^="/p/"]');
+  if(a&&!e.defaultPrevented&&!e.button&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!a.target&&!a.download) opening(a.querySelector('b')?.textContent);
+});
+const visit=folder=>{opening(folder);location.href='/p/'+encodeURIComponent(folder)+'/';};
 // ---------- projects that are somewhere else: a folder that stays where it is, or one file
 $('openFolder').hidden=!!DATA.team;
 $('openFolder').onclick=async()=>{
@@ -266,7 +282,8 @@ $('start').onsubmit=async e=>{
       reader.onerror=()=>reject(Error('Unable to read the drawing.'));
       reader.readAsDataURL(drawing);
     })};
-    location.href='/p/'+encodeURIComponent((await send('new',job)).folder)+'/';
+    const {folder}=await send('new',job);
+    visit(folder);
   }catch(error){$('status').textContent=error.message;$('create').disabled=false;}
 };
 TALK.setup(document.getElementById('talk'),/*languages*/[]);

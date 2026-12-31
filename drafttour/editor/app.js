@@ -662,7 +662,7 @@ function sceneObjects(live){
   const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().flatMap(l=>l.used.map(s=>({...doorGeometry(s.entry),lift:l.id})))]:[];
   return {items,windows,doors};
 }
-function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
+function makeModel(live=walking,only=null,shut=false,part=shut){ // only: these items and no others. shut: with every door closed, for a drawing. part: of the whole house, without the garden and the air of a room
   const T=THREE, scene=new T.Scene();
   const {items:every,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
   const pending=insideEdit?.pointer?.move;
@@ -792,14 +792,14 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   scene.userData.lamp=mats.get('lamp');
   scene.userData.shades=[...mats].filter(([key])=>String(key).startsWith('shade ')).map(([,material])=>material);
   scene.userData.materials=[...mats.values()].filter(m=>m.isMeshStandardMaterial);
-  if(!only&&!shut){
+  if(!only&&!part){
     if(all.environment?.contact||all.environment?.occlusion){
       const map=floorShade(T,X,Y,boxWalls(),items,all.environment);
       for(const mesh of scene.children)if(mesh.material?.userData.surface==='floor')shadeFloorMesh(T,mesh,map,X,Y);
     }
     addGarden(scene,live);
   }
-  if(live&&!only&&!shut){
+  if(live&&!only&&!part){
     const env=all.environment||{};
     if(env.casing||env.bounce){
       const openings=insideWindows(T,windows,M.outline);
@@ -870,7 +870,17 @@ function recoverPreview(lost,info){
   if(!canvas.hidden)return renderModel();
 }
 async function renderModel(){
+  if(viewWait) return viewWait;                             // what waits draws the latest plan
+  const kind=viewNow();
   try{
+    if(kind!==viewKind||!renderer){
+      disposeModel();
+      viewBusy(true);
+      viewWait=nextPicture();
+      await viewWait;
+      viewWait=null;
+      if(canvas.hidden) return;
+    }
     if(!renderer){
       if(startingRenderer)return;
       startingRenderer=true;
@@ -884,7 +894,11 @@ async function renderModel(){
       if(canvas.hidden)return;
     }
     disposeModel();
-    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();animateOutside(scene);
+    const yard=inYard();
+    scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):(outsideOn()||yard)&&outsideScene(!yard)||makeModel();
+    if(walking){scene.userData.yard=yard;if(kind!==viewKind) yardData();} // ready before somebody reaches the door
+    viewKind=viewNow();
+    paint();animateOutside(scene);
   }catch(e){
     if(insideEdit)insideMode(false,true);
     if(decorating){
@@ -894,6 +908,8 @@ async function renderModel(){
     }else if(!wallView) mode(false);
     $('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';
     console.error(e);
+  }finally{
+    if(!viewWait&&!startingRenderer) viewBusy(false);
   }
 }
 function cutawayCamera(aspect){
@@ -930,22 +946,30 @@ function bindOrbit(){
     if(drag) return;
     canvas.focus({preventScroll:true});
     if(insideEdit?.pointer)return;
-    if(insideEdit&&insideDown(e))return canvas.setPointerCapture(e.pointerId);
-    if(!insideEdit&&!decorating&&modelDown(e)) return canvas.setPointerCapture(e.pointerId);
-    orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
+    if(!e.button&&!(e.ctrlKey&&APPLE)&&insideEdit&&insideDown(e))return canvas.setPointerCapture(e.pointerId);
+    if(!(e.ctrlKey&&APPLE)&&!insideEdit&&!decorating&&modelDown(e)) return canvas.setPointerCapture(e.pointerId);
+    const right=e.button===2||e.button===0&&e.ctrlKey&&APPLE;
+    orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch,right,at:(right||e.button===1)&&modelView()?modelLevel(e,viewLevel()):null};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
     if(insideMotion(e)||modelMove(e)) return;
     if(directTool&&!orbit&&modelView()) return directHover(e);
     if(!orbit||orbit.id!==e.pointerId) return;
-    if(walking&&view){
+    if(Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>4) orbit.moved=true;
+    if(orbit.at) slideView(e);
+    else if(walking&&view){
       view.yaw=orbit.yaw+(e.clientX-orbit.x)*.006;
       view.pitch=Math.max(-1.3,Math.min(1.3,orbit.pitch-(e.clientY-orbit.y)*.006));
     }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
     paint();
   };
+  canvas.oncontextmenu=e=>{                                 // a Mac sends this when the button goes down, so the menu waits until it is up
+    e.preventDefault();
+    if(e.pointerType==='touch'){viewMenu(e);}
+  };
   canvas.onpointerup=e=>{
+    if(orbit?.right&&orbit.id===e.pointerId){if(!orbit.moved) viewMenu(e);return;}
     if(insideEdit)return insideUp(e);
     if(!decorating||orbit?.id!==e.pointerId||Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>5)return;
     const o=modelAt(e)?.o;
@@ -970,6 +994,7 @@ function mode(preview,live=false,wall=null){
   walking=live;
   const wasWall=!!wallView;
   wallView=wall;wallDrag=null;wallVersion='';
+  viewShift=[0,0];viewKind='';
   if(wasWall!==!!wall) zoom=1;
   orbit=null;
   walkVersion='';
@@ -997,12 +1022,12 @@ function magnify(n){
   zoom=Math.min(8,Math.max(.3,zoom*n));
   canvas.hidden||walking||wallView?draw():paint();
 }
-$('fit').onclick=()=>{if(wallView)wallView.pan=[0,0];fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
+$('fit').onclick=()=>{viewShift=[0,0];if(wallView)wallView.pan=[0,0];fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
 $('plus').onclick=()=>magnify(1.25);
 $('minus').onclick=()=>magnify(.8);
 $('plan').onclick=()=>mode(false);
 $('preview').onclick=()=>mode(true);
-$('stage').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
+$('stage').onwheel=wheelZoom;
 window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw();if(!canvas.hidden) paint();});
 window.addEventListener('keydown',e=>{
   if($('movieDialog').open)return;
