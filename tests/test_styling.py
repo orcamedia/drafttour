@@ -29,3 +29,19 @@ class Styling(unittest.TestCase):
                 self.assertEqual(before.get('floor'), after.get('floor'))
             for key in ('palette', 'lighting', 'finishes'):
                 self.assertEqual(original.get(key), raw.get(key))
+
+    @unittest.skipUnless(shutil.which('node'), 'Node needed for Studio')
+    def test_photo_makeover(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = empty_editor(folder)
+            draft = subprocess.check_output(['node', ROOT / 'tests/editor.cjs', page, 'reference'],
+                                            text=True, encoding='utf-8', timeout=60)
+            self.assertNotIn('data:image', draft)
+            self.assertNotIn('private.jpg', draft)
+            raw = yaml.safe_load(draft)
+            model.parse(raw, page.with_suffix('.yaml'))
+            self.assertEqual(raw['rooms'][0]['floor']['kind'], 'tile')
+            self.assertEqual(raw['rooms'][0]['floor']['color'], '#b18c62')
+            self.assertEqual(raw['wall_finishes'][0]['color'], '#d2eee7')
+            self.assertEqual(raw['items'][0]['colors']['fabric'], '#478259')
+            self.assertEqual(raw['items'][1]['colors']['oak'], '#927452')

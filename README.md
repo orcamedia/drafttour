@@ -1678,9 +1678,9 @@ Studio with the model name from your installation, for example
 DRAFTTOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
 ```
 
-Select **Use Ollama** in the assistant. Studio sends the request and current
+Select **Use Ollama** in the text assistant. Studio sends the request and current
 floor's room names to the [Ollama chat endpoint](https://docs.ollama.com/api/chat)
-on `127.0.0.1:11434`. Choose a local model for private projects. The request
+on `127.0.0.1:11434`. Choose a local model for private projects. The text request
 omits the plan file, images and 3D models. The editor checks each proposed edit
 against supported operations and calculates furniture positions itself. Review
 the proposal for missed details or misinterpretations. Turn off Ollama to use
@@ -1732,6 +1732,25 @@ You can also choose **3D model → Edit interiors** or **Decorate → Edit**.
   furniture or duplicates. Hold Alt to bypass alignment while dragging.
 - **Undo** reverses a change. **Done** leaves interior editing with changes in the draft.
   Use the regular save or export controls to keep the project.
+
+### Make over a room from a reference photo
+
+Open **Decorate → Style room → Match a photo**. Choose a JPEG, PNG or WebP up to 16 MB.
+The editor clusters colours locally and suggests a furniture collection. A straight-on photo
+with a visible floor works best. Review the illustration beside the photo. Adjust the wall,
+floor, wood and fabric colours, choose a floor material or try another collection.
+
+For a visual analysis of furniture shapes and materials, configure Studio with a vision-capable
+Ollama model using `DRAFTTOUR_MODEL` as described above. **Analyse with Ollama** sends a resized
+JPEG (up to 512 pixels on its long side) to that model through Studio. Use a locally installed
+model for private photos. The offline match remains available if the model cannot process images.
+The photo is discarded when you clear it or close the dialog. DraftTour saves only the applied edits.
+
+The room checklist and projected costs use your actual layout. The photo guides the style,
+while the planner finds space for missing pieces. It does not reproduce objects or infer
+measurements from the photo. Existing furniture stays in place. To change its colours too,
+select **Recolour matching wood and fabric**. Custom finishes stay intact. Choose **Make over room**
+or **Apply palette**, then use **Undo** to reverse the whole change.
 
 ### Decorate a room in 3D
 
