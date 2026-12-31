@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D ထုတ်ယူရန် ↓",
 "Headset on": "ဟက်ဆက် ဖွင့်ထားသည်",
 "Build files": "ဖိုင်များ တည်ဆောက်ရန်",
-"Generate Tour": "လှည့်ကြည့်မှု ဖန်တီးရန်",
-"Download Tour": "လှည့်ကြည့်မှု ဒေါင်းလုဒ်လုပ်ရန်",
 "Publish & Share": "ထုတ်ဝေပြီး မျှဝေရန်",
 "Configure furniture": "ပရိဘောဂ ပြင်ဆင်ရန်",
 "Original size": "မူရင်းအရွယ်အစား",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "လက်ရှိအိမ်ပုံစံကို တည်ဆောက်နေသည်…",
 "X-Tour": "X-Tour",
 "Ready to view": "ကြည့်ရန် အဆင်သင့်ဖြစ်ပါပြီ",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "လှည့်ကြည့်မှု အဆင်သင့်ဖြစ်သော်လည်း မထုတ်ဝေရသေးပါ။ ထုတ်ဝေရန် Studio ကို --pages-repo OWNER/REPOSITORY ဖြင့် ပြန်စပါ။ တည်းဖြတ်ချက်များ မပျောက်စေရန် YAML ကို အရင်ထုတ်ယူပါ။",
 "Preparing measured sheets and client packet…": "အတိုင်းအတာပါ စာရွက်များနှင့် ဖောက်သည်ဖိုင်တွဲကို ပြင်ဆင်နေသည်…",
 "Client packet ready. Send the downloaded HTML to your client.": "ဖောက်သည်ဖိုင်တွဲ အဆင်သင့်ဖြစ်ပါပြီ။ ဒေါင်းလုဒ်လုပ်ထားသော HTML ကို သင့်ဖောက်သည်ထံ ပို့ပါ။",
 "Publishing the generated tour…": "ဖန်တီးထားသော လှည့်ကြည့်မှုကို ထုတ်ဝေနေသည်…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "ဤပုံကို ဖတ်၍ မရပါ။ အခြားဖိုင် ရွေးရန်",
 "Invalid photo proposal.": "ဓာတ်ပုံ · အဆိုပြုချက် မမှန်ပါ",
 "Open an HTML file saved by Mood boards.": "ဖွင့်ရန် · စိတ်ကူးဘုတ်များ (HTML)",
-"Offline colour match": "ဓာတ်ပုံအရောင်များကို ကိုက်ညှိပါ · ဤစက်ပေါ်တွင် စီမံဆောင်ရွက်သည်"
+"Offline colour match": "ဓာတ်ပုံအရောင်များကို ကိုက်ညှိပါ · ဤစက်ပေါ်တွင် စီမံဆောင်ရွက်သည်",
+"Export": "ထုတ်ယူရန်"
 }

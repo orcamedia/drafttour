@@ -11,8 +11,6 @@
 "Export 3D ↓": "ส่งออก 3D ↓",
 "Headset on": "เปิดแว่น VR อยู่",
 "Build files": "สร้างไฟล์",
-"Generate Tour": "สร้างทัวร์",
-"Download Tour": "ดาวน์โหลดทัวร์",
 "Publish & Share": "เผยแพร่และแชร์",
 "Configure furniture": "ปรับแต่งเฟอร์นิเจอร์",
 "Original size": "ขนาดเดิม",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "กำลังสร้างแปลนพื้นปัจจุบัน…",
 "X-Tour": "X-Tour",
 "Ready to view": "พร้อมดูแล้ว",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ทัวร์พร้อมแล้ว แต่ยังไม่ได้เผยแพร่ หากต้องการเผยแพร่ ให้เริ่ม Studio ใหม่ด้วย --pages-repo OWNER/REPOSITORY โดยเลือก ส่งออก YAML ก่อนเพื่อเก็บการแก้ไข",
 "Preparing measured sheets and client packet…": "กำลังเตรียมแผ่นแบบพร้อมขนาดและชุดเอกสารลูกค้า…",
 "Client packet ready. Send the downloaded HTML to your client.": "ชุดเอกสารลูกค้าพร้อมแล้ว ส่งไฟล์ HTML ที่ดาวน์โหลดให้ลูกค้าได้เลย",
 "Publishing the generated tour…": "กำลังเผยแพร่ทัวร์ที่สร้างไว้…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "อ่านภาพนี้ไม่ได้ เลือกไฟล์อื่น",
 "Invalid photo proposal.": "รูปถ่าย · ข้อเสนอไม่ถูกต้อง",
 "Open an HTML file saved by Mood boards.": "เปิด · บอร์ดแรงบันดาลใจ (HTML)",
-"Offline colour match": "จับคู่สีจากภาพถ่าย · ประมวลผลในอุปกรณ์นี้"
+"Offline colour match": "จับคู่สีจากภาพถ่าย · ประมวลผลในอุปกรณ์นี้",
+"Export": "ส่งออก"
 }

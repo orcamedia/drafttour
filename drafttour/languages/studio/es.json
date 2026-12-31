@@ -11,8 +11,6 @@
 "Export 3D ↓": "Exportar 3D ↓",
 "Headset on": "Visor activo",
 "Build files": "Generar archivos",
-"Generate Tour": "Generar recorrido",
-"Download Tour": "Descargar recorrido",
 "Publish & Share": "Publicar y compartir",
 "Configure furniture": "Configurar mueble",
 "Original size": "Tamaño original",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Generando el plano actual…",
 "X-Tour": "X-Tour",
 "Ready to view": "Listo para ver",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "El recorrido está listo, pero no publicado. Para publicarlo, inicie Studio de nuevo con --pages-repo OWNER/REPOSITORY. Exporte antes el YAML para conservar sus cambios.",
 "Preparing measured sheets and client packet…": "Preparando las hojas acotadas y el dossier del cliente…",
 "Client packet ready. Send the downloaded HTML to your client.": "Dossier del cliente listo. Envíe a su cliente el HTML descargado.",
 "Publishing the generated tour…": "Publicando el recorrido generado…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "No se pudo leer esta imagen. Elegir otro archivo",
 "Invalid photo proposal.": "Foto · Propuesta no válida",
 "Open an HTML file saved by Mood boards.": "Abrir · Tableros de inspiración (HTML)",
-"Offline colour match": "Igualar colores de una foto · Se procesa en este dispositivo"
+"Offline colour match": "Igualar colores de una foto · Se procesa en este dispositivo",
+"Export": "Exportar"
 }

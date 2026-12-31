@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D एक्स्पोर्ट करा ↓",
 "Headset on": "हेडसेट सुरू",
 "Build files": "फाइल्स तयार करा",
-"Generate Tour": "टूर तयार करा",
-"Download Tour": "टूर डाउनलोड करा",
 "Publish & Share": "प्रकाशित आणि शेअर करा",
 "Configure furniture": "फर्निचर कॉन्फिगर करा",
 "Original size": "मूळ माप",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "सध्याचा फ्लोअर प्लॅन तयार होत आहे…",
 "X-Tour": "X-Tour",
 "Ready to view": "पाहण्यासाठी तयार",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "टूर तयार आहे, पण प्रकाशित केलेली नाही. प्रकाशित करण्यासाठी Studio पुन्हा --pages-repo OWNER/REPOSITORY सह सुरू करा. तुमचे बदल ठेवण्यासाठी आधी YAML एक्स्पोर्ट करा.",
 "Preparing measured sheets and client packet…": "मापांसह शीट आणि क्लायंट पॅकेट तयार होत आहे…",
 "Client packet ready. Send the downloaded HTML to your client.": "क्लायंट पॅकेट तयार आहे. डाउनलोड केलेली HTML तुमच्या क्लायंटला पाठवा.",
 "Publishing the generated tour…": "तयार केलेली टूर प्रकाशित होत आहे…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "हे चित्र वाचता आले नाही. दुसरी फाइल निवडा",
 "Invalid photo proposal.": "फोटो · प्रस्ताव चुकीचा आहे",
 "Open an HTML file saved by Mood boards.": "उघडा · प्रेरणा फलक (HTML)",
-"Offline colour match": "फोटोतील रंग जुळवा · याच डिव्हाइसवर प्रक्रिया केली जाते"
+"Offline colour match": "फोटोतील रंग जुळवा · याच डिव्हाइसवर प्रक्रिया केली जाते",
+"Export": "एक्स्पोर्ट करा"
 }

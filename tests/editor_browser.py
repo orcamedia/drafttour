@@ -52,16 +52,22 @@ def launch(runtime, drawn=False, autosave=False):
     Autosave is off, so that a test decides when a plan is saved. The panel is kept open at the side, so that a test reaches what is in it with one click:
     test_the_panel_is_away_and_its_groups_are_menus has the panel as a wide window first shows it."""
     browser = getattr(runtime, ENGINE).launch() if ENGINE != 'chromium' else runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if drawn else [])
-    if not autosave:
-        def quiet(make):
-            def made(**options):
-                place = make(**options)
-                place.add_init_script("window.draftTourPanel='kept';try{localStorage.setItem('drafttour.autosave','off')}catch{}")
-                if hasattr(place, 'set_content'): place.evaluate("window.draftTourPanel='kept'")       # a page written with set_content runs no such script
-                return place
-            return made
-        browser.new_page, browser.new_context = quiet(browser.new_page), quiet(browser.new_context)
+    def quiet(make):
+        def made(**options):
+            place = make(**options)
+            place.add_init_script("window.draftTourPanel='kept';" + ('' if autosave else "try{localStorage.setItem('drafttour.autosave','off')}catch{}"))
+            if hasattr(place, 'set_content'): place.evaluate("window.draftTourPanel='kept'")           # a page written with set_content runs no such script
+            return place
+        return made
+    browser.new_page, browser.new_context = quiet(browser.new_page), quiet(browser.new_context)
     return browser
+
+
+def export(page, click=None):
+    """Asks for the plan as a file. On a small screen, and with Studio, its button is in the Export menu."""
+    click = click or page.click
+    if not page.locator('#export').is_visible(): click('#exportMenu')
+    click('#export')
 
 
 def bare(o):
@@ -8392,7 +8398,7 @@ class EditorBrowser(unittest.TestCase):
                     click('#plan')
                     expect(page.locator('#model')).to_be_hidden()
                     with page.expect_download() as download:
-                        click('#export')
+                        export(page, click)
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual(draft['items'][0]['at'], [350, 600, 1250, 2600])
                     self.assertEqual(draft['rooms'][0]['size'], [4650, '~5700'])
@@ -8594,7 +8600,7 @@ class EditorBrowser(unittest.TestCase):
                     page.locator('#m-left').blur()
                     page.click('#plan')
                     with page.expect_download() as download:
-                        page.click('#export')
+                        export(page)
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual(draft['floors'][0]['rooms'][4]['shape'][0], [210, 5600])
                     page.select_option('#floor', '1')
@@ -8605,7 +8611,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#end')
                     page.click('#walk')
                     with page.expect_download() as download:
-                        page.click('#export')
+                        export(page)
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual({k: draft['floors'][1]['doors'][0][k] for k in ('swing', 'hinge', 'slide')}, dict(swing='down', hinge='left', slide='wall'))
                     model.parse(draft, src)
@@ -9327,6 +9333,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
             browser = launch(runtime)
             page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.evaluate("window.draftTourPanel=''")                                  # as a first visit, with the menus of the panel in the bar
             page.set_content(html.read_text(encoding='utf-8'))
             page.add_style_tag(content='*{transition:none!important}')
             contrast = """b=>{const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
@@ -9335,13 +9342,27 @@ items: [{type: rug, at: [500,500,1500,1500]}]
                 const s=getComputedStyle(b),back=light(s.backgroundColor),ink=light(s.backgroundColor,s.color);return (Math.max(back,ink)+.05)/(Math.min(back,ink)+.05);}"""
             for mode in ('first', 'other'):
                 buttons = [b for b in page.locator('header button').all() if b.is_visible()]
-                self.assertGreaterEqual(len(buttons), 6)
+                self.assertGreaterEqual(len(buttons), 8)
                 for button in buttons:
                     name = button.inner_text()
                     page.mouse.move(700, 500)
                     self.assertGreater(button.evaluate(contrast), 4.5, f'{name}, {mode} mode')
                     button.hover()
                     self.assertGreater(button.evaluate(contrast), 4.5, f'{name} under the pointer, {mode} mode')
+                # a menu that is open, and what the Export menu holds with Studio
+                page.click('#menuStyle')
+                self.assertGreater(page.locator('#menuStyle').evaluate(contrast), 4.5, f'an open menu, {mode} mode')
+                page.keyboard.press('Escape')
+                page.evaluate("exportMenu.hidden=false;exportActions.append($('export'))")
+                page.click('#exportMenu')
+                for button in [page.locator('#exportMenu'), *page.locator('#exportActions button').all()]:
+                    if not button.is_visible(): continue
+                    page.mouse.move(700, 500)
+                    self.assertGreater(button.evaluate(contrast), 4.5, f'{button.inner_text()} of the Export menu, {mode} mode')
+                    button.hover()
+                    self.assertGreater(button.evaluate(contrast), 4.5, f'{button.inner_text()} of the Export menu under the pointer, {mode} mode')
+                page.keyboard.press('Escape')
+                page.evaluate("exportMenu.hidden=true;exportMenu.before($('export'))")
                 page.click('#theme')
             browser.close()
 

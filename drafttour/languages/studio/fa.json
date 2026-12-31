@@ -11,8 +11,6 @@
 "Export 3D ↓": "خروجی سه‌بعدی ↓",
 "Headset on": "هدست روشن",
 "Build files": "ساخت فایل‌ها",
-"Generate Tour": "ساخت تور",
-"Download Tour": "دانلود تور",
 "Publish & Share": "انتشار و اشتراک‌گذاری",
 "Configure furniture": "تنظیم مبلمان",
 "Original size": "اندازه اصلی",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "در حال ساخت پلان طبقه فعلی…",
 "X-Tour": "X-Tour",
 "Ready to view": "آماده مشاهده",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "تور آماده است، اما منتشر نشده. برای انتشار، Studio را با --pages-repo OWNER/REPOSITORY دوباره اجرا کنید. برای حفظ ویرایش‌ها، اول «خروجی YAML» را بزنید.",
 "Preparing measured sheets and client packet…": "در حال آماده کردن شیت‌های اندازه‌دار و بسته کارفرما…",
 "Client packet ready. Send the downloaded HTML to your client.": "بسته کارفرما آماده است. فایل HTML دانلودشده را برای کارفرما بفرستید.",
 "Publishing the generated tour…": "در حال انتشار تور ساخته‌شده…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "این تصویر خوانده نشد. انتخاب فایل دیگر",
 "Invalid photo proposal.": "عکس · پیشنهاد نامعتبر است",
 "Open an HTML file saved by Mood boards.": "باز کردن · تابلوهای ایده‌ها (HTML)",
-"Offline colour match": "تطبیق رنگ‌های عکس · پردازش روی همین دستگاه"
+"Offline colour match": "تطبیق رنگ‌های عکس · پردازش روی همین دستگاه",
+"Export": "خروجی"
 }

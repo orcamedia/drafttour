@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D صادرول ↓",
 "Headset on": "هېډسېټ فعال دی",
 "Build files": "فایلونه جوړول",
-"Generate Tour": "ټور جوړول",
-"Download Tour": "ټور ډاونلوډول",
 "Publish & Share": "خپرول او شریکول",
 "Configure furniture": "د فرنیچر تنظیمول",
 "Original size": "اصلي اندازه",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "د پوړ اوسنی پلان جوړېږي…",
 "X-Tour": "X-Tour",
 "Ready to view": "د کتلو لپاره چمتو",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ټور چمتو دی، خو نه دی خپور شوی. د خپرولو لپاره Studio له --pages-repo OWNER/REPOSITORY سره بیا پیل کړئ. د خپلو سمونونو د ساتلو لپاره لومړی YAML صادر کړئ.",
 "Preparing measured sheets and client packet…": "د اندازو پاڼې او د مشتري بسته چمتو کېږي…",
 "Client packet ready. Send the downloaded HTML to your client.": "د مشتري بسته چمتو ده. ډاونلوډ شوی HTML خپل مشتري ته ولېږئ.",
 "Publishing the generated tour…": "جوړ شوی ټور خپرېږي…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "دا انځور ونه لوستل شو. بل فایل ټاکل",
 "Invalid photo proposal.": "عکس · ناسم وړاندیز",
 "Open an HTML file saved by Mood boards.": "پرانیستل · د نظرونو تختې (HTML)",
-"Offline colour match": "د عکس رنګونه برابر کړئ · په همدې وسیله کې پروسس کېږي"
+"Offline colour match": "د عکس رنګونه برابر کړئ · په همدې وسیله کې پروسس کېږي",
+"Export": "صادرول"
 }

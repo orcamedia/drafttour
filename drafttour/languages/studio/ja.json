@@ -11,8 +11,6 @@
 "Export 3D ↓": "3Dを書き出し ↓",
 "Headset on": "ヘッドセット接続中",
 "Build files": "ビルドファイル",
-"Generate Tour": "ツアーを生成",
-"Download Tour": "ツアーをダウンロード",
 "Publish & Share": "公開と共有",
 "Configure furniture": "家具の設定",
 "Original size": "元の寸法",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "現在の間取り図をビルドしています…",
 "X-Tour": "X-Tour",
 "Ready to view": "表示できます",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ツアーはできましたが、公開されていません。公開するには、--pages-repo OWNER/REPOSITORY を付けてStudioをもう一度起動してください。編集内容を残すには、先にYAMLを書き出してください。",
 "Preparing measured sheets and client packet…": "寸法入りの図面と顧客用資料を準備しています…",
 "Client packet ready. Send the downloaded HTML to your client.": "顧客用資料ができました。ダウンロードしたHTMLを顧客に送ってください。",
 "Publishing the generated tour…": "生成したツアーを公開しています…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "この画像を読み取れませんでした。 別のファイルを選択",
 "Invalid photo proposal.": "写真 · 無効な提案です",
 "Open an HTML file saved by Mood boards.": "開く · ムードボード (HTML)",
-"Offline colour match": "写真の配色に合わせる · このデバイスで処理"
+"Offline colour match": "写真の配色に合わせる · このデバイスで処理",
+"Export": "書き出し"
 }

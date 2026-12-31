@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D എക്സ്പോർട്ട് ↓",
 "Headset on": "ഹെഡ്‌സെറ്റ് ഓൺ",
 "Build files": "ബിൽഡ് ഫയലുകൾ",
-"Generate Tour": "ടൂർ സൃഷ്ടിക്കുക",
-"Download Tour": "ടൂർ ഡൗൺലോഡ് ചെയ്യുക",
 "Publish & Share": "പ്രസിദ്ധീകരിക്കുക, പങ്കിടുക",
 "Configure furniture": "ഫർണിച്ചർ ക്രമീകരിക്കുക",
 "Original size": "യഥാർത്ഥ വലുപ്പം",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "ഇപ്പോഴത്തെ ഫ്ലോർ പ്ലാൻ നിർമ്മിക്കുന്നു…",
 "X-Tour": "X-Tour",
 "Ready to view": "കാണാൻ തയ്യാർ",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ടൂർ തയ്യാറായി, പക്ഷേ പ്രസിദ്ധീകരിച്ചിട്ടില്ല. പ്രസിദ്ധീകരിക്കാൻ --pages-repo OWNER/REPOSITORY ചേർത്ത് Studio വീണ്ടും തുടങ്ങുക. മാറ്റങ്ങൾ സൂക്ഷിക്കാൻ ആദ്യം YAML എക്സ്പോർട്ട് ചെയ്യുക.",
 "Preparing measured sheets and client packet…": "അളവുകളുള്ള ഷീറ്റുകളും ക്ലയന്റ് പാക്കറ്റും തയ്യാറാക്കുന്നു…",
 "Client packet ready. Send the downloaded HTML to your client.": "ക്ലയന്റ് പാക്കറ്റ് തയ്യാറായി. ഡൗൺലോഡ് ചെയ്ത HTML നിങ്ങളുടെ ക്ലയന്റിന് അയയ്ക്കുക.",
 "Publishing the generated tour…": "സൃഷ്ടിച്ച ടൂർ പ്രസിദ്ധീകരിക്കുന്നു…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "ഈ ചിത്രം വായിക്കാനായില്ല. മറ്റൊരു ഫയൽ തിരഞ്ഞെടുക്കുക",
 "Invalid photo proposal.": "ഫോട്ടോ · നിർദ്ദേശം സാധുവല്ല",
 "Open an HTML file saved by Mood boards.": "തുറക്കുക · പ്രചോദന ബോർഡുകൾ (HTML)",
-"Offline colour match": "ഫോട്ടോയിലെ നിറങ്ങൾ യോജിപ്പിക്കുക · ഈ ഉപകരണത്തിൽ തന്നെ പ്രോസസ് ചെയ്യുന്നു"
+"Offline colour match": "ഫോട്ടോയിലെ നിറങ്ങൾ യോജിപ്പിക്കുക · ഈ ഉപകരണത്തിൽ തന്നെ പ്രോസസ് ചെയ്യുന്നു",
+"Export": "എക്സ്പോർട്ട്"
 }

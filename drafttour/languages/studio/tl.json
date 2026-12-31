@@ -11,8 +11,6 @@
 "Export 3D ↓": "I-export ang 3D ↓",
 "Headset on": "Naka-on ang headset",
 "Build files": "Buuin ang mga file",
-"Generate Tour": "Buuin ang tour",
-"Download Tour": "I-download ang tour",
 "Publish & Share": "I-publish at ibahagi",
 "Configure furniture": "I-configure ang muwebles",
 "Original size": "Orihinal na laki",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Binubuo ang kasalukuyang floor plan…",
 "X-Tour": "X-Tour",
 "Ready to view": "Handa nang tingnan",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Handa na ang tour, ngunit hindi pa naka-publish. Para mag-publish, simulan muli ang Studio gamit ang --pages-repo OWNER/REPOSITORY. I-export muna ang YAML para hindi mawala ang mga pagbabago ninyo.",
 "Preparing measured sheets and client packet…": "Inihahanda ang mga pahinang may sukat at ang client packet…",
 "Client packet ready. Send the downloaded HTML to your client.": "Handa na ang client packet. Ipadala sa inyong kliyente ang na-download na HTML.",
 "Publishing the generated tour…": "Pina-publish ang nabuong tour…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Hindi mabasa ang larawang ito. Pumili ng ibang file",
 "Invalid photo proposal.": "Larawan · Hindi wastong mungkahi",
 "Open an HTML file saved by Mood boards.": "Buksan · Mga lupon ng inspirasyon (HTML)",
-"Offline colour match": "Itugma sa kulay ng larawan · Pinoproseso sa device na ito"
+"Offline colour match": "Itugma sa kulay ng larawan · Pinoproseso sa device na ito",
+"Export": "I-export"
 }

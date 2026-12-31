@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D ಎಕ್ಸ್‌ಪೋರ್ಟ್ ↓",
 "Headset on": "ಹೆಡ್‌ಸೆಟ್ ಆನ್ ಆಗಿದೆ",
 "Build files": "ಬಿಲ್ಡ್ ಫೈಲ್‌ಗಳು",
-"Generate Tour": "ಟೂರ್ ರಚಿಸಿ",
-"Download Tour": "ಟೂರ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ",
 "Publish & Share": "ಪ್ರಕಟಿಸಿ ಮತ್ತು ಹಂಚಿಕೊಳ್ಳಿ",
 "Configure furniture": "ಪೀಠೋಪಕರಣ ಹೊಂದಿಸಿ",
 "Original size": "ಮೂಲ ಗಾತ್ರ",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "ಈಗಿನ ಫ್ಲೋರ್ ಪ್ಲಾನ್ ಅನ್ನು ಬಿಲ್ಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…",
 "X-Tour": "X-Tour",
 "Ready to view": "ನೋಡಲು ಸಿದ್ಧ",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ಟೂರ್ ಸಿದ್ಧವಾಗಿದೆ, ಆದರೆ ಪ್ರಕಟಿಸಿಲ್ಲ. ಪ್ರಕಟಿಸಲು, --pages-repo OWNER/REPOSITORY ಜೊತೆ Studio ಅನ್ನು ಮತ್ತೆ ಆರಂಭಿಸಿ. ನಿಮ್ಮ ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು ಮೊದಲು YAML ಎಕ್ಸ್‌ಪೋರ್ಟ್ ಮಾಡಿ.",
 "Preparing measured sheets and client packet…": "ಅಳತೆಗಳಿರುವ ಹಾಳೆಗಳು ಮತ್ತು ಕ್ಲೈಂಟ್ ಪ್ಯಾಕೆಟ್ ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ…",
 "Client packet ready. Send the downloaded HTML to your client.": "ಕ್ಲೈಂಟ್ ಪ್ಯಾಕೆಟ್ ಸಿದ್ಧವಾಗಿದೆ. ಡೌನ್‌ಲೋಡ್ ಆದ HTML ಅನ್ನು ನಿಮ್ಮ ಕ್ಲೈಂಟ್‌ಗೆ ಕಳುಹಿಸಿ.",
 "Publishing the generated tour…": "ರಚಿಸಿದ ಟೂರ್ ಅನ್ನು ಪ್ರಕಟಿಸಲಾಗುತ್ತಿದೆ…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "ಈ ಚಿತ್ರವನ್ನು ಓದಲಾಗಲಿಲ್ಲ. ಬೇರೆ ಫೈಲ್ ಆಯ್ಕೆಮಾಡಿ",
 "Invalid photo proposal.": "ಫೋಟೋ · ಪ್ರಸ್ತಾವ ಸರಿಯಾಗಿಲ್ಲ",
 "Open an HTML file saved by Mood boards.": "ತೆರೆಯಿರಿ · ಸ್ಫೂರ್ತಿ ಫಲಕಗಳು (HTML)",
-"Offline colour match": "ಫೋಟೋದ ಬಣ್ಣಗಳನ್ನು ಹೊಂದಿಸಿ · ಈ ಸಾಧನದಲ್ಲೇ ಸಂಸ್ಕರಿಸಲಾಗುತ್ತದೆ"
+"Offline colour match": "ಫೋಟೋದ ಬಣ್ಣಗಳನ್ನು ಹೊಂದಿಸಿ · ಈ ಸಾಧನದಲ್ಲೇ ಸಂಸ್ಕರಿಸಲಾಗುತ್ತದೆ",
+"Export": "ಎಕ್ಸ್‌ಪೋರ್ಟ್"
 }

@@ -33,7 +33,7 @@ so does a tour or a built file that you open. Closing the window quits the app.
   [kept somewhere else](#where-projects-are-kept) either way.
 - Quitting asks first when your plan has changes that are not saved, or when pictures or light are still being made.
 - A download asks where to save it. Web addresses open in your browser, and **File → Open in Browser** shows Studio there too.
-- If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export YAML** to keep them. The Windows app
+- If Studio ever stops while your plan has changes, the plan stays on screen: choose **Export**, then **Export YAML**, to keep them. The Windows app
   does the same.
 - Room pictures work at once. In the app for Apple silicon they have the quality of a photo and realistic light works too. The first use of each takes up to
   a minute longer. On an Intel Mac both need [Blender](https://www.blender.org) 5. The tour check needs Google Chrome.
@@ -136,7 +136,7 @@ from reading the built demos and the calculated light. For another service on th
 
 6. **Check the tour.** This opens it in a hidden browser, walks into every room, plays the tour and tests the phone
    layout. It lists anything wrong and saves pictures of every view in `output/check/`; `check.html` shows them together.
-   In Studio, choose **Check every room** after **Build files** or **Generate Tour**. The command line does the same:
+   In Studio, choose **Check every room** after **Build files** or **Tour**. The command line does the same:
 
        .venv/bin/python build.py acme-house --check
 
@@ -1363,15 +1363,24 @@ The editor is laid out like a drawing program, around the plan:
 - The **tool rail** at the left edge holds what the pointer does: under **Edit**, the kind of thing to work on (objects,
   rooms, dimensions, the footprint, services, wall finishes, balconies, structure); under **Draw**, the wall, partition,
   door, window and opening tools; and **Measure**. Point at a tool for what it does and its key.
-- The **panel** beside it holds what can be added, in four groups: **Build**, **Furnish**, **Style** and **Project**. The
-  furniture library, materials, lighting and floors open in its place, beside the plan. The button at the left of the
-  bar above the plan puts the panel away for more room to draw.
+- The **panel** holds what can be added, in four groups: **Build**, **Furnish**, **Style** and **Project**. In a wide
+  window it is away, so that the plan has its room, and the four groups are menus in the bar at the top: a menu opens
+  under its name and closes when you choose something in it, press Escape or click the plan. With a menu open, the
+  arrow keys move in it and to the next menu. The furniture library, materials, lighting and floors open as a column
+  beside the plan and go when you close them. The button at the left of the bar above the plan keeps the whole panel
+  open as a column instead, and Studio remembers that. Where this guide says "in the panel", look in the menu of that
+  name as well.
+- The **bar at the top** has the project's name, the four menus, **Import**, **Save** and its state, **Export** and
+  **Tour**. **Tour** is the main button: it makes the tour, and its window has the tour to open, download, check and
+  publish. With Studio, **Export** is a menu with **Build files**, **Export 3D** and **Export YAML**. In an editor
+  opened from disk the plan is kept by exporting it, so **Export YAML** and **Export 3D** are buttons in the bar. On a
+  phone they are in the **Export** menu.
 - The **inspector** at the right shows what is selected, with its position, size and actions at the top, and under them
   the plan's settings: snapping, the move increment, and locking and hiding.
 - Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**, **Wall**), Undo and Redo. Under it are the hint
   for the tool in hand, the units and the zoom.
 
-In a narrower window the panel and the inspector share one column at the right. On a phone the plan is on top, the tool
+In a narrower window the panel and the inspector share one column at the right, and there are no menus. On a phone the plan is on top, the tool
 rail runs across under it, and the inspector and the panel follow. In a low window the tools on the rail draw closer, and
 lower still they show their pictures alone; point at one for its name.
 
@@ -1597,7 +1606,7 @@ rounding step. **Undo point** removes the last point. Cancel discards the sketch
   redraw an existing stair or lift before updating it.
 
 Check both floors in **Walk**, then save the project in Studio or export a
-draft. **Generate Tour** uses the edited footprint, partitions and staircases.
+draft. **Tour** uses the edited footprint, partitions and staircases.
 
 ### Reshape walls, partitions and the building
 
@@ -2798,18 +2807,20 @@ renderer shows the colour and the pattern of each finish, without relief.
 
 ### Generate, download and share a tour
 
-Use the buttons in the editor header after importing or editing a plan. Each action uses
-your latest edits. Save **Export YAML** separately if you want to resume editing later.
+Choose **Tour** in the bar at the top after importing or editing a plan. It builds a tour from
+your latest edits and opens a window with what you can do with it. Save the plan, or choose **Export YAML** in an
+editor opened from disk, if you want to resume editing later.
 
-- **Generate Tour** builds a tour and gives you an **Open tour** preview.
-- **Download Tour** saves one HTML file that you can open locally or send to someone.
+- **Open tour** shows the tour in a new tab.
+- **Download HTML** saves one HTML file that you can open locally or send to someone.
 - **Publish & Share** in Studio shows the destination and asks for confirmation. After
-  **Publish publicly**, use **Copy link**. Allow time for GitHub Pages to deploy the file.
+  **Publish publicly**, use **Copy link**. Allow time for GitHub Pages to deploy the file. Where publishing is not
+  set up, it says so and nothing leaves the computer.
 
 Standalone editors opened from disk build locally in the browser using the editor's
 geometry and navigation checks. They can also share the file on supported devices.
 Studio uses the Python builder for full plan validation, furniture textures and publishing.
-Neither button makes new realistic light. Regenerate older editor files to get the new buttons.
+None of them makes new realistic light. Regenerate older editor files to get the new button.
 
 #### Start Studio
 
@@ -2843,9 +2854,9 @@ from disk do not save by themselves, and the browser still warns before you leav
 - The examples are never changed: saving one makes a new project. The same goes for a folder whose name starts with `_`,
   such as a template of your own. Its logo, pictures and 3D models are copied along.
 - A tracing image is kept as a file in `source/`, not inside `plan.yaml`.
-- Saving does not update the drawings and tours in `output/`. Choose **Build files** for those.
+- Saving does not update the drawings and tours in `output/`. Choose **Export**, then **Build files**, for those.
 
-**Build files** saves the plan and makes everything in the project's `output/` folder: the drawings, A3 sheets, room schedule,
+**Build files**, in the **Export** menu, saves the plan and makes everything in the project's `output/` folder: the drawings, A3 sheets, room schedule,
 tour, client packet and review tour. It lists what is worth checking and lets you open or download each file. It does the same as
 `build.py acme-house --packet --review`, and uses realistic light if it was baked for this layout. If a build fails, the files from
 the last one stay as they were. Files you no longer need, such as the sheet of a floor you renamed, are not removed.
@@ -3309,7 +3320,7 @@ The tour has a **View in VR** button on headsets such as Meta Quest. It only wor
 
       .venv/bin/python build.py acme-house --vr
 
-  In Studio, choose **View on headset** after **Build files** or **Generate Tour**. It shows the address to type and tells you
+  In Studio, choose **View on headset** after **Build files** or **Tour**. It shows the address to type and tells you
   when a device has opened it. **Headset on** in the header brings the window back; **Stop showing** ends it, and so does
   closing Studio. Showing another tour replaces this one at the same address, so the headset only has to reload.
 
@@ -3402,7 +3413,7 @@ Studio keeps the lines when it saves, moves or mirrors a plan. It has no tool to
 
 ## Client packet in one HTML file
 
-In Studio, choose **Generate Tour** and then **Download client packet**. It uses
+In Studio, choose **Tour** and then **Download client packet**. It uses
 the current draft and keeps the packet local. **Publish & Share** still publishes
 only the ordinary tour. You can also build the packet from a project or an
 editor export with `--draft`.
@@ -3465,7 +3476,7 @@ host it behind a password. The name is what the client typed, not a checked iden
 The finished model can be saved as one **GLB** file (binary glTF 2.0). Blender opens it with **File → Import → glTF 2.0**,
 SketchUp with **File → Import**, and most other 3D programs and viewers read it too.
 
-- In the editor, press **Export 3D ↓** in the header. The browser saves `<name>-model.glb` with your latest edits.
+- In the editor, choose **Export 3D ↓**: under **Export** in Studio, and in the bar at the top of an editor opened from disk. The browser saves `<name>-model.glb` with your latest edits.
   Nothing has to be installed for it.
 - From the command line:
 

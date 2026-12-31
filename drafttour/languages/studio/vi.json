@@ -11,8 +11,6 @@
 "Export 3D ↓": "Xuất 3D ↓",
 "Headset on": "Đang dùng kính VR",
 "Build files": "Tạo các tệp",
-"Generate Tour": "Tạo tour",
-"Download Tour": "Tải tour xuống",
 "Publish & Share": "Xuất bản & chia sẻ",
 "Configure furniture": "Tùy chỉnh nội thất",
 "Original size": "Kích thước gốc",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Đang tạo mặt bằng hiện tại…",
 "X-Tour": "X-Tour",
 "Ready to view": "Sẵn sàng để xem",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Tour đã sẵn sàng nhưng chưa được xuất bản. Để xuất bản, hãy khởi động lại Studio với --pages-repo OWNER/REPOSITORY. Trước đó hãy xuất YAML để giữ các chỉnh sửa.",
 "Preparing measured sheets and client packet…": "Đang chuẩn bị các tờ bản vẽ có kích thước và bộ hồ sơ khách hàng…",
 "Client packet ready. Send the downloaded HTML to your client.": "Bộ hồ sơ khách hàng đã sẵn sàng. Hãy gửi tệp HTML đã tải xuống cho khách hàng của bạn.",
 "Publishing the generated tour…": "Đang xuất bản tour vừa tạo…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Không đọc được hình này. Chọn tệp khác",
 "Invalid photo proposal.": "Ảnh · Đề xuất không hợp lệ",
 "Open an HTML file saved by Mood boards.": "Mở · Bảng cảm hứng (HTML)",
-"Offline colour match": "Khớp màu theo ảnh · Được xử lý trên thiết bị này"
+"Offline colour match": "Khớp màu theo ảnh · Được xử lý trên thiết bị này",
+"Export": "Xuất"
 }

@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D ஏற்றுமதி ↓",
 "Headset on": "ஹெட்செட் இயங்குகிறது",
 "Build files": "கோப்புகளை உருவாக்கு",
-"Generate Tour": "டூரை உருவாக்கு",
-"Download Tour": "டூரைப் பதிவிறக்கு",
 "Publish & Share": "வெளியிட்டுப் பகிர்",
 "Configure furniture": "அறைகலனை அமை",
 "Original size": "அசல் அளவு",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "தற்போதைய தள வரைபடத்தை உருவாக்குகிறது…",
 "X-Tour": "X-Tour",
 "Ready to view": "பார்க்கத் தயார்",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "டூர் தயார், ஆனால் வெளியிடப்படவில்லை. வெளியிட, --pages-repo OWNER/REPOSITORY உடன் Studio-வை மீண்டும் தொடங்கவும். உங்கள் திருத்தங்களை வைத்திருக்க, முதலில் YAML-ஐ ஏற்றுமதி செய்யவும்.",
 "Preparing measured sheets and client packet…": "அளவிட்ட தாள்களையும் வாடிக்கையாளர் தொகுப்பையும் தயாரிக்கிறது…",
 "Client packet ready. Send the downloaded HTML to your client.": "வாடிக்கையாளர் தொகுப்பு தயார். பதிவிறக்கிய HTML-ஐ உங்கள் வாடிக்கையாளருக்கு அனுப்பவும்.",
 "Publishing the generated tour…": "உருவாக்கிய டூரை வெளியிடுகிறது…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "இந்தப் படத்தைப் படிக்க முடியவில்லை. வேறு கோப்பைத் தேர்வுசெய்",
 "Invalid photo proposal.": "படம் · பரிந்துரை செல்லாது",
 "Open an HTML file saved by Mood boards.": "திற · ஊக்கப் பலகைகள் (HTML)",
-"Offline colour match": "படத்தின் வண்ணங்களைப் பொருத்து · இந்தச் சாதனத்திலேயே செயலாக்கப்படும்"
+"Offline colour match": "படத்தின் வண்ணங்களைப் பொருத்து · இந்தச் சாதனத்திலேயே செயலாக்கப்படும்",
+"Export": "ஏற்றுமதி"
 }

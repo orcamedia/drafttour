@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D dışa aktar ↓",
 "Headset on": "VR gözlüğü bağlı",
 "Build files": "Dosyaları oluştur",
-"Generate Tour": "Tur oluştur",
-"Download Tour": "Turu indir",
 "Publish & Share": "Yayınla ve paylaş",
 "Configure furniture": "Mobilyayı ayarla",
 "Original size": "Özgün ölçü",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Geçerli kat planı oluşturuluyor…",
 "X-Tour": "X-Tour",
 "Ready to view": "Görüntülenmeye hazır",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Tur hazır, ancak yayınlanmadı. Yayınlamak için Studio'yu --pages-repo OWNER/REPOSITORY ile yeniden başlatın. Değişikliklerinizi korumak için önce YAML'ı dışa aktarın.",
 "Preparing measured sheets and client packet…": "Ölçülü paftalar ve müşteri dosyası hazırlanıyor…",
 "Client packet ready. Send the downloaded HTML to your client.": "Müşteri dosyası hazır. İndirilen HTML'yi müşterinize gönderin.",
 "Publishing the generated tour…": "Oluşturulan tur yayınlanıyor…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Bu resim okunamadı. Başka dosya seç",
 "Invalid photo proposal.": "Fotoğraf · Geçersiz öneri",
 "Open an HTML file saved by Mood boards.": "Aç · İlham panoları (HTML)",
-"Offline colour match": "Fotoğraftaki renkleri eşleştir · Bu cihazda işlenir"
+"Offline colour match": "Fotoğraftaki renkleri eşleştir · Bu cihazda işlenir",
+"Export": "Dışa aktar"
 }

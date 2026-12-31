@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D এক্সপোর্ট ↓",
 "Headset on": "হেডসেট চালু",
 "Build files": "ফাইল তৈরি করুন",
-"Generate Tour": "ট্যুর তৈরি করুন",
-"Download Tour": "ট্যুর ডাউনলোড করুন",
 "Publish & Share": "প্রকাশ ও শেয়ার",
 "Configure furniture": "আসবাব কনফিগার করুন",
 "Original size": "আসল মাপ",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "বর্তমান ফ্লোর প্ল্যান বিল্ড করা হচ্ছে…",
 "X-Tour": "X-Tour",
 "Ready to view": "দেখার জন্য তৈরি",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ট্যুর তৈরি, কিন্তু প্রকাশ হয়নি। প্রকাশ করতে --pages-repo OWNER/REPOSITORY দিয়ে Studio আবার চালু করুন। পরিবর্তন রাখতে আগে YAML এক্সপোর্ট করুন।",
 "Preparing measured sheets and client packet…": "মাপসহ শিট ও ক্লায়েন্ট প্যাকেট তৈরি হচ্ছে…",
 "Client packet ready. Send the downloaded HTML to your client.": "ক্লায়েন্ট প্যাকেট তৈরি। ডাউনলোড করা HTML আপনার ক্লায়েন্টকে পাঠান।",
 "Publishing the generated tour…": "তৈরি করা ট্যুরটি প্রকাশ হচ্ছে…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "এই ছবিটি পড়া যায়নি। অন্য ফাইল বাছুন",
 "Invalid photo proposal.": "ছবি · প্রস্তাবটি ঠিক নয়",
 "Open an HTML file saved by Mood boards.": "খুলুন · অনুপ্রেরণার বোর্ড (HTML)",
-"Offline colour match": "ছবির রং মেলান · এই ডিভাইসেই প্রসেস হয়"
+"Offline colour match": "ছবির রং মেলান · এই ডিভাইসেই প্রসেস হয়",
+"Export": "এক্সপোর্ট"
 }

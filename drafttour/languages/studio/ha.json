@@ -11,8 +11,6 @@
 "Export 3D ↓": "Fitar da 3D ↓",
 "Headset on": "Na'urar VR a kunne",
 "Build files": "Gina fayiloli",
-"Generate Tour": "Ƙirƙiri yawo",
-"Download Tour": "Sauke yawo",
 "Publish & Share": "Wallafa da rabawa",
 "Configure furniture": "Saita kayan ɗaki",
 "Original size": "Girman asali",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Ana gina zanen gida na yanzu…",
 "X-Tour": "X-Tour",
 "Ready to view": "A shirye don kallo",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Yawo ya shirya, amma ba a wallafa ba. Don wallafawa, a sake fara Studio da --pages-repo OWNER/REPOSITORY. A fara fitar da YAML don riƙe gyare-gyare.",
 "Preparing measured sheets and client packet…": "Ana shirya takardu masu awo da kundin abokin ciniki…",
 "Client packet ready. Send the downloaded HTML to your client.": "Kundin abokin ciniki ya shirya. A aika wa abokin ciniki HTML da aka sauke.",
 "Publishing the generated tour…": "Ana wallafa yawon da aka ƙirƙira…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "An kasa karanta wannan hoto. Zaɓi wani fayil",
 "Invalid photo proposal.": "Hoto · Shawarar ba ta dace ba",
 "Open an HTML file saved by Mood boards.": "Buɗe · Allunan ra’ayoyi (HTML)",
-"Offline colour match": "Daidaita launukan hoto · Ana sarrafa shi a wannan na'ura"
+"Offline colour match": "Daidaita launukan hoto · Ana sarrafa shi a wannan na'ura",
+"Export": "Fitar"
 }
