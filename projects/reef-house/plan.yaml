@@ -252,11 +252,11 @@ floors:
     rooms:
       - {name: Landing, rects: [[4200, 3800, 11700, 5100], [6600, 200, 9500, 3800]], pin: [8000, 4450], stand: [10900, 4500], look: [7300, 2200]}
       - {name: Main bedroom, rects: [[10500, 5200, 17200, 10400]], pin: [11900, 9300], stand: [11200, 6000], look: [15800, 8600]}
-      - {name: Dressing room, rects: [[11800, 200, 14400, 5100]], stand: [13100, 4700], look: [13100, 400]}
-      - {name: Main bathroom, rects: [[14500, 200, 17200, 5100]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [14900, 4600], look: [16300, 1500]}
+      - {name: Dressing room, label_height: 170, rects: [[11800, 200, 14400, 5100]], stand: [13100, 4700], look: [13100, 400]}
+      - {name: Main bathroom, label_height: 170, rects: [[14500, 200, 17200, 5100]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [14900, 4600], look: [16300, 1500]}
       - {name: Lounge, rects: [[6600, 5200, 10400, 10400]], stand: [8500, 5700], look: [8500, 9800]}
       - {name: Bedroom two, rects: [[200, 200, 4100, 5100]], stand: [3600, 4500], look: [1400, 1200]}
-      - {name: Bathroom two, label_height: 150, rects: [[4200, 200, 6500, 3700]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [4600, 3200], look: [6000, 900]}
+      - {name: Bathroom two, label_height: 150, pin: [5350, 3480], rects: [[4200, 200, 6500, 3700]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [4600, 3200], look: [6000, 900]}
       - {name: Bedroom three, rects: [[2400, 5200, 6500, 10400]], stand: [4700, 6300], look: [3500, 9300]}
       - {name: Bathroom three, label_height: 140, rects: [[200, 5200, 2300, 10400]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [1900, 5700], look: [900, 9400]}
       - {name: Balcony, rects: [[2500, 10600, 17400, 12600]], balcony: glass, floor: {kind: oak_planks, color: "#a98663"}, stand: [15800, 11600], look: [8000, 12800]}
