@@ -1099,13 +1099,13 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <small>Boards stay in this tab. Save each as HTML before leaving to share, print or reopen it. The plan stays unchanged.</small>
 </div>
 <div id="moodPaper">
-<input id="moodTitle" type="text" maxlength="90" aria-label="Board title" placeholder="Board title">
-<textarea id="moodNote" rows="2" maxlength="600" aria-label="Design notes" placeholder="Describe the mood, materials and details…"></textarea>
+<input id="moodTitle" dir="auto" type="text" maxlength="90" aria-label="Board title" placeholder="Board title">
+<textarea id="moodNote" dir="auto" rows="2" maxlength="600" aria-label="Design notes" placeholder="Describe the mood, materials and details…"></textarea>
 <div id="moodGrid"></div>
 <p id="moodEmpty">Start with a room palette, a favourite piece or an inspiration photo.</p>
 </div></div>
 <div class="moodRow" id="moodEdit" hidden>
-<input id="moodCaption" type="text" aria-label="Sample caption" maxlength="100" placeholder="Sample caption">
+<input id="moodCaption" dir="auto" type="text" aria-label="Sample caption" maxlength="100" placeholder="Sample caption">
 <input id="moodTint" type="color" aria-label="Swatch colour">
 <button id="moodExtract" hidden>Get colours</button><button id="moodPrev" aria-label="Move earlier">←</button><button id="moodNext" aria-label="Move later">→</button><button id="moodDelete">Remove</button>
 </div>
@@ -1268,7 +1268,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </form></dialog>
 <dialog id="optionsDialog" aria-labelledby="designHeading">
 <div class="designBar"><h2 id="designHeading">Design options</h2><button id="designClose">Done</button></div>
-<p>Editing <strong id="designCurrent"></strong>. Save or export YAML to keep all options. Tours use only the active design.</p>
+<p>Editing <strong id="designCurrent" translate="no" dir="auto"></strong>. Save or export YAML to keep all options. Tours use only the active design.</p>
 <div class="designBar"><input id="designName" type="text" aria-label="New option name" maxlength="48" placeholder="New option name">
 <button id="designDuplicate">Duplicate &amp; edit</button><button id="designRename">Rename active</button></div>
 <p id="designError" role="alert"></p>
