@@ -50,8 +50,8 @@ floors:
       - {name: Kitchen, rects: [[11800, 200, 17200, 5400]], pin: [12700, 4800], stand: [12500, 5000], look: [15200, 1200]}
       - {name: Hall, rects: [[8300, 200, 9400, 2300], [6600, 2300, 9400, 4300], [9400, 3700, 11800, 4300], [9900, 4300, 11800, 5400]], pin: [8200, 3500], stand: [8850, 1000], look: [8600, 8000]}
       - {name: Guest bedroom, rects: [[2800, 200, 6500, 4200]], stand: [6000, 3700], look: [3600, 1500]}
-      - {name: Guest bathroom, rects: [[200, 200, 2700, 4200]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [2300, 3500], look: [800, 900]}
-      - {name: Guest toilet, short: WC, rects: [[6600, 200, 8200, 2200]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [7400, 1950], look: [7400, 300]}
+      - {name: Guest bathroom, label_height: 150, rects: [[200, 200, 2700, 4200]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [2300, 3500], look: [800, 900]}
+      - {name: Guest toilet, label_height: 130, short: WC, rects: [[6600, 200, 8200, 2200]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [7400, 1950], look: [7400, 300]}
     items:
       # living: a television wall, seats around a marble table, and the garden beside them
       - {type: cabinet, at: [200, 5000, 650, 9700], face: right, height: 420, above_floor: 180, parametric: {fronts: 6, radius: 180, top: 40, light: true}}
@@ -256,9 +256,9 @@ floors:
       - {name: Main bathroom, rects: [[14500, 200, 17200, 5100]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [14900, 4600], look: [16300, 1500]}
       - {name: Lounge, rects: [[6600, 5200, 10400, 10400]], stand: [8500, 5700], look: [8500, 9800]}
       - {name: Bedroom two, rects: [[200, 200, 4100, 5100]], stand: [3600, 4500], look: [1400, 1200]}
-      - {name: Bathroom two, rects: [[4200, 200, 6500, 3700]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [4600, 3200], look: [6000, 900]}
+      - {name: Bathroom two, label_height: 150, rects: [[4200, 200, 6500, 3700]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [4600, 3200], look: [6000, 900]}
       - {name: Bedroom three, rects: [[2400, 5200, 6500, 10400]], stand: [4700, 6300], look: [3500, 9300]}
-      - {name: Bathroom three, rects: [[200, 5200, 2300, 10400]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [1900, 5700], look: [900, 9400]}
+      - {name: Bathroom three, label_height: 140, rects: [[200, 5200, 2300, 10400]], floor: {kind: terrazzo, color: "#e8e2d6"}, skirting: false, stand: [1900, 5700], look: [900, 9400]}
       - {name: Balcony, rects: [[2500, 10600, 17400, 12600]], balcony: glass, floor: {kind: oak_planks, color: "#a98663"}, stand: [15800, 11600], look: [8000, 12800]}
     items:
       # main suite
