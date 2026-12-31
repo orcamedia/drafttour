@@ -12,7 +12,7 @@ function menuAway(e){if(!$('planMenu').contains(e.target)) closePlanMenu(false);
 // ---------- what the commands do
 function showField(id){                                    // a field of the panel at the side, ready to be used
   if(materialsOpen) showMaterials(false);
-  if($('panelToggle').getAttribute('aria-expanded')!=='true') showPanel(true);
+  foldDock(false);                                         // the fields of what is selected are in the inspector
   $(id)?.scrollIntoView({block:'center'});
   $(id)?.focus({preventScroll:true});
 }

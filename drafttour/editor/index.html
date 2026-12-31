@@ -3,7 +3,8 @@
 <!--install-->
 <title>DraftTour · Drafting studio</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='0' y='0' width='100' height='100' rx='22' fill='%231d1b19'/%3E%3Cpath fill='%23f8f7f4' d='M18.9 17H31.91V56.53L18.9 69.54ZM41.43 17H49.37A33 33 0 0 1 81.4 57.93H41.43Z'/%3E%3Cpath fill='%23c97f4e' d='M34.45 67.45H77.37A33 33 0 0 1 49.37 83H18.9Z'/%3E%3C/svg%3E">
-<script>try{const t=localStorage.getItem("drafttour-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{const t=localStorage.getItem("drafttour-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}
+try{var k=window.draftTourPanel;try{k=k||localStorage.getItem("drafttour-panel")}catch(e){}document.documentElement.dataset.panel=k==="kept"?"kept":"away"}catch(e){}</script>
 <style>/* tokens: made by the palette script */
 :root{--sand-100:#ffffff;--sand-100-adb:#ffffffdb;--sand-100-ae6:#ffffffe6;--sand-98:#fbfaf9;--sand-97:#f8f7f4;--sand-95:#f5f3f0;--sand-95-aef:#f5f3f0ef;--sand-93:#f0eeeb;--sand-91:#eae9e6;--sand-88:#e3e1de;--sand-85:#dddbd6;--sand-80:#d0cdc8;--sand-75:#c4c0bb;--sand-55:#948e84;--sand-40:#6c6760;--sand-35:#5f5b53;--sand-30:#524e47;--sand-25:#44413b;--sand-20:#37342f;--sand-15:#292724;--sand-11:#1d1b19;--sand-11-a33:#1d1b1933;--sand-11-a99:#1d1b1999;--sand-11-ad9:#1d1b19d9;--sand-11-s25:#1d1b1925;--sand-11-s33:#1d1b1933;--sand-11-s70:#1d1b1970;--walnut-67:#c97f4e;--walnut-60:#c97f4e;--walnut-50:#b8693a;--hue-245bff:#245bff;--hue-264877:#264877;--hue-3d2b1f:#3d2b1f;--hue-563809:#563809;--hue-5b3b00:#5b3b00;--hue-5b4636:#5b4636;--hue-70420c:#70420c;--hue-714511:#714511;--hue-724110:#724110;--hue-7a6e5d-a45:#7a6e5d45;--hue-8a3a0c:#8a3a0c;--hue-8a6a55:#8a6a55;--hue-8b3fc6:#8b3fc6;--hue-92400e:#92400e;--hue-962f21:#962f21;--hue-986115:#986115;--hue-9b3d00:#9b3d00;--hue-a3291c:#a3291c;--hue-a33d32:#a33d32;--hue-a6cadd:#a6cadd;--hue-a7352b:#a7352b;--hue-ac2d19:#ac2d19;--hue-ac341d:#ac341d;--hue-b46b17:#b46b17;--hue-b83c32:#b83c32;--hue-c2188f:#c2188f;--hue-c7daf9:#c7daf9;--hue-d89432:#d89432;--hue-ec6500:#ec6500;--hue-f0c9ad:#f0c9ad;--hue-f0d9c8:#f0d9c8;--hue-f5f6ef:#f5f6ef;--hue-f8ead5:#f8ead5;--hue-faf9f6:#faf9f6;--hue-ffda91:#ffda91;--hue-ffe2a8:#ffe2a8;--hue-ffe5ad:#ffe5ad;--hue-ffe6d2:#ffe6d2;--hue-fff0d2:#fff0d2;--hue-fff4ec:#fff4ec;--hue-fff6e5:#fff6e5;--hue-fffaf1:#fffaf1;}
 @supports (color:light-dark(#fff,#000)){:root{color-scheme:light dark;--sand-100:light-dark(#ffffff,#282522);--sand-100-adb:light-dark(#ffffffdb,#282522db);--sand-100-ae6:light-dark(#ffffffe6,#282522e6);--sand-98:light-dark(#fbfaf9,#211f1c);--sand-97:light-dark(#f8f7f4,#1d1b19);--sand-95:light-dark(#f5f3f0,#24211e);--sand-95-aef:light-dark(#f5f3f0ef,#24211eef);--sand-93:light-dark(#f0eeeb,#2a2724);--sand-91:light-dark(#eae9e6,#302d29);--sand-88:light-dark(#e3e1de,#3a3631);--sand-85:light-dark(#dddbd6,#443f39);--sand-80:light-dark(#d0cdc8,#4d4842);--sand-75:light-dark(#c4c0bb,#57524a);--sand-55:light-dark(#948e84,#867d72);--sand-40:light-dark(#6c6760,#aaa39a);--sand-35:light-dark(#5f5b53,#b6b0a9);--sand-30:light-dark(#524e47,#c2bdb7);--sand-25:light-dark(#44413b,#cecac5);--sand-20:light-dark(#37342f,#dad7d3);--sand-15:light-dark(#292724,#e6e4e2);--sand-11:light-dark(#1d1b19,#f3f0ea);--sand-11-a33:light-dark(#1d1b1933,#0000003b);--sand-11-a99:light-dark(#1d1b1999,#000000b0);--sand-11-ad9:light-dark(#1d1b19d9,#000000b3);--sand-11-s25:light-dark(#1d1b1925,#0000003b);--sand-11-s33:light-dark(#1d1b1933,#00000052);--sand-11-s70:light-dark(#1d1b1970,#000000b3);--walnut-67:light-dark(#c97f4e,#7e492a);--walnut-60:light-dark(#c97f4e,#c97f4e);--walnut-50:light-dark(#b8693a,#b8693a);--hue-245bff:light-dark(#245bff,#1847d5);--hue-264877:light-dark(#264877,#9eb6d7);--hue-3d2b1f:light-dark(#3d2b1f,#e5dad3);--hue-563809:light-dark(#563809,#f2e0c3);--hue-5b3b00:light-dark(#5b3b00,#f8e5c1);--hue-5b4636:light-dark(#5b4636,#cdbfb4);--hue-70420c:light-dark(#70420c,#edceaa);--hue-714511:light-dark(#714511,#e9cba8);--hue-724110:light-dark(#724110,#e9c8a7);--hue-7a6e5d-a45:light-dark(#7a6e5d45,#a79e9245);--hue-8a3a0c:light-dark(#8a3a0c,#eab292);--hue-8a6a55:light-dark(#8a6a55,#ac9485);--hue-8b3fc6:light-dark(#8b3fc6,#8c51ba);--hue-92400e:light-dark(#92400e,#e7ad8a);--hue-962f21:light-dark(#962f21,#d78d83);--hue-986115:light-dark(#986115,#e1b983);--hue-9b3d00:light-dark(#9b3d00,#f1b085);--hue-a3291c:light-dark(#a3291c,#d98178);--hue-a33d32:light-dark(#a33d32,#c77c74);--hue-a6cadd:light-dark(#a6cadd,#33586c);--hue-a7352b:light-dark(#a7352b,#cc7972);--hue-ac2d19:light-dark(#ac2d19,#db7f70);--hue-ac341d:light-dark(#ac341d,#d8806f);--hue-b46b17:light-dark(#b46b17,#dca669);--hue-b83c32:light-dark(#b83c32,#c46961);--hue-c2188f:light-dark(#c2188f,#d95cb4);--hue-c7daf9:light-dark(#c7daf9,#273e64);--hue-d89432:light-dark(#d89432,#c68f3f);--hue-ec6500:light-dark(#ec6500,#e9853b);--hue-f0c9ad:light-dark(#f0c9ad,#765035);--hue-f0d9c8:light-dark(#f0d9c8,#614733);--hue-f5f6ef:light-dark(#f5f6ef,#353729);--hue-f8ead5:light-dark(#f8ead5,#564326);--hue-faf9f6:light-dark(#faf9f6,#322f24);--hue-ffda91:light-dark(#ffda91,#865e0f);--hue-ffe2a8:light-dark(#ffe2a8,#7e6125);--hue-ffe5ad:light-dark(#ffe5ad,#7c6024);--hue-ffe6d2:light-dark(#ffe6d2,#5c381b);--hue-fff0d2:light-dark(#fff0d2,#5c461b);--hue-fff4ec:light-dark(#fff4ec,#452914);--hue-fff6e5:light-dark(#fff6e5,#4b3916);--hue-fffaf1:light-dark(#fffaf1,#433213);}
@@ -167,9 +168,10 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 }
 #home{color:var(--sand-85);font-size:13px;flex:none}
 #save{background:var(--walnut-67);color:var(--sand-11);border:none;flex:none}#save:hover:not(:disabled){background:var(--sand-85)}
-#save:not([hidden])~#export{background:var(--sand-15);color:var(--sand-100);border:1px solid var(--sand-55)}
+/* without Studio the plan is kept by exporting it, so that button is the one that Save is */
+header>#export{background:var(--walnut-67);color:var(--sand-11);border:none;flex:none;white-space:nowrap}header>#export:hover:not(:disabled){background:var(--sand-85)}
 #saveGo{background:var(--sand-11);color:var(--sand-100)}#saveText{overflow-wrap:anywhere}
-#importFile,#exportModel,#saveAs{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-55);flex:none;white-space:nowrap}#importFile{margin-left:auto}
+#importFile,#exportModel,#saveAs,#exportMenu{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-55);flex:none;white-space:nowrap}#importFile{margin-left:auto}
 #export{margin-left:0}
 #saveAs{margin-left:-12px}@media(max-width:700px){#saveAs{margin-left:0}}
 @media(max-width:1560px){#saveAs{padding:8px}#saveAs span{display:none}#saveAs::after{content:'▾'}}
@@ -199,10 +201,23 @@ dialog p{margin:8px 0 12px}
 #opacity{padding:0;accent-color:var(--sand-15)}
 #referenceTools button{padding:6px}
 @media(max-width:460px){#title{display:none}header{gap:5px}#importFile{padding:7px}}
-#tourActions{display:flex;gap:6px}
-#tourActions button{white-space:nowrap;background:var(--sand-15);border:1px solid var(--sand-40);color:var(--sand-100)}
-#tourActions button:hover{background:var(--sand-30)}
-#tourActions #buildFiles,#tourActions #generateTour,#confirmPublish{background:var(--sand-11);border-color:var(--sand-40);color:var(--sand-100)}
+/* the bar at the top has one main button, for the tour. What leaves the editor as a file is beside it: with Studio, or on a small screen, in one menu */
+header{position:relative}
+#generateTour{background:var(--sand-100);color:var(--sand-11);border-color:var(--sand-100);flex:none;white-space:nowrap}
+#generateTour:hover:not(:disabled){background:var(--sand-85);color:var(--sand-11);border-color:var(--sand-85)}
+#exportMenu:after{content:"▾";margin-inline-start:6px}
+#exportMenu[aria-expanded=true]{background:var(--sand-30)}
+#exportActions{display:contents}
+#exportMenu:not([hidden])+#exportActions{display:none;position:absolute;z-index:25;top:100%;right:var(--menu-right,8px);min-width:210px;max-width:92vw;padding:8px;gap:6px;border-radius:0 0 12px 12px;background:var(--ink);box-shadow:0 10px 22px #0003}
+#exportMenu[aria-expanded=true]:not([hidden])+#exportActions{display:grid}
+#exportMenu:not([hidden])+#exportActions button{white-space:nowrap;text-align:start;background:var(--sand-15);border:1px solid var(--sand-40);color:var(--sand-100)}
+#exportMenu:not([hidden])+#exportActions button:hover:not(:disabled){background:var(--sand-30)}
+#confirmPublish{background:var(--sand-11);border-color:var(--sand-40);color:var(--sand-100)}
+/* the groups of the panel as menus in the bar at the top, while the panel is put away in a wide window */
+#panelMenus{display:none;flex:none;gap:2px}
+#panelMenus button{background:none;border:1px solid transparent;color:var(--sand-100);padding:8px 10px;white-space:nowrap}
+#panelMenus button:hover:not(:disabled){background:var(--sand-15);color:var(--sand-100);border-color:transparent}
+#panelMenus button[aria-expanded=true]{background:var(--sand-30);color:var(--sand-100)}
 #tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
@@ -213,11 +228,9 @@ dialog p{margin:8px 0 12px}
 #publishNote,#offlineShare{background:var(--sand-97);padding:12px;border-radius:8px;margin-top:14px}
 @media(max-width:1240px){
 header{flex-wrap:wrap;gap:6px;padding:7px 10px}
-#tourActions{width:100%;gap:4px}
-#tourActions button{flex:1;font-size:12px;padding:5px 2px;white-space:normal}
 #title{flex:1}
 }
-@media(min-width:1241px){#title{min-width:0}#tourActions button{font-size:13px;padding:8px}}
+@media(min-width:1241px){#title{min-width:0}}
 #browseLevels,#browseLighting,#browseFurniture,#browseMaterials{width:100%;display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:16px;background:var(--sand-15);color:var(--sand-100);border:none}
 #browseLighting:hover,#browseMaterials:hover,#browseFurniture:hover{background:var(--sand-11)}
 #browseLevels span,#browseLighting span,#browseMaterials span,#browseFurniture span{margin-left:auto}
@@ -643,6 +656,12 @@ main{grid-template-columns:auto clamp(248px,19vw,288px) minmax(0,1fr) 272px;grid
 main:has(>.bare){grid-template-columns:auto 0 minmax(0,1fr) 272px}.bare #panel{display:none}
 main>article{grid-area:stage}
 #dock{display:contents}
+@media(min-width:1180px){
+:root[data-panel=away] #panelMenus{display:flex}
+#dock.fly #panel{display:block;position:fixed;z-index:30;top:var(--fly-top,48px);left:var(--fly-left,80px);width:292px;max-height:calc(100dvh - var(--fly-top,48px) - 14px);overflow:hidden auto;padding:8px 8px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--sand-100);box-shadow:0 14px 30px #0003}
+#dock.fly #panel>:not(#properties),#dock.fly #properties>:not(.flown),#dock.fly .group>h3,#dock.fly #referenceTools>:is(h2,hr){display:none}
+#dock.fly .group{margin:0}#dock.fly #referenceTools{margin:4px 6px}
+}
 #rail{grid-area:rail;display:flex;flex-direction:column;gap:2px;width:74px;padding:2px 6px 10px;background:var(--sand-100);border-right:1px solid var(--line);overflow:hidden auto;scrollbar-width:thin}
 #panel{grid-area:panel;border-left:0;border-right:1px solid var(--line);padding:4px 12px 24px}
 #inspector{grid-area:inspector;padding:14px 14px 24px}
@@ -708,7 +727,7 @@ footer .zoom button{min-width:32px;min-height:28px;padding:2px 8px;font:600 13px
 @media(min-width:751px){nav{padding:7px 12px}footer{padding:5px 12px;gap:12px;flex-wrap:nowrap;min-height:47px}#hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}}
 @media(min-width:1241px){header{padding:9px 16px}}
 /* other languages have longer words: the top bar may take a second line, and the line at the bottom gives its room to the hint */
-:root:not(:lang(en)) header{flex-wrap:wrap;gap:6px 10px}:root:not(:lang(en)) header button{padding:8px 9px;font-size:12.5px}:root:not(:lang(en)) #tourActions{flex-wrap:wrap}
+:root:not(:lang(en)) header{flex-wrap:wrap;gap:6px 10px}:root:not(:lang(en)) header button{padding:8px 9px;font-size:12.5px}
 @media(min-width:751px){:root:not(:lang(en)) #title{flex:1 1 90px}:root:not(:lang(en)) .footChoice span{display:none}:root:not(:lang(en)) #talk{max-width:110px}}
 :root:not(:lang(en)) main #rail button{hyphens:auto;overflow-wrap:anywhere}:root:not(:lang(en)) #rail [data-name]:before{font-size:9px;letter-spacing:0;overflow-wrap:anywhere}
 :root:not(:lang(en)) :is(#undo,#redo){font-size:0;gap:0;flex:none}
@@ -811,7 +830,7 @@ main #rail button{width:100%}
 #roomCount{margin-right:auto;font-variant-numeric:tabular-nums}
 #roomFinder #useRooms{background:var(--ink);color:var(--sand-100)}
 @media(max-width:700px){#roomFinder .roomReview{grid-template-columns:1fr;gap:8px}#roomMap{height:24dvh}#roomChoices{max-height:30dvh}#roomCount{width:100%}}
-#tourMenu,#cameraButton,main #rail #dockToggle,main #rail #mobileFurniture{display:none}
+#cameraButton,main #rail #dockToggle,main #rail #mobileFurniture{display:none}
 #projectsDialog .row>*{flex:1;min-width:0}
 #projectsDialog summary{padding:12px 0;cursor:pointer;font-weight:600}
 #saveProject,#installApp{background:var(--ink);color:var(--sand-100)}
@@ -831,11 +850,7 @@ header .logo{width:26px;overflow:hidden;direction:ltr}header .logo svg{height:28
 header #export,header #save,header #deviceProjects{padding-inline:6px}
 #projectsDialog{max-width:96vw}
 #projectsDialog .row{flex-wrap:wrap}
-#tourMenu{display:block;margin-inline-start:auto;white-space:nowrap;background:var(--sand-15);border:1px solid var(--sand-40);color:var(--sand-100)}
-#tourMenu[aria-expanded=true]{background:var(--sand-30)}
-#tourActions{display:none;position:absolute;z-index:25;right:6px;top:100%;width:min(240px,92vw);padding:8px;border-radius:0 0 12px 12px;background:var(--ink);box-shadow:0 10px 22px #0003}
-#tourMenu[aria-expanded=true]+#tourActions{display:grid}
-#tourActions button,#projectsDialog button{min-height:44px}
+#exportActions button,#projectsDialog button{min-height:44px}
 #projectsDialog input{font-size:16px}
 main #rail #mobileFurniture{display:flex}
 #rail{scroll-padding-inline-start:max(68px,19vw)}
@@ -1008,8 +1023,8 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 #capWork:has(#capLive:not([hidden])) #capPasses{display:none}
 }
 </style>
-<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
-<button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="tourMenu" aria-expanded="false" aria-controls="tourActions">Tour ▾</button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
+<header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><div id="panelMenus"><button id="menuTrace" data-shows="referenceTools" aria-expanded="false" aria-controls="panel" hidden>Tracing image</button><button id="menuBuild" data-shows="groupBuild" aria-expanded="false" aria-controls="panel">Build</button><button id="menuFurnish" data-shows="groupFurnish" aria-expanded="false" aria-controls="panel">Furnish</button><button id="menuStyle" data-shows="groupStyle" aria-expanded="false" aria-controls="panel">Style</button><button id="menuProject" data-shows="groupProject" aria-expanded="false" aria-controls="panel">Project</button></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportMenu" aria-expanded="false" aria-controls="exportActions" hidden>Export</button><div id="exportActions"><button id="buildFiles" hidden>Build files</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button></div>
+<button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="generateTour" aria-haspopup="dialog">Tour</button></header>
 <dialog id="captureDialog" aria-labelledby="capTitle">
 <div class="capBar"><h2 id="capTitle">Capture</h2><button id="capClose">Done</button></div>
 <p id="capMessage" role="status"></p>
@@ -1375,10 +1390,10 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div id="wallReady" class="row" hidden><a id="wallOpen" target="_blank" rel="noopener">Open PDF ↗</a><a id="wallPdf" download>Download PDF</a><a id="wallDxf" download>Download for CAD</a></div>
 <div class="row"><button id="wallClose">Close</button><button id="wallMake">Draw wall</button></div></dialog>
 <dialog id="tourDialog" aria-labelledby="tourHeading">
-<h2 id="tourHeading">Generate Tour</h2>
+<h2 id="tourHeading">Tour</h2>
 <p id="tourStatus" role="status"></p>
 <button id="clientPacket" hidden>Download client packet</button>
-<div id="tourReady" class="row" hidden><a id="previewTour" target="_blank" rel="noopener">Open tour ↗</a><a id="saveTour" download>Download HTML</a><button id="tourCheck">Check every room</button><button id="tourHeadset">View on headset</button></div>
+<div id="tourReady" class="row" hidden><a id="previewTour" target="_blank" rel="noopener">Open tour ↗</a><a id="saveTour" download>Download HTML</a><button id="tourCheck">Check every room</button><button id="tourHeadset">View on headset</button><button id="publishTour">Publish &amp; Share</button></div>
 <div id="publishNote" hidden>Publish this tour publicly to GitHub Pages?
 <p>This creates a file in <b id="publishTarget"></b> and a permanent commit. Anyone can access the layout, room names and embedded models. Check the project notes and model licences before sharing. The tracing image and draft YAML stay local.</p></div>
 <div id="offlineShare" hidden><button id="shareFile" hidden>Share HTML file</button>
@@ -1389,7 +1404,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
 </dialog>
 <main><article>
-<nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="decorate" aria-haspopup="dialog">Decorate</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
+<nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="false" aria-label="Show the panel" title="Show the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="decorate" aria-haspopup="dialog">Decorate</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
 <button id="undo" title="Undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo" title="Redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
@@ -1431,7 +1446,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="measure" role="group" aria-label="Measure"><button id="measureNow" aria-label="Measure distance" title="Measure between two points · M"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 16.5l13-13 4 4-13 13zM7.5 12.5l1.8 1.8M10.5 9.5l1.8 1.8M13.5 6.5l1.8 1.8"/></svg>Measure</button></div>
 <div class="look" role="group" aria-label="Appearance"><button id="theme" title="Dark mode"><svg id="themeDark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><svg id="themeLight" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg><span id="themeName" data-sense="bright">Dark</span></button></div>
 </div>
-<div id="dock"><aside id="panel" aria-label="Add to the plan, and the project">
+<div id="dock" class="bare"><aside id="panel" aria-label="Add to the plan, and the project">
 <section id="catalog" hidden aria-label="3D furniture library">
 <div id="catalogHead"><h2 id="catalogTitle">3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">

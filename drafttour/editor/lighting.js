@@ -149,7 +149,7 @@ function showLighting(open){
     if(canvas.hidden) mode(true);
     syncLighting();
   }
-  (open?$('closeLighting'):$('browseLighting')).focus({preventScroll:true});
+  (open?$('closeLighting'):launcher('browseLighting')).focus({preventScroll:true});
 }
 async function panoramaData(file){
   if(file.size>16*1024*1024)throw Error('Choose a file up to 16 MB.');

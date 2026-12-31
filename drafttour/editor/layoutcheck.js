@@ -130,7 +130,7 @@ function showLayoutCheck(open){
     checkLayout(true);
   }else clearTimeout(layoutTimer);
   draw();
-  (open?$('closeLayout'):$('browseLayout')).focus({preventScroll:true});
+  (open?$('closeLayout'):launcher('browseLayout')).focus({preventScroll:true});
 }
 function setupLayoutCheck(){
   $('browseLayout').hidden=!DATA.studio?.save;

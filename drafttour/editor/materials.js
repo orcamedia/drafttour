@@ -343,7 +343,7 @@ function showMaterials(open,room){ // room: open on the floor of this one
     if(canvas.hidden||wallView) mode(true);
     syncMaterials();
   }
-  (open?$('closeMaterials'):$('browseMaterials')).focus({preventScroll:true});
+  (open?$('closeMaterials'):launcher('browseMaterials')).focus({preventScroll:true});
 }
 const textureDrop=e=>e.dataTransfer.files.length&&
     ![...e.dataTransfer.files].some(f=>/\.(glb|gltf|dxf|pdf)$/i.test(f.name));

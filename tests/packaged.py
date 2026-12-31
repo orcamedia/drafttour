@@ -112,7 +112,7 @@ def use(url, photo):
         page.select_option('#renderQuality', 'draft')
         page.click('#renderNow')
         assert f'{2 if slow else 20} pictures are ready' in job(page)
-        page.click('#buildFiles')
+        page.click('#exportMenu'); page.click('#buildFiles')
         expect(page.locator('#buildCheck')).to_be_visible(timeout=180000)
         print(page.locator('#buildStatus').inner_text())
         page.click('#buildCheck')
@@ -125,7 +125,7 @@ def use(url, photo):
             page.click('#bakeNow')
             assert 'light' in job(page).lower()
             page.click('#closeLighting')
-        page.click('#buildFiles')                          # again, over the files of the first build
+        page.click('#exportMenu'); page.click('#buildFiles')                          # again, over the files of the first build
         expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=180000)
 
 
