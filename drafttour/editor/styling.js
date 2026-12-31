@@ -159,6 +159,8 @@ function openRoomStyling(){
       button.onclick=()=>show(name);
     }
     const {rows,staged}=styleProposal(room,use,key),surfaces=styleSurfaces(room,key);
+    const extras=staged.map(({item})=>({key:'model:'+item.model,name:pieceLabel(item.model),room:room.name,level:'Floor '+(floor+1)}));
+    liveEstimate('styleCost',all.pricing&&estimateCosts(all.pricing,[...costPlacements(),...extras]),'With makeover · ');
     const complete=rows.filter(r=>r.have===r.count).length;
     $('styleProgress').textContent=complete+' of '+rows.length+' complete · '+collectionTitle(key);
     $('styleRows').innerHTML=rows.map((r,i)=>{

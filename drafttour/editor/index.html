@@ -308,6 +308,10 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #cabActions{position:sticky;bottom:0;background:var(--sand-100);padding:8px 0}
 #cabDialog .row{display:flex;gap:8px}
 #openDetails span,#openPhotos span,#openSales span,#openOutside span{font-weight:500;font-size:12px}#openCosts,#openSales,#openOutside,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:var(--sand-95);color:var(--sand-11);min-height:44px;margin-bottom:8px}
+.liveCost{display:block;font:600 12px/1.45 system-ui;color:#15564b;padding:4px 0;overflow-wrap:anywhere}
+.liveCost[hidden]{display:none}.liveCost.over{color:#a33d32}
+.liveCost progress{vertical-align:middle;width:72px;height:9px;margin-inline-end:7px;accent-color:currentColor}
+#styleCost{margin:0 16px}
 #costBadge{font-weight:500;font-size:12px}
 #salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
 #spBoard{display:block;width:100%;height:min(300px,42dvh);background:var(--sand-98);border:1px solid var(--sand-85);border-radius:8px;touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#spPrompt{color:var(--sand-11);font-weight:600}#spWrong{color:var(--hue-9b3d00);min-height:1.3em}
@@ -539,6 +543,10 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #designFloor{width:auto}
 #designSwitch,#designDuplicate{background:var(--sand-11);color:var(--sand-100)}
 #designDelete,#optionsDialog #designError{color:var(--hue-a33d32)}
+#designPair[hidden],#designRevealTools[hidden]{display:none}
+#comparisonFrame{width:100%;height:clamp(320px,60dvh,680px);border:1px solid var(--line);border-radius:12px}
+#designRevealTools label{display:flex;align-items:center;gap:6px;margin:0}
+#designRevealTools small{flex:1;min-width:155px}
 #designPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #designPair article{border:1px solid var(--sand-85);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
 #designPair h3{margin:0 0 10px;color:var(--sand-11);font-size:16px}
@@ -1015,7 +1023,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="styleHead"><div><b>Style room</b><small id="styleHeading"></small></div><button id="styleClose">Close</button></div>
 <div id="styleChoices" role="group" aria-label="Furniture collection"></div>
 <b id="styleProgress" aria-live="polite"></b>
-<ul id="styleRows"></ul>
+<output id="styleCost" class="liveCost" hidden></output><ul id="styleRows"></ul>
 <div class="styleFoot"><label><input type="checkbox" id="styleSurfaces" checked> Match floor and wall paint</label>
 <button id="styleApply"></button><small>Keep existing furniture. Undo the whole makeover in one step.</small></div>
 </dialog>
@@ -1032,7 +1040,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <select id="decorExisting" aria-label="Swap furniture"></select></div>
 </div>
 <div id="decorTray">
-<div id="decorMessage"><span id="decorNote" role="status"></span><button id="decorRevert" hidden>Revert</button><button id="decorKeep" hidden>Keep</button></div>
+<output id="decorCost" class="liveCost" hidden></output><div id="decorMessage"><span id="decorNote" role="status"></span><button id="decorRevert" hidden>Revert</button><button id="decorKeep" hidden>Keep</button></div>
 <div id="decorFilter"><select id="decorType" aria-label="Furniture type"></select>
 <input type="search" id="decorSearch" aria-label="Search furniture" placeholder="Search furniture…">
 <label><input type="checkbox" id="decorStars"> Favourites</label></div>
@@ -1163,6 +1171,11 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="designBar"><label id="designCompare">Compare with<select id="designOther"></select></label>
 <select id="designFloor" aria-label="Compare floor"></select>
 <button id="designSwitch">Edit alternative</button><button id="designDelete">Delete alternative</button></div>
+<div id="designRevealTools" class="designBar" hidden>
+<label><input type="checkbox" id="designReveal"> Before &amp; after</label>
+<small>The alternative is Before. Only shared project totals appear in the comparison.</small>
+<button id="designDownload">Download comparison</button></div>
+<iframe id="comparisonFrame" sandbox="allow-scripts" title="Before and after floor plans" hidden></iframe>
 <div id="designPair"><article id="designLeft"></article><article id="designRight"></article></div>
 <div id="optionsDifferent"></div>
 <label id="designFilter"><input type="checkbox" id="optionsChanges"> Dim matching walls, openings, partitions and furniture</label>
@@ -1296,7 +1309,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
 </div></div></div>
-<footer><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label class="footChoice" id="talkChoice"><span>Language</span><select id="talk" aria-label="Language" title="The language of this screen. The drawings have their own, under Project details." translate="no"></select></label><label class="footChoice" id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span><span class="zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></span></footer>
+<footer><output id="liveCost" class="liveCost" hidden></output><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label class="footChoice" id="talkChoice"><span>Language</span><select id="talk" aria-label="Language" title="The language of this screen. The drawings have their own, under Project details." translate="no"></select></label><label class="footChoice" id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span><span class="zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></span></footer>
 </article>
 <div id="rail">
 <button id="dockToggle" aria-controls="dock" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg>Panel</button>

@@ -28,6 +28,22 @@
   assert.ok($('designLeft').innerHTML.includes('B &#60;copy&#62;'));
   assert.ok($('designLeft').innerHTML.includes('1 unmatched'));
   assert.ok($('designRight').innerHTML.includes('0 unmatched'));
+  $('designReveal').checked=true;
+  $('designReveal').onchange();
+  const page=$('comparisonFrame').srcdoc;
+  assert.ok($('designPair').hidden&&!$('comparisonFrame').hidden);
+  assert.ok(page.includes('B &#60;copy&#62;')&&!page.includes('design_options'));
+  assert.equal(page.match(/data:image\/svg/g).length,2);
+  assert.ok(page.includes('</script>'));
+  const view=designView(all,models,0);
+  view.estimate={currency:'USD',total:12345,missing:1,balance:78901234};
+  const sample={label:'Before',view,share:false};
+  const shared=revealPage(sample,{...sample,label:'After',share:true},8000,6000,0);
+  assert.equal(shared.split('USD 123.45 · partial').length,2);
+  assert.ok(!shared.includes('78901234'));
+  $('designReveal').checked=false;
+  $('designReveal').onchange();
+  assert.ok(!$('designPair').hidden);
   const told=()=>$('optionsDifferent').innerHTML;
   assert.ok(told().includes('Only in B &#60;copy&#62; (1)')&&told().includes('<li>Desk'),told());assert.ok(!told().includes('Changed in'),told());
   {                                                        // moved, turned, made wider, taken away and put in another room
@@ -56,6 +72,7 @@
   addLevel(true);
   open();$('designFloor').value='1';$('designFloor').onchange();
   assert.ok($('designRight').innerHTML.includes('no matching floor'));
+  assert.ok($('designRevealTools').hidden&&$('comparisonFrame').hidden);
   change();assert.equal(models.length,1);
   change();assert.equal(models.length,2);
   return savedDraft;

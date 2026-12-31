@@ -350,7 +350,7 @@ const showFloors = () => { const out = mode === 'out'; if (OUT) { const w = mode
   if (out || yard) { for (const f of FL) { for (const n of ['base', 'ceil', 'slab']) f.g[n].visible = true; f.g.style.visible = $('tSty').checked; f.g.top.visible = f.g.cap.visible = false; } return; }
   const w = mode === 'walk', ln = line && mode === 'plan', low = $('tLow').checked && !w, sty = $('tSty').checked; for (const f of FL) { const own = f === F, yes = w ? own || (Math.abs(f.i - F.i) === 1 && nearStairs(f)) : f.i <= F.i && !ln; f.g.base.visible = yes; f.g.style.visible = yes && sty; f.g.ceil.visible = yes && w; f.g.slab.visible = yes; f.g.top.visible = !w && !ln && (f.i === 0 || own); f.g.top.children.forEach(m => { const blob = m.renderOrder === -1; m.visible = blob ? !low : own && !low; }); f.g.cap.visible = own && low && !ln; } };
 const setFloor = i => { if (F.i === i) return; F = FL[i]; pts = []; drawPlan(); drawDims(); apply(); };
-const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; document.body.classList.toggle('walking', w); document.body.classList.toggle('outdoors', mode === 'out'); document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === (tour ? 'tour' : mode)));
+const apply = () => { const w = mode === 'walk', ln = line && mode === 'plan'; document.body.classList.toggle('walking', w); document.body.classList.toggle('outdoors', mode === 'out'); document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === (tour && !tour.single ? 'tour' : mode)));
   mobile.update(w && !tour && !rend.xr.isPresenting);
   $('walk').hidden = !w; $('tools').hidden = w; $('bLine').hidden = mode !== 'plan'; $('bLine').setAttribute('aria-pressed', line); $('bMeas').setAttribute('aria-pressed', meas); cv.classList.toggle('measure', meas); $('draw').toggleAttribute('hidden', !ln);
   for (const i of ['tDim', 'tLab', 'tLow']) $(i).disabled = w; $('tSty').disabled = ln; $('tLow').disabled ||= ln; if (mode === 'out') for (const i of ['tDim', 'tLow']) $(i).disabled = true;
@@ -378,8 +378,8 @@ const face = (x, d) => Math.atan2(-(x - me.x), -(d - me.d));
 const enter = r => { setMode('walk'); setFloor(r.f.i); [me.x, me.d] = near(...r.spot); sunk = groundAt(me.x, me.d); if (r.out || yard) apply(); me.yaw = face(...r.look); me.pitch = -Math.min(.32, Math.atan2(500, Math.hypot(r.look[0] - me.x, r.look[1] - me.d))); say(''); redraw(); };
 let routeError = ''; // set when the tour has to stop, read by drafttour/check.py
 const startTour = () => { routeError = ''; const stops = PLAN.tour.map(n => ROOMS.find(r => r.name === n)); setFloor(0); [me.x, me.d] = near(...PLAN.start.at); me.yaw = face(...PLAN.start.look); me.pitch = -.06; tour = { stops, i: 0, wait: 1.2 }; nextStop(); };
-const nextStop = () => { const r = tour.stops[tour.i]; if (!r) { tour = null; say(tr('End of the tour. You can walk on from here.')); apply(); return; } if (!travel(r.spot, r.f)) { routeError = `No walking route to ${r.name}. Check the doors, furniture and stairs.`; tour = null; say(esc(tr('No walking route to {room}. Check the doors, furniture and stairs.', { room: called(r.name) }))); apply(); return; } look = r.look; say(`<b>${esc(called(r.name))}</b>${r.size ? `<br>${SPEECH.apart(`${r.size.map(([v, g]) => (g ? '' : '~') + v).join(' × ')} mm, ${r.size.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')}`)}` : ''}`); };
-const stopTour = () => { if (tour) { tour = null; todo = []; say(tr('Tour paused. Choose Play tour to start again.')); apply(); } };
+const nextStop = () => { const r = tour.stops[tour.i]; if (!r) { tour = look = null; say(tr('End of the tour. You can walk on from here.')); apply(); return; } if (!travel(r.spot, r.f)) { if (tour.single) { enter(r); return; } routeError = `No walking route to ${r.name}. Check the doors, furniture and stairs.`; tour = null; say(esc(tr('No walking route to {room}. Check the doors, furniture and stairs.', { room: called(r.name) }))); apply(); return; } look = r.look; say(`<b>${esc(called(r.name))}</b>${r.size ? `<br>${SPEECH.apart(`${r.size.map(([v, g]) => (g ? '' : '~') + v).join(' × ')} mm, ${r.size.map(([v, g]) => (g ? '' : '~') + ft(v)).join(' × ')}`)}` : ''}`); };
+const stopTour = () => { if (tour) { const single = tour.single; tour = null; halt(); if (single) { say(''); apply(); return; } say(tr('Tour paused. Choose Play tour to start again.')); apply(); } };
 
 // ---------- measuring, snapped to wall corners
 for (const f of FL) f.corners = f.P.plan.flat(2).concat(f.P.outline, f.P.bands[0].polys.flat(2));
@@ -447,7 +447,49 @@ $('bMap').onclick = () => { const on = $('bMap').getAttribute('aria-pressed') !=
 try { showMap(localStorage.getItem('drafttour-map') !== 'off'); } catch (e) { /* as above */ }
 
 const listed = () => { const was = $('room').value; [...$('room').children].slice(1).forEach(o => o.remove()); $('room').insertAdjacentHTML('beforeend', FL.map(f => { const t = f.rooms.map(r => `<option value="${ROOMS.indexOf(r)}">${esc(called(r.name))}</option>`).join(''); return MANY ? `<optgroup label="${esc(called(f.P.title))}">${t}</optgroup>` : t; }).join('')); $('room').value = was; }; listed();
-$('room').onchange = e => { const r = ROOMS[e.target.value]; if (!r) return card(null); if (mode === 'walk') { enter(r); $('room').value = ''; } else { if ((mode === 'out') !== !!r.out) setMode(r.out ? 'out' : 'over'); setFloor(r.f.i); card(r); tween({ ...V, y: r.out ? G0 + M(r.up || 0) : F.y, x: M(r.pin[0]), z: M(r.pin[1]), span: Math.max(8, 8 * Hh / W) }); } };
+// Fit the projected floor boundary, allowing for perspective at the near edge.
+const roomFrame = (r, view, aspect) => {
+  const points = r.poly?.length ? r.poly : r.rects.flatMap(([x,z,b,d]) => [[x,z],[b,z],[b,d],[x,d]]);
+  const centre = axis => { const values = points.map(p => p[axis]); return M((Math.min(...values) + Math.max(...values)) / 2); };
+  const x = centre(0), z = centre(1), a = Math.sin(view.az), b = Math.cos(view.az);
+  const el = mode === 'plan' ? PLANV.el : Math.max(.88, view.el);
+  let span = 0;
+  for (const [u,v] of points) {
+    const dx = M(u) - x, dz = M(v) - z, along = a * dx + b * dz;
+    const half = Math.max(Math.abs(b * dx - a * dz) / aspect, Math.abs(along * Math.sin(el)));
+    span = Math.max(span, 2 * (half * 1.16 + along * Math.cos(el) * Math.tan(view.fov * Math.PI / 360)));
+  }
+  return { ...view, el, x, z, y: r.out ? G0 + M(r.up || 0) : r.f.y + M(r.up || 0), span: Math.max(2.4, span) };
+};
+const showRoom = r => {
+  if (!r) return card(null);
+  if (mode === 'walk') {
+    if (still) return enter(r);
+    releaseInputs(); $('room').value = '';
+    tour = { stops: [r], i: 0, wait: 0, single: true };
+    nextStop(); apply(); redraw();
+    return;
+  }
+  if ((mode === 'out') !== !!r.out) setMode(r.out ? 'out' : 'over');
+  setFloor(r.f.i); card(r);
+  const view = mode === 'plan' ? PLANV : r.out ? OUTV : { ...HOME, az: V.az };
+  tween(roomFrame(r, view, W / Hh));
+};
+$('room').onchange = e => showRoom(ROOMS[e.target.value]);
+const roomButtons = [[$('roomBack'), -1], [$('roomForward'), 1]];
+const updateRooms = () => {
+  const current = mode === 'walk' ? tour?.stops[tour.i] || roomAt(me.x, me.d) : sel;
+  const index = ROOMS.indexOf(current);
+  for (const [button, dir] of roomButtons) {
+    button.hidden = ROOMS.length < 2;
+    if (button.hidden) continue;
+    const r = ROOMS[((index < 0 && dir < 0 ? 0 : index) + dir + ROOMS.length) % ROOMS.length];
+    const label = (MANY ? called(r.f.P.title) + ' · ' : '') + called(r.name);
+    const title = tr('Go to a room') + ' · ' + label;
+    if (button.title !== title) { button.title = title; button.setAttribute('aria-label', title); }
+    if (button.destination !== r) { button.destination = r; button.onclick = () => showRoom(r); }
+  }
+};
 if (MANY) { $('floors').hidden = false; SPEECH.label($('floors'), 'aria-label', 'Floor'); $('floors').innerHTML = [...FL].reverse().map(f => `<button data-f="${f.i}" aria-pressed="${f === F}">${esc(called(f.P.title))}</button>`).join(''); $('floors').onclick = e => { const i = e.target.dataset.f; if (i === undefined) return; card(null); setFloor(+i); say(meas ? tr('Tap two points to measure') : ''); const v = fit(mode === 'plan' ? PLANV : HOME); tween({ ...V, y: v.y, span: Math.max(V.span, v.span) }); }; }
 ROOMS.forEach(r => { const b = r.el = document.createElement('button'); b.className = 'pin'; b.textContent = called(r.name); b.setAttribute('aria-label', called(r.name)); b.onclick = () => { if (!window.__review?.room(r)) card(r); }; $('pins').append(b); });
 SPEECH.heard(() => { // the visitor chose another language
@@ -463,10 +505,11 @@ const overlay = () => { const w = mode === 'walk', used = []; for (const r of [.
     if (x0 > 0 && x0 < W && y0 > 0 && y0 < Hh) find: for (const n of names) for (const [sx, sy] of SPOTS) { const bw = labelWidth(n, r.el), y = y0 + sy, x = Math.max(bw / 2 + 4, Math.min(W - bw / 2 - 4, x0 + sx * bw)), q = [x - bw / 2, y - 13, x + bw / 2, y + 13]; if (used.some(u => q[0] < u[2] + 2 && q[2] > u[0] - 2 && q[1] < u[3] + 2 && q[3] > u[1] - 2)) continue; used.push(q); vis = true; if (r.el.textContent !== n) r.el.textContent = n; r.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`; r.el.classList.toggle('on', r === sel); break find; } } r.el.hidden = !vis; }
   if (line && mode === 'plan') { const a = proj(0, 0), b = proj(10000, 10000); $('draw').setAttribute('transform', `translate(${a[0]} ${a[1]}) scale(${(b[0] - a[0]) / 10000} ${(b[1] - a[1]) / 10000})`); }
   let s = ''; if (!w && pts.length) { const q = pts.map(p => proj(...p)); if (q[1]) { const mm = Math.round(Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1])), x = (q[0][0] + q[1][0]) / 2, y = (q[0][1] + q[1][1]) / 2; s = `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}" stroke="#e0218a" stroke-width="3"/><rect x="${x - 48}" y="${y - 21}" width="96" height="42" rx="5" fill="#e0218a"/><text x="${x}" y="${y - 4}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${mm}<tspan x="${x}" dy="17">${ft(mm)}</tspan></text>`; } s += q.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="#e0218a" stroke="#fff" stroke-width="2"/>`).join(''); } $('meas').innerHTML = s;
+  updateRooms();
   if (w) { $('me').setAttribute('transform', `translate(${me.x} ${me.d}) rotate(${-me.yaw * 180 / Math.PI})`); $('where').textContent = climb ? tr('Stairs') : ride || LIFTS.some(l => l.floors.includes(F) && inLift(l, me.x, me.d)) ? tr('Lift') : called(roomAt(me.x, me.d)?.name) || tr('Doorway'); } liftPanel(); window.__review?.place(); };
 const adapt = dt => { const e = glowHere(), q = rend.toneMappingExposure; if (Math.abs(e - q) > .004) { rend.toneMappingExposure = optics.auto_exposure ? eyeAdapt(q, e, dt) : q + (e - q) * Math.min(1, dt * 3.5); dirty = true; } };
 let doorsTurned = false;
-const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e = 1 - (1 - goal.t) ** 3; for (const k in V) V[k] = goal.a[k] + (goal.b[k] - goal.a[k]) * e; if (goal.t === 1) goal = null; dirty = true; }
+const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e = goal.t ** 3 * (10 + goal.t * (6 * goal.t - 15)); for (const k in V) V[k] = goal.a[k] + (goal.b[k] - goal.a[k]) * e; if (goal.t === 1) goal = null; dirty = true; }
   const turning = DOORS.step(dt, F, [me.x, me.d]); if (turning) redraw(true); else if (doorsTurned) { probe?.refresh(); reflections.refresh(); dirty = true; } doorsTurned = turning; // a reflection shows the doors as they stand
   if (mode !== 'walk') return; adapt(dt);
   if (OUT || UNEVEN) { const to = climb ? 0 : groundAt(me.x, me.d); if (Math.abs(to - sunk) > .001) { sunk += (to - sunk) * Math.min(1, dt * 7); dirty = true; } if (OUT && yard !== (F.i === 0 && !indoors(me.x, me.d))) apply(); }
@@ -483,6 +526,12 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
   else if (settle) { if (turn(face(...settle), 2.2) < .04) settle = null; }
   else if (path) {
     let go = (tour ? 1500 : 2200) * dt;
+    if (tour && !still) {
+      tour.elapsed = (tour.elapsed || 0) + dt;
+      const end = !todo.length && path.length === 1 ? Math.hypot(path[0][0] - me.x, path[0][1] - me.d) : Infinity;
+      go *= Math.min(1, .32 + tour.elapsed * 1.6, .26 + end / 950);
+      me.pitch += (-.06 - me.pitch) * Math.min(1, dt * 3);
+    }
     while (path && go > 0) {
       const p = path[0], q = Math.hypot(p[0] - me.x, p[1] - me.d);
       if (!DOORS.advance(F, [me.x, me.d], p)) break;
@@ -491,13 +540,25 @@ const step = dt => { if (goal) { goal.t = Math.min(1, goal.t + dt / .9); const e
         if (!path.length) path = null;
         if (tour && !path) me.pitch = Math.max(-.12, Math.min(0, me.pitch));
       } else {
-        if (q > 120) turn(face(...p), 3.2);
+        if (q > 120) {
+          const next = tour && !still && path[1], blend = next ? .42 * Math.max(0, 1 - q / 850) : 0;
+          const ahead = next ? blend * Math.min(1, 850 / (Math.hypot(next[0] - p[0], next[1] - p[1]) || 1)) : 0;
+          turn(next ? face(p[0] + ahead * (next[0] - p[0]), p[1] + ahead * (next[1] - p[1])) : face(...p), 3.2);
+        }
         me.x += (p[0] - me.x) / q * go; me.d += (p[1] - me.d) / q * go; go = 0;
       }
     }
     dirty = true;
   }
-  else if (tour && !todo.length) { turn(face(...look), 2); tour.wait -= dt; if (tour.wait < 0) { tour.i++; tour.wait = 2.6; nextStop(); } }
+  else if (tour && !todo.length) {
+    const angle = turn(face(...look), 2.8);
+    const pitch = -Math.min(.32, Math.atan2(500, Math.hypot(look[0] - me.x, look[1] - me.d)));
+    me.pitch += (pitch - me.pitch) * Math.min(1, dt * 3);
+    if (angle < .055 && Math.abs(me.pitch - pitch) < .02) {
+      if (tour.single) { tour = look = null; say(''); apply(); }
+      else if ((tour.wait -= dt) < 0) { tour.i++; tour.elapsed = 0; tour.wait = 2.6; nextStop(); }
+    }
+  }
   const h = k => keys.has(k) ? 1 : 0; me.yaw += (h('tl') - h('tr')) * 1.9 * dt; const f = h('f') - h('b') - stick[1], s = h('r') - h('l') + stick[0]; if (gaze[0] || gaze[1]) { const c = v => v * Math.abs(v); me.yaw -= c(gaze[0]) * 2 * dt; me.pitch = Math.max(-1.2, Math.min(1.1, me.pitch - c(gaze[1]) * 1.3 * dt)); dirty = true; } if (h('tl') || h('tr')) dirty = true; me.yaw = Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw));
   if (f || s) { const l = Math.max(1, Math.hypot(f, s)), v = 2300 * dt / l, dx = (-Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) * v, dd = (-Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) * v; dirty = true;
     if (climb) { const p = onLine(climb.q, climb.s), along = (dx * p.dx + dd * p.dd) * climb.dir; if (along < -.5 * Math.hypot(dx, dd) && !climb.back) { climb.dir *= -1; climb.back = true; climb.free = true; } return; } // pushing back turns round on the stairs

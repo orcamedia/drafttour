@@ -9,6 +9,19 @@ function costPlacements(byCabinet=!!all.pricing?.cabinets){
     return [{key:model?'model:'+model:'type:'+item.type,name:pieceLabel(model||item.type),...place}];
   }));
 }
+function liveEstimate(id,c,prefix=''){
+  const node=$(id);
+  node.hidden=!c;
+  if(!c){node.innerHTML='';return;}
+  const {total,balance,currency,missing}=c;
+  const budget=balance===null?null:total+balance;
+  const percent=budget?Math.min(100,Math.round(100*total/budget)):total?100:0;
+  const meter=budget===null?'':'<progress value="'+percent+'" max="100" aria-label="Budget used"></progress>';
+  const status=balance===null?'':balance<0?' · '+costText(-balance)+' over budget':
+    ' · '+costText(balance)+(missing?' left before missing prices':' left');
+  node.classList.toggle('over',balance!==null&&balance<0);
+  node.innerHTML=meter+prefix+escapeText(currency)+' '+costText(total)+(missing?' · '+missing+' unpriced':'')+status;
+}
 function costSummary(){
   if(libraryOpen)for(const tile of $('catalogList').children){
     const card=tile.children[0];
@@ -17,8 +30,10 @@ function costSummary(){
     tag.hidden=value==null;
     if(!tag.hidden)tag.textContent=(all.pricing.currency||'USD')+' '+costText(Math.round(value*100));
   }
-  if(!all.pricing){$('costBadge').textContent='Set prices';return;}
-  const c=estimateCosts(all.pricing,costPlacements());
+  const c=all.pricing&&estimateCosts(all.pricing,costPlacements());
+  liveEstimate('liveCost',c);
+  liveEstimate('decorCost',c);
+  if(!c){$('costBadge').textContent='Set prices';return;}
   $('costBadge').textContent=c.currency+' '+costText(c.total)+(c.missing?' · partial':'');
 }
 function costCsv(c){
