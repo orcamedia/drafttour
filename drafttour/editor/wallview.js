@@ -332,7 +332,7 @@ function paintWall(){
   if(!w||!h) return;
   previewGraphics.size(w,h);
   renderer.toneMappingExposure=.92*(all.lighting?.exposure??1)*(wallRoom()?.brightness||1);
-  renderer.render(scene,wallCamera());
+  drawWorld(renderer,scene,wallCamera());
 }
 
 // ---------- which wall

@@ -65,7 +65,7 @@ function modelPreview(asset){
           const camera=new T.OrthographicCamera(-r*4/3,r*4/3,r,-r,.001,10*r);
           camera.position.set(2*r,mid+1.5*r,3*r);
           camera.lookAt(0,mid,0);
-          configurationRenderer.render(world,camera);
+          drawWorld(configurationRenderer,world,camera);
           ctx.clearRect(0,0,320,240);
           ctx.drawImage(configurationRenderer.domElement,0,0);
           image.hidden=false;diagram.hidden=true;

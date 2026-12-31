@@ -212,7 +212,7 @@ function paintWalk(){
     if(data.probe.draw(room?camera.position:null,room?.name,graphics.simple))again=true;
     data.liveMirrors.draw(true,graphics.simple||graphics.mode==='auto'&&w<700);
   }
-  renderer.render(scene,camera);
+  drawWorld(renderer,scene,camera);
   if(again&&!shot&&!data.nextPaint)data.nextPaint=requestAnimationFrame(()=>{
     data.nextPaint=0;
     if(scene?.userData===data&&walking&&!canvas.hidden)paintWalk();

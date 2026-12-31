@@ -914,7 +914,7 @@ function paint(){
   if(!w||!h)return;
   const camera=cutawayCamera(w/h);
   previewGraphics.size(w,h);
-  renderer.render(scene,camera);
+  drawWorld(renderer,scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
   if(decorating)return decorProject(camera);
   if(insideEdit?.pointer?.moved){$('modelInk').style.display='none';return;}

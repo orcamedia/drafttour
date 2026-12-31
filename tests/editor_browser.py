@@ -340,6 +340,22 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_one_camera(self):
+        """Turning the model and looking around in Walk draw with the camera of the frame before. With a new one, three prepares the whole house again for each frame."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright, drawn=True); html = Path(folder) / 'edit.html'
+            editor.write(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'), html)
+            page = browser.new_page(viewport=dict(width=1100, height=700)); page.goto(html.as_uri())
+            for button, move in (('#preview', 'angle+=.1'), ('#decorate', 'angle+=.1'), ('#walk', 'view.yaw+=.1')):
+                page.click(button); page.wait_for_function('scene&&renderer&&!canvas.hidden', timeout=30000)
+                seen = page.evaluate("""move => { const draw = renderer.render, eyes = new Set(), places = new Set();
+                    renderer.render = (world, eye) => { if (world === scene) { eyes.add(eye); places.add(eye.quaternion.toArray().join()); } };
+                    try { for (let i = 0; i < 3; i++) { eval(move); paint(); } } finally { renderer.render = draw; }
+                    return [eyes.size, places.size]; }""", move)
+                self.assertEqual(seen, [1, 3], button)
+                if button == '#decorate': page.get_by_role('button', name='Done').first.click()
+            browser.close()
+
     def test_pool_types(self):
         """A pool of every type, with its steps where one wants them. What does not fit is said, and what is saved can be built and mirrored."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
