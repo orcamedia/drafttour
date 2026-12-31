@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, minimum_filter
 from scipy.spatial import cKDTree
 from .. import basics, cabinets, floorlevels, jobs, lightfiles, models, web, workspace
 from ..model import LIGHT_DEFAULTS
@@ -321,16 +321,25 @@ def pack(d, key, bright=FLOOR['day']):
     tint = np.maximum(np.median(raw['floor'][on], axis=0), 1e-6) if on.any() else np.ones(3)
     k = bright / np.median(lit[on]) * (tint.mean() / tint) ** .45 if on.any() else 1   # same brightness for every project, and part of the yellow taken out
     smooth = lambda a, s: np.stack([gaussian_filter(a[..., c], s, mode='nearest') for c in range(3)], -1)
-    done = set()
+    done, strips = set(), [t for t in json.loads((d / 'plan.json').read_text(encoding='utf-8')).get('tops', []) if t.get('bend')] if (d / 'plan.json').exists() else []
     for n in ('atlas', 'atlas0'):
         if n in raw:
+            if strips:
+                for p in {tuple(p.get('patch', p['lm'])): p.get('wallFace', p) for p in S['panels']}.values(): above(raw[n], p, strips)
             for p in S['panels']:
                 x, y, w, h, _ = p.get('patch', p['lm'])
                 if 'patch' in p:                           # shared by the pieces of a wall under a curved ceiling: filled up to its edges, and smoothed once
                     if (n, x, y) in done: continue
                     done.add((n, x, y)); part = raw[n][y:y + h, x:x + w]; dark = part.max(2) <= 0
-                    if dark.any() and not dark.all(): part[:] = part[tuple(distance_transform_edt(dark, return_distances=False, return_indices=True))]
+                    fill(part, dark)
+                elif strips: fill(raw[n][y:y + h, x:x + w], raw[n][y:y + h, x:x + w].max(2) <= 0)
                 raw[n][y:y + h, x:x + w] = smooth(raw[n][y:y + h, x:x + w], .6)
+            free = np.ones(raw[n].shape[:2], bool)
+            for p in S['panels']: x, y, w, h, _ = p.get('patch', p['lm']); free[y:y + h, x:x + w] = False
+            fill(raw[n], free)
+    if 'ceil' in raw:                                      # the ceiling goes on over the walls, where it is black
+        lit = raw['ceil'].max(2)
+        fill(raw['ceil'], binary_dilation(lit <= lit.max() * 1e-4, iterations=3))
     out = dict(key=key, top=TOP, n=S['total'])
     small = glaze(weld(raw.pop('small'), d), d, S['parts'])
     raw['small'] = small[:S['total']]
@@ -351,6 +360,32 @@ def pack(d, key, bright=FLOOR['day']):
         Image.fromarray((im * 255 + .5).astype(np.uint8)).save(b, fmt, **o)
         out[n] = f'data:image/{fmt.lower()};base64,' + base64.b64encode(b.getvalue()).decode()
     return 'const LIGHT=' + json.dumps(out, separators=(',', ':')) + ';\n'
+
+
+def above(a, p, strips):
+    """Blackens what was measured of a wall above the curved ceiling in front of it, where the sun comes in. It is filled again from below."""
+    if p['v'][0] or p['v'][2] or p['v'][1] <= 0: return
+    x, y, w, h, turn = p['lm']; nu, nv = (h, w) if turn else (w, h)
+    edge = min(.005 / max(np.hypot(p['u'][0], p['u'][2]), .01), .5); along, up = np.clip(np.arange(round(nu)) / max(nu - 1, 1), edge, 1 - edge), np.arange(round(nv)) / max(nv - 1, 1)
+    at = np.array([p['o'][i] + p['u'][i] * along + p['n'][i] * .003 for i in (0, 2)]) * 1000        # just in front of the wall
+    top = np.full(len(along), np.inf)
+    for t in strips:
+        for rings in t['polys']:
+            inside = np.zeros(len(along), bool)
+            for r in rings:
+                for (x0, d0), (x1, d1) in zip(r, r[1:] + r[:1]):
+                    if d0 != d1: inside ^= ((d0 > at[1]) != (d1 > at[1])) & (at[0] < (x1 - x0) * (at[1] - d0) / (d1 - d0) + x0)
+            height, right, down = t['plane']
+            top[inside] = np.minimum(top[inside], (height / 1000 + right * at[0] / 1000 + down * at[1] / 1000)[inside])
+    top = minimum_filter(top, 3, mode='nearest')           # where it is steep, the lower of its neighbours
+    hidden = p['o'][1] + p['v'][1] * up[:, None] > top - .025
+    if turn: hidden = hidden.T
+    r, c = round(y), round(x); part = a[r:r + hidden.shape[0], c:c + hidden.shape[1]]; part[hidden[:part.shape[0], :part.shape[1]]] = 0
+
+
+def fill(a, dark):
+    """Gives the dark pixels of a picture the light of the nearest others. A hard edge to black would show as a line beside it, also after the picture is made smaller."""
+    if dark.any() and not dark.all(): a[:] = a[tuple(distance_transform_edt(dark, return_distances=False, return_indices=True))]
 
 
 def glaze(a, d, parts):

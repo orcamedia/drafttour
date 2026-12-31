@@ -73,8 +73,16 @@ class Scene:
         for k, p in enumerate(P):
             x, y, w, h, turn = p['lm']
             nu, nv = (h, w) if turn else (w, h)            # pixels along u and along v
-            iu, iv = (0 if 'patch' in p else min(.008, L * .2) / L for L in p['len'])
+            iu, iv = (min(.008, L * .2) / L for L in p['len'])
             f = lambda a, n, i: i + (a * n - .5) / (n - 1) * (1 - 2 * i)      # patch edge -> place on the panel
+            if 'patch' in p:                               # a piece of a wall under a curved ceiling: only pixels within it, as those above it would see the sky
+                X, Y, wide, high, _ = p['patch']; (su, eu), (sv, ev) = ((x - X, wide), (y - Y, high))[::-1 if turn else 1]
+                inner = lambda a, n, start, end, i: (min(max(start + a * (n - 1), i * (n - 1)), end - 1 - i * (n - 1)) - start) / (n - 1)      # not in the corner with the next wall
+                for a, b in p.get('cut', FULL):
+                    t.append(((x + .5 + (b if turn else a) * (w - 1)) / size, (y + .5 + (a if turn else b) * (h - 1)) / size))
+                    a, b = inner(a, nu, su, eu, iu), inner(b, nv, sv, ev, iv)
+                    q.append(o[k] + u[k] * a + v[k] * b + nrm[k] * .002)
+                continue
             for a, b in p.get('cut', FULL):
                 q.append(o[k] + u[k] * f(a, nu, iu) + v[k] * f(b, nv, iv) + nrm[k] * .002)
                 t.append(((x + (b if turn else a) * w) / size, (y + (a if turn else b) * h) / size))

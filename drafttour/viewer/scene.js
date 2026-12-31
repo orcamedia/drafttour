@@ -769,19 +769,23 @@ for (const f of PLAN.fittings) { C = f.top ? M(f.top) : CEIL; FIT[f.type](f); }/
 
 // ---------- light map layout: every panel gets a patch, long side across. Outer faces get fewer pixels
 const SIZE = 2048;
-/*vault*/// The wall under a curved ceiling is many narrow pieces side by side. They share one patch, as light that is worked out for each alone shows where they meet
+/*vault*/// The wall under a curved ceiling is many narrow pieces side by side, on top of those around its windows and doors. All of one face share one patch, as light that is worked out for each alone shows where they meet
 const runs = []; if (PLAN.tops?.some(q => q.bend)) { const end = p => p.o.map((v, i) => v + p.u[i]), near = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]) < .002, same = (p, q) => Math.abs(p.u[0] * q.u[2] - p.u[2] * q.u[0]) < 1e-3 * Math.hypot(...p.u) * Math.hypot(...q.u) && p.u[0] * q.u[0] + p.u[2] * q.u[2] > 0;
   for (const p of panels.filter(p => p.rise)) { const run = runs.at(-1); if (run && near(end(run.at(-1)), p.o) && same(run.at(-1), p)) run.push(p); else runs.push([p]); }
+  const along = (p, q) => ((q.o[0] - p.o[0]) * p.u[0] + (q.o[2] - p.o[2]) * p.u[2]) / Math.hypot(...p.u), wide = q => Math.hypot(...q.u), aside = (p, q) => Math.abs((q.o[0] - p.o[0]) * p.u[2] - (q.o[2] - p.o[2]) * p.u[0]) / wide(p);
+  for (const run of runs) { const [p] = run; let from = 0, to = along(p, run.at(-1)) + wide(run.at(-1)); if (run.length > 1) for (let more = true; more;) { more = false; // from, to: how far the face reaches so far. Not past 20 m, which would make every patch coarser
+      for (const q of panels) { if (q.mat !== p.mat || q.g !== 'base' && q.g !== p.g || q.v[0] || q.v[2] || q.v[1] <= 0 || run.includes(q) || runs.some(r => r.length > 1 && r.includes(q)) || !same(p, q) || aside(p, q) > .002) continue; const a = along(p, q), b = a + wide(q), lo = Math.min(from, a), hi = Math.max(to, b);
+        if (a < to + .002 && b > from - .002 && hi - lo < 20) { run.push(q); from = lo; to = hi; more = true; } } } run.sort((q, r) => along(p, q) - along(p, r)); }
   for (let i = runs.length; i--;) if (runs[i].length < 2) runs.splice(i, 1);
-  for (const run of runs) { const [p] = run, y = Math.min(...run.map(q => q.o[1])), top = Math.max(...run.map(q => q.o[1] + q.v[1])), last = end(run.at(-1)); for (const q of run) panels.splice(panels.indexOf(q), 1);
+  for (const run of runs) { const [p] = run, y = Math.min(...run.map(q => q.o[1])), top = Math.max(...run.map(q => q.o[1] + q.v[1])), last = end(run.reduce((a, q) => along(p, q) + wide(q) > along(p, a) + wide(a) ? q : a)); for (const q of run) panels.splice(panels.indexOf(q), 1);
     run.one = { g: p.g, mat: p.mat, o: [p.o[0], y, p.o[2]], u: [last[0] - p.o[0], 0, last[2] - p.o[2]], v: [0, top - y, 0] }; panels.push(run.one); } }
 /*endVault*/const up = v3(), dn = v3(); for (const p of panels) { up.fromArray(p.u); dn.fromArray(p.v); const n = up.clone().cross(dn).normalize(); p.n = n.toArray(); p.len = [up.length(), dn.length()]; const m = [0, 2].map(i => p.o[i] + (p.u[i] + p.v[i]) / 2 + n.getComponent(i) * .03); p.k = p.mat === 'wall' && !inside(...m) ? .3 : 1; }
 for (let den = 90; ; den *= .97) { const s = panels.map((p, i) => { let w = Math.max(3, Math.ceil(p.len[0] * den * p.k)), h = Math.max(3, Math.ceil(p.len[1] * den * p.k)), t = h > w; return t ? { i, w: h, h: w, t } : { i, w, h, t }; }).sort((a, b) => b.h - a.h || a.i - b.i); let x = 1, y = 1, row = 0, fits = true;
   for (const q of s) { if (x + q.w + 2 > SIZE) { x = 1; y += row + 2; row = 0; } if (q.w + 3 > SIZE) { fits = false; break; } q.x = x; q.y = y; x += q.w + 2; row = Math.max(row, q.h); }
   if (fits && y + row + 1 <= SIZE) { for (const q of s) panels[q.i].lm = [q.x, q.y, q.w, q.h, q.t ? 1 : 0]; break; } }
-/*vault*/for (const run of runs) { const { one } = run, [x, y, w, h, t] = one.lm, long = one.len[0]; panels.splice(panels.indexOf(one), 1); let a = 0;
-  for (const p of run) { p.n = one.n; p.k = one.k; p.len = [Math.hypot(...p.u), p.v[1]]; const i = [a, (p.o[1] - one.o[1]) / one.len[1]], s = [p.len[0] / long, p.len[1] / one.len[1]]; a += s[0]; if (t) { i.reverse(); s.reverse(); }
-    p.lm = [x + (w - 1) * i[0], y + (h - 1) * i[1], (w - 1) * s[0] + 1, (h - 1) * s[1] + 1, t]; p.patch = one.lm; panels.push(p); } }
+/*vault*/for (const run of runs) { const { one } = run, [x, y, w, h, t] = one.lm, long = one.len[0]; panels.splice(panels.indexOf(one), 1);
+  for (const p of run) { p.n = one.n; p.k = one.k; p.len = [Math.hypot(...p.u), p.v[1]]; const i = [Math.hypot(p.o[0] - one.o[0], p.o[2] - one.o[2]) / long, (p.o[1] - one.o[1]) / one.len[1]], s = [p.len[0] / long, p.len[1] / one.len[1]]; if (t) { i.reverse(); s.reverse(); }
+    p.lm = [x + (w - 1) * i[0], y + (h - 1) * i[1], (w - 1) * s[0] + 1, (h - 1) * s[1] + 1, t]; p.patch = one.lm; p.wallFace = one; p.from = [Math.hypot(p.o[0] - one.o[0], p.o[2] - one.o[2]), p.o[1] - one.o[1]]; panels.push(p); } }
 /*endVault*/const span = Math.max(PLAN.X, PLAN.Y) / 1000 + .2; // floor and ceiling maps cover this square, starting 0.1 m outside the corner
 return { MATS, panels, parts, lamps, glass, lights, /*led*/halos, /*endLed*//*bath*/mirrors, /*endBath*/SIZE, span };
 }

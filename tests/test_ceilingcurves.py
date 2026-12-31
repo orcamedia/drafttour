@@ -1,5 +1,7 @@
 """Ceilings with a curve: their shape, what follows it, the drawings, the light and Studio."""
+import base64
 import copy
+import io
 import json
 import math
 import re
@@ -10,10 +12,11 @@ from pathlib import Path
 
 import numpy as np
 import yaml
+from PIL import Image
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from drafttour import ceilingcurves, ceilings, editor, model, sections, web
+from drafttour import bake, ceilingcurves, ceilings, editor, model, sections, web
 from drafttour.bake import shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -144,7 +147,7 @@ class CeilingCurves(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / 'plan.json').write_text(json.dumps(web.data(plan(), None)), encoding='utf-8')
             code = """const T=require(process.argv[1]+'/vendor/three.min.js'),build=require(process.argv[1]+'/viewer/scene.js'),s=build(T,JSON.parse(require('fs').readFileSync(process.argv[2],'utf8')));
-                console.log(JSON.stringify({size:s.SIZE,all:s.panels.map(p=>[p.lm,p.patch||null,p.o,p.u,p.v,p.len]),round:build.round([1,0,0,1000,.5,0,0,1200],.5,2)}))"""
+                console.log(JSON.stringify({size:s.SIZE,all:s.panels.map(p=>[p.lm,p.patch||null,p.o,p.u,p.v,p.len,p.from||null,p.n]),round:build.round([1,0,0,1000,.5,0,0,1200],.5,2)}))"""
             got = json.loads(subprocess.check_output(['node', '-e', code, str(ROOT / 'drafttour'), str(Path(d) / 'plan.json')], text=True, encoding='utf-8', timeout=60))
         shared = {}
         for lm, patch, *p in got['all']:
@@ -154,14 +157,39 @@ class CeilingCurves(unittest.TestCase):
         for (x, y, w, h, turn), run in shared.items():
             for (a, b, c, e, t), *_ in run:                # each piece stays inside the patch
                 self.assertEqual(t, turn); self.assertGreaterEqual(min(a - x, b - y), -1e-6); self.assertLessEqual(a + c, x + w + 1e-6); self.assertLessEqual(b + e, y + h + 1e-6)
-            for (p, o, u, *_), (q, o2, *_) in zip(run, run[1:]):      # and the light goes on from one to the next
-                k = 1 if turn else 0
-                self.assertAlmostEqual(p[k] + p[k + 2] - 1, q[k], delta=.02); self.assertLess(math.dist([o[0] + u[0], o[2] + u[2]], [o2[0], o2[2]]), .003)
+            k = 1 if turn else 0; start = min(run, key=lambda r: r[5][0]); self.assertEqual(start[5][0], 0)
+            dense = [(r[0][k + 2] - 1) / r[4][0] for r in run]; self.assertLess(max(dense) - min(dense), .01)      # and its light lies where the piece is
+            for lm, o, u, v, size, begin, n in run:
+                self.assertAlmostEqual(lm[k], (x, y)[k] + begin[0] * dense[0], delta=.02); self.assertAlmostEqual(math.dist([o[0], o[2]], [start[1][0], start[1][2]]), begin[0], delta=.003); self.assertAlmostEqual(o[1], begin[1], delta=.001)
+        end = [(patch, o) for _, patch, o, u, v, size, begin, n in got['all'] if abs(o[0] - 11.8) < .001 and n[0] < -.9 and o[2] < 3.8]      # the end wall with its window: beside, below, above and under the curve
+        self.assertGreater(len(end), 14); self.assertTrue(end[0][0]); self.assertEqual(len({tuple(p) for p, _ in end}), 1); self.assertLess(min(o[1] for _, o in end), .001)
         own = [lm for lm, patch, *_ in got['all'] if not patch] + [list(k) for k in shared]
         for i, (x, y, w, h, _) in enumerate(own):
             self.assertLessEqual(max(x + w, y + h), got['size'])
             for a, b, c, e, _ in own[:i]: self.assertFalse(x < a + c and a < x + w and y < b + e and b < y + h)
         self.assertEqual(got['round'], dict(slope=[.25, 0], flat=[.6, 2]))
+
+    def test_light_from_above_the_ceiling_is_left_out(self):
+        """A wall that rises above the ceiling in front of it is lit by the sun there. The tour would show that as a bright line along the ceiling."""
+        strip = dict(plane=[2000, .5, 0], bend=[1, 0, 0, 2000, 0, 0, 0, 2000], polys=[[[[0, 0], [2000, 0], [2000, 1000], [0, 1000]]]])
+        for turn in (0, 1):
+            wall = dict(o=[0, 0, 0], u=[2, 0, 0], v=[0, 4, 0], n=[0, 0, 1], lm=[3, 5, *((41, 21) if turn else (21, 41)), turn])
+            a = np.ones((60, 60, 3)); bake.above(a, wall, [strip]); part = a[5:5 + wall['lm'][3], 3:3 + wall['lm'][2], 0]
+            part = part.T if turn else part
+            for column, x in ((0, 0), (10, 1), (20, 2)):
+                self.assertAlmostEqual(part[:, column].sum() * .1, 2 + .5 * x, delta=.16); self.assertTrue(part[0, column]); self.assertFalse(part[-1, column])
+            self.assertEqual((a == 0).sum(), (part == 0).sum() * 3)        # nothing beside its patch
+            bake.fill(a, a.max(2) <= 0); self.assertEqual(a.min(), 1)
+
+    def test_the_ceiling_has_no_black_edge(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d); lit = np.zeros((64, 64, 3)); lit[10:40, 10:40] = .3; lit[9, 10:40] = .001
+            (d / 'scene.json').write_text(json.dumps(dict(panels=[], parts=[], total=3, corners=0)), encoding='utf-8')
+            for n, a in dict(ceil=lit, floor=np.full((8, 8, 3), .3), small=np.full((3, 3), .3)).items(): np.save(d / n, a)
+            for n in ('pos', 'nor'): np.eye(3, dtype=np.float32).tofile(d / f'{n}.f32')
+            light = json.loads(bake.pack(d, 'x')[len('const LIGHT='):-2])
+        shown = np.asarray(Image.open(io.BytesIO(base64.b64decode(light['ceil'].split(',')[1]))).convert('L')).astype(int)
+        self.assertLess(shown.max() - shown.min(), 4)
 
     def test_the_picture_goes_on_from_strip_to_strip(self):
         for o in FORMS:
