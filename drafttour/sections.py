@@ -239,12 +239,13 @@ def storey(out, m, f):
         for r in f.tall:
             here = unary_union(flat(s.intersection(r.region))).difference(gaps)
             if here.area < 100: continue
-            if r.room.heights[1] > f.ceiling and not r.cover.pieces and not lid: block(out, 'wall', here, lifted(p, up), lifted(p, up + ceilings.ROOF))
-            else: block(out, 'board', here, lifted(p, up), lifted(p, up + (ceilings.LINING if r.cover.pieces else BOARD)))
+            if r.room.heights[1] > f.ceiling and not r.cover.roofed and not r.cover.curved and not lid: block(out, 'wall', here, lifted(p, up), lifted(p, up + ceilings.ROOF))
+            else: block(out, 'board', here, lifted(p, up), lifted(p, up + (ceilings.LINING if r.cover.roofed else BOARD)))
     for r in f.tall:                                       # the walls of a room that is higher than its storey
-        if r.room.heights[1] <= f.ceiling or r.cover.pieces: continue
+        if r.room.heights[1] <= f.ceiling or r.cover.roofed: continue
+        if r.cover.curved and not lid: high = up + r.room.heights[1]; block(out, 'wall', r.region.difference(gaps), high, high + ceilings.ROOF)      # flat over the curve
         beside = r.region.buffer(ceilings.ROOF, join_style='mitre').difference(unary_union([q.region for q in f.tall]))
-        for s, p in r.cover.raised(ceilings.ROOF).split(beside): block(out, 'wall', s.difference(unary_union(flat(ceilings.under(s, p, f.ceiling)))), top, lifted(p, up))
+        for s, p in r.lid.split(beside): block(out, 'wall', s.difference(unary_union(flat(ceilings.under(s, p, f.ceiling)))), top, lifted(p, up))
     if last or lid:
         above = m.floors[f.level + 1].shell if not last else Polygon()
         own_ceiling = f.shell.difference(unary_union([above, f.solid_walls, gaps, *(r.region for r in f.tall), *(r.hole for r in f.opens), *(st.hole for st in f.stairs), *f.skies, *(r.U for r in f.rooms if r.outdoor and not lid)]))
@@ -295,7 +296,7 @@ def roof(out, m, f, lid, gaps):
     if lid.get('parapet'): block(out, 'roof', unary_union([Polygon(p[0], p[1:]).buffer(0) for p in lid['parapet']['polys']]), up + thick, up + thick + lid['parapet']['height'])
     if lid['type'] == 'flat': return
     covered = unary_union(flat(f.shell.difference(unary_union([Polygon(), *f.skies])))); top = up_to(f)
-    walls = outer_walls(f, covered).union(f.solid_walls.intersection(unary_union([Polygon(), *(r.region.buffer(150, join_style='mitre') for r in f.tall if r.cover.pieces)])))
+    walls = outer_walls(f, covered).union(f.solid_walls.intersection(unary_union([Polygon(), *(r.region.buffer(150, join_style='mitre') for r in f.tall if r.cover.roofed)])))
     for g, p in faces:
         p = lifted(p, up); s = unary_union(flat(walls.intersection(g))); block(out, 'wall', s.difference(unary_union(flat(ceilings.under(s, p, top + 1)))), top, p)
     for q in f.lets:                                       # a dormer: its front with the window, its two cheeks and its own roof

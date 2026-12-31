@@ -592,6 +592,32 @@ frame that it would cut. A shape and an `arch` do not go together.
 In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
 of common windows in one step. See [a room with several](examples/window-shapes.yaml).
 
+### Curved ceilings
+
+A room can have a ceiling with a `curve`, between its lowest and its highest point above the floor:
+
+```yaml
+rooms:
+  - {name: Cafe, rects: [[200, 200, 7800, 6800]], ceiling: {low: 2650, high: 3000, curve: waves, waves: 4, runs: down}}
+  - {name: Reading room, rects: [[7950, 200, 11800, 3900]], ceiling: {low: 2500, high: 3700, curve: vault}}
+  - {name: Lounge, rects: [[7950, 4050, 11800, 6800]], ceiling: {low: 2600, high: 2950, curve: coved, edge: 600}}
+```
+
+| `curve` | The ceiling |
+|---|---|
+| `vault` | One round curve from wall to wall: part of a circle, half a circle, or half an oval when it is higher than that |
+| `waves` | `waves` of them side by side, from 1 to 12, 3 unless you say otherwise. They start and end low |
+| `coved` | Flat in the middle, and rounded down to the walls on all sides over the width of `edge`, from 100 mm to half the room |
+
+`runs` is the way a vault or the waves run, `across` or `down` the plan: along the longer side of the room unless you say otherwise. `over: [left, top, right, bottom]` lets the
+curve go on over more than the room, so that two rooms can share one. In a room that is not a rectangle, the curve is that of the rectangle around it.
+
+Lamps, curtains and tall furniture follow the height of the curve above them, people cannot walk where it is lower than 1.85 m, and a section shows its shape. An opening in the ceiling
+needs a flat part, such as the middle of a coved one. A roof over the room is drawn flat above its highest point.
+
+In Studio, choose **Rooms**, select the room and set **Ceiling** to **Round vault**, **Waves** or **Flat, with rounded edges**.
+See [a cafe with all three](examples/curved-ceilings.yaml).
+
 ### Windows in the ceiling and the roof
 
 `ceiling_openings` go through the ceiling of a room and the roof over it, in a flat or a sloped ceiling, with glass or without:
@@ -1441,7 +1467,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, and version 45 `niches`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, and version 46 a `curve` in a ceiling. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1533,7 +1559,7 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
 ### Give a room its own ceiling
 
 Choose **Rooms**, select a room and set **Ceiling**: the floor's own height, another height, one slope, two slopes with a
-ridge, open to the floor above, or open to the sky. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
+ridge, a round vault, waves, flat with rounded edges, open to the floor above, or open to the sky. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
 ceiling is lower than 1.85 m. A ceiling that would reach into the floor above is refused.
 
 For rooms under a roof, open **Outside**, choose a gable, hip or shed roof and lower **Meets the walls at**. The rooms that the roof now cuts through follow it when you save.
