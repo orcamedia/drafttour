@@ -1122,6 +1122,7 @@ setupTvWall();
 setupCopying();
 setupRailings();
 setupOptions();
+setupMood();
 setupRuler();
 setupStructure();
 TALK.setup($('talk'),DATA.speech?.names,DATA.speech?.own);

@@ -160,6 +160,7 @@ function openRoomStyling(){
       button.onclick=()=>show(name);
     }
     const match=reference();
+    $('moodFromStyle').seed={title:String(room.name).slice(0,90),note:collectionTitle(key),tiles:moodPalette(photoTheme(key,match))};
     $('lookArt').innerHTML=match?styleArt(photoTheme(key,match)):'';
     const {rows,staged}=styleProposal(room,use,key),surfaces=styleSurfaces(room,key,match);
     const recolour=[];
