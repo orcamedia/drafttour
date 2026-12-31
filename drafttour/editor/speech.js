@@ -11,7 +11,9 @@ const TALK=(()=>{
     for(const [text,to] of words){                             // {1} stands for what the code put in
       if(!/\{\d\}/.test(text))continue;
       const bits=text.split(/\{\d\}/),fixed=bits.join('').replace(/[^\p{L}]/gu,'').length;
-      shapes.push({to,fixed,bits,test:new RegExp('^'+bits.map(escape).join('(.*?)')+'$','s')});
+      // A single word like "Download" or "photo" can otherwise capture an untranslated phrase.
+      const ambiguous=fixed<5||bits.length===2&&/^[a-z]+$/i.test(bits.join('').trim());
+      shapes.push({to,fixed,bits,ambiguous,test:new RegExp('^'+bits.map(escape).join('(.*?)')+'$','s')});
     }
     shapes.sort((a,b)=>b.fixed-a.fixed);                       // the one that says most itself comes first
   }
@@ -28,7 +30,7 @@ const TALK=(()=>{
       const found=s.test.exec(text);
       if(!found)continue;
       // A text that is little more than places says nothing of what is in them, so there must be a number or a word that is known
-      if(s.fixed<5&&!found.slice(1).every(v=>/\d|\.\w+$/.test(v)||!v.trim()||say(v,deep+1)!==v))continue;
+      if(s.ambiguous&&!found.slice(1).every(v=>/\d|\.\w+$/.test(v)||!v.trim()||say(v,deep+1)!==v))continue;
       // an s alone is the English plural
       return s.to.replace(/\{(\d)\}/g,(all,k)=>found[k]===undefined?all:found[k]==='s'?'':put(say(found[k],deep+1)));
     }
@@ -73,7 +75,8 @@ const TALK=(()=>{
   }
   const both=t=>lengths?lengths(t,say(t)):say(t);
   // A short word can mean two things. data-sense on the element, or around it, says which: the words then have an entry such as Clear#delete
-  const meant=(e,change)=>{const sense=e.closest('[data-sense]')?.dataset.sense;return sense?t=>words?.get(t.trim()+'#'+sense)||change(t):change;};
+  const sense=(text,key,change=say)=>words?.get(text.trim()+'#'+key)||change(text);
+  const meant=(e,change)=>{const key=e.closest('[data-sense]')?.dataset.sense;return key?t=>sense(t,key,change):change;};
   function one(e){
     if(e.tagName==='OPTION'&&!e.hasAttribute('value'))e.setAttribute('value',written(e));     // its text is its value while it has none
     for(const a of spoken)if(e.hasAttribute(a))show(e,a,e.getAttribute(a),v=>e.setAttribute(a,v),a==='aria-label'?both:a==='placeholder'&&lengths&&e.matches('input[data-mm]')?v=>length(say(v)):meant(e,say));
@@ -135,11 +138,15 @@ const TALK=(()=>{
     if(!choice||names.length<2)return;
     choice.replaceChildren(...names.map(([code,name])=>Object.assign(new Option(name,code),{lang:code})));
     const wrong=error=>{choice.value=now;const place=document.getElementById('hint');if(place)place.textContent=error.message;};
-    choice.onchange=()=>use(choice.value).then(()=>{try{localStorage.setItem(kept,now);}catch{}}).catch(wrong);
-    let last='en';
-    try{last=localStorage.getItem(kept)||'en';}catch{}
-    if(own&&names.some(([code])=>code===own.code)){choice.value=own.code;use(own.code,own.words);}
-    else if(last!=='en'&&names.some(([code])=>code===last)){choice.value=chosen=last;use(last).catch(wrong);}
+    const key=own?kept+'-'+own.code:kept;
+    const select=code=>use(code,own?.code===code?own.words:undefined);
+    choice.onchange=()=>select(choice.value).then(()=>{try{localStorage.setItem(key,now);}catch{}}).catch(wrong);
+    let last=own?.code||'en';
+    try{last=localStorage.getItem(key)||last;}catch{}
+    if(names.some(([code])=>code===last)){
+      choice.value=chosen=last;
+      if(last!=='en')select(last).catch(wrong);
+    }
   }
-  return {say,use,setup,look,written,raw,now:()=>now,dates:()=>chosen==='en'?undefined:chosen,lengths(texts,fields){lengths=texts;length=fields;follow();}};
+  return {say,sense,right,use,setup,look,written,raw,now:()=>now,dates:()=>chosen==='en'?undefined:chosen,lengths(texts,fields){lengths=texts;length=fields;follow();}};
 })();

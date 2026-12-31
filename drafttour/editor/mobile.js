@@ -18,7 +18,7 @@ function setupPinch(surface){
     e.stopImmediatePropagation();
     surface.setPointerCapture(e.pointerId);
     if(fingers.size!==2)return;
-    if(surface===canvas)modelUp(true);
+    if(surface===canvas){insideUp(null,true);modelUp(true);}
     else if(drag)finishDrag(true);
     orbit=null;
     const start=pair();

@@ -48,7 +48,7 @@ if(tool){
   // A tool's test is tests/<tool>.js, and it runs without a line here. Only what a test needs beforehand is named.
   const before={
     options(){
-      for(const id of ['designDialog','designChanges','optionsDialog','optionsChanges']){
+      for(const id of ['designDialog','designChanges','designPreview','comparisonFrame','optionsDialog','optionsChanges']){
         assert.equal(html.split('id="'+id+'"').length,2,'Expected exactly one '+id);
       }
       context.reopen=process.argv[4]==='reopen';

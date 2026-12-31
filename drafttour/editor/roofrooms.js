@@ -90,15 +90,24 @@ function edgeFaces(a,b,pieces,others,normal,walls){
   const long=gapTo(a,b), out=[], cuts=[0,1], put=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t], level=[normal,0,0];
   if(long<1) return out;
   const near=list=>list.filter(k=>lineTouches(k.shape,a,b)).map(k=>k.plane), beside=others.filter(q=>lineTouches(q.region,a,b)), planes=[...near(pieces),level,...beside.flatMap(q=>near(q.pieces))];
-  planes.forEach((p,i)=>planes.slice(i+1).forEach(q=>{const [u,v]=[a,b].map(e=>planeHeight(p,e)-planeHeight(q,e));if(u*v<0) cuts.push(u/(u-v));}));
+  const curved=pieces.curved||beside.some(q=>q.pieces.curved);        // it bends at the sides of its strips, which are found below
+  if(!curved) planes.forEach((p,i)=>planes.slice(i+1).forEach(q=>{const [u,v]=[a,b].map(e=>planeHeight(p,e)-planeHeight(q,e));if(u*v<0) cuts.push(u/(u-v));}));
   const left=[-(b[1]-a[1])/long,(b[0]-a[0])/long];
   for(const side of [1,-1]) for(const q of side>0?pieces.map(k=>k.shape):[...beside.map(k=>k.region),...beside.flatMap(k=>k.pieces.map(s=>s.shape)),...(walls||[])]) for(const t of lineIn(q,...[a,b].map(p=>[p[0]+left[0]*side*.5,p[1]+left[1]*side*.5]))) cuts.push(...t);
   cuts.sort((s,t)=>s-t);
+  const pair=(s,t)=>{const mid=put((s+t)/2), past=[mid[0]-left[0],mid[1]-left[1]], next=beside.find(k=>regionHas(k.region,...past));return {mid,past,next,mine:pieceAt(pieces,[mid[0]+left[0],mid[1]+left[1]]),other:next?pieceAt(next.pieces,past):level};};
+  if(curved){                                                        // and where a strip passes the height of what is beside it
+    for(const [i,t] of [...cuts].entries()){
+      const s=cuts[i-1];if(!i||(t-s)*long<1) continue;
+      const {mine,other}=pair(s,t), [v,w]=[s,t].map(k=>planeHeight(mine,put(k))-planeHeight(other,put(k)));
+      if(v*w<0) cuts.push(s+(t-s)*v/(v-w));
+    }
+    cuts.sort((s,t)=>s-t);
+  }
   for(let i=1;i<cuts.length;i++){
     const [s,t]=[cuts[i-1],cuts[i]];
     if((t-s)*long<1) continue;
-    const p=put(s), q=put(t), mid=put((s+t)/2), into=[mid[0]+left[0],mid[1]+left[1]], past=[mid[0]-left[0],mid[1]-left[1]];
-    const next=beside.find(k=>regionHas(k.region,...past)), mine=pieceAt(pieces,into), other=next?pieceAt(next.pieces,past):level;
+    const p=put(s), q=put(t), {mid,past,next,mine,other}=pair(s,t);
     const [h0,h1,n0,n1]=[planeHeight(mine,p),planeHeight(mine,q),planeHeight(other,p),planeHeight(other,q)];
     if(h0+h1>n0+n1+2) out.push([...p,...q,n0,n1,h1,h0]);
     else if(h0+h1<n0+n1-2&&!next&&walls&&!walls.some(w=>regionHas(w,...past)||regionGap(w,mid)<=1)) out.push([...q,...p,h1,h0,n0,n1]);
@@ -151,7 +160,7 @@ function roofCuts(o,doc=all){
   if(!made) return '';
   for(const r of rooms){
     if(['roof','sky',undefined].includes(r.ceiling)) continue;        // one without its own ceiling gets this one, see roofJoins()
-    const planes=ceilingPlanes(r), least=planes.length?Math.min(...roomRings(r).flatMap(q=>q.map(p=>ceilingLow(planes,p)))):ceil, low=Math.min(...roomRings(r).map(q=>roofDip(made,q)??Infinity));
+    const planes=ceilingPlanes(r), least=planes.length?ceilingLeast(r,planes):ceil, low=Math.min(...roomRings(r).map(q=>roofDip(made,q)??Infinity));
     if(low<least-1) return r.name+': the roof comes down to '+Math.round(low)+' mm here, lower than its ceiling. Let it follow the roof, or raise the eaves';
   }
   for(const [word,list,top] of [['door',level.doors,q=>q.height??level.door_height??doc.door_height??2100],['window',level.windows,q=>q.head??(q.glazed?ceil-200:level.door_height??doc.door_height??2100)]]) for(const q of list||[]){

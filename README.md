@@ -592,6 +592,32 @@ frame that it would cut. A shape and an `arch` do not go together.
 In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
 of common windows in one step. See [a room with several](examples/window-shapes.yaml).
 
+### Curved ceilings
+
+A room can have a ceiling with a `curve`, between its lowest and its highest point above the floor:
+
+```yaml
+rooms:
+  - {name: Cafe, rects: [[200, 200, 7800, 6800]], ceiling: {low: 2650, high: 3000, curve: waves, waves: 4, runs: down}}
+  - {name: Reading room, rects: [[7950, 200, 11800, 3900]], ceiling: {low: 2500, high: 3700, curve: vault}}
+  - {name: Lounge, rects: [[7950, 4050, 11800, 6800]], ceiling: {low: 2600, high: 2950, curve: coved, edge: 600}}
+```
+
+| `curve` | The ceiling |
+|---|---|
+| `vault` | One round curve from wall to wall: part of a circle, half a circle, or half an oval when it is higher than that |
+| `waves` | `waves` of them side by side, from 1 to 12, 3 unless you say otherwise. They start and end low |
+| `coved` | Flat in the middle, and rounded down to the walls on all sides over the width of `edge`, from 100 mm to half the room |
+
+`runs` is the way a vault or the waves run, `across` or `down` the plan: along the longer side of the room unless you say otherwise. `over: [left, top, right, bottom]` lets the
+curve go on over more than the room, so that two rooms can share one. In a room that is not a rectangle, the curve is that of the rectangle around it.
+
+Lamps, curtains and tall furniture follow the height of the curve above them, people cannot walk where it is lower than 1.85 m, and a section shows its shape. An opening in the ceiling
+needs a flat part, such as the middle of a coved one. A roof over the room is drawn flat above its highest point.
+
+In Studio, choose **Rooms**, select the room and set **Ceiling** to **Round vault**, **Waves** or **Flat, with rounded edges**.
+See [a cafe with all three](examples/curved-ceilings.yaml).
+
 ### Windows in the ceiling and the roof
 
 `ceiling_openings` go through the ceiling of a room and the roof over it, in a flat or a sloped ceiling, with glass or without:
@@ -1099,6 +1125,12 @@ change the sharpness in a VR headset.
 
 ## Doors in the tour
 
+Use the arrows beside **Go to a room** to step through rooms in plan order. In **Overview**
+and **Top down**, each room fits the current screen. In **Walk inside**, the camera follows
+a walking route and turns toward the room's view. Drag or use the movement keys to take
+control. With reduced motion or no connected route, selecting a room goes directly there.
+**Play tour** follows the planned stops, easing into each arrival before pausing for the view.
+
 In **Walk inside**, doors start closed. With `doors_open: true` in the plan they start open, except those of a lift. Tap a door to open or close it, or press **E** in front of it. Tapping the floor, **Go to a room**, and **Play tour** open the doors on the way. In **Overview** and **Top down**, doors stay open so the rooms can be seen.
 In VR, aim at a visible door and release the trigger to toggle it. Open doors before
 teleporting through them. Leave room beside the opening for the parked leaves.
@@ -1363,6 +1395,17 @@ every floor, the furniture, finishes, lighting and prices. Change the copy, then
 **Design options** again. The left side shows the active plan. Choose another option on the
 right and a floor to compare. Both drawings use the same scale.
 
+Select **Before & after** to reveal one drawing over the other. The alternative is Before
+and the active design is After. Drag across the plan, use the slider with the arrow keys,
+or tap a design name to show it in full. **Download comparison** saves a standalone HTML
+file with the two drawings of this floor. It includes a project total only for a design
+that shares its estimate with clients. Budgets stay private. The 3D tour still contains
+only the active design.
+
+Set prices and an optional budget in **Project estimate**. The editor and **Decorate** show
+the running project total, missing prices and how much is left or over budget. **Style room**
+also shows the projected total before you apply the makeover.
+
 **What is different on this floor**, under the drawings, lists what was moved and how far, what has another size, what is only in one
 of the two, and how the rooms changed. It knows an object by [its id](#ids-of-objects), so a sofa that went to another room is
 still the same sofa. Lights, finishes and services are named when they differ, without details.
@@ -1441,7 +1484,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, and version 45 `niches`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, and version 46 a `curve` in a ceiling. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -1533,7 +1576,7 @@ draft. **Generate Tour** uses the edited footprint, partitions and staircases.
 ### Give a room its own ceiling
 
 Choose **Rooms**, select a room and set **Ceiling**: the floor's own height, another height, one slope, two slopes with a
-ridge, open to the floor above, or open to the sky. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
+ridge, a round vault, waves, flat with rounded edges, open to the floor above, or open to the sky. **Walk** shows it at once, and lamps move to the new height. You cannot walk where the
 ceiling is lower than 1.85 m. A ceiling that would reach into the floor above is refused.
 
 For rooms under a roof, open **Outside**, choose a gable, hip or shed roof and lower **Meets the walls at**. The rooms that the roof now cuts through follow it when you save.
@@ -1635,9 +1678,9 @@ Studio with the model name from your installation, for example
 DRAFTTOUR_MODEL="your-installed-model" .venv/bin/python build.py _starter --studio
 ```
 
-Select **Use Ollama** in the assistant. Studio sends the request and current
+Select **Use Ollama** in the text assistant. Studio sends the request and current
 floor's room names to the [Ollama chat endpoint](https://docs.ollama.com/api/chat)
-on `127.0.0.1:11434`. Choose a local model for private projects. The request
+on `127.0.0.1:11434`. Choose a local model for private projects. The text request
 omits the plan file, images and 3D models. The editor checks each proposed edit
 against supported operations and calculates furniture positions itself. Review
 the proposal for missed details or misinterpretations. Turn off Ollama to use
@@ -1671,6 +1714,86 @@ To find out how well a layout works, use [the review skill](.agents/skills/draft
 It measures corridors, doors, the space behind desks and in front of cupboards, daylight, what guests walk past and the
 walk to the way out, lists what is tight, and draws it on the plan. Give it several plans to compare them. The targets
 are planning guidance, not the building rules of your country.
+
+### Edit interiors from eye level or above
+
+Open **Walk → Edit interiors** to use the whole viewport for first-person editing.
+You can also choose **3D model → Edit interiors** or **Decorate → Edit**.
+
+- Tap a room floor, the inside face of a wall or the ceiling to open the finish swatches.
+  A wall finish covers the selected room edge. Ceiling changes apply across the level.
+  Floors outside a named room use the general floor finish.
+- Tap furniture for **Finish**, **Rotate**, **Duplicate**, **Resize**, **Swap** and **Delete**.
+  Available actions depend on the piece. Finish lets you change a part's colour and, where
+  supported, choose a fabric, wood or stone. Use **＋ Furniture** in Walk or the cutaway to add pieces.
+- Drag furniture to reposition it. Drag empty space to turn the view. A blocked drop restores
+  the previous position. **Snap** aligns centres and edges, finds equal gaps between neighbours
+  and attracts pieces to horizontal or vertical walls on the plan. Choose a spacing for nearby
+  furniture or duplicates. Hold Alt to bypass alignment while dragging.
+- **Undo** reverses a change. **Done** leaves interior editing with changes in the draft.
+  Use the regular save or export controls to keep the project.
+
+### Design mood boards
+
+In **Style → Mood boards**, start a board with a room or collection palette, a colour,
+material samples and furniture from the library. **Style room → New mood board** copies
+the current palette without including the reference photo or applying the makeover.
+
+- Add or drop JPEG, PNG or WebP photos up to 16 MB each. Select a photo and choose
+  **Get colours** to extract editable swatches on your device.
+- Edit the title, notes and sample captions. Drag samples into order or use the arrow
+  buttons on a phone. Each board holds up to 24 samples.
+- **Save HTML** creates a standalone client board. Open it in a browser to view or
+  print to PDF. **Open board** in Studio makes it editable again.
+
+Boards stay in the current tab until you save them. Save each board separately before
+reloading. A board includes its visible notes and selected pictures. It stays separate
+from the plan, prices and tour.
+
+### Make over a room from a reference photo
+
+Open **Decorate → Style room → Match a photo**. Choose a JPEG, PNG or WebP up to 16 MB.
+The editor clusters colours locally and suggests a furniture collection. A straight-on photo
+with a visible floor works best. Review the illustration beside the photo. Adjust the wall,
+floor, wood and fabric colours, choose a floor material or try another collection.
+
+For a visual analysis of furniture shapes and materials, configure Studio with a vision-capable
+Ollama model using `DRAFTTOUR_MODEL` as described above. **Analyse with Ollama** sends a resized
+JPEG (up to 512 pixels on its long side) to that model through Studio. Use a locally installed
+model for private photos. The offline match remains available if the model cannot process images.
+The photo is discarded when you clear it or close the dialog. DraftTour saves only the applied edits.
+
+The room checklist and projected costs use your actual layout. The photo guides the style,
+while the planner finds space for missing pieces. It does not reproduce objects or infer
+measurements from the photo. Existing furniture stays in place. To change its colours too,
+select **Recolour matching wood and fabric**. Custom finishes stay intact. Choose **Make over room**
+or **Apply palette**, then use **Undo** to reverse the whole change.
+
+### Decorate a room in 3D
+
+Choose a floor, then **Decorate** in the view bar. Pick a room and check its suggested use.
+Drag to turn the cutaway, pinch to zoom and use **Fit room** to reset the view.
+
+- Open **Style room** to see a checklist for the selected room use. Choose from eight collections
+  including Japandi, Scandinavian and Tropical. Studio suggests a collection from furniture
+  already in the room. The illustrations show the colour schemes.
+- Tap **Add** for one suggestion, or **Add set** for a piece and its matching companion.
+  **Make over room** adds all the suggestions that fit. Existing pieces stay in place. Clear
+  **Match floor and wall paint** to keep the current finishes. Individual accent walls stay on top.
+  **Undo** reverses the entire makeover in one step. The suggestions run offline.
+- Tap **＋** for a suggested position. Swipe through the tray and tap a model to place it.
+  **Next layout** cycles through other arrangements where available. Pins do not change the plan.
+- Choose a furniture type to search the room for a free position. Studio checks the footprint,
+  ceiling, approaches to doors and walking routes. It can suggest nightstands beside a bed
+  or a table in front of a sofa. If there is no clear position, try a smaller piece.
+- Tap a piece, **⇄** or **Swap furniture** to try replacements in place. **Revert** restores the
+  original. **Keep** finishes the comparison. Several previews count as one step for **Undo**.
+- **Done** keeps changes and returns to the previous view. Use the regular 3D model for precise
+  dragging and rotation. Furniture must be visible and unlocked.
+
+The tray uses models already loaded in the editor. For wall-mounted objects, items that stand
+on another piece and models still in a Studio collection, use **3D furniture**. The suggestions
+do not check plumbing or electrical connections.
 
 ### Auto-furnish a room
 
@@ -3090,7 +3213,9 @@ These stay as they are:
 - the names of settings in a message about a mistake in `plan.yaml`, because they are English in the file
 - where the buttons and panels stand, also in languages that are read from right to left
 
-An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
+An editor saved as one file, without Studio, has English and the language of its project. Switching between them works offline.
+Mood boards and before-and-after pages use the editor language at download time. Titles and captions you type stay as written.
+These translations need a native reader too: they are
 in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
 
 To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever

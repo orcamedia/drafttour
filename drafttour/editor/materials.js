@@ -196,12 +196,8 @@ function selectCollection(group){
   $('materialSearch').value='';
   buildSwatches();
 }
-function sampleCard({name,s,id}){
-  const card=document.createElement('button'),sample=document.createElement('canvas');
+async function drawFinishSample(sample,s){
   const {kind,color}=laidFinish(s);
-  card.title=name;card.dataset.kind=s.kind;card.finish=s;
-  card.setAttribute('aria-label',name+' · '+(kind==='custom'?'Uploaded texture':s.kind.replace(/_/g,' ')));
-  card.setAttribute('aria-pressed',String(sameFinish(finishNow(),s)));
   sample.width=128;sample.height=96;
   const g=sample.getContext('2d');
   g.fillStyle=color;g.fillRect(0,0,128,96);
@@ -212,23 +208,29 @@ function sampleCard({name,s,id}){
     if(s.rotation){g.translate(64,48);g.rotate(angle);}
     g.drawImage(image,(s.rotation?0:64)-w*factor/2,(s.rotation?0:48)-h*factor/2,w*factor,h*factor);
   }
-  if(kind==='custom'){
+  if(kind==='custom'||finishPhotos[kind]){
     const image=new Image();
-    image.onload=()=>paintSample(image,image.naturalWidth,image.naturalHeight);
-    image.src=s.image;
-  }else if(finishPhotos[kind]){                            // as light as the tour shows it: the picture alone is darker, by gain
-    const image=new Image(),light=new THREE.Color();
-    image.onload=()=>{
-      paintSample(image,image.naturalWidth,image.naturalHeight);
+    image.src=kind==='custom'?s.image:finishPhotos[kind].map;
+    await image.decode();
+    paintSample(image,image.naturalWidth,image.naturalHeight);
+    if(kind!=='custom'){
+      const light=new THREE.Color();
       const all=g.getImageData(0,0,128,96),gain=finishPhotos[kind].gain;
       for(let i=0;i<all.data.length;i+=4){
         light.setRGB(all.data[i]/255,all.data[i+1]/255,all.data[i+2]/255,THREE.SRGBColorSpace).multiplyScalar(gain);
         const lit=light.getHex(THREE.SRGBColorSpace);all.data.set([lit>>16,lit>>8&255,lit&255],i);
       }
       g.putImageData(all,0,0);
-    };
-    image.src=finishPhotos[kind].map;
+    }
   }else if(kind!=='paint')paintSample(finishPattern(kind),512,512);
+}
+function sampleCard({name,s,id}){
+  const card=document.createElement('button'),sample=document.createElement('canvas');
+  const {kind}=laidFinish(s);
+  card.title=name;card.dataset.kind=s.kind;card.finish=s;
+  card.setAttribute('aria-label',name+' · '+(kind==='custom'?'Uploaded texture':s.kind.replace(/_/g,' ')));
+  card.setAttribute('aria-pressed',String(sameFinish(finishNow(),s)));
+  drawFinishSample(sample,s).catch(()=>{}); // keep the base colour if a photo cannot load
   card.append(sample,name);
   card.draggable=true;
   card.onclick=()=>applyFinish(surface,{...s});

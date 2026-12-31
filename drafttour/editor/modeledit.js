@@ -22,7 +22,7 @@ function thingBox(o){
   return null;
 }
 function modelRay(e){
-  const r=canvas.getBoundingClientRect(),camera=cutawayCamera(r.width/r.height),ray=new THREE.Raycaster();
+  const r=canvas.getBoundingClientRect(),camera=walking?walkCamera(r.width/r.height):cutawayCamera(r.width/r.height),ray=new THREE.Raycaster();
   camera.updateMatrixWorld();
   ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
   return ray;

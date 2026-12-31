@@ -242,6 +242,11 @@ function historyButtons(){
   saveButton();
 }
 function refresh(){
+  if(insideEdit){
+    if(insideEdit.floor!==floor||layer!=='objects')insideMode(false,true);
+    else if(!$('insideActions').hidden)insidePiece();
+    else $('insideUndo').disabled=!past.length||!!decorating&&decorating.prior.has(past.at(-1));
+  }
   stampIds();
   if(ruler&&(ruler.target!==plan||layer!=='dimensions'||selected))stopRuler();
   if(directTool&&(layer!=='objects'||directTool.floor!==floor)){directTool=null;directUI();} // the tool is for this floor
@@ -659,7 +664,13 @@ function sceneObjects(live){
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
   const T=THREE, scene=new T.Scene();
-  const {items:every,windows,doors}=sceneObjects(live), items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
+  const {items:every,windows,doors}=sceneObjects(live), wallFinishes=wallFinishData(live?Infinity:1050);       // the cutaway stops at its low walls
+  const pending=insideEdit?.pointer?.move;
+  if(pending?.offset&&!only&&plan.items[pending.o.i]===pending.original){
+    const item=every[pending.o.i];
+    item.x+=pending.offset[0];item.d+=pending.offset[1];
+  }
+  const items=inTheGarden(only?every.filter((_,i)=>only.has(i)):every);
   const stands=levelScene(items,doors);
   const building=buildScene(T,{...M,...openSides(),...stands,wallFinishes,niches:nicheData(live?Infinity:1050),skirting:skirtingData(),lightFiles:lightFileData(),curves:curveData(plan),railings:levelRails(railingData()),curtains:live?curtainsHung():[],palette:all.palette||{},items:ownItems(items,doors,M.doorH,all.palette),plan:[],fullWalls:[],lowWalls:[],doors:shut?doors.map(shutDoor):doors,windows,solid:boxWalls(),lifts:live?liftData():[],
     rises:live?[...(M.rises||[]),...openShafts()]:[],open:[],fittings:hangFittings(),columns:floorColumns(),hoods:live?floorSurrounds():[],...(live?shopData():{canopies:undefined,signs:undefined}),slab:null});
@@ -696,6 +707,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
       const material=new T.MeshStandardMaterial({...options,side:T.DoubleSide});
       if(['wall','floor','ceil','tile'].includes(mat)) material.userData.surface=mat==='tile'?'floor':mat;
       if(ofRoom) Object.assign(material.userData,{surface:'floor',room:String(ofRoom.name)});
+      if(/^wf\d+f?$/.test(mat))material.userData.wallCover=true;
       if(onWall) material.userData.patterned=true;
       mats.set(mat,material);
     }
@@ -735,7 +747,8 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
   });
   if(live){
     for(const part of M.roof) sheet(part,M.ceil/1000,'ceil');
-    for(const {polys,plane} of M.tops||[]) for(const part of polys) sheet(part,0,'ceil',plane);
+    for(const {polys,plane,bend} of M.tops||[]) if(!bend) for(const part of polys) sheet(part,0,'ceil',plane);
+    const curved=vaultMesh(M.tops);if(curved) mesh(curved,'ceil');
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
     const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
     for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
@@ -872,9 +885,19 @@ async function renderModel(){
     }
     disposeModel();
     scene=wallView?(wallView.wall?.flat?rollOut(makeModel(true,wallView.items),wallView.wall):makeModel(true,wallView.items)):outsideOn()&&outsideScene()||makeModel();paint();animateOutside(scene);
-  }catch(e){if(!wallView) mode(false);$('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';console.error(e);}
+  }catch(e){
+    if(insideEdit)insideMode(false,true);
+    if(decorating){
+      decorating.preview=decorating.walk=false;
+      decorating.wall=null;
+      leaveDecorate();
+    }else if(!wallView) mode(false);
+    $('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';
+    console.error(e);
+  }
 }
 function cutawayCamera(aspect){
+  if(decorating)return decorCamera(aspect);
   if(outsideOn()&&outsideParts()) return outsideCamera(aspect);
   const range=span*.00078/zoom*Math.max(1,1/aspect);
   const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,span/100);
@@ -893,6 +916,8 @@ function paint(){
   previewGraphics.size(w,h);
   renderer.render(scene,camera);
   $('scale').textContent=Math.round(zoom*100)+(outsideOn()?'% · From outside':'% · Cutaway');
+  if(decorating)return decorProject(camera);
+  if(insideEdit?.pointer?.moved){$('modelInk').style.display='none';return;}
   modelInk();
 }
 bindOrbit();
@@ -904,12 +929,14 @@ function bindOrbit(){
     if(libraryOpen&&!swap) showFurniture(false); // turn the model while comparing
     if(drag) return;
     canvas.focus({preventScroll:true});
-    if(modelDown(e)) return canvas.setPointerCapture(e.pointerId);
+    if(insideEdit?.pointer)return;
+    if(insideEdit&&insideDown(e))return canvas.setPointerCapture(e.pointerId);
+    if(!insideEdit&&!decorating&&modelDown(e)) return canvas.setPointerCapture(e.pointerId);
     orbit={id:e.pointerId,x:e.clientX,y:e.clientY,angle,yaw:view?.yaw,pitch:view?.pitch};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
-    if(modelMove(e)) return;
+    if(insideMotion(e)||modelMove(e)) return;
     if(directTool&&!orbit&&modelView()) return directHover(e);
     if(!orbit||orbit.id!==e.pointerId) return;
     if(walking&&view){
@@ -918,10 +945,17 @@ function bindOrbit(){
     }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
     paint();
   };
-  canvas.onpointercancel=()=>modelUp(true);
-  canvas.onlostpointercapture=()=>{orbit=null;modelUp();};
+  canvas.onpointerup=e=>{
+    if(insideEdit)return insideUp(e);
+    if(!decorating||orbit?.id!==e.pointerId||Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>5)return;
+    const o=modelAt(e)?.o;
+    if(o?.key==='items')decorSwap(o.id);
+  };
+  canvas.onpointercancel=e=>{insideUp(e,true);modelUp(true);};
+  canvas.onlostpointercapture=e=>{insideUp(e,true);orbit=null;modelUp();};
 }
 function mode(preview,live=false,wall=null){
+  if(insideEdit)insideMode(false,true);
   wallUp(true); // a move that is not finished does not stay
   if(ruler)stopRuler();
   if(directTool&&(preview||wall)){directTool=null;directUI();}
@@ -973,6 +1007,7 @@ window.addEventListener('resize',()=>{if(canvas.hidden||walking||wallView) draw(
 window.addEventListener('keydown',e=>{
   if($('movieDialog').open)return;
   if($('saveDialog').open||$('renderDialog').open||$('tourDialog').open||$('importDialog').open) return;
+  if(insideEdit&&e.key==='Escape'&&!libraryOpen&&!$('modelDialog').open){if(insideEdit.pointer)insideUp(null,true);else insideMode(false);return;}
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
@@ -1060,6 +1095,8 @@ setupSwap();
 const openCabinetry=setupCabinetry();
 const openParametric=setupParametric();
 setupFurnishing();
+setupDecorate();
+setupInsideEdit();
 setupDesignAssistant();
 setupPlanGenerator();
 setupImport();
@@ -1086,6 +1123,7 @@ setupTvWall();
 setupCopying();
 setupRailings();
 setupOptions();
+setupMood();
 setupRuler();
 setupStructure();
 TALK.setup($('talk'),DATA.speech?.names,DATA.speech?.own);

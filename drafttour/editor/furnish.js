@@ -135,11 +135,10 @@ function furnishingRoutes(){
   };
 }
 
-function furnishingOptions(room,use){
-  const blocks=furnishingBlocks(room),options=[];
+function furnishingOptions(room,use,groups=furnishingGroups(use,room),limit=6,staged=[],routes=null){
+  const blocks=furnishingBlocks(room).concat(staged.map(p=>p.box)),options=[];
   const hits=(box,at)=>blocks.some(q=>Array.isArray(q[0])?
     insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
-  const groups=furnishingGroups(use,room);
   const prior=furnishingPrior(room,use,groups);
   for(const ring of roomRings(room)){
     const [x,y,b,d]=bounds(ring),cx=(x+b)/2,cy=(y+d)/2;
@@ -191,13 +190,13 @@ function furnishingOptions(room,use){
       }
     }
   }
-  const choices=[],passes=options.length?furnishingRoutes():null;
+  const choices=[],passes=options.length?(routes||furnishingRoutes()):null;
   for(const option of options.sort((a,b)=>b.score-a.score)){
     const {at,face}=option.pieces[0].item;
     if(choices.some(([{item}])=>item.face===face&&Math.hypot(item.at[0]-at[0],item.at[1]-at[1])<700)) continue;
-    if(!passes(option.pieces)) continue;
+    if(!passes(staged.concat(option.pieces))) continue;
     choices.push(option.pieces);
-    if(choices.length===6) break;
+    if(choices.length===limit) break;
   }
   return choices;
 }

@@ -58,6 +58,29 @@ class StudioTests(unittest.TestCase):
         self.assertIsNone(self.session.key)
 
     @patch('drafttour.design.HTTPConnection')
+    def test_reference_photo(self, connect):
+        self.session.assistant = 'local-vision'
+        jpeg = io.BytesIO()
+        Image.new('RGB', (64, 64), '#adcdef').save(jpeg, 'JPEG')
+        image = base64.b64encode(jpeg.getvalue()).decode()
+        job = json.dumps(dict(task='makeover', image=image, rooms=['private room'], draft='private plan'))
+        for bad in ('not base64', 'YQ==', 'A' * 62000):
+            self.assertEqual(self.request('/design', json.dumps(dict(task='makeover', image=bad)))[0], 400)
+        connect.assert_not_called()
+        response = connect.return_value.getresponse.return_value
+        response.status = 200
+        match = dict(style='Japandi', material='tile', wall='#fefefe', floor='#554433', wood='#ccbb99', fabric='#769785')
+        for change in ({}, {'wall': 'url(bad)'}, {'style': 'unknown'}, {'material': 'custom'}, {'extra': 'no'}):
+            response.read.return_value = json.dumps(dict(message=dict(content=json.dumps(match | change)))).encode()
+            result = self.request('/design', job)
+            self.assertEqual(result[0], 400 if change else 200)
+            if not change:
+                self.assertEqual(json.loads(result[1]), match)
+        request = connect.return_value.request.call_args.args[2]
+        self.assertNotIn('private', request)
+        self.assertEqual(json.loads(request)['messages'][1]['images'], [image])
+
+    @patch('drafttour.design.HTTPConnection')
     def test_floorplan_brief(self, connect):
         self.session.assistant = 'local'
         job = json.dumps(dict(task='floorplan', request='9x8 m studio', rooms=['private'], draft='private'))
