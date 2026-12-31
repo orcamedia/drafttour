@@ -1079,7 +1079,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#preset-Sunset')
             self.assertNotEqual(morning, canvas.screenshot())
             page.click('#walk')
-            page.wait_for_function('walking && scene.userData.daylight.sun.shadow.map !== null && !walkTimer')
+            page.wait_for_function('walking && !!scene && scene.userData.daylight.sun.shadow.map !== null && !walkTimer')
             page.locator('#light-exposure').press('ArrowRight')
             expect(page.locator('#read-exposure')).to_have_text('109%')
             page.click('#undo')
@@ -2281,7 +2281,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertAlmostEqual(page.evaluate('ceilingOver([5001,4000],0)'), 2700)
             self.assertAlmostEqual(page.evaluate('ceilingOver([4999,4000],0)'), 6600, delta=2)
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             while page.is_enabled('#undo'): page.click('#undo')
             self.assertEqual(page.evaluate('yaml()'), before)
             self.assertEqual(errors, [])
@@ -2388,7 +2388,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('[stairInput().up,stairInput().leave,stairInput().turn]'), ['left', 'down', 'right'])
             page.click('#closeLevels')
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertTrue(page.evaluate('setView(M.stairs[0].foot)'))
             page.evaluate('updateWalk()')
             page.click('#crossLevel')
@@ -2531,7 +2531,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['floors'], 2)
             page.click('#closeLevels')
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertTrue(page.evaluate('setView(liftsOn()[0].front)'))
             page.evaluate('updateWalk()')
             expect(page.locator('#crossLevel')).to_have_text('Take the lift to Middle')
@@ -2607,7 +2607,7 @@ class EditorBrowser(unittest.TestCase):
                 self.assertEqual([[round(h) for h in s] for s in a['steps']], [[round(g.h) for g in s.winders] for s in f.stairs])
             page.click('#closeLevels')
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertTrue(page.evaluate('setView([5500,3900])'))
             page.evaluate('updateWalk()')
             page.click('#crossLevel')                          # up in the lift, and out on the first side that opens there
@@ -7091,7 +7091,7 @@ class EditorBrowser(unittest.TestCase):
 
             page.set_default_timeout(30000)                    # Walk takes a while to start on a computer without a graphics card
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertEqual(page.evaluate('scene.userData.materials.filter(m=>m.userData.patterned).map(m=>!!m.map)'), [True])     # the leaves are on the walls
             page.click('#layer-wallfinish')                    # and Walk follows a finish that is changed meanwhile
             page.evaluate("edit(()=>{plan.wall_finishes[0]={...plan.wall_finishes[0],color:'#ff0000'};})")
@@ -7202,7 +7202,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_have_text('Railing 1 is deleted')
             page.set_default_timeout(30000)                    # the first picture of Walk takes a slow machine more than five seconds
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertEqual(errors, [])
             browser.close()
 
