@@ -104,6 +104,7 @@ function decorPins(){
     const id=o.id;
     decorPin([o.x+o.w/2,o.y+o.h/2],thingBox(o)?.z1||400,'Swap '+o.name,()=>decorSwap(id),'replace');
   }
+  $('decorStyle').disabled=!!swap;
   $('decorNext').disabled=!!swap||state.layouts.length<2;
   $('decorUndo').disabled=!past.length||state.prior.has(past.at(-1));
   decorProject(decorCamera(canvas.clientWidth/(canvas.clientHeight||1)||1));
@@ -126,6 +127,7 @@ function decorChoose(slot=null){
   state.slot=slot;
   const type=slot?.item.type||$('decorType').value;
   $('decorType').value=type;
+  $('decorStyle').disabled=false;
   $('decorNext').disabled=state.layouts.length<2;
   $('decorSearch').value='';
   $('decorRevert').hidden=$('decorKeep').hidden=true;
@@ -159,6 +161,7 @@ function decorSwap(id){
     !!DATA.catalog[name].hangs===!!DATA.catalog[o.obj.model]?.hangs&&
     !!DATA.catalog[name].rests===!!DATA.catalog[o.obj.model]?.rests));
   $('decorType').value=SWAP_GROUPS[o.obj.type]?'coffee_table':o.obj.type;
+  $('decorStyle').disabled=true;
   $('decorNext').disabled=true;
   $('decorSearch').value='';
   $('decorExisting').value=id;
@@ -262,6 +265,7 @@ function leaveDecorate(){
 }
 function setupDecorate(){
   $('decorate').onclick=enterDecorate;
+  $('decorStyle').onclick=openRoomStyling;
   $('decorDone').onclick=leaveDecorate;
   $('decorDialog').oncancel=e=>{
     e.preventDefault();

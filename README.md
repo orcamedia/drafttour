@@ -1721,6 +1721,13 @@ You can also choose **3D model → Edit interiors** or **Decorate → Edit**.
 Choose a floor, then **Decorate** in the view bar. Pick a room and check its suggested use.
 Drag to turn the cutaway, pinch to zoom and use **Fit room** to reset the view.
 
+- Open **Style room** to see a checklist for the selected room use. Choose from eight collections
+  including Japandi, Scandinavian and Tropical. Studio suggests a collection from furniture
+  already in the room. The illustrations show the colour schemes.
+- Tap **Add** for one suggestion, or **Add set** for a piece and its matching companion.
+  **Make over room** adds all the suggestions that fit. Existing pieces stay in place. Clear
+  **Match floor and wall paint** to keep the current finishes. Individual accent walls stay on top.
+  **Undo** reverses the entire makeover in one step. The suggestions run offline.
 - Tap **＋** for a suggested position. Swipe through the tray and tap a model to place it.
   **Next layout** cycles through other arrangements where available. Pins do not change the plan.
 - Choose a furniture type to search the room for a free position. Studio checks the footprint,
