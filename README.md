@@ -5,14 +5,14 @@
 ### Live demos: [apartment](https://orcamedia.github.io/drafttour/) and [house with a pool](https://orcamedia.github.io/drafttour/house.html)
 
 Walk around a made-up apartment, or a house with four bedrooms, a balcony, a garden and a pool, in your browser. Press the moon to see
-the house at night. Works on phones, and on VR headsets with **View in VR**.
+either of them at night. Works on phones, and on VR headsets with **View in VR**.
 
 [![A walk through the Lagoon Apartment demo](docs/tour.webp)](https://orcamedia.github.io/drafttour/)
 
 | 3D overview | CAD drawing |
 | --- | --- |
 | ![The apartment seen from above, with dimensions](docs/overview.png) | ![The same apartment as a dimensioned A3 sheet](docs/plan.png) |
-| ![The house from its garden, with the pool, the terrace and the balcony](docs/house.png) | ![The ground floor of the house: guest suite, stairs, kitchen with an island, and sliding doors to the terrace](docs/house-plan.png) |
+| ![The house from its garden, with the spa, the pool, the terrace and the balcony](docs/house.png) | ![The ground floor of the house: guest suite, stairs, kitchen with an island, and sliding doors to the terrace](docs/house-plan.png) |
 
 Describe a floor plan in one text file and get an editable DXF, a print-ready A3 sheet, a room schedule and a furnished 3D tour in a
 single HTML file that works on phones, computers and VR headsets. Every size is shown in millimetres and in feet and
