@@ -252,6 +252,7 @@ vm.runInContext(`(async()=>{
   lounger.querySelector('.pieceArt').replaceChildren=img=>{thumbnail=img.src;};
   catalogObserver.callback([{target:lounger,isIntersecting:true}]);
   assert.equal(previews,1);
+  await new Promise(done=>setTimeout(done)); // the picture arrives a moment after it is drawn
   assert.equal(thumbnail,image);
   assert.ok(!catalogObserver.targets.has(lounger));
   star.click();openShelf('Favourites');
