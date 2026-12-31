@@ -1786,7 +1786,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_the_tour_in_other_languages(self):
         """The visitor chooses, the page turns round for Arabic and Dhivehi, and English comes back as it was."""
-        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        plan = model.load(plans.of('lagoon-apartment'))
         read = "()=>[document.documentElement.dir,document.getElementById('mWalk').textContent,document.querySelector('.pin').textContent,document.getElementById('bMeas').getAttribute('aria-label'),document.querySelector('details li').textContent,document.title,document.querySelector('h1').textContent,document.querySelector('hgroup p').textContent]"
         with self.tour_of(plan) as page:
             english = page.evaluate(read)
@@ -1807,7 +1807,7 @@ class EditorBrowser(unittest.TestCase):
 
     def test_the_names_of_rooms_stay_on_a_phone_in_every_language(self):
         """A name is as wide as its script makes it. It is neither cut off at the edge nor on top of another one."""
-        plan = model.load(Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml')
+        plan = model.load(plans.of('lagoon-apartment'))
         with self.tour_of(plan) as page:
             page.set_viewport_size(dict(width=390, height=820)); page.wait_for_timeout(500)
             for code in ('en', *languages.CODES):
@@ -3716,7 +3716,7 @@ class EditorBrowser(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
-            cad.draw(model.load(projects / 'lagoon-apartment/plan.yaml'), base, 'flat')
+            cad.draw(model.load(plans.of('lagoon-apartment')), base, 'flat')
             browser = launch(runtime)
             page = browser.new_page()
             page.set_default_timeout(20000)
@@ -3773,7 +3773,7 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_import_pdf(self):
-        source = Path(__file__).resolve().parents[1] / 'projects/lagoon-apartment/plan.yaml'
+        source = plans.of('lagoon-apartment')
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             made = model.load(source)
@@ -4062,7 +4062,7 @@ class EditorBrowser(unittest.TestCase):
             projects = base / 'projects'
             (projects / '_starter').mkdir(parents=True)
             (projects / '_starter/plan.yaml').write_text((source / '_starter/plan.yaml').read_text(encoding='utf-8'))
-            cad.draw(model.load(source / 'lagoon-apartment/plan.yaml'), base, 'flat')
+            cad.draw(model.load(plans.of('lagoon-apartment')), base, 'flat')
             server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
@@ -4789,7 +4789,7 @@ class EditorBrowser(unittest.TestCase):
             for solid in (True, False):
                 with self.subTest(solid=solid):
                     house(solid).save(base / 'house.png')
-                    editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+                    editor.write(model.load(plans.of('lagoon-apartment')), base / 'editor.html')
                     page = browser.new_page()
                     page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
                     page.set_default_timeout(5000)
@@ -4887,7 +4887,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             browser = launch(runtime)
-            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            editor.write(model.load(plans.of('lagoon-apartment')), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
@@ -4970,7 +4970,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             browser = launch(runtime)
-            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            editor.write(model.load(plans.of('lagoon-apartment')), base / 'editor.html')
             page = browser.new_page()
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.click('#browseFurniture')
@@ -7972,7 +7972,7 @@ class EditorBrowser(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             base = Path(folder)
             browser = launch(runtime)
-            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            editor.write(model.load(plans.of('lagoon-apartment')), base / 'editor.html')
             for tilt, kind in ((0, 'png'), (2, 'png'), (-3.5, 'jpg')):
                 with self.subTest(tilt=tilt):
                     scan = sheet.rotate(-tilt, expand=True, fillcolor=(250, 246, 236), resample=Image.BICUBIC)
@@ -8012,7 +8012,7 @@ class EditorBrowser(unittest.TestCase):
             base = Path(folder)
             scan.save(base / 'scan.png')
             browser = launch(runtime)
-            editor.write(model.load(root / 'projects/lagoon-apartment/plan.yaml'), base / 'editor.html')
+            editor.write(model.load(plans.of('lagoon-apartment')), base / 'editor.html')
             for points in (False, True):
                 with self.subTest(points=points):
                     page = browser.new_page()
@@ -8052,7 +8052,7 @@ class EditorBrowser(unittest.TestCase):
             browser = launch(runtime)
 
             def opened(project):
-                editor.write(model.load(root / f'projects/{project}/plan.yaml'), base / 'editor.html')
+                editor.write(model.load(plans.of(project)), base / 'editor.html')
                 page = browser.new_page()
                 page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
                 page.set_default_timeout(5000)
