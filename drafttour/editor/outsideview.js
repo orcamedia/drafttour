@@ -194,7 +194,7 @@ function outsideButtons(){
 }
 function lookFromOutside(on){
   if(on===fromOutside) return;
-  if(interior)insideMode(false);
+  if(insideEdit)insideMode(false);
   if(on){modelUp(true);if(directTool){directTool=null;directUI();}if(libraryOpen) showFurniture(false);cancelPiece();}
   fromOutside=on;zoom=1;
   $('hint').textContent=on?'Drag to turn the house · Choose Rooms to move things':modelHint;

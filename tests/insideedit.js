@@ -69,11 +69,11 @@
   $('snap').value='10';
   $('insideMagnet').checked=false;
   $('walkEdit').click();
-  assert.ok(interior);
+  assert.ok(insideEdit);
   const next={...click,clientX:515};
   assert.ok(insideDown(click));
   assert.ok(insideMotion(next));
-  assert.ok(interior.pointer.move.next);
+  assert.ok(insideEdit.pointer.move.next);
   assert.deepEqual(plan.items[0].at,[2600,2300]);
   insideUp(next,true);
   assert.deepEqual(plan.items[0].at,[2600,2300]);
@@ -102,7 +102,7 @@
   $('insideDelete').click();
   assert.equal(plan.items.length,1);
   $('insideClose').click();
-  assert.ok(!interior);
+  assert.ok(!insideEdit);
   assert.equal(tourData().floors[0].wallFinishes.length,1);
   return yaml();
 })()

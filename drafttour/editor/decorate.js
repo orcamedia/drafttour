@@ -64,15 +64,16 @@ function decorCamera(aspect){
   eye.lookAt(i,.5,j);
   return eye;
 }
+// Pins that would cover each other move a little aside, so that each piece keeps its button.
+const decorAside=[[0,0],...[12,24,36,48].flatMap(r=>[0,1,2,3,4,5,6,7].map(k=>[r*Math.cos(k*Math.PI/4),r*Math.sin(k*Math.PI/4)]))];
 function decorProject(camera){
   camera.updateMatrixWorld();
   const w=canvas.clientWidth,h=canvas.clientHeight,occupied=[];
   for(const {button,at,z} of decorating.pins){
     const p=new THREE.Vector3(at[0]/1000,z/1000,at[1]/1000).project(camera);
-    const x=Math.max(23,Math.min(w-23,(1+p.x)*w/2));
-    const y=Math.max(23,Math.min(h-23,(1-p.y)*h/2));
-    button.hidden=Math.max(Math.abs(p.x),Math.abs(p.y))>1||
-      occupied.some(([u,v])=>Math.hypot(u-x,v-y)<43);
+    const spots=decorAside.map(([u,v])=>[Math.max(23,Math.min(w-23,(1+p.x)*w/2+u)),Math.max(23,Math.min(h-23,(1-p.y)*h/2+v))]);
+    const free=spots.find(([x,y])=>occupied.every(([u,v])=>Math.hypot(u-x,v-y)>=43)),[x,y]=free||spots[0];
+    button.hidden=Math.max(Math.abs(p.x),Math.abs(p.y))>1||!free;
     if(!button.hidden)occupied.push([x,y]);
     button.style.left=x+'px';
     button.style.top=y+'px';
@@ -216,7 +217,7 @@ function enterDecorate(){
     $('hint').textContent=!plan.rooms.length?'Draw a room or use Find rooms first.':'Show and unlock Furniture before decorating.';
     return;
   }
-  if(interior)insideMode(false,true);
+  if(insideEdit)insideMode(false,true);
   const roomIndex=current()?.room?current().i:0;
   if(libraryOpen)showFurniture(false);
   if(lightingOpen)showLighting(false);
@@ -250,7 +251,7 @@ function leaveDecorate(){
   const state=decorating;
   if(!state)return;
   if(swap)endSwap();
-  if(interior)insideMode(false,true);
+  if(insideEdit)insideMode(false,true);
   state.resize?.disconnect();
   decorating=null;
   orbit=null;
@@ -268,7 +269,7 @@ function setupDecorate(){
   $('decorDone').onclick=leaveDecorate;
   $('decorDialog').oncancel=e=>{
     e.preventDefault();
-    if(interior)insideMode(false);
+    if(insideEdit)insideMode(false);
     else if(swap)$('decorRevert').click();
     else leaveDecorate();
   };
@@ -278,8 +279,8 @@ function setupDecorate(){
       e.preventDefault();$('decorUndo').click();
     }
   };
-  $('decorRoom').onchange=()=>{if(interior)insideMode(false);decorRoom();};
-  $('decorUse').onchange=()=>{if(interior)insideMode(false);decorRoom(false);};
+  $('decorRoom').onchange=()=>{if(insideEdit)insideMode(false);decorRoom();};
+  $('decorUse').onchange=()=>{if(insideEdit)insideMode(false);decorRoom(false);};
   $('decorExisting').onchange=()=>{if($('decorExisting').value)decorSwap($('decorExisting').value);else decorRoom(false);};
   $('decorType').onchange=()=>decorChoose();
   $('decorSearch').oninput=$('decorStars').onchange=decorFilter;
