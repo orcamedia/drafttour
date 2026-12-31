@@ -702,9 +702,12 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
   // Ceiling fittings illuminate the night cutaway without obscuring the floor.
+  const joined={};      // the bars of a window, and the handles of one metal, are one thing to draw
   for(const {geo,mat,g} of building.parts){
-    if(live||g!=='ceil')mesh(geo,mat);
+    if(/^(frame\d|handle )/.test(mat)) (joined[mat]||=[]).push(geo);
+    else if(live||g!=='ceil')mesh(geo,mat);
   }
+  for(const mat in joined) mesh(joinShapes(T,joined[mat]),mat);
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
     if(p.cloth) mesh(geo.clone().applyMatrix4(matrix),'cloth '+p.cloth.kind+' '+p.c,p.cloth);
     else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean,undefined,p.diffuser||p.shade||p.clear?null:p.dye);
@@ -739,7 +742,8 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     const curved=vaultMesh(M.tops);if(curved) mesh(curved,'ceil');
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
     const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
-    for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
+    const panes=building.glass.map(g=>g.geo);              // small panes are many, so they are one thing to draw
+    if(panes.length) scene.add(new T.Mesh(joinShapes(T,panes),glass));
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))],nicheData(live?Infinity:1050));
   const height=live?M.ceil/1000:1.05;

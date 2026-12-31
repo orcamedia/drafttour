@@ -60,6 +60,15 @@ function styledDoor(o){
   return out;
 }
 // What the 3D view needs to know about the look of a door
+function joinShapes(T,list){
+  const flat=list.map(g=>g.index?g.toNonIndexed():g), out=new T.BufferGeometry();
+  for(const k of ['position','normal']){
+    const all=new Float32Array(flat.reduce((n,g)=>n+g.attributes[k].count*3,0));let at=0;
+    for(const g of flat){all.set(g.attributes[k].array,at);at+=g.attributes[k].count*3;}
+    out.setAttribute(k,new T.BufferAttribute(all,3));
+  }
+  return out;
+}
 function doorDress(o){
   const kind=o.handle||(o.metal?'bar':null);
   const parts={...(o.bars&&{bars:o.bars}),...(o.solid_below&&{below:o.solid_below}),...(kind&&{handle:kind,metal:o.metal||'black'})};

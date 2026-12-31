@@ -98,10 +98,10 @@ def parts(o):
 def said(o):
     """The handle and the glass of a door in words, for the schedule."""
     q = getattr(o, 'parts', None) or {}
-    out = [f'glass in {q["bars"][0]} × {q["bars"][1]}'] if q.get('bars', [1, 1]) != [1, 1] else []
-    if 'below' in q: out.append(f'solid up to {q["below"]:g}')
-    if 'handle' in q: out.append(HANDLES[q['handle']].lower() + ('' if q['handle'] == 'none' else f' in {METALS[q["metal"]].lower()}'))
-    return ', '.join(out)
+    out = [f'Glass in {q["bars"][0]} × {q["bars"][1]}'] if q.get('bars', [1, 1]) != [1, 1] else []
+    if 'below' in q: out.append(f'Solid up to {q["below"]:g}')
+    if 'handle' in q: out.append(HANDLES[q['handle']] + ('' if q['handle'] == 'none' else f', {METALS[q["metal"]].lower()}'))
+    return '. '.join(out)
 
 
 def face(o, W, high):

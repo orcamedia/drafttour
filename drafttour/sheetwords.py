@@ -116,7 +116,7 @@ def say(text):
     if text.endswith('.') and re.search(r'[a-z]\.$', text): return say(text[:-1]) + STOP.get(NOW.get(), '.')      # a sentence in a row of them
     if ', ' in text: return COMMA.get(NOW.get(), ', ').join(map(say, text.split(', ')))
     if ' × ' in text: return ' × '.join(map(say, text.split(' × ')))
-    if MISSED is not None and not re.fullmatch(r"[A-Z]{1,2}\d*|#[0-9a-fA-F]+|[-+~]?[\d.,]+ (mm|m|m²|A)|[Mm]²|[~\d.,]+ × [~\d.,]+ m|W × H × D", text): MISSED.add(text)
+    if MISSED is not None and not re.fullmatch(r"[A-Z]{1,2}\d*|#[0-9a-fA-F]+\.?|[-+~]?[\d.,]+ (mm|m|m²|A)|[Mm]²|[~\d.,]+ × [~\d.,]+ m|W × H × D", text): MISSED.add(text)
     return text
 
 

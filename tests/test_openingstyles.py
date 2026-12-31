@@ -77,8 +77,8 @@ class OpeningStyles(unittest.TestCase):
 
     def test_the_schedule_says_and_draws_it(self):
         m = model.load(ROOT / 'examples/door-looks.yaml'); rows = {r['mark']: r for r in openinglist.rows(m)}
-        self.assertEqual(rows['D3']['made'], 'Painted #f4f3ef. Louvred. Round knob in brass')
-        self.assertEqual(rows['D9']['made'], 'Glass in 2 × 3, solid up to 800, lever in brass')
+        self.assertEqual(rows['D3']['made'], 'Painted #f4f3ef. Louvred. Round knob, brass')
+        self.assertEqual(rows['D9']['made'], 'Glass in 2 × 3. Solid up to 800. Lever, brass')
         self.assertEqual({d.relief for d in m.doors} - {None}, set(doors.RELIEFS) - {'panels', 'arch'})
         for d in m.doors:
             for x, z in (q for line in doors.face(d, 900, 2050) for q in line): self.assertTrue(0 <= x <= 900 and 0 <= z <= 2050)

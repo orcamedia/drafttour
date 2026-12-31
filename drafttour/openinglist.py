@@ -55,7 +55,7 @@ def outdoors(m, name):
 def made(d):
     """What a door is made of, when the plan says so."""
     said = photofinish.KINDS[d.finish]['name'] + (f', {d.color}' if d.color else '') if d.finish else f'Painted {d.color}' if d.color else ''
-    carved = doors.RELIEFS[d.relief] if getattr(d, 'relief', None) else ''; more = doors.said(d); return '. '.join(q[0].upper() + q[1:] for q in (said, carved, more) if q)
+    carved = doors.RELIEFS[d.relief] if getattr(d, 'relief', None) else ''; more = doors.said(d); return '. '.join(q for q in (said, carved, more) if q)
 
 
 def door(m, mark, d):

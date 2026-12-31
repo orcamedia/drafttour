@@ -109,6 +109,7 @@ console.log(JSON.stringify({ bowl, brass: s.parts.filter(p => p.mat === 'brass')
         text = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', text, flags=re.S)      # a plan without a shower
         text = re.sub(r'/\*tub\*/.*?/\*endTub\*/\n?', '', text, flags=re.S)      # or a bathtub
         text = re.sub(r'/\*sconce\*/.*?/\*endSconce\*/\n?', '', text, flags=re.S)      # or a light on a wall
+        text = re.sub(r'/\*doorParts\*/.*?/\*endDoorParts\*/\n?', '', text, flags=re.S)      # or handles of brass on its doors
         plain = re.sub(r'(/\*bath\*/  basin: .*?/\*endBath\*/\n)', '', text, flags=re.S)
         plain = re.sub(r'/\*bath\*/.*?/\*endBath\*/', '', plain, flags=re.S)
         for word in ('china', 'brass', 'skinned', 'mirrors', 'vanity', 'toilet'):
