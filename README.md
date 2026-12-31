@@ -1733,6 +1733,23 @@ You can also choose **3D model → Edit interiors** or **Decorate → Edit**.
 - **Undo** reverses a change. **Done** leaves interior editing with changes in the draft.
   Use the regular save or export controls to keep the project.
 
+### Design mood boards
+
+In **Style → Mood boards**, start a board with a room or collection palette, a colour,
+material samples and furniture from the library. **Style room → New mood board** copies
+the current palette without including the reference photo or applying the makeover.
+
+- Add or drop JPEG, PNG or WebP photos up to 16 MB each. Select a photo and choose
+  **Get colours** to extract editable swatches on your device.
+- Edit the title, notes and sample captions. Drag samples into order or use the arrow
+  buttons on a phone. Each board holds up to 24 samples.
+- **Save HTML** creates a standalone client board. Open it in a browser to view or
+  print to PDF. **Open board** in Studio makes it editable again.
+
+Boards stay in the current tab until you save them. Save each board separately before
+reloading. A board includes its visible notes and selected pictures. It stays separate
+from the plan, prices and tour.
+
 ### Make over a room from a reference photo
 
 Open **Decorate → Style room → Match a photo**. Choose a JPEG, PNG or WebP up to 16 MB.

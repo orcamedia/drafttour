@@ -531,12 +531,61 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #buildChecks h3{margin:0}#buildChecks ul{margin:6px 0 0;padding-left:18px}
 #buildFolder{overflow-wrap:anywhere;color:var(--sand-40);font-size:13px}
 #renderNow{color:var(--sand-100);background:var(--sand-11)}
-#openDesigns{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-bottom:7px;text-align:left}
+#openMood,#openDesigns{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-bottom:7px;text-align:left}
 #designBadge{color:var(--sand-11);overflow-wrap:anywhere;font-size:12px}
 #optionsDialog{width:min(1080px,97vw);padding:clamp(12px,2vw,24px)}
 #optionsDialog h2,#optionsDialog input,#optionsDialog select,#optionsDialog p{margin:0}
 #optionsDialog .designBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 #optionsDialog .designBar h2{flex:1}
+#moodDialog{width:min(1140px,97vw);max-height:94dvh;padding:0;border:0;border-radius:16px;background:#faf8f3;color:#233830;overscroll-behavior:contain}
+#moodDialog [hidden]{display:none!important}
+#moodDialog::backdrop{background:#10292077}
+#moodControls{border:0;padding:0;margin:0;min-width:0}
+#moodDialog :is(button,input,select,textarea){margin:0;min-height:42px;font:500 14px/1.25 system-ui;color:#233830;padding:8px}
+#moodDialog button{width:auto;white-space:normal}
+#moodDialog :is(#moodSave,#moodAddPhoto){background:#164f47;color:white;padding-inline:15px}
+#moodDialog input[type=color]{padding:3px;width:58px}
+#moodDialog .moodRow{display:flex;align-items:center;gap:7px}
+#moodDialog .moodRow :is(select,input[type=text]){flex:1;width:0}
+#moodBar{padding:12px 18px;background:#faf8f3;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;flex-wrap:wrap}
+#moodDialog #moodList{min-width:120px;max-width:300px;margin-inline-end:auto}
+#moodWork{display:grid;grid-template-columns:255px minmax(0,1fr)}
+#moodTools{background:#f1efe7;padding:18px;display:grid;align-content:start;gap:12px}
+#moodTools label{display:grid;font-size:13px;gap:5px;margin:0}
+#moodTools small,#moodStatus{font:13px/1.5 system-ui}
+#moodStatus{display:block;margin:0;padding:0 18px;color:#164f47;overflow-wrap:anywhere}
+#moodStatus:not(:empty){padding-block:8px}
+#moodPaper{padding:24px;min-width:0}
+#moodDialog #moodTitle,#moodDialog #moodNote{display:block;width:100%;background:transparent;border:1px solid transparent;padding:3px}
+#moodDialog #moodTitle{font:normal clamp(27px,4vw,48px)/1.1 Georgia,serif;letter-spacing:-.035em}
+#moodDialog #moodNote{resize:vertical;min-height:48px}
+#moodDialog :is(#moodTitle,#moodNote):hover{border-color:#d0cec4}
+#moodGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:15px}
+#moodGrid button{border:2px solid transparent;background:none;display:block;text-align:start;padding:3px;align-self:start}
+#moodGrid button[aria-pressed=true]{border-color:#166456}
+#moodGrid button:hover{background:#e9e7de}
+#moodGrid button:has(.photo){grid-column:span 2}
+#moodGrid figure{margin:0}
+#moodGrid :is(img,figure div){display:block;aspect-ratio:4/3;width:100%;background:#efede7;object-fit:contain}
+#moodGrid img.photo{aspect-ratio:8/3;object-fit:cover}
+#moodGrid figcaption{padding:6px 3px;font-size:13px;overflow-wrap:anywhere}
+#moodGrid small{display:block;font:11px system-ui;letter-spacing:.08em}
+#moodEmpty{padding:55px 14px;text-align:center;border:1px dashed #aaa99d;border-radius:9px}
+#moodEdit{position:sticky;bottom:0;padding:12px;background:#e9e7de;flex-wrap:wrap}
+#moodDialog #moodCaption{min-width:110px}
+@media(max-width:800px){
+#moodWork{grid-template-columns:1fr}
+#moodTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+#moodTools small{grid-column:1/-1}
+#moodTools label{min-width:0}
+#moodPaper,#moodBar{padding:10px}
+#moodGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#moodGrid img.photo{aspect-ratio:3/2}
+#moodDialog #moodList{max-width:none}
+#moodDialog :is(input[type=text],textarea,select){font-size:16px}
+#moodDialog #moodAddPhoto{padding-inline:5px}
+}
+@media(max-height:500px){#moodBar,#moodEdit{position:static}}
 #designCurrent{overflow-wrap:anywhere;color:var(--sand-11)}
 #optionsDialog input[type=checkbox]{width:auto;vertical-align:middle;min-height:0}
 #optionsDialog input[type=text],#designCompare{flex:1;min-width:150px}
@@ -1036,6 +1085,34 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <h3>Saved copies</h3><ul id="projectList" aria-live="polite"></ul>
 <button id="closeProjects">Close</button>
 </dialog>
+<dialog id="moodDialog" aria-label="Design mood boards">
+<fieldset id="moodControls">
+<div id="moodBar" class="moodRow"><b>Mood boards</b><select id="moodList" aria-label="Current board"></select>
+<button id="moodNew">New</button><button id="moodOpen">Open board</button>
+<input type="file" accept=".html,text/html" id="moodFile" hidden>
+<button id="moodSave">Save HTML</button><button id="moodDone">Done</button></div>
+<p id="moodStatus" role="status"></p>
+<div id="moodWork">
+<div id="moodTools">
+<button id="moodAddPhoto">Add photos</button><input id="moodPhotos" type="file" multiple accept="image/png,image/jpeg,image/webp" hidden>
+<div class="moodRow"><input type="color" id="moodColor" aria-label="Custom colour" value="#bb8161"><button id="moodAddColor">Add colour</button></div>
+<label>Room or collection palette<span class="moodRow"><select id="moodSource" aria-label="Palette source"></select><button id="moodAddPalette" aria-label="Add palette">Add</button></span></label>
+<label>Material sample<span class="moodRow"><select id="moodFinish" aria-label="Material sample"></select><button id="moodAddFinish" aria-label="Add material">Add</button></span></label>
+<label>Furniture<span class="moodRow"><select id="moodModel" aria-label="Furniture sample"></select><button id="moodAddModel" aria-label="Add furniture">Add</button></span></label>
+<small>Boards stay in this tab. Save each as HTML before leaving to share, print or reopen it. The plan stays unchanged.</small>
+</div>
+<div id="moodPaper">
+<input id="moodTitle" type="text" maxlength="90" aria-label="Board title" placeholder="Board title">
+<textarea id="moodNote" rows="2" maxlength="600" aria-label="Design notes" placeholder="Describe the mood, materials and details…"></textarea>
+<div id="moodGrid"></div>
+<p id="moodEmpty">Start with a room palette, a favourite piece or an inspiration photo.</p>
+</div></div>
+<div class="moodRow" id="moodEdit" hidden>
+<input id="moodCaption" type="text" aria-label="Sample caption" maxlength="100" placeholder="Sample caption">
+<input id="moodTint" type="color" aria-label="Swatch colour">
+<button id="moodExtract" hidden>Get colours</button><button id="moodPrev" aria-label="Move earlier">←</button><button id="moodNext" aria-label="Move later">→</button><button id="moodDelete">Remove</button>
+</div>
+</fieldset></dialog>
 <dialog id="roomStyling" aria-label="Style room">
 <div class="styleHead"><div><b>Style room</b><small id="styleHeading"></small></div><button id="styleClose">Close</button></div>
 <section id="lookSource" aria-label="Reference photo">
@@ -1055,7 +1132,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <b id="styleProgress" aria-live="polite"></b>
 <output id="styleCost" class="liveCost" hidden></output><ul id="styleRows"></ul>
 <div class="styleFoot"><label><input type="checkbox" id="styleSurfaces" checked> Match floor and wall paint</label>
-<button id="styleApply"></button><small>Keep existing furniture. Undo the whole makeover in one step.</small></div>
+<button id="moodFromStyle">New mood board</button><button id="styleApply"></button><small>Keep existing furniture. Undo the whole makeover in one step.</small></div>
 </dialog>
 <dialog id="decorDialog" aria-label="Decorate a room">
 <div id="decorBar">
@@ -1603,6 +1680,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="group" role="group" aria-labelledby="groupStyle"><h3 id="groupStyle">Style</h3>
 <button id="browseMaterials" aria-controls="materials" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Materials &amp; styles<span>→</span></button>
 <button id="browseLighting" aria-controls="lightingPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3"/></svg>Lighting<span>→</span></button>
+<button id="openMood" aria-haspopup="dialog">Mood boards <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="2"/><path d="M2 12h16M8 2v10m5 0v6"/></svg></button>
 <button id="askDesign" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5v4M16.5 17.5h4"/></svg>Design assistant</button>
 </div>
 <div class="group" role="group" aria-labelledby="groupProject"><h3 id="groupProject">Project</h3>

@@ -73,49 +73,60 @@ const catalogObserver=typeof IntersectionObserver==='undefined'?null:new Interse
   if(pendingCards.size)renderCatalog();
 },{rootMargin:'180px 0px'});
 
+async function catalogThumbnail(gl,name){
+  const T=THREE;
+  const world=new T.Scene(), key=new T.DirectionalLight(0xfff6e9,2);
+  key.position.set(3,5,4);
+  world.add(key,new T.HemisphereLight(0xffffff,0xcad3df,2));
+  const group=new T.Group();
+  world.add(group);
+  try{
+    // a studio model that has no picture yet is fetched for this one drawing, and its picture is kept for every later page
+    const shape=library[name]||await fetch(DATA.catalog[name].at+'.json').then(r=>r.ok?r.json():Promise.reject(Error('gone')));
+    for(const {geo,p:own} of modelParts(T,shape)){
+      const p=dyed(own,M.palette);
+      const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
+      group.add(new T.Mesh(geo,material));
+      if(p.map){
+        const map=await new T.TextureLoader().loadAsync(p.map);
+        map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
+        material.map=map;material.color.set(p.c);material.alphaTest=p.holes||0;
+      }
+    }
+    const camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
+    const centre=new T.Box3().setFromObject(group).getCenter(new T.Vector3());
+    camera.position.copy(centre).add(new T.Vector3(4,3,6));
+    camera.lookAt(centre);camera.updateMatrixWorld();
+    const box=new T.Box3().setFromObject(group).applyMatrix4(camera.matrixWorldInverse);
+    const size=box.getSize(new T.Vector3()),half=Math.max(size.y,size.x*.75)*.54;
+    camera.left=-half*4/3;camera.right=-camera.left;camera.top=half;camera.bottom=-half;
+    camera.updateProjectionMatrix();
+    gl.render(world,camera);
+    return gl.domElement.toDataURL('image/webp',.87);
+  }finally{
+    world.remove(group);
+    for(const mesh of group.children){
+      mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
+    }
+  }
+}
+
 async function renderCatalog(){
   if(renderingCards||catalogRenderer===null)return;
   renderingCards=true;
-  const T=THREE;
 
   try{
     const gl=catalogRenderer??=(await createRenderer(document.createElement('canvas'))).renderer;
     gl.setSize(320,240);
-    const world=new T.Scene(), key=new T.DirectionalLight(0xfff6e9,2);
-    key.position.set(3,5,4);
-    world.add(key,new T.HemisphereLight(0xffffff,0xcad3df,2));
     while(pendingCards.size){
       const [card]=pendingCards;
       pendingCards.delete(card);
       if((!libraryOpen&&!decorating)||card.parentElement.hidden)continue;
       catalogObserver?.unobserve(card);
       const name=card.dataset.model;
-      const group=new T.Group();
-      world.add(group);
       try{
-        // a studio model that has no picture yet is fetched for this one drawing, and its picture is kept for every later page
-        const shape=library[name]||await fetch(DATA.catalog[name].at+'.json').then(r=>r.ok?r.json():Promise.reject(Error('gone')));
-        for(const {geo,p:own} of modelParts(T,shape)){
-          const p=dyed(own,M.palette);
-          const material=new T.MeshStandardMaterial({color:p.mean,side:T.DoubleSide,roughness:.8});
-          group.add(new T.Mesh(geo,material));
-          if(p.map){
-            const map=await new T.TextureLoader().loadAsync(p.map);
-            map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
-            material.map=map;material.color.set(p.c);material.alphaTest=p.holes||0;
-          }
-        }
-        const camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
-        const centre=new T.Box3().setFromObject(group).getCenter(new T.Vector3());
-        camera.position.copy(centre).add(new T.Vector3(4,3,6));
-        camera.lookAt(centre);camera.updateMatrixWorld();
-        const box=new T.Box3().setFromObject(group).applyMatrix4(camera.matrixWorldInverse);
-        const size=box.getSize(new T.Vector3()),half=Math.max(size.y,size.x*.75)*.54;
-        camera.left=-half*4/3;camera.right=-camera.left;camera.top=half;camera.bottom=-half;
-        camera.updateProjectionMatrix();
-        gl.render(world,camera);
         const image=new Image();
-        image.alt='';image.draggable=false;image.src=gl.domElement.toDataURL('image/webp',.87);
+        image.alt='';image.draggable=false;image.src=await catalogThumbnail(gl,name);
         card.querySelector('.pieceArt').replaceChildren(image);
         const meta=DATA.catalog[name];
         if(meta?.studio&&!meta.picture){ // the library keeps it, so that the next page shows it without the model
@@ -123,12 +134,6 @@ async function renderCatalog(){
           studioLibrary({do:'picture',id:meta.studio,data:image.src.slice(image.src.indexOf(',')+1)}).catch(()=>{meta.picture=false;});
         }
       }catch(error){console.warn('Preview unavailable',name,error);}
-      finally{
-        world.remove(group);
-        for(const mesh of group.children){
-          mesh.geometry.dispose();mesh.material.map?.dispose();mesh.material.dispose();
-        }
-      }
       if(pendingCards.size)await new Promise(resolve=>requestAnimationFrame(resolve));
     }
   }catch(error){
