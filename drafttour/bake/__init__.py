@@ -208,7 +208,8 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
     if len(ends) == len(set(ends)): drawn = re.sub(r'/\*bends\*/.*?/\*endBends\*/', '', drawn, flags=re.S)     # no two ducts or pipes meet at their ends
     if not any('drop' in f for f in plan['fittings']):     # no duct, pipe or tray, and no air conditioner that hangs down
         drawn = re.sub(r'/\*exposed\*/.*?/\*endExposed\*/', '', drawn, flags=re.S)
-    key, before = (hashlib.sha256((t + drawn).encode()).hexdigest()[:16] for t in (json.dumps(steady(plan), sort_keys=True), text))      # light from before January 2027 has the second
+    mark = lambda t: hashlib.sha256((t + drawn).encode()).hexdigest()[:16]
+    key = mark(json.dumps(steady(plan), sort_keys=True))
     kept = project / 'light' / ('light' + (f'-{m.level + 1}' if m.level else '') + ('-night' if night else '') + '.js')
     if bake:
         kept.parent.mkdir(exist_ok=True)
@@ -223,7 +224,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         had = light = None
     if not light:
         return None, 'simple live light, because the saved light could not be read. Run again with --bake'
-    if had not in (key, before):
+    if had != key and had != mark(text):                   # light from before January 2027 has every decimal in its key
         return None, 'simple live light, because the layout or lighting changed since the last bake. Run again with --bake'
     return light, 'baked'
 
