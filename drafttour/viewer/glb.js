@@ -85,9 +85,10 @@ function tourGlb(T, plan, kit) {
   const pictured = (to, m, { attributes: { position: p, normal: n, uv, color } }, once, tint) => { const c = tint && color, three = (a, i) => [a.getX(i), a.getY(i), a.getZ(i)], at = i => [three(p, i), three(n, i), undefined, [uv.getX(i) / m[2], 1 - uv.getY(i) / m[2]], c && three(c, i).map(v => Math.min(1, v * m[3]))];     // the format has no colour above 1
     for (let k = 0; k < p.count; k += 3) if (!once || k % 12 < 6) to.tri(m, at(k), at(k + 1), at(k + 2)); };
   // flat on the plan or at a slope: plane is a height in metres, or the height in mm at 0, 0 with the rise for each metre along x and z
-  const sheet = (to, m, [outer, ...holes], plane, dir) => { const [h, sx, sz] = Array.isArray(plane) ? [plane[0] / 1000, plane[1], plane[2]] : [plane, 0, 0], n = [-sx * dir, dir, -sz * dir];
+  const sheet = (to, m, [outer, ...holes], plane, dir, bend) => { const round = p => { const { slope: [a, b], flat: [x, z] } = kit.build.round(bend, p.x, p.y); return [[-a * dir, dir, -b * dir], undefined, undefined, undefined, [x, -z]]; }; // a strip of a curved ceiling
+    const [h, sx, sz] = Array.isArray(plane) ? [plane[0] / 1000, plane[1], plane[2]] : [plane, 0, 0], n = [-sx * dir, dir, -sz * dir];
     const ring = q => q.map(([x, z]) => new T.Vector2(x / 1000, z / 1000)), edge = ring(outer), cuts = holes.map(ring), faces = T.ShapeUtils.triangulateShape(edge, cuts), points = edge.concat(...cuts);
-    for (const face of faces) to.tri(m, ...face.map(i => [[points[i].x, h + sx * points[i].x + sz * points[i].y, points[i].y], n])); };
+    for (const face of faces) to.tri(m, ...face.map(i => [[points[i].x, h + sx * points[i].x + sz * points[i].y, points[i].y], ...(bend ? round(points[i]) : [n])])); };
   // everything a built scene has, into the object that its group says. to: the group of a piece gives its object
   const pour = (scene, of, to) => { const boards = new Map(); for (const p of scene.panels) { const m = of(p.mat); if (!m[2]) panel(to(p), m, p); else if (boards.has(m)) boards.get(m).push(p); else boards.set(m, [p]); }
     for (const [m, list] of boards) shaped(to(list[0]), m, kit.panelShape(T, list)); for (const p of scene.parts) shaped(to(p), of(p.mat), p.geo);
@@ -122,7 +123,7 @@ function tourGlb(T, plan, kit) {
     for (const { mat, polys, up } of kit.roomFloors(floor)) for (const part of polys) sheet(ground, of(mat), part, .002 + up, 1);
     for (const { h, polys } of [...(floor.floorLevels || []), ...(floor.treads || [])]) for (const part of polys) sheet(ground, of('floor'), part, M(h), 1);
     for (const part of floor.roof || []) sheet(ceiling, of('ceil'), part, M(floor.ceil), -1);
-    for (const { polys, plane } of floor.tops || []) for (const part of polys) sheet(ceiling, of('ceil'), part, plane, -1);
+    for (const { polys, plane, bend } of floor.tops || []) for (const part of polys) sheet(ceiling, of('ceil'), part, plane, -1, bend);
     for (const { polys, plane } of floor.caps || []) for (const part of polys) sheet(ceiling, of('outside'), part, plane, 1);
     for (const [name, made] of [['Walls', walls], ['Glass', glass], ['Floor', ground], ['Ceiling', ceiling]]) { const mesh = made.done(name); if (mesh >= 0) node(home, name, { mesh }); }
     // Furniture. A model of the library stands where it is put. A piece that the scene draws is built once more with nothing else in the room, which

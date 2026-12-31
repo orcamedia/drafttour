@@ -10,11 +10,12 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
+from . import ceilingcurves
 
 TOWARD = {'right': (0, 1), 'left': (0, -1), 'down': (1, 1), 'up': (1, -1)}
 HEAD, ROOF, LONG = 1850, 150, 6000                         # room to walk upright, thickness of the roof, longest face
 LINING = 30                                                # the boards under a roof, which a ceiling that follows it has
-FORMS = 'a height, open, sky, roof, {low: 2200, high: 3600, rise: right} or {low: 2200, high: 3600, ridge: across}'
+FORMS = 'a height, open, sky, roof, {low: 2200, high: 3600, rise: right}, {low: 2200, high: 3600, ridge: across} or {low: 2200, high: 3000, curve: vault}'
 
 
 def read(o, bounds):
@@ -26,13 +27,18 @@ def read(o, bounds):
         if not HEAD <= o <= 30000: raise ValueError(f'ceiling {o} must be from {HEAD} to 30000')
         return NS(open=False, planes=[(o, 0, 0)])
     if not isinstance(o, dict): raise ValueError(f'ceiling must be {FORMS}')
-    lost = set(o) - {'low', 'high', 'rise', 'ridge', 'over'}
-    if lost: raise ValueError(f'ceiling: unknown setting {", ".join(map(str, lost))}. Allowed: low high rise ridge over')
+    lost = set(o) - {'low', 'high', 'rise', 'ridge', 'over', 'curve', 'runs', 'waves', 'edge'}
+    if lost: raise ValueError(f'ceiling: unknown setting {", ".join(map(str, lost))}. Allowed: low high rise ridge curve runs waves edge over')
     low, high, over = o.get('low'), o.get('high'), o.get('over', list(bounds))
     if not number(low) or not number(high) or not 200 <= low < high <= 30000 or high < HEAD: raise ValueError(f'ceiling needs low and high, from 200 to 30000, with high at least {HEAD}')
-    if ('rise' in o) == ('ridge' in o): raise ValueError('ceiling: give rise (one slope) or ridge (two slopes)')
+    if sum(k in o for k in ('rise', 'ridge', 'curve')) != 1: raise ValueError('ceiling: give rise (one slope), ridge (two slopes) or curve')
+    if 'curve' not in o and (lost := [k for k in ('runs', 'waves', 'edge') if k in o]): raise ValueError(f'ceiling: {lost[0]} is for a ceiling with a curve')
     if not isinstance(over, (list, tuple)) or len(over) != 4 or not all(map(number, over)) or over[0] >= over[2] or over[1] >= over[3]: raise ValueError('ceiling: over must be [left, top, right, bottom]')
     if over[0] > bounds[0] + 1 or over[1] > bounds[1] + 1 or over[2] < bounds[2] - 1 or over[3] < bounds[3] - 1: raise ValueError('ceiling: over must reach over the whole room')
+    if 'curve' in o:
+        if wrong := ceilingcurves.problem(o, over): raise ValueError(f'ceiling: {wrong}')
+        curved = ceilingcurves.pieces(o, over)
+        return NS(open=False, planes=[p for _, p in curved], curved=curved)
     if 'rise' in o:
         if o['rise'] not in tuple(TOWARD): raise ValueError('ceiling: rise must be up, down, left or right')
         ways = [(TOWARD[o['rise']], 1)]
@@ -70,10 +76,11 @@ def parts(g, planes):
 
 
 class Cover:
-    """A ceiling: the lowest of its planes, or under a roof the pieces [(shape, plane)] of that roof."""
+    """A ceiling: the lowest of its planes, or the pieces [(shape, plane)] of the roof over it or of its own curve."""
 
-    def __init__(self, planes, pieces=None):
-        self.planes, self.pieces = planes, pieces
+    def __init__(self, planes, pieces=None, curved=False):
+        self.planes, self.pieces, self.curved = planes, pieces, curved
+        self.roofed = bool(pieces) and not curved
 
     def split(self, g):
         if self.pieces is None: return parts(g, self.planes)
@@ -132,7 +139,7 @@ def build(m, solid, cuts, roof=None, lets=()):
         taken = unary_union([taken, g])
         pieces = [q for q in lined if q[0].intersection(g).area > 100] if getattr(r.over, 'roof', False) else None
         if pieces is not None: r.over.planes = [p for _, p in pieces]
-        cover = Cover(r.over.planes, pieces and lined)
+        cover = Cover(r.over.planes, r.over.curved, True) if getattr(r.over, 'curved', None) else Cover(r.over.planes, pieces and lined)
         if pieces:
             for q in lets: q.open = q.open or q.hole.area > 1e4 and g.buffer(-20).contains(q.hole)
             here = [q for q in lets if q.open and g.contains(q.hole)]
@@ -146,7 +153,7 @@ def build(m, solid, cuts, roof=None, lets=()):
             m.rises += faces(m, a, b, r.cover, others, solid)
         if r.room.heights[1] <= m.ceiling: continue
         out = r.region.buffer(ROOF, join_style='mitre').difference(unary_union([q.region for q in others]))
-        lid = r.cover.raised(LINING / 2 if r.cover.pieces else ROOF)     # under a roof that is drawn, it stays inside it
+        lid = r.lid = Cover([(r.room.heights[1] + ROOF, 0, 0)]) if r.cover.curved else r.cover.raised(LINING / 2 if r.cover.pieces else ROOF)     # flat over a curve. Under a roof that is drawn, it stays inside it
         for s, p in lid.split(out): m.caps.append((s, p))
         for a, b in edges(out, -1):
             mid = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -202,7 +209,15 @@ def faces(m, a, b, cover, others, solid):
             for q in ps[i + 1:]:
                 u, v = (p[0] - q[0] + (p[1] - q[1]) * x + (p[2] - q[2]) * d for x, d in (a, b))
                 if u * v < 0: cut.add(u / (u - v))
-    meet([*cover.beside(line), (m.ceiling, 0, 0), *(p for q in beside for p in q.cover.beside(line))])
+    covers = [cover, *(q.cover for q in beside)]
+    curved = any(c.curved for c in covers)
+    if curved:                                             # at the sides of each strip
+        for c in covers:
+            if not c.curved: meet(c.beside(line)); continue
+            for s, _ in c.pieces:
+                near = line.intersection(s)
+                cut |= {min(1, max(0, math.dist(a, p) / L)) for q in getattr(near, 'geoms', [near]) for p in q.coords}
+    else: meet([*cover.beside(line), (m.ceiling, 0, 0), *(p for q in beside for p in q.cover.beside(line))])
     for q in beside:
         near = line.intersection(q.region.buffer(1))
         for s in getattr(near, 'geoms', [near]):
@@ -212,12 +227,22 @@ def faces(m, a, b, cover, others, solid):
         for s in getattr(near, 'geoms', [near]):
             if s.geom_type == 'LineString':
                 for p in s.coords: cut.add(min(1, max(0, math.dist(a, p) / L)))
+
+    def pair(t, u):                                        # the two ceilings that meet on this part of the edge
+        mid = Point(put((t + u) / 2))
+        next_to = next((o for o in beside if o.region.distance(mid) < 1), None)
+        return mid, next_to, cover.plane(mid.x, mid.y), next_to.cover.plane(mid.x, mid.y) if next_to else (m.ceiling, 0, 0)
+    if curved:                                             # and where a strip passes the height of what is beside it
+        now = sorted(cut)
+        for t, u in zip(now, now[1:]):
+            if (u - t) * L < 1: continue
+            _, _, mine, other = pair(t, u); v, w = (at([mine], *put(k)) - at([other], *put(k)) for k in (t, u))
+            if v * w < 0: cut.add(t + (u - t) * v / (v - w))
     cut = sorted(cut)
     for t, u in zip(cut, cut[1:]):
         if (u - t) * L < 1: continue
-        p, q, mid = put(t), put(u), Point(put((t + u) / 2))
-        next_to = next((o for o in beside if o.region.distance(mid) < 1), None)
-        mine, other = cover.plane(mid.x, mid.y), next_to.cover.plane(mid.x, mid.y) if next_to else (m.ceiling, 0, 0)
+        p, q = put(t), put(u)
+        mid, next_to, mine, other = pair(t, u)
         h, n = [at([mine], *k) for k in (p, q)], [at([other], *k) for k in (p, q)]
         if sum(h) > sum(n) + 2: out.append([*p, *q, n[0], n[1], h[1], h[0]])
         elif sum(h) < sum(n) - 2 and not next_to and solid is not None and solid.distance(mid) > 1: out.append([*q, *p, h[1], h[0], n[0], n[1]])     # seen from the higher side

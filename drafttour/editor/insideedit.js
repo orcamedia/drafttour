@@ -1,6 +1,6 @@
 // In-place editing uses the same plan records in Walk, the cutaway and Decorate.
 // A moving piece only enters the draft when the pointer is released.
-let interior=null;
+let insideEdit=null;
 function insideWall(at,normal){
   let best=null;
   for(const room of plan.rooms)for(const [a,b,n] of wfRoomLines(room)){
@@ -64,7 +64,7 @@ function insideSamples(target){
     card.ondragstart=null;
     card.setAttribute('aria-pressed','false');
     card.onclick=()=>{
-      if(!interior||interior.floor!==floor)return;
+      if(!insideEdit||insideEdit.floor!==floor)return;
       insideCoat(target,s);
       for(const c of tray.children)c.setAttribute('aria-pressed',String(c===card));
       $('insideTitle').textContent=name+' applied';
@@ -140,28 +140,28 @@ function insideMove(d,e){
   d.next=problem?null:movedObject('items',d.original,tenth(dx+sx),tenth(dy+sy));
   if(!d.frame)d.frame=setTimeout(()=>{
     d.frame=0;
-    if(interior?.pointer?.move===d&&renderer&&!startingRenderer)renderModel();
+    if(insideEdit?.pointer?.move===d&&renderer&&!startingRenderer)renderModel();
   },80);
 }
 function insideDown(e){
-  if(!interior||interior.pointer||e.button!==0||!scene||libraryOpen||walking&&!view)return false;
+  if(!insideEdit||insideEdit.pointer||e.button!==0||!scene||libraryOpen||walking&&!view)return false;
   const hit=insideHit(e),o=hit?.o;
   const move=o&&insideStart(o,hit,e);
-  interior.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,hit,move};
+  insideEdit.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,hit,move};
   if(move)stopSteps();
   return !!move;
 }
 function insideMotion(e){
-  const p=interior?.pointer;
+  const p=insideEdit?.pointer;
   if(!p||p.id!==e.pointerId)return false;
   if(Math.hypot(p.x-e.clientX,p.y-e.clientY)>5)p.moved=true;
   if(p.move&&p.moved)insideMove(p.move,e);
   return !!p.move;
 }
 function insideUp(e,cancel=false){
-  const p=interior?.pointer;
+  const p=insideEdit?.pointer;
   if(!p||e&&p.id!==e.pointerId)return;
-  interior.pointer=null;
+  insideEdit.pointer=null;
   const {move:d,hit}=p;
   if(d?.frame)clearTimeout(d.frame);
   if(cancel){if(d&&p.moved){insideBar();renderModel();}return;}
@@ -240,7 +240,7 @@ function insideParts(){
   }
 }
 function insideMode(on,leaving=false){
-  if(interior)insideUp(null,true);
+  if(insideEdit)insideUp(null,true);
   if(on){
     if(libraryOpen)showFurniture(false);
     if(materialsOpen)showMaterials(false);
@@ -251,10 +251,10 @@ function insideMode(on,leaving=false){
     if(layer!=='objects')chooseLayer('objects');
     if(decorating&&swap)endSwap();
     pick([]);
-    interior={floor};
+    insideEdit={floor};
     loadMaterials();
     insideBar();
-  }else interior=null;
+  }else insideEdit=null;
   const dock=$('insideDock');
   if(decorating){
     $('decorUndo').hidden=$('decorUse').hidden=on;
@@ -287,12 +287,12 @@ function insideDuplicate(o){
   $('insideTitle').textContent='No clear space beside this piece.';
 }
 function setupInsideEdit(){
-  for(const id of ['cutEdit','walkEdit','decorEdit'])$(id).onclick=()=>insideMode(!interior);
+  for(const id of ['cutEdit','walkEdit','decorEdit'])$(id).onclick=()=>insideMode(!insideEdit);
   $('insideClose').onclick=()=>insideMode(false);
   $('insideAdd').onclick=()=>showFurniture(true);
   $('insideUndo').onclick=()=>{
     if(decorating)$('decorUndo').click();else $('undo').click();
-    if(interior)insideBar();
+    if(insideEdit)insideBar();
   };
   $('insideFinish').onclick=insideParts;
   $('insideSwap').onclick=()=>{
