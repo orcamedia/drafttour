@@ -4,7 +4,7 @@ const moodLimit=24;
 function moodPalette(theme){
   const {finishes,palette}=theme;
   return [['Walls',finishes.wall.color],['Floor',finishes.floor.color],['Wood',palette.oak],['Fabric',palette.fabric]]
-    .map(([label,color])=>({label,color}));
+    .map(([label,color])=>({label:TALK.sense(label,'surface'),color}));
 }
 function moodRoom(room){
   const paint=plan.wall_finishes?.findLast(f=>f.room===room.name&&!f.line&&!f.from&&!f.to);
@@ -34,12 +34,12 @@ function moodValidate(board){
 function moodTile(tile,index){
   const picture=tile.color?'<div style="background:'+tile.color+'"></div>':
     '<img data-mood="'+index+'" src="'+tile.image+'" alt="" class="'+(tile.cover?'photo':'piece')+'">';
-  return '<figure>'+picture+'<figcaption>'+escapeText(tile.label)+(tile.color?'<small>'+tile.color.toUpperCase()+'</small>':'')+'</figcaption></figure>';
+  return '<figure>'+picture+'<figcaption translate="no" dir="auto">'+escapeText(tile.label)+(tile.color?'<small>'+tile.color.toUpperCase()+'</small>':'')+'</figcaption></figure>';
 }
 function moodPage(value){
-  const board=moodValidate(value),title=escapeText(board.title||'Mood board');
+  const board=moodValidate(value),title=escapeText(board.title||TALK.say('Mood board'));
   const data=JSON.stringify(board,(key,v)=>key==='image'?true:v).replaceAll('<','\\u003c');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><html lang="${escapeText(TALK.now())}" dir="${TALK.right()?'rtl':'ltr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>${title}</title><style>
 *{box-sizing:border-box}body{max-width:1100px;margin:auto;padding:5vw 4vw;color:#233830;background:#faf8f3;font:16px/1.5 system-ui;overflow-wrap:anywhere}
@@ -51,7 +51,7 @@ img,figure div{display:block;width:100%;aspect-ratio:4/3;background:#efede7;obje
 .photo{object-fit:cover;aspect-ratio:8/3}figcaption{font-size:14px;padding-top:7px}
 @media(max-width:620px){main{grid-template-columns:repeat(2,minmax(0,1fr))}.photo{aspect-ratio:3/2}}
 @media print{body{padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{grid-template-columns:repeat(4,minmax(0,1fr))}}
-</style><header><small>DESIGN &nbsp; / &nbsp; MOOD BOARD</small><h1>${title}</h1><p>${escapeText(board.note)}</p></header>
+</style><header><small>${escapeText(TALK.say('Design'))} / ${escapeText(TALK.say('Mood board'))}</small><h1 dir="auto">${title}</h1><p dir="auto">${escapeText(board.note)}</p></header>
 <main>${board.tiles.map(moodTile).join('')}</main>
 <script type="application/json" id="drafttour-mood-v1">${data}<\/script></html>`;
 }
@@ -70,7 +70,7 @@ function setupMood(){
   let active,selected=-1,busy=false,materials=[],renderer;
   const choice=(id,options)=>$(id).replaceChildren(...options.map(([name,value])=>new Option(name,value)));
   function menus(){
-    choice('moodList',boards.map((b,i)=>[b.title||'Untitled',i]));
+    list.replaceChildren(...boards.map((b,i)=>Object.assign(new Option(b.title||TALK.say('Untitled'),i),{translate:false,dir:'auto'})));
     list.value=String(boards.indexOf(active));
   }
   function select(index){
@@ -142,7 +142,7 @@ function setupMood(){
     if(dragging()||dialog.open)return;
     if(walking)stopSteps();
     if(seed)create(seed);
-    else if(!active)create({title:'Board 1',note:'',tiles:[]});
+    else if(!active)create({title:TALK.say('Board 1'),note:'',tiles:[]});
     else open(active);
     choice('moodSource',[...plan.rooms.map((r,i)=>['Room · '+r.name,'room-'+i]),...Object.keys(roomCollections).map(k=>[collectionTitle(k),k])]);
     sources();
@@ -156,7 +156,7 @@ function setupMood(){
   dialog.onclose=()=>{renderer?.dispose();renderer=null;};
   $('moodDone').onclick=()=>dialog.close();
   list.onchange=()=>open(boards[+list.value]);
-  $('moodNew').onclick=()=>create({title:'Board '+(boards.length+1),note:'',tiles:[]});
+  $('moodNew').onclick=()=>create({title:TALK.say('Board '+(boards.length+1)),note:'',tiles:[]});
   $('moodTitle').oninput=e=>{active.title=e.target.value;menus();};
   $('moodNote').oninput=e=>active.note=e.target.value;
   $('moodCaption').oninput=e=>{
@@ -178,7 +178,7 @@ function setupMood(){
     const g=sample.getContext('2d');
     g.drawImage(photo,0,0,72,72);
     const colors=photoPalette(g.getImageData(0,0,72,72).data,72,72,Object.keys(roomCollections));
-    add(photoRoles.map(role=>({label:title(role),color:colors[role]})));
+    add(photoRoles.map(role=>({label:TALK.say(title(role)),color:colors[role]})));
   });
   $('moodPrev').onclick=()=>move(selected,selected-1);
   $('moodNext').onclick=()=>move(selected,selected+1);
@@ -198,7 +198,7 @@ function setupMood(){
     const key=$('moodSource').value;
     add(key.startsWith('room-')?moodRoom(plan.rooms[+key.slice(5)]):moodPalette(collectionTheme(key)));
   });
-  $('moodAddColor').onclick=()=>run(()=>add([{label:'Accent',color:$('moodColor').value}]));
+  $('moodAddColor').onclick=()=>run(()=>add([{label:TALK.say('Accent'),color:$('moodColor').value}]));
   $('moodAddFinish').onclick=()=>run(async()=>{
     const {name,s}=materials[+$('moodFinish').value];
     const sample=document.createElement('canvas');
@@ -209,14 +209,14 @@ function setupMood(){
     const name=$('moodModel').value;
     renderer??=(await createRenderer(document.createElement('canvas'))).renderer;
     renderer.setSize(560,420);
-    add([{label:pieceLabel(name),image:await catalogThumbnail(renderer,name)}]);
+    add([{label:TALK.say(pieceLabel(name)),image:await catalogThumbnail(renderer,name)}]);
   });
   const photos=files=>run(async()=>{
     if(files.length+active.tiles.length>moodLimit)throw Error('Use up to 24 samples per board.');
     const tiles=[];
     for(const file of files){
       if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>16*1024*1024)throw Error('Choose JPEG, PNG or WebP up to 16 MB each.');
-      tiles.push({label:'Inspiration',image:await smallPicture(file,1440,'image/jpeg'),cover:true});
+      tiles.push({label:TALK.say('Inspiration'),image:await smallPicture(file,1440,'image/jpeg'),cover:true});
     }
     if(tiles.length)add(tiles);
   });

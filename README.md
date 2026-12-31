@@ -3213,7 +3213,9 @@ These stay as they are:
 - the names of settings in a message about a mistake in `plan.yaml`, because they are English in the file
 - where the buttons and panels stand, also in languages that are read from right to left
 
-An editor saved as one file, without Studio, has English and the language of its project. These translations need a native reader too: they are
+An editor saved as one file, without Studio, has English and the language of its project. Switching between them works offline.
+Mood boards and before-and-after pages use the editor language at download time. Titles and captions you type stay as written.
+These translations need a native reader too: they are
 in `drafttour/languages/studio`. `python tools/texts.py missing` lists the texts that have no translation yet. Studio shows those in English.
 
 To have a language corrected, `python tools/corrections.py make dv dhivehi.xlsx` writes a spreadsheet with every text in English and in that language. Whoever

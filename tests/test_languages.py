@@ -108,9 +108,16 @@ class LanguageTests(unittest.TestCase):
         translation, in English: python tools/texts.py missing lists those."""
         now = texts.everything()
         self.assertGreater(len(now), 3500)
+        notices = {t for t in now if 'GPS coordinates' in t or 'GPS metadata' in t or 'local vision model' in t}
+        self.assertGreaterEqual(len(notices), 3)
+        required = notices | {'Mood boards', 'Mood board', 'Match a photo', 'Style room', 'Get colours', 'Before', 'After',
+                              'Before visible percentage', 'partial', 'Design comparison', 'Download comparison', 'Drag to compare',
+                              'Reference photo', 'Record video', 'Download video'}
         for code in languages.CODES:
             own = json.loads((HERE / f'languages/studio/{code}.json').read_text(encoding='utf-8'))
             self.assertGreater(len(own), 3500, code)
+            self.assertFalse(required - own.keys(), (code, required - own.keys()))
+            self.assertFalse([t for t in required if own[t] == t], code)
             self.assertEqual([t for t, said in own.items() if sorted(PLACES.findall(t)) != sorted(PLACES.findall(said)) or not said.strip()], [], code)
             self.assertLess(sum(t not in now for t in own), 100, f'{code}: many texts of Studio have changed. Take the old ones out')
 

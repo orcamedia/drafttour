@@ -109,7 +109,7 @@ function designList(label,otherLabel,{mine,theirs,changed,rest}){
   const parts=part('Changed in '+label,changed)+part('Only in '+label,mine)+part('Only in '+otherLabel,theirs);
   return '<h3>What is different on this floor</h3>'+(parts?'<div class="designParts">'+parts+'</div>':rest.length?'':'<p>Nothing. The two are the same here.</p>')+(rest.length?'<p>'+(parts?'Also different: ':'Different: ')+rest.join(', ')+'.</p>':'');
 }
-function designDrawing(view,other,w,h,highlight){
+function designDrawing(view,other,w,h,highlight,translate=s=>s){
   const scale=Math.max(w,h)/600,margin=scale*20;
   const matches=new Map();
   for(const {key} of other?.objects||[])matches.set(key,(matches.get(key)||0)+1);
@@ -120,13 +120,13 @@ function designDrawing(view,other,w,h,highlight){
     return count&&highlight?'<g opacity=".22">'+svg+'</g>':svg;
   }).join('');
   const names=view.rooms.map(({name,at:[x,y]})=>
-    `<text x="${x}" y="${y}" text-anchor="middle" fill="#143346" stroke="white" stroke-width="${scale*4}" paint-order="stroke" font-size="${scale*15}">${escapeText(name)}</text>`).join('');
-  return {different,svg:`<svg viewBox="${-margin} ${-margin} ${w+2*margin} ${h+2*margin}" role="img" aria-label="Floor plan">
+    `<text x="${x}" y="${y}" text-anchor="middle" fill="#143346" stroke="white" stroke-width="${scale*4}" paint-order="stroke" font-size="${scale*15}">${escapeText(translate(name))}</text>`).join('');
+  return {different,svg:`<svg viewBox="${-margin} ${-margin} ${w+2*margin} ${h+2*margin}" role="img" aria-label="${escapeText(translate('Floor plan'))}">
     <polygon points="${view.outline.join(' ')}" fill="white" stroke="#66818b" stroke-width="${scale*2}"/>
     ${view.floors}${view.structure}${symbols}${names}</svg>`};
 }
 function designCard(label,view,other,w,h,highlight){
-  const heading='<h3>'+escapeText(label)+'</h3>';
+  const heading='<h3 translate="no" dir="auto">'+escapeText(label)+'</h3>';
   if(!view)return heading+'<p>This option has no matching floor.</p>';
   const {different,svg}=designDrawing(view,other,w,h,highlight);
   const area=view.rooms.reduce((n,r)=>n+r.area,0);
@@ -183,7 +183,7 @@ function setupOptions(){
   function open(){
     if(dragging()||saving)return;
     if(walking)stopSteps();
-    select.replaceChildren(...alternatives.map((o,i)=>new Option(o.label,i)));
+    select.replaceChildren(...alternatives.map((o,i)=>Object.assign(new Option(o.label,i),{translate:false,dir:'auto'})));
     select.value='0';
     for(const k of ['designCompare','designSwitch','designDelete','designFilter'])$(k).hidden=!alternatives.length;
     $('designDuplicate').disabled=alternatives.length>=7;
