@@ -807,9 +807,10 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #styleRows{margin:8px 16px 0;padding:0}
 #styleRows li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 #styleRows strong{padding:0 16px;color:#166456}
-#styleRows button{white-space:nowrap}
+#styleRows button{white-space:nowrap;flex:none}
 @media(max-height:480px){#roomStyling .styleFoot{position:static}}
-#roomStyling label{display:flex;align-items:center;font-size:13px;margin:0}
+#roomStyling label{display:flex;align-items:center;gap:8px;font-size:13px;margin:0}
+#roomStyling #styleSurfaces{width:20px;height:20px;min-height:0;margin:0;flex:none}
 #roomStyling #styleApply{flex:auto;background:#164f47;color:white}
 #decorTools button{flex:none}
 @media(max-width:470px){
