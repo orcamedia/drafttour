@@ -30,7 +30,7 @@ function syncFinishRooms(){
 }
 function syncMaterials(){
   syncThemes();
-  syncSkirting();
+  syncSkirting();syncOpeningStyles();
   syncFinishRooms();
   const s=finishNow(),room=finishRoomOf();
   for(const [key,id] of Object.entries(finishTargets)) $(id).setAttribute('aria-pressed',String(key===surface));

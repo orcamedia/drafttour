@@ -3,7 +3,7 @@ const PANES={fixed:'Fixed',left:'Turns, hinges left',right:'Turns, hinges right'
 const GLAZING={clear:'Clear',frosted:'Frosted',tinted:'Tinted',ribbed:'Ribbed'};
 const WINDOW_KEYS=['columns','rows','opens','frame','frame_width','glass','opens_in','inside'];
 const isHatch=o=>o.glass==='none';   // only an opening in the wall, with a sill
-const ownWindow=o=>!isHatch(o)&&WINDOW_KEYS.some(k=>k in o);
+const ownWindow=o=>{o=styledWindow(o);return !isHatch(o)&&WINDOW_KEYS.some(k=>k in o);};
 const paneShares=(v=1)=>Array.isArray(v)?v:Array(v).fill(1);
 function paneGrid(o){ // what every pane does, row by row from the top
   const cols=paneShares(o.columns), rows=paneShares(o.rows); let q=o.opens??'fixed';
@@ -30,6 +30,7 @@ function windowFacing(o,free){ // the side of the wall where the room is, as fac
 }
 // Where the glass of two windows meets at a corner of the building, as corners() in openings.py: for each window what is left out at its two ends, and the wall under it
 function windowCorners(list){
+  list=list.map(styledWindow);
   const out=list.map(()=>null), plain=o=>(ownWindow(o)||isHatch(o))&&!o.shape&&!o.arch&&flat(o), wide=o=>isHatch(o)?0:o.frame_width??45, half=30;
   list.forEach((a,i)=>list.forEach((b,j)=>{
     if(i===j||!plain(a)||!plain(b)) return;
@@ -42,6 +43,7 @@ function windowCorners(list){
 }
 function windowDesign(o,sill,head,free,corner){ // as place() in openings.py: numbers for the tour, or what is wrong
   if(!ownWindow(o)) return null;
+  o=styledWindow(o);
   const side=windowFacing(o,free);if(typeof side==='string') return side;
   const {k,v,long:whole,at}=side, [g0,g1]=corner?.gone||[0,0], long=whole-g0-g1;
   const same=(k===1)!==v, order=r=>same?[...r]:[...r].reverse(), other=same?{}:{left:'right',right:'left',slide_left:'slide_right',slide_right:'slide_left'};
@@ -102,21 +104,23 @@ function openingFields(o){
   const pick=(id,text,list,value)=>`<label>${text}<select id="${id}">`+list.map(([k,t])=>`<option value="${k}"${String(k)===String(value)?' selected':''}>${t}</option>`).join('')+'</select></label>';
   let out='';
   if(o.key==='windows'){
-    const [sill,head]=windowHeights(a), own=ownWindow(a);
-    out='<div class="numbers">'+num('winSill','Sill height',sill,'min="0"')+num('winHead','Top height',head,'min="0"')+'</div>'+pick('winDesign','Panes',[['','Automatic'],['own','My own design'],['none','No glass, only an opening']],isHatch(a)?'none':own?'own':'');
+    const [sill,head]=windowHeights(a), look=styledWindow(a), styled=!!windowStyleOf(a), own=!styled&&ownWindow(a);
+    out='<div class="numbers">'+num('winSill','Sill height',sill,'min="0"')+num('winHead','Top height',head,'min="0"')+'</div>'+pick('winDesign','Panes',[['',styled?'As its style':'Automatic'],['own','My own design'],['none','No glass, only an opening']],isHatch(a)?'none':own?'own':'');
     if(own){
       const text=(v=1)=>Array.isArray(v)?v.join(', '):v, grid=paneGrid(a), cols=grid[0].length;
       out+=`<div class="numbers"><label>Columns<input id="winCols" value="${text(a.columns)}" title="A number, or how wide each is: 1, 2, 1"></label><label>Rows<input id="winRows" value="${text(a.rows)}" title="A number, or how high each is from the top: 1, 3"></label></div>`+
         `<div class="panes" id="winPanes" role="group" aria-label="What each pane does, as you see it from inside" style="display:grid;gap:4px;grid-template-columns:repeat(${Math.min(cols,3)},minmax(0,1fr))">`+
-        grid.map((r,j)=>r.map((w,i)=>`<select data-pane="${j},${i}" aria-label="Row ${j+1}, column ${i+1}" title="Row ${j+1}, column ${i+1}">`+Object.entries(PANES).map(([k,t])=>`<option value="${k}"${k===w?' selected':''}>${t}</option>`).join('')+'</select>').join('')).join('')+'</div>'+
-        '<div class="numbers">'+`<label>Frame colour<input id="winFrame" type="color" value="${escapeText(a.frame||'#1d1d1e')}"></label>`+num('winWide','Frame width',a.frame_width??45,'min="20" max="150"')+'</div>'+
-        pick('winGlass','Glass',Object.entries(GLAZING),a.glass||'clear')+`<label class="check"><input id="winIn" type="checkbox"${a.opens_in?' checked':''}> Opens into the room</label>`;
+        grid.map((r,j)=>r.map((w,i)=>`<select data-pane="${j},${i}" aria-label="Row ${j+1}, column ${i+1}" title="Row ${j+1}, column ${i+1}">`+Object.entries(PANES).map(([k,t])=>`<option value="${k}"${k===w?' selected':''}>${t}</option>`).join('')+'</select>').join('')).join('')+'</div>';
+    }
+    if(own||styled){
+      out+=        '<div class="numbers">'+`<label>Frame colour<input id="winFrame" type="color" value="${escapeText(look.frame||'#1d1d1e')}"></label>`+num('winWide','Frame width',look.frame_width??45,'min="20" max="150"')+'</div>'+
+        pick('winGlass','Glass',Object.entries(GLAZING),look.glass||'clear')+`<label class="check setLine"><input id="winIn" type="checkbox"${a.opens_in?' checked':''}> Opens into the room</label>`;
     }
     if(!isHatch(a)&&!a.shape&&!a.arch) out+=num('winOver','Glass goes on into the ceiling, mm from the wall',a.over??0,'min="0" max="6000"');
   }else{
     const [each,tracks]=doorPanels(a);
-    out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':'<label>Made of<select id="doorGlass">'+doorChoices(doorMade(a),a.slide!=='panel')+'</select></label>')+
-      doorTrimFields(a)+(a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(a))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':'')+(a.fold?'':pick('doorRelief','Carved',[['','Flat'],...Object.entries(DATA.doorReliefs)],a.relief||'')));
+    out=num('doorHigh','Height',a.height??M.doorH,'min="1800"')+(a.passage?'':'<label>Made of<select id="doorGlass">'+doorChoices(doorMade(styledDoor(a)),a.slide!=='panel')+'</select></label>')+
+      doorTrimFields(a)+(a.passage||glassDoor(a)?'':`<label>Colour, with its frame<input id="doorTint" type="color" value="${escapeText(doorColour(styledDoor(a)))}"></label>`+(a.color?'<button id="doorTintOff">Back to its usual colour</button>':'')+(a.fold?'':pick('doorRelief','Carved',[['','Flat'],...Object.entries(DATA.doorReliefs)],styledDoor(a).relief||'')))+doorPartFields(a);
     if(a.slide==='panel'){
       const halves=a.double?2:1;
       out+='<div class="numbers">'+pick('doorPanels','Panels',[2,3,4,5,6].map(n=>[n*halves,n*halves]),each*halves)+pick('doorTracks','Tracks',Array.from({length:Math.min(each,4)-1},(_,i)=>[i+2,i+2]),tracks)+'</div>'+
@@ -133,7 +137,7 @@ function heightProblem(o,key){
 }
 function wireOpenings(){
   wireWindowShapes();
-  wireDoorTrim();
+  wireDoorTrim();wireDoorParts();
   const on=(id,fn)=>{if($(id)) $(id).onchange=()=>fn($(id));}, set=(k,v,usual)=>edit(()=>{const a=current().obj;if(v===usual)delete a[k];else a[k]=v;});
   const size=(id,k,usual)=>on(id,el=>{if(Number.isFinite(el.valueAsNumber)) set(k,el.valueAsNumber,usual?.());else refresh();});
   const within=(id,k,usual,wrong)=>on(id,el=>{ // a height that cannot be built is refused here, not when the plan is saved
@@ -148,20 +152,20 @@ function wireOpenings(){
     const wrong=overProblem(next,current().i);if(wrong){refresh();$('hint').textContent=wrong;return;}
     edit(()=>{const a=current().obj;delete a.head;a.over=v;});
   });
-  size('winWide','frame_width',()=>45);
+  size('winWide','frame_width',()=>usualLook(current().obj,'frame_width')??45);
   within('doorHigh','height',()=>M.doorH,v=>v<1800||v>M.ceil?'The height must be from 1800 mm to the ceiling at '+M.ceil+' mm':'');
-  on('winDesign',el=>edit(()=>{const a=current().obj;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own') a.columns=2;if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];delete a.over;a.glass='none';}}));
+  on('winDesign',el=>edit(()=>{const a=current().obj, look=windowStyleOf(a)?styledWindow(a):{};delete a.style;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own'){a.columns=2;for(const k of WINDOW_KEYS) if(k in look) a[k]=look[k];}if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];delete a.over;a.glass='none';}}));
   for(const [id,k] of [['winCols','columns'],['winRows','rows']]) on(id,el=>{
     const v=el.value.split(/[,;\s]+/).filter(Boolean).map(Number), good=v.length&&v.length<=12&&v.every(n=>n>0&&Number.isFinite(n))&&(v.length>1||Number.isInteger(v[0])&&v[0]<=12);
     if(!good){refresh();$('hint').textContent='Use a number from 1 to 12, or sizes such as 1, 2, 1';return;}
     edit(()=>{const a=current().obj, was=paneGrid(a);a[k]=v.length>1?v:v[0];keepPanes(a,paneShares(a.rows).map((_,j)=>paneShares(a.columns).map((_,i)=>was[j]?.[i]||'fixed')));});
   });
   if($('winPanes')) $('winPanes').onchange=({target:el})=>edit(()=>{const a=current().obj,[j,i]=el.dataset.pane.split(',').map(Number),q=paneGrid(a).map(r=>[...r]);q[j][i]=el.value;keepPanes(a,q);});
-  on('winFrame',el=>set('frame',el.value));on('winGlass',el=>set('glass',el.value,'clear'));on('winIn',el=>set('opens_in',el.checked,false));
+  on('winFrame',el=>set('frame',el.value));on('winGlass',el=>set('glass',el.value,usualLook(current().obj,'glass')||'clear'));on('winIn',el=>set('opens_in',el.checked,false));
   on('doorGlass',el=>edit(()=>makeDoor(current().obj,el.value)));
   on('doorTint',el=>set('color',el.value));
   if($('doorTintOff')) $('doorTintOff').onclick=()=>edit(()=>plainDoor(current().obj));
-  on('doorRelief',el=>set('relief',el.value,''));
+  on('doorRelief',el=>set('relief',el.value||(all.door_style?.relief?'none':''),all.door_style?.relief||''));
   on('doorPanels',el=>edit(()=>{const a=current().obj;delete a.tracks;if(+el.value===(a.double?4:2))delete a.panels;else a.panels=+el.value;}));
   on('doorTracks',el=>edit(()=>{const a=current().obj;delete a.tracks;if(doorPanels(a)[1]!==+el.value)a.tracks=+el.value;}));
 }

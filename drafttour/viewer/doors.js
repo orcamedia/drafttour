@@ -19,13 +19,16 @@ const dress = (g, d, leaf, usual) => { const own = madeOf(d, usual); for (const 
 const box = (mat, w, h, l) => { const m = new T.Mesh(new T.BoxGeometry(w, h, l), mats[mat]); m.castShadow = m.receiveShadow = !mats[mat].transparent && !mats[mat].transmission; if (!m.castShadow) m.renderOrder = 3;
   if (mat !== 'glass' && baked) m.geometry.setAttribute('light', new T.BufferAttribute(new Uint8Array(m.geometry.attributes.position.count * 3).fill(150), 3, true)); return m; };
 const carved = (g, d, W, DH) => { if (!d.relief) return; const f = M(d.frame), len = M(d.v ? d.hole[3] - d.hole[1] : d.hole[2] - d.hole[0]), arch = d.arch && !d.slide && { shape: d.arch.shape, rise: d.arch.rise - d.frame };
-  for (const geo of buildScene.relief(T, d.relief, W, DH - (arch ? f : .05), arch, len - 2 * f)) { if (baked) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); const m = new T.Mesh(geo, mats.door); m.castShadow = m.receiveShadow = true; g.add(m); } };
+  for (const geo of buildScene.relief(T, d.relief, W, DH - (arch ? f : .05), arch, len - 2 * f)) { if (baked) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); const m = new T.Mesh(geo, mats.door); m.castShadow = m.receiveShadow = true; g.add(m); }
+  if (d.relief !== 'panels' && d.relief !== 'arch') { let deep = 0; for (const m of g.children) m.geometry.attributes.position.array.forEach((v, i) => { if (i % 3 === 2) deep = Math.max(deep, Math.abs(v) - .02); }); for (const m of g.children) m.userData = { ...m.userData, deep, low: d.arch || d.relief === 'shaker' ? .91 : d.relief === 'barn' ? .84 : .76 }; } };
+// One light for a whole side would hide what is carved: what lies deeper is darker, and so is what faces down
+const shade = ({ deep, low }, z, up) => Math.min(1.12, (deep ? low + (1 - low) * Math.min(1, Math.max(0, Math.abs(z) - .02) / deep) : 1) * (1 + .3 * up));
 const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
   const g = new T.Group(), W = M(leaf.w), thick = .04;
   if (d.arch && !d.slide) { // under a curve
     const f = M(d.frame), len = M(d.v ? d.hole[3] - d.hole[1] : d.hole[2] - d.hole[0]);
     for (const { mat, geo } of buildScene.archLeaf(T, { shape: d.arch.shape, rise: d.arch.rise - d.frame }, W, len - 2 * f, DH - f, leaf.glass)) { const m = box(mat === 'glass' ? look : mat, 1, 1, 1); if (m.geometry.attributes.light) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); m.geometry.dispose(); m.geometry = geo; g.add(m); }
-    carved(g, d, W, DH); const handle = box('frame', .025, .45, .1); handle.position.set(W - .08, 1.02, .05); g.add(handle); g.userData.leaf = leaf; return g;
+    carved(g, d, W, DH); const handle = box('frame', .025, .45, .1); handle.position.set(W - .08, 1.02, .05); if (!d.parts?.handle) g.add(handle); g.userData.leaf = leaf; return g;
   }
   if (leaf.glass) {
     const wide = (d?.trim?.w || 45) / 1000, half = wide / 2, trim = d?.trim?.c ? 'trim ' + d.trim.c : 'frame'; if (d?.trim?.c) mats[trim] ||= lit(new T.MeshStandardMaterial({ color: d.trim.c, roughness: .45 }));
@@ -33,19 +36,24 @@ const leafMesh = (leaf, DH, lift, look = 'glass', d) => {
     for (const [x, y, w, h] of [[W / 2, .04, W, .08], [W / 2, DH - .08, W, .06], [half, DH / 2, wide, DH - .16], [W - half, DH / 2, wide, DH - .16]]) {
       const b = box(trim, w, h, .04); b.position.set(x, y, 0); g.add(b);
     }
-    const handle = box(trim, .025, .6, .08); handle.position.set(W - .08, 1.05, .05); g.add(handle);
+    const handle = box(trim, .025, .6, .08); handle.position.set(W - .08, 1.05, .05); if (!d?.parts?.handle) g.add(handle);
   } else {
     const p = box(lift ? 'steel' : 'door', W, DH - .06, thick); p.position.set(W / 2, (DH - .06) / 2 + .01, 0); g.add(p);
     if (lift) { g.userData.leaf = leaf; return g; }
     carved(g, d, W, DH);
-    const handle = box('frame', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); g.add(handle);
+    const handle = box('frame', .02, .3, .12); handle.position.set(W - .075, 1.05, .05); if (!d.parts?.handle) g.add(handle);
   }
   g.userData.leaf = leaf; return g;
 };
+const extras = (g, leaf, d, DH) => { if (!d.parts) return g; const more = d.parts, wide = (d.trim?.w || 45) / 1000;
+  for (const { mat, geo } of buildScene.doorParts(T, more, leaf, DH, { slide: d.slide, arch: d.arch, frame: d.frame, wide })) { const key = mat === 'frame' ? d.trim?.c ? 'trim ' + d.trim.c : 'frame' : 'handle ' + mat, q = mat !== 'frame' && buildScene.metal(mat);
+    if (d.trim?.c) mats['trim ' + d.trim.c] ||= lit(new T.MeshStandardMaterial({ color: d.trim.c, roughness: .45 })); if (q) mats[key] ||= lit(new T.MeshStandardMaterial({ color: q.c, roughness: q.r, metalness: baked ? q.m / 2 : q.m }));
+    if (baked) geo.setAttribute('light', new T.BufferAttribute(new Uint8Array(geo.attributes.position.count * 3).fill(150), 3, true)); const m = new T.Mesh(geo, mats[key]); m.userData.deep = 0; m.castShadow = m.receiveShadow = true; g.add(m); }
+  return g; };
 const doors = [];
 for (const f of FL) for (const d of f.P.doors) {
   if (!d.leaves.length) continue; // a passage
-  const DH = M(d.height || f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = dress(leafMesh(leaf, DH, d.lift !== undefined, d.look, d), d, leaf, (f.P.palette || {}).door); m.userData.door = null; group.add(m); return m; }) };
+  const DH = M(d.height || f.P.doorH), item = { f, d, t: 1, to: 1, leaves: d.leaves.map(leaf => { const m = dress(extras(leafMesh(leaf, DH, d.lift !== undefined, d.look, d), leaf, d, DH), d, leaf, (f.P.palette || {}).door); m.userData.door = null; group.add(m); return m; }) };
   item.leaves.forEach(m => m.userData.door = item); doors.push(item);
 }
 const put = (item, leaf, mesh, origin, dir) => {
@@ -111,7 +119,7 @@ function light() {
     if (d.lift !== undefined) { const sum = s => s[3] ? (s[0] + s[1] + s[2]) / s[3] : 0; sides[sum(sides[0]) > sum(sides[1]) ? 1 : 0] = [0, 0, 0, 0]; } // the cabin covers the frame on its side
     const [front, back] = sides.map((s, i) => { const q = s[3] ? s : sides[1 - i]; return q.slice(0, 3).map(a => a / q[3]); });
     leaves.forEach((m, i) => { const a = d.leaves[i], way = d.slide ? a.open : a.shut, same = (d.v ? way[1] : way[0]) > 0; // the leaf's own front is to the left of the way it points
-      for (const b of m.children) { const g = b.geometry, L = g.attributes.light; if (!L) continue; for (let k = 0; k < L.count; k++) { const w = g.attributes.normal.getZ(k) * (same ? 1 : -1), c = w > .5 ? front : w < -.5 ? back : front.map((v, j) => (v + back[j]) / 2); L.setXYZ(k, ...c.map(v => v / 255)); } L.needsUpdate = true; } });
+      for (const b of m.children) { const g = b.geometry, L = g.attributes.light, own = b.userData; if (!L) continue; for (let k = 0; k < L.count; k++) { const w = g.attributes.normal.getZ(k) * (same ? 1 : -1), c = w > .5 ? front : w < -.5 ? back : front.map((v, j) => (v + back[j]) / 2); const f = own.deep === undefined ? 1 : shade(own, g.attributes.position.getZ(k), g.attributes.normal.getY(k)); L.setXYZ(k, ...c.map(v => Math.min(1, v * f / 255))); } L.needsUpdate = true; } });
   }
 }
 // The plan can have doors stand open from the start. Lift doors still wait for the lift.

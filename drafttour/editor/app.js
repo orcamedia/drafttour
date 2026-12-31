@@ -579,7 +579,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','language','date','brand','notes','tour','doors_open','north','sales_plan','outside','skirting','light_files','sections','schema']){
+  for(const key of ['name','language','date','brand','notes','tour','doors_open','window_style','door_style','north','sales_plan','outside','skirting','light_files','sections','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -659,7 +659,7 @@ function sceneObjects(live){
   const designs=designsOf(plan.windows||[]), corners=windowCorners(plan.windows||[]), free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,wall:corners[i]?.wall,arch:windowArch(o),form:windowForm(o,free),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1],v:!o.pose&&vertical(o.at)}));
-  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...(o.relief&&{relief:o.relief}),...doorLook(o),...doorTrim(o)})),...liftsOn().flatMap(l=>l.used.map(s=>({...doorGeometry(s.entry),lift:l.id})))]:[];
+  const doors=live?[...(plan.doors||[]).map(o=>({...doorGeometry(o),height:o.height,arch:doorArch(o),look:typeof o.glass==='string'&&o.glass!=='clear'?o.glass:undefined,...doorDress(styledDoor(o))})),...liftsOn().flatMap(l=>l.used.map(s=>({...doorGeometry(s.entry),lift:l.id})))]:[];
   return {items,windows,doors};
 }
 function makeModel(live=walking,only=null,shut=false){ // only: these items and no others. shut: with every door closed, for a drawing
@@ -714,9 +714,12 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     scene.add(new T.Mesh(geo,mats.get(mat)));
   }
   // Ceiling fittings illuminate the night cutaway without obscuring the floor.
+  const joined={};      // the bars of a window, and the handles of one metal, are one thing to draw
   for(const {geo,mat,g} of building.parts){
-    if(live||g!=='ceil')mesh(geo,mat);
+    if(/^(frame\d|handle )/.test(mat)) (joined[mat]||=[]).push(geo);
+    else if(live||g!=='ceil')mesh(geo,mat);
   }
+  for(const mat in joined) mesh(joinShapes(T,joined[mat]),mat);
   for(const {geo,p,matrix} of buildThings(T,{items,palette:all.palette},library)){
     if(p.cloth) mesh(geo.clone().applyMatrix4(matrix),'cloth '+p.cloth.kind+' '+p.c,p.cloth);
     else mesh(geo.clone().applyMatrix4(matrix),p.diffuser?'lamp':p.clear?'clear '+p.mean:p.shade?'shade '+p.mean:p.mean,undefined,p.diffuser||p.shade||p.clear?null:p.dye);
@@ -751,7 +754,8 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     const curved=vaultMesh(M.tops);if(curved) mesh(curved,'ceil');
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
     const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
-    for(const {geo} of building.glass) scene.add(new T.Mesh(geo,glass));
+    const panes=building.glass.map(g=>g.geo);              // small panes are many, so they are one thing to draw
+    if(panes.length) scene.add(new T.Mesh(joinShapes(T,panes),glass));
   }
   const {boxes:walls,parts}=openWalls([...allDoors().map((o,i)=>({o,grow:live?doors[i].frame:0})),...(plan.windows||[]).map(o=>({o}))],nicheData(live?Infinity:1050));
   const height=live?M.ceil/1000:1.05;
@@ -1089,7 +1093,7 @@ setupSales();
 setupOutside();
 const previewGraphics=setupPreviewGraphics();
 setupLighting();
-setupMaterials();setupSkirting();
+setupMaterials();setupSkirting();setupOpeningStyles();
 setupFurniture();
 setupSwap();
 const openCabinetry=setupCabinetry();

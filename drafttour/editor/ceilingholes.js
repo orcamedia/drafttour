@@ -31,7 +31,7 @@ function skyHoles(i){
   const level=planAt(i), windows=(level.windows||[]).filter(skyWindow);
   return [...(level.ceiling_openings||[]).flatMap((o,n)=>skyFault(o)?[]:[skyOwn(o,n)]),...(windows.length?onFloor(i,()=>{const free=curtainFree();return level.windows.flatMap((o,n)=>skyWindow(o)?skyOfWindow(o,n,free)||[]:[]);}):[])];
 }
-const skyKey=i=>{const l=planAt(i), w=(l.windows||[]).filter(skyWindow);return l.ceiling_openings?.length||w.length?JSON.stringify([l.ceiling_openings,w,all.outside?.roof,models.length,models[i+1]&&planAt(i+1).outline]):'';};
+const skyKey=i=>{const l=planAt(i), w=(l.windows||[]).filter(skyWindow);return l.ceiling_openings?.length||w.length?JSON.stringify([l.ceiling_openings,w,all.window_style,all.outside?.roof,models.length,models[i+1]&&planAt(i+1).outline]):'';};
 function skyRoof(i){                                                // the faces of the roof right over this floor
   if(!all.outside||i!==roofLevel(all.outside,models.length)) return null;
   try{return roofFaces(all.outside,planAt(i));}catch{return null;}

@@ -23,7 +23,9 @@ const doorColour=a=>a.color||(a.finish?DATA.photos[a.finish].color:all.palette?.
 function makeDoor(a,kind){
   delete a.glass;delete a.finish;delete a.color;
   if(kind in GLAZING)delete a.relief;       // glass is not carved
+  else{delete a.bars;delete a.solid_below;} // and wood has no panes
   if(DATA.photos[kind])a.finish=kind;
+  if(kind==='wood'&&(all.door_style?.finish||all.door_style?.color))a.color=all.palette?.door||'#bd9d78';       // not what the plan has for its doors
   if(kind in GLAZING){if(kind!=='clear')a.glass=kind;else if(!glassDoor(a))a.glass=true;}
   else if(glassDoor(a))a.glass=false;
   if(!glassDoor(a)){delete a.frame;delete a.frame_width;}

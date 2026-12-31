@@ -23,18 +23,19 @@ function openingSetFields(given){
   if(list[0].key==='windows'){
     const high=list.map(o=>windowHeights(o.obj));
     return (several?'<div class="row">'+number('o-sill','Sill height',sharedBy(high.map(h=>h[0])))+number('o-head','Top height',sharedBy(high.map(h=>h[1])))+'</div>':'')+
-      tick('o-glazed','Glass from floor to ceiling',list.map(o=>!!o.obj.glazed));
+      (several?manyWindowStyles(list):'')+tick('o-glazed','Glass from floor to ceiling',list.map(o=>!!o.obj.glazed));
   }
   return (list.some(o=>o.obj.passage)?'':tick('o-double','Two leaves',list.map(o=>!!o.obj.double)))+        // an opening without a door has no leaves
     (several?number('o-high','Height',sharedBy(list.map(o=>o.obj.height??M.doorH))):'')+
-    (several&&!list.some(o=>o.obj.passage)?'<label>Made of<select id="o-made">'+doorChoices(sharedBy(list.map(o=>doorMade(o.obj))),!list.some(o=>o.obj.slide==='panel'))+'</select></label>'+
-      (list.some(o=>glassDoor(o.obj))?'':'<label>Colour, with their frames<input type="color" id="o-tint" value="'+escapeText(doorColour(list[0].obj))+'"></label>'):'');
+    (several&&!list.some(o=>o.obj.passage)?'<label>Made of<select id="o-made">'+doorChoices(sharedBy(list.map(o=>doorMade(styledDoor(o.obj)))),!list.some(o=>o.obj.slide==='panel'))+'</select></label>'+
+      (list.some(o=>glassDoor(o.obj))?'':'<label>Colour, with their frames<input type="color" id="o-tint" value="'+escapeText(doorColour(styledDoor(list[0].obj)))+'"></label>')+manyDoorParts(list):'');
 }
 // With one door chosen, at the end of its panel: what holds for the doors of the floor, and of the plan.
 function floorDoorFields(o){
+  if(o.key==='windows') return '<small class="setLine">All windows</small><label>Style of the whole plan<select id="o-allWindows">'+styleOptions(planWindows()?.style||'grid',[])+'</select></label><button id="o-allLook">Doors and windows…</button>';
   if(o.key!=='doors') return '';
   return '<small class="setLine">All doors</small><label>Usual height'+(all.floors?' on this floor':'')+'<input type="number" data-mm id="o-doorHeight" min="0" step="10" value="'+M.doorH+'"></label>'+
-    '<label class="check setLine"><input type="checkbox" id="o-doorsOpen"'+(all.doors_open?' checked':'')+'> Start open in the tour'+(all.floors?', on every floor':'')+'</label>';
+    '<label class="check setLine"><input type="checkbox" id="o-doorsOpen"'+(all.doors_open?' checked':'')+'> Start open in the tour'+(all.floors?', on every floor':'')+'</label><button id="o-allLook">Doors and windows…</button>';
 }
 function wireOpeningSets(){
   const chose=openingsChosen();
@@ -44,6 +45,9 @@ function wireOpeningSets(){
   const said=list=>list.length>1?list.length+(windows?' windows':' doors'):list[0].name;
   const change=(fn,text)=>{const list=openingsChosen();edit(()=>{for(const o of list)fn(o.obj);pickedAs=null;});$('hint').textContent=text(list);}; // they stay chosen as they now are
   const refuse=text=>{fields();$('hint').textContent=text;};
+  if($('o-allLook')) $('o-allLook').onclick=showOpeningStyles;
+  if($('o-allWindows')) $('o-allWindows').onchange=()=>{$('osWindows').value=$('o-allWindows').value;$('osWindows').onchange({target:$('osWindows')});};
+  if($('o-style')) $('o-style').onchange=()=>{const key=$('o-style').value;change(a=>dressWindow(a,key),list=>said(list)+' · '+(OPENING_STYLES.styles[key]?.name||'as the whole plan'));};
   if(windows){
     if(several) for(const [id,key] of [['o-sill','sill'],['o-head','head']]) $(id).onchange=()=>{
       const value=$(id).valueAsNumber, list=openingsChosen();
@@ -82,6 +86,7 @@ function wireOpeningSets(){
     change(a=>{if(value===M.doorH)delete a.height;else a.height=value;},list=>said(list)+' · '+value+' mm high');
   };
   if(several&&pair){
+    wireManyDoorParts(change,said);
     $('o-made').onchange=()=>{
       const kind=$('o-made').value;
       change(a=>makeDoor(a,kind),list=>said(list)+' · '+(DATA.photos[kind]?.name||(kind==='wood'?'wood or paint':GLAZING[kind]+' glass')).toLowerCase());

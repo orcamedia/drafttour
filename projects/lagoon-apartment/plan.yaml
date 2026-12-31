@@ -5,6 +5,8 @@ name: Lagoon Apartment
 accent: "#2f6b5f"
 accent_dark: "#8fc9ba"
 ceiling: 2900
+window_style: steel
+door_style: {color: "#37493f", handle: pull, metal: brass}
 door_height: 2300
 doors_open: true
 lighting: {lamps: 1, night: true}
