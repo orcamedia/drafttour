@@ -44,6 +44,8 @@ def outline(ring, roof):
     return dict(name='Shape', ceiling=2600, outline=ring, walls=[], rooms=[dict(name='Room', rects=[[a + 300, b + 300, a + 2300, b + 2300]])], outside=dict(roof=roof))
 
 
+SPA = [dict(at=[9000, 13800, 12000, 16000], form='oval', name='Spa')]      # near a terrace with a name of its own, and in a deck with one
+NAMED = dict(beside=dict(pools=SPA, plants=[], steps=[], areas=[dict(type='paving', at=[7000, 9500, 15000, 12000], name='Terrace')]), around=dict(pools=SPA, plants=[], steps=[], areas=[dict(type='decking', at=[7000, 11000, 15000, 17500], name='Deck')]))
 BAY = [[8000 + 2500 * math.sin(math.pi * k / 12), 3000 - 2500 * math.cos(math.pi * k / 12)] for k in range(13)]
 
 
@@ -118,6 +120,15 @@ class Outside(unittest.TestCase):
         m = model.parse(shut, SAMPLE)
         if not m.outside.reached:
             self.assertIn('no door leads into the garden', ' '.join(m.warnings)); self.assertNotIn('Garden', m.tour)
+
+    def test_a_pool_leaves_its_name_to_what_lies_beside_it(self):
+        """Around a pool one is at the pool, but a terrace nearby with a name of its own keeps it. A deck that the pool lies in does not take that away."""
+        beside, around = [{q['name']: q for q in load(**NAMED[k]).outside.places} for k in ('beside', 'around')]
+        at = lambda q, x, y: Polygon(q['poly']).contains(Point(x, y))
+        for name, other in (('Terrace', 'Spa'), ('Spa', 'Terrace')):
+            self.assertTrue(at(beside[name], *beside[name]['spot'])); self.assertFalse(at(beside[other], *beside[name]['spot']))
+        self.assertFalse(at(beside['Spa'], 10000, 11500)); self.assertTrue(at(beside['Spa'], 10000, 12500))
+        self.assertTrue(at(around['Spa'], *around['Spa']['spot']) and at(around['Spa'], 10000, 13000))
 
     def test_pool_floor(self):
         """The floor falls from the shallow end to the deep one, which lies on the side that was asked for."""
@@ -555,6 +566,7 @@ class Outside(unittest.TestCase):
         lagoon = outside_shapes.lagoon; made |= {'over water': lagoon(), 'over water, no steps': lagoon(steps=[], pools=[], drop=700), 'over water, a high deck': lagoon(areas=[dict(type='decking', at=[-3000, 7000, 11000, 13000], level=300), dict(type='paving', at=[-3000, 14000, 2000, 18000])], steps=[], low_walls=[dict(at=[-3000, 12700, 1500, 13000])]),
                  'over water, no decks': lagoon(areas=[], steps=[], lights=[])}
         made |= {f'the sea {side}': outside_shapes.shore(side) for side in outside.SIDES} | {'the roof under a deck': outside_shapes.tucked(), 'stairs through a deck': outside_shapes.climbed(), 'the same at both ends': outside_shapes.tucked(overhang_ends=1500), 'a gable with a point': outside_shapes.tucked(overhang_ends=[400, 800], overhang_ridge=[400, 3800]), 'a deck on posts': outside_shapes.timbered(), 'its beams the long way': outside_shapes.timbered(False, along='down', spacing=900, height=240), 'points at both ends': outside_shapes.tucked(overhang_ends=600, overhang_ridge=2000)}
+        made |= {f'a named place {k} a pool': sample(**q) for k, q in NAMED.items()}
         made['trees around'] = sample(beyond='tree', planting='realistic')
         for side, at in dict(right=[17000, 9000], left=[-7000, 9000], down=[9000, 15000], up=[9000, -8000]).items():      # the fence goes on along the top of the beach
             made[f'a gate to the beach {side}'] = outside_shapes.shore(side, fence=dict(type='hedge', beach=900, gates=[dict(at=at, width=1600, leaf='boards'), dict(at=[at[0] + 3000 * (side in ('up', 'down')), at[1] - 4000 * (side in ('left', 'right'))], width=1000)]))

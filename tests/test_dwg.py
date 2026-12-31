@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import plans
 from drafttour import cad, dwg, dxf, model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +40,7 @@ class Dwg(unittest.TestCase):
         return str(path)
 
     def test_both_converters(self):
-        cad.draw(model.load(ROOT / 'projects/lagoon-apartment/plan.yaml'), self.base, 'made')
+        cad.draw(model.load(plans.of('lagoon-apartment')), self.base, 'made')
         want = dxf.read(self.base / 'made.dxf')
         for kind, name, body in (('oda', 'ODAFileConverter', ODA), ('libredwg', 'dwg2dxf', LIBRE)):
             with self.subTest(kind), patch('drafttour.dwg.converter', return_value=(kind, self.program(name, body))):
