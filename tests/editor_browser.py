@@ -347,7 +347,7 @@ class EditorBrowser(unittest.TestCase):
             editor.write(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'), html)
             page = browser.new_page(viewport=dict(width=1100, height=700)); page.goto(html.as_uri())
             for button, move in (('#preview', 'angle+=.1'), ('#decorate', 'angle+=.1'), ('#walk', 'view.yaw+=.1')):
-                page.click(button); page.wait_for_function('scene&&renderer&&!canvas.hidden', timeout=30000)
+                page.click(button); page.wait_for_function('scene&&renderer&&!canvas.hidden&&!walkTimer&&!viewWait', timeout=30000)     # the view before stays for a moment
                 seen = page.evaluate("""move => { const draw = renderer.render, eyes = new Set(), places = new Set();
                     renderer.render = (world, eye) => { if (world === scene) { eyes.add(eye); places.add(eye.quaternion.toArray().join()); } };
                     try { for (let i = 0; i < 3; i++) { eval(move); paint(); } } finally { renderer.render = draw; }
@@ -386,7 +386,7 @@ class EditorBrowser(unittest.TestCase):
             spot = page.evaluate("""() => { const room = plan.rooms.find(r => freeSpot(roomCentre(r), r)), [x, y] = freeSpot(roomCentre(room), room), r = canvas.getBoundingClientRect(), eye = cutawayCamera(r.width / r.height);
                 eye.updateMatrixWorld(); const v = new THREE.Vector3(x / 1000, 0, y / 1000).project(eye); return [r.left + (1 + v.x) * r.width / 2, r.top + (1 - v.y) * r.height / 2]; }""")
             page.mouse.click(*spot, button='right'); self.assertLessEqual({'standHere', 'zoomHere', 'fitView', 'showPlan'}, set(does()))
-            page.click('#planMenu [data-do="standHere"]'); page.wait_for_function('walking&&scene&&!viewWait&&view', timeout=30000)
+            page.click('#planMenu [data-do="standHere"]'); page.wait_for_function('walking&&scene&&!walkTimer&&!viewWait&&view', timeout=30000)
             self.assertFalse(page.evaluate('inYard()'))
 
             name = page.evaluate('outsideNames()[0]'); page.select_option('#jump', label=name)
