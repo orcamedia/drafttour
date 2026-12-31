@@ -27,6 +27,7 @@ function windowForm(o,free){
 }
 // What is wrong with the outline itself.
 function shapeFault(o){
+  o=styledWindow(o);
   if(!('shape' in o)) return '';
   if('arch' in o) return 'It has a shape and an arch. Leave one out';
   if(o.joints) return 'Its glass is divided in a way that goes with a rectangle. Choose My own design under Panes';
@@ -53,14 +54,11 @@ function shapeProblem(o,design,free){
   }))?'A pane that opens has to be a whole rectangle, and the shape cuts one. Let that pane be fixed, or change the columns and rows':'';
 }
 const shapeArea=(form,x0,x1,y0,y1)=>x1-x0<=0||y1-y0<=0?0:buildScene.cells(form,x0,x1,y0,y1).inside.reduce((n,c)=>n+(c.q-c.p)*(c.high[0]+c.high[1]-c.low[0]-c.low[1])/2,0);
-// ---------- ready-made styles. Each sets the shape, the panes and the frame, and leaves the place and the size alone
+// ---------- ready-made windows with a shape. Each sets the shape, the panes and the frame, and leaves the place and the size alone. The others are in openingstyles.js
 const WINDOW_STYLES={
-  picture:['One large pane',{columns:1}], casement:['Two that turn',{columns:2,opens:['left','right']}], sash:['Fixed, and a light on top that opens',{rows:[1,3],opens:[['top'],['fixed']]}],
-  french:['Small panes in white',{columns:3,rows:4,frame:'#f4f3ef',frame_width:40}], steel:['Black steel grid',{columns:4,rows:3,frame:'#1d1d1e',frame_width:25}],
-  slide:['Two that slide',{columns:2,opens:['slide_right','slide_left']}], louvre:['Louvres',{columns:2,opens:'louvre'}], timber:['Thick timber frame',{columns:2,frame:'#6f4a37',frame_width:80}],
   porthole:['Round, with a cross',{shape:'oval',columns:2,rows:2}], arched:['Round top with bars',{arch:'round',columns:3,rows:4,frame:'#6f4a37'}],
   loft:['Follows a roof',{shape:'slope_left',columns:3,frame_width:50}], corner:['L with glass above',{shape:'l_left',columns:2,rows:2}]};
-const STYLE_KEYS=['over','shape','arch','rise','glazed','joints','columns','rows','opens','frame','frame_width'];
+const STYLE_KEYS=['style','over','shape','arch','rise','glazed','joints','columns','rows','opens','frame','frame_width'];
 function setWindowStyle(a,key){
   const heights=windowHeights(a);
   if(a.glazed) [a.sill,a.head]=heights;
@@ -81,13 +79,13 @@ function shapePicture(a){ // the opening from inside, with a handle on every cor
 function windowShapeFields(o){
   if(o.key!=='windows') return '';
   const a=o.obj, now=Array.isArray(a.shape)?'own':a.shape||'';
-  return '<label>Style<select id="winStyle"><option value="">Choose a ready-made style…</option>'+Object.entries(WINDOW_STYLES).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join('')+'</select></label>'+
+  return windowStyleField(a)+
     '<label>Shape<select id="winShape"><option value="">Rectangle'+(a.arch?' with a curved top':'')+'</option>'+Object.entries({...WINDOW_SHAPES,own:'My own outline'}).map(([k,t])=>`<option value="${k}"${k===now?' selected':''}>${t}</option>`).join('')+'</select></label>'+
     (a.shape&&!shapeFault({...a,frame_width:1})?shapePicture(a):'');
 }
 const ownOutline=a=>shapePoints(a.shape==='oval'?'octagon':a.shape||[[0,0],[1,0],[1,1],[0,1]],...shapeSize(a));
 function wireWindowShapes(){
-  if($('winStyle')) $('winStyle').onchange=e=>{if(e.target.value) edit(()=>setWindowStyle(current().obj,e.target.value));};
+  if($('winStyle')) $('winStyle').onchange=e=>edit(()=>dressWindow(current().obj,e.target.value));
   if($('winShape')) $('winShape').onchange=e=>edit(()=>{const a=current().obj,v=e.target.value;if(v==='own')a.shape=ownOutline(a);else if(v)a.shape=v;else delete a.shape;if(v){for(const k of ['arch','rise','joints','over']) delete a[k];}});
   wireShapePicture();
 }
@@ -113,9 +111,9 @@ function wireShapePicture(){
 }
 // The frame of a glass door: a colour and how wide its sides are.
 const doorTrim=o=>glassDoor(o)&&!o.passage&&(o.frame||o.frame_width)?{trim:{...(o.frame&&{c:o.frame}),...(o.frame_width&&{w:o.frame_width})}}:{};
-const doorTrimFields=a=>a.passage||!glassDoor(a)?'':`<div class="numbers"><label>Frame colour<input id="doorFrame" type="color" value="${escapeText(a.frame||all.palette?.frame||'#1d1d1e')}"></label><label>Frame width<input id="doorFrameWide" type="number" data-mm step="any" min="20" max="150" value="${a.frame_width??45}"></label></div>`+(a.frame?'<button id="doorFrameOff">Back to the usual frame colour</button>':'');
+const doorTrimFields=a=>a.passage||!glassDoor(a)?'':`<div class="numbers"><label>Frame colour<input id="doorFrame" type="color" value="${escapeText(styledDoor(a).frame||all.palette?.frame||'#1d1d1e')}"></label><label>Frame width<input id="doorFrameWide" type="number" data-mm step="any" min="20" max="150" value="${styledDoor(a).frame_width??45}"></label></div>`+(a.frame?'<button id="doorFrameOff">Back to the usual frame colour</button>':'');
 function wireDoorTrim(){
   if($('doorFrame')) $('doorFrame').onchange=e=>edit(()=>{current().obj.frame=e.target.value;});
   if($('doorFrameOff')) $('doorFrameOff').onclick=()=>edit(()=>{delete current().obj.frame;});
-  if($('doorFrameWide')) $('doorFrameWide').onchange=e=>{const v=e.target.valueAsNumber;if(!(v>=20&&v<=150)){refresh();$('hint').textContent='The frame must be from 20 to 150 mm wide';return;}edit(()=>{const a=current().obj;if(v===45)delete a.frame_width;else a.frame_width=v;});};
+  if($('doorFrameWide')) $('doorFrameWide').onchange=e=>{const v=e.target.valueAsNumber;if(!(v>=20&&v<=150)){refresh();$('hint').textContent='The frame must be from 20 to 150 mm wide';return;}edit(()=>{const a=current().obj;if(v===(all.door_style?.frame_width??45))delete a.frame_width;else a.frame_width=v;});};
 }

@@ -55,7 +55,7 @@ def outdoors(m, name):
 def made(d):
     """What a door is made of, when the plan says so."""
     said = photofinish.KINDS[d.finish]['name'] + (f', {d.color}' if d.color else '') if d.finish else f'Painted {d.color}' if d.color else ''
-    carved = doors.RELIEFS[d.relief] if getattr(d, 'relief', None) else ''; return f'{said}. {carved}' if said and carved else said or carved
+    carved = doors.RELIEFS[d.relief] if getattr(d, 'relief', None) else ''; more = doors.said(d); return '. '.join(q[0].upper() + q[1:] for q in (said, carved, more) if q)
 
 
 def door(m, mark, d):
@@ -167,7 +167,7 @@ def sheet(m, page, lines, k, n, pages):
         picture(ax, r, 54, y - 5.8, k)
         text(schedule.clip(between(r), 44), 76, y + (2.6 if r['floor'] else 0), 8, weight='bold')
         if r['floor']: text(schedule.clip(r['floor'], 44), 76, y - 3.2, 7, MUTED)
-        text(schedule.clip(r['type'] + (f', {top(r)}' if r['arch'] or r['shape'] else '') + (f" · {r['made']}" if r.get('made') else ''), 56), 158, y + 2.6, 8)
+        text(schedule.clip(r['type'] + (f', {top(r)}' if r['arch'] or r['shape'] else '') + (f" · {r['made']}" if r.get('made') else ''), 72), 158, y + 2.6, 8)
         text(schedule.clip(r['how'], 62), 158, y - 3.2, 7, MUTED)
         text(f"{r['width']}  ×  {r['height']}", 256, y + 2.6, 8)
         text(f"{ft_in(r['width'])}  ×  {ft_in(r['height'])}", 256, y - 3.2, 7, IMP)
@@ -202,6 +202,9 @@ def picture(ax, r, x, y, k):
     marks = []
     if r['kind'] == 'door':
         f, n = o.frame, r['count']; each = (W - 2 * f) / n
+        for i in range(n) if o.relief or o.parts else ():       # what is on each leaf, from its own hinge
+            back = r['hand'] == 'right' if r['hand'] else i % 2
+            for l in doors.face(o, each, high - (r['arch']['rise'] if r['arch'] else f)): marks += draw([(f + (i + 1) * each - x if back else f + i * each + x, z) for x, z in l], color=MUTED, lw=.35)
         for i in range(n + 1): marks += draw([(f + i * each, 0), (f + i * each, crown(f + i * each) if i in (0, n) else high)], lw=.4)
         hinges = [r['hand']] if r['hand'] else ['left', 'right'] if o.double and not o.slide and not o.fold else []
         for i, side in enumerate(hinges):

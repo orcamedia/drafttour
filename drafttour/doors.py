@@ -7,7 +7,11 @@ import math
 
 from shapely.geometry import LineString
 
-RELIEFS = dict(panels='Panelled', arch='Panelled, with an arch')      # what is carved on a leaf of wood
+FLAT = 'none'                                             # nothing carved, where door_style of the plan has it
+RELIEFS = dict(panels='Panelled', arch='Panelled, with an arch', shaker='Shaker frame', three='Three panels', six='Six panels', grooves='Upright grooves', louvred='Louvred', barn='Barn door with braces')      # what is carved on a leaf of wood
+HANDLES = dict(lever='Lever', knob='Round knob', bar='Short bar', pull='Long pull', none='No handle')
+METALS = dict(black='Black', chrome='Chrome', brass='Brass')
+BARS, BELOW = (6, 10), (200, 1400)                         # most bars across and up in the glass of a door, and how high its solid part may be
 KINDS = dict(wall='hangs on the face of the wall', pocket='slides into the wall', panel='glass panels inside the opening')
 
 
@@ -73,6 +77,52 @@ def fold(at, v, s, firsts, glass):
     return dict(leaves=leaves, arrow=[], park=[], back=[], block=[], rail=None)
 
 
+def wrong(o, where, bad):
+    """Says what is wrong with the handle, and with the bars and the solid part of glass. For a door and for door_style."""
+    before = len(bad)
+    if 'handle' in o and (not isinstance(o['handle'], str) or o['handle'] not in HANDLES): bad.append(f'{where}: handle must be ' + ', '.join(HANDLES))
+    if 'metal' in o and (not isinstance(o['metal'], str) or o['metal'] not in METALS): bad.append(f'{where}: metal must be ' + ', '.join(METALS))
+    q, whole = o.get('bars', [1, 1]), lambda v: isinstance(v, int) and not isinstance(v, bool)
+    if not isinstance(q, list) or len(q) != 2 or not all(whole(v) and 1 <= v <= most for v, most in zip(q, BARS)): bad.append(f'{where}: bars must be how many panes across and up, such as [2, 5], at most {BARS[0]} and {BARS[1]}')
+    low = o.get('solid_below', BELOW[0])
+    if isinstance(low, bool) or not isinstance(low, (int, float)) or not BELOW[0] <= low <= BELOW[1]: bad.append(f'{where}: solid_below must be from {BELOW[0]} to {BELOW[1]} mm')
+    return len(bad) > before
+
+
+def parts(o):
+    """What the tour adds to the leaves: bars and a solid part in glass, and a handle. A metal alone is for a short bar."""
+    kind = o.get('handle') or ('bar' if 'metal' in o else None)
+    return {**({'bars': o['bars']} if 'bars' in o else {}), **({'below': o['solid_below']} if 'solid_below' in o else {}), **({'handle': kind, 'metal': o.get('metal', 'black')} if kind else {})}
+
+
+def said(o):
+    """The handle and the glass of a door in words, for the schedule."""
+    q = getattr(o, 'parts', None) or {}
+    out = [f'glass in {q["bars"][0]} × {q["bars"][1]}'] if q.get('bars', [1, 1]) != [1, 1] else []
+    if 'below' in q: out.append(f'solid up to {q["below"]:g}')
+    if 'handle' in q: out.append(HANDLES[q['handle']].lower() + ('' if q['handle'] == 'none' else f' in {METALS[q["metal"]].lower()}'))
+    return ', '.join(out)
+
+
+def face(o, W, high):
+    """Lines on the picture of a leaf in the schedule: [[x, z], [x, z]] from its hinge side and the floor. As relief, carve and doorParts in viewer/scene.js."""
+    q, side, mid = getattr(o, 'parts', None) or {}, min(110, W * .16), high * .43
+    frame = lambda a, b, y0, y1: [[[a, y0], [b, y0], [b, y1], [a, y1], [a, y0]]] if b - a > 1 and y1 - y0 > 1 else []
+    up = lambda xs, y0, y1: [[[x, y0], [x, y1]] for x in xs]
+    if all(leaf['glass'] for leaf in o.leaves):
+        (cols, rows), low = q.get('bars', [1, 1]), q.get('below', 80)
+        return up([45 + (W - 90) * i / cols for i in range(1, cols)], low, high - 110) + [[[45, z], [W - 45, z]] for z in ([low] if 'below' in q else []) + [low + (high - 110 - low) * i / rows for i in range(1, rows)]]
+    two = [(200, mid), (mid + 100, high - side)]
+    if o.relief in ('panels', 'arch'): return frame(side, W - side, 130, high * .3 - 50) + frame(side, W - side, high * .3 + 50, high - side)
+    if o.relief == 'three': each = (high - side - 60) / 3; return [l for i in range(3) for l in frame(side, W - side, 130 + each * i, 60 + each * (i + 1))]
+    if o.relief == 'six': room = high - side - 270; cut = [150, 150 + room * .36, 210 + room * .36, 210 + room * .82, 270 + room * .82, high - side]; return [l for i in (0, 2, 4) for a, b in ((side, W / 2 - 30), (W / 2 + 30, W - side)) for l in frame(a, b, cut[i], cut[i + 1])]
+    out = [l for z0, z1 in two for l in frame(side, W - side, z0, z1)] if o.relief in ('shaker', 'louvred', 'barn') else []
+    if o.relief == 'grooves': out += up([W * i / max(2, round(W / 100)) for i in range(1, max(2, round(W / 100)))], 0, high)
+    if o.relief == 'louvred': out += [[[side, z0 + (z1 - z0) * i / 8], [W - side, z0 + (z1 - z0) * i / 8]] for z0, z1 in two for i in range(1, 8)]
+    if o.relief == 'barn': out += [[[side, two[0][0]], [W - side, two[0][1]]], [[W - side, two[1][0]], [side, two[1][1]]]]
+    return out
+
+
 def pieces(a, b, gaps):
     """What is left of a line from a to b without its gaps."""
     out = []
@@ -109,8 +159,9 @@ def in_partitions(m, given, walls):
             p.doors.append([start + max(0, u), start + min(long, v)])
             if p.thickness < 40:
                 d.screen = True
-                if 'glass' not in o and not (d.finish or d.color):
+                if 'glass' not in o and not ('finish' in o or 'color' in o):
                     for leaf in d.leaves: leaf['glass'] = True
+                if all(leaf['glass'] for leaf in d.leaves): d.finish, d.color, d.relief, d.trim = [None if k in d.took else getattr(d, k) for k in ('finish', 'color', 'relief')] + [{} if d.took else d.trim]; d.parts = {k: q for k, q in d.parts.items() if dict(bars='bars', below='solid_below').get(k) not in d.took}
         gaps = []
         for a, b in sorted([*p.gaps, *p.doors]):
             if gaps and a <= gaps[-1][1]: gaps[-1] = [gaps[-1][0], max(b, gaps[-1][1])]

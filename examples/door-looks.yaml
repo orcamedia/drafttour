@@ -1,0 +1,27 @@
+# One style for all windows, one look for all doors, and doors that differ from it. A door shows what it says itself, and otherwise what door_style says.
+name: Doors and windows in one style
+ceiling: 2700
+outline: [[0,0],[11200,0],[11200,5000],[0,5000]]
+walls: [[0,0,11200,150],[0,4850,11200,5000],[0,0,150,5000],[11050,0,11200,5000]]
+window_style: {style: casement, frame: '#eceae3'}
+door_style: {color: '#e9e6dd', relief: shaker, bars: [2,5], handle: lever, metal: brass}
+windows:
+  - {at: [0,900,150,1700], sill: 900, head: 2100}
+  - {at: [0,2300,150,4300], sill: 500, head: 2300}
+  - {at: [11050,900,11200,1500], sill: 1300, head: 2100, glass: frosted}
+  - {at: [11050,2200,11200,4400], sill: 900, head: 2200, style: steel}
+doors:
+  - {at: [500,0,1400,150], swing: down, hinge: left}
+  - {at: [1800,0,2700,150], swing: down, hinge: left, relief: grooves, color: '#7d8f86'}
+  - {at: [3100,0,4000,150], swing: down, hinge: left, relief: louvred, color: '#f4f3ef', handle: knob}
+  - {at: [4400,0,5300,150], swing: down, hinge: left, relief: three, finish: walnut_veneer}
+  - {at: [5700,0,6600,150], swing: down, hinge: left, relief: six, color: '#2f3b46', handle: knob}
+  - {at: [7000,0,7900,150], swing: down, hinge: left, relief: none, finish: oak_planks, handle: pull, metal: black}
+  - {at: [9200,0,10200,150], swing: down, hinge: left, slide: wall, relief: barn, finish: oak_planks, handle: pull, metal: black}
+  - {at: [600,4850,1500,5000], swing: up, hinge: left, glass: true}
+  - {at: [2200,4850,3100,5000], swing: up, hinge: right, glass: true, solid_below: 800, bars: [2,3]}
+  - {at: [4100,4850,5700,5000], swing: up, double: true, frame: '#1d1d1e', bars: [2,4], metal: black}
+  - {at: [6900,4850,8100,5000], swing: up, hinge: left, fold: true}
+  - {at: [9100,4850,10000,5000], swing: up, hinge: left, relief: grooves, arch: round, height: 2300, handle: bar, metal: chrome}
+rooms:
+  - {name: Showroom, rects: [[150,150,11050,4850]], stand: [5600,4200], look: [4900,200]}

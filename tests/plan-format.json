@@ -1,5 +1,5 @@
 {
- "schema": 46,
+ "schema": 47,
  "known": {
   "arches": [
    "corners",
@@ -119,7 +119,13 @@
   ],
   "door reliefs": [
    "arch",
-   "panels"
+   "barn",
+   "grooves",
+   "louvred",
+   "panels",
+   "shaker",
+   "six",
+   "three"
   ],
   "fabrics": [
    "boucle",
@@ -529,6 +535,7 @@
   "settings of door": [
    "arch",
    "at",
+   "bars",
    "color",
    "curtains",
    "double",
@@ -537,17 +544,20 @@
    "frame",
    "frame_width",
    "glass",
+   "handle",
    "height",
    "hinge",
    "id",
    "inset",
    "line",
+   "metal",
    "outside",
    "panels",
    "passage",
    "relief",
    "rise",
    "slide",
+   "solid_below",
    "swing",
    "thickness",
    "tracks"
@@ -989,6 +999,7 @@
    "date",
    "dimensions",
    "door_height",
+   "door_style",
    "doors",
    "doors_open",
    "environment",
@@ -1029,6 +1040,7 @@
    "tour",
    "wall_finishes",
    "walls",
+   "window_style",
    "windows"
   ],
   "settings of wall": [
@@ -1079,6 +1091,7 @@
    "rows",
    "shape",
    "sill",
+   "style",
    "thickness"
   ],
   "shower metals": [

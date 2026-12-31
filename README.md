@@ -537,6 +537,41 @@ doors:
 The door is glass too, unless you add `glass: false`. It can also slide along the glass with `slide: wall`. On a partition at an
 angle, give the door a `line` on it instead of `at`. A partition with a `thickness` of 40 or more is a solid wall, and its doors are wooden.
 
+## One style for all windows and doors
+
+A plan can say once what its windows and its doors look like. Every window and door follows it, also one you add later or import,
+until it says something else itself. A plan without these two lines has the usual black windows and plain doors.
+
+```yaml
+window_style: casement                                   # or {style: casement, frame: '#eceae3', frame_width: 60, glass: frosted}
+door_style: {finish: oak_planks, relief: shaker, handle: lever, metal: black, bars: [2, 5]}
+windows:
+  - {at: [0, 900, 150, 1700], sill: 900}                 # follows the plan
+  - {at: [11050, 2200, 11200, 4400], style: steel}       # has a style of its own
+```
+
+| `style` | What it is |
+| --- | --- |
+| `grid` | Black panes in a grid, as windows have without a style |
+| `picture` | Large fixed panes in a slim black frame |
+| `casement`, `timber` | Panes that open at the sides, in white or in dark brown |
+| `awning` | Panes with their hinges at the top, over fixed glass in a tall window |
+| `sliding` | Two panes that slide, or four in a wide window |
+| `cottage` | Many small white panes |
+| `steel` | Thin black bars |
+| `louvre` | Glass louvres |
+
+The style works out how many panes there are from the size of each window. Nothing opens under an arch or in a round window. A window with
+`columns`, `rows`, `opens` or `joints`, or with `glass: none`, keeps its own design.
+
+`door_style` takes `finish`, `color`, `relief`, `handle` and `metal`, and for doors of glass `frame`, `frame_width`, `bars` and `solid_below`:
+see [how a door looks](#how-a-door-looks). A door with a `finish` or `color` of its own has neither from the plan, and `relief: none` gives it a
+flat leaf. Doors of glass have the frame colour of the windows unless `door_style` has a `frame`. Lifts and passages follow neither line.
+
+In Studio, open **Materials & styles** and then **Doors and windows**. It has ready-made looks for the doors too, and a button that makes the ones
+that differ follow the plan again. A single window has **Style** in its panel. Hold Shift and select several windows to give them all one style.
+[examples/door-looks.yaml](examples/door-looks.yaml) shows every kind of door.
+
 ## Windows of your own design
 
 A window has black panes that follow from its size. Any of these gives it a design of its own:
@@ -589,8 +624,8 @@ windows:
 With `glass: none` it is a hole in the wall. Every wall finish runs up to the outline. Framed panels leave out a
 frame that it would cut. A shape and an `arch` do not go together.
 
-In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** fills in the shape, the panes and the frame
-of common windows in one step. See [a room with several](examples/window-shapes.yaml).
+In Studio, **Shape** has the same list, and **My own outline** has corners to drag. **Style** has the [styles for the whole plan](#one-style-for-all-windows-and-doors),
+and a porthole, an arched, a loft and a corner window that fill in the shape, the panes and the frame in one step. See [a room with several](examples/window-shapes.yaml).
 
 ### Curved ceilings
 
@@ -652,6 +687,25 @@ Its top is the ceiling, so leave out `head`. In Studio it is **Glass goes on int
 For glass around a corner of the house, let two windows both reach over the whole corner. With the same `sill`, `head` and
 `frame_width`, and a design such as `columns` for both, their glass meets at one slim post. With `glass: none` for both, the corner is open.
 See [a house with all of these](examples/roof-windows.yaml).
+
+### How a door looks
+
+```yaml
+doors:
+  - {at: [500, 0, 1400, 150], swing: down, hinge: left, relief: louvred, color: '#f4f3ef', handle: knob, metal: brass}
+  - {at: [2200, 4850, 3100, 5000], swing: up, hinge: right, glass: true, solid_below: 800, bars: [2, 3]}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `relief` | What a solid leaf has on both faces: `panels`, `arch`, `shaker`, `three` or `six` panels, `grooves`, `louvred`, or `barn` for boards with braces |
+| `bars` | Panes across and up in a door of glass: `[2, 5]`. At most 6 and 10 |
+| `solid_below` | The part of a door of glass that is solid, from the floor up to this height: 200 to 1400 mm |
+| `handle` | `lever`, `knob`, `bar`, `pull` (a long one) or `none` |
+| `metal` | `black`, `chrome` or `brass` |
+
+A door without `handle` and `metal` has the usual black one. A door that slides past another leaf or folds has a flat plate to hold, whichever
+handle you choose, so it can still open. The door and window schedule names all of this and draws it.
 
 ### The frame of glass doors
 
@@ -1467,7 +1521,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, and version 46 a `curve` in a ceiling. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, version 46 a `curve` in a ceiling, and version 47 `window_style`, `door_style`, and handles and more looks for doors. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

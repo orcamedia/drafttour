@@ -28,7 +28,7 @@ import yaml
 import plans
 import outside_shapes
 import test_dxf_lifts
-from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
+from drafttour import brand, cad, collection, curtains, editor, glb, ids, languages, lifts, model, models, openingstyles, outside, packet, packs, places, pools, roomnames, salesplan, schedule, stairs, studio, team, web, workspace
 from test_collection import apart, crate
 from test_ids import named
 
@@ -1440,6 +1440,81 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('doorTrim(plan.doors[0])'), dict(trim=dict(c='#223344'))); check()
             browser.close()
         self.assertEqual(errors, [])
+
+    @contextmanager
+    def openings_alike(self):
+        """Studio, with a check that it has the same windows and doors as the build."""
+        errors, root = [], Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            start, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            browser = launch(runtime)
+            page = browser.new_page(viewport={'width': 1440, 'height': 900})
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.set_default_timeout(10000)
+            check = lambda: model.parse(yaml.safe_load(page.evaluate('planYaml()')), start)
+
+            def same():
+                m = check(); his = web.data(m, m.floors); mine = page.evaluate('tourData().floors[0]')
+                for a, b in zip(mine['windows'], his['windows'], strict=True):
+                    a, b = ({k: v for k, v in (q.get('design') or {}).items() if k not in ('moves', 'glassLines')} for q in (a, b))
+                    for k in ('us', 'zs', 'ends'):
+                        for x, y in zip(a.pop(k, []), b.pop(k, []), strict=True): self.assertAlmostEqual(x, y, delta=.11)
+                    self.assertEqual(a, b)
+                look = lambda d: [d.get(k) for k in ('relief', 'cloth', 'paint', 'trim', 'parts')] + [[bool(l['glass']) for l in d['leaves']]]
+                self.assertEqual([look(d) for d in mine['doors']], json.loads(json.dumps([look(d) for d in his['doors']])))
+                return m
+            def show(name):
+                start.write_text((root / f'examples/{name}.yaml').read_text(encoding='utf-8'), encoding='utf-8')
+                editor.write(model.load(start), html); page.goto('about:blank'); page.set_content(html.read_text(encoding='utf-8'))
+            yield page, show, same
+            browser.close()
+        self.assertEqual(errors, [])
+
+    def test_one_style_for_all_openings(self):
+        """A style for the whole plan gives the same windows and doors in Studio as in the build."""
+        with self.openings_alike() as (page, show, same):
+            for name in ('door-looks', 'garden-house', 'windows-and-doors', 'arches', 'roof-windows', 'window-shapes'):
+                show(name)
+                for style in openingstyles.STYLES:
+                    page.evaluate("s=>{all.window_style={style:s,glass:'tinted'};all.door_style={color:'#59645d',relief:'louvred',frame_width:60,bars:[2,4],handle:'lever',metal:'brass'};}", style)
+                    with self.subTest(plan=name, style=style): same()
+
+    def test_choosing_a_style_for_openings(self):
+        """The settings for the whole plan, a style for one window or several, and what has a look of its own goes first."""
+        with self.openings_alike() as (page, show, same):
+            show('styled-home')
+            page.evaluate("selected='windows-0';refresh()"); page.click('#o-allLook')
+            page.select_option('#osWindows', 'casement'); self.assertEqual(page.evaluate('all.window_style'), 'casement')
+            m = same(); self.assertTrue(all(w.design['frame'] == '#f4f3ef' for w in m.windows))
+            page.locator('#osFrame').evaluate("e=>{e.value='#223344';e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));}")
+            self.assertEqual(page.evaluate('all.window_style'), dict(style='casement', frame='#223344'))
+            page.select_option('#osMade', 'walnut_veneer'); page.select_option('#osRelief', 'panels')
+            m = same(); self.assertEqual({(d.finish, d.relief) for d in m.doors}, {('walnut_veneer', 'panels')})
+            page.evaluate("selected='windows-0';refresh()")
+            page.select_option('#winStyle', 'steel'); self.assertEqual(page.evaluate('plan.windows[0].style'), 'steel')
+            self.assertEqual(same().windows[0].design['wide'], 25)
+            seen = page.evaluate('designsOf(plan.windows)[0].us.length')
+            page.select_option('#winDesign', 'own')                                                    # it starts from the panes that are there
+            self.assertEqual((page.evaluate("[plan.windows[0].style??0,ownPanes(plan.windows[0])]"), len(same().windows[0].design['us'])), ([0, True], seen))
+            page.click('#o-allLook'); page.click('#osWindowsFollow'); self.assertEqual(same().windows[0].design['frame'], '#223344')
+            page.evaluate("pick(['windows-1','windows-2']);refresh()"); page.select_option('#o-style', 'louvre')
+            self.assertEqual([w.get('style') for w in page.evaluate('plan.windows')][:4], [None, 'louvre', 'louvre', None]); same()
+            page.evaluate("selected='doors-0';refresh()")
+            page.select_option('#doorRelief', ''); page.select_option('#doorGlass', 'wood')            # flat and painted, where the others are carved walnut
+            m = same(); self.assertEqual((m.doors[0].relief, m.doors[0].finish, bool(m.doors[0].color)), (None, None, True))
+            page.click('#undo'); page.click('#undo'); self.assertEqual(same().doors[0].finish, 'walnut_veneer')
+            page.select_option('#osReady', 'classic'); m = same()
+            self.assertEqual({(d.finish, d.color, d.relief, d.parts['handle'], d.parts['metal']) for d in m.doors}, {(None, '#f1efe9', 'six', 'knob', 'brass')})
+            page.select_option('#doorHandle', 'pull'); self.assertEqual(same().doors[0].parts, dict(handle='pull', metal='brass'))        # the metal is still that of the plan
+            page.select_option('#doorGlass', 'frosted'); page.select_option('#doorBars', '2,5'); page.select_option('#doorBelow', '800')
+            m = same(); self.assertEqual((m.doors[0].parts['bars'], m.doors[0].parts['below'], m.doors[0].look), ([2, 5], 800, 'frosted'))
+            page.select_option('#doorGlass', 'wood'); self.assertNotIn('bars', same().doors[0].parts)
+            page.click('#osDoorsFollow'); m = same(); self.assertEqual({d.parts['handle'] for d in m.doors}, {'knob'}); self.assertTrue(page.locator('#osDoorsFollow').is_hidden())
+            page.evaluate("pick(['doors-0','doors-1']);refresh()"); page.select_option('#o-relief', 'barn'); page.select_option('#o-handle', 'pull'); page.select_option('#o-metal', 'black')
+            m = same(); self.assertEqual({(d.relief, d.parts['handle'], d.parts['metal']) for d in m.doors[:2]}, {('barn', 'pull', 'black')})
+            page.select_option('#o-relief', ''); page.select_option('#o-handle', 'knob'); m = same()
+            self.assertEqual({(d.relief, d.parts['handle']) for d in m.doors[:2]}, {(None, 'knob')})
+            page.evaluate('makeModel(true)')
 
     def test_curtains(self):
         """Studio hangs curtains where the build does, shows them on the plan and in the walk, and says what is wrong."""
