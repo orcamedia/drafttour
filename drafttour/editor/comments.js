@@ -91,6 +91,7 @@ function listComments(){
   commentsGone=spots.map(s=>s.gone?'x':s.floor).join();
   const left=list.filter(c=>!c.done).length, s=review?.sign;
   $('commentsBadge').textContent=!review?'':left?left+' to do':list.length?'All done':'None';
+  menuNotes();
   $('clearComments').hidden=!review;
   $('loadComments').textContent=review?'Load another':'Load review';
   $('commentsState').textContent=!review?'Load the review file your client sent back to see the comments on the plan.':

@@ -6493,6 +6493,13 @@ class EditorBrowser(unittest.TestCase):
             page.click('#trace'); away('#panel'); self.assertTrue(value('tracing'))
             page.keyboard.press('Escape'); self.assertFalse(value('tracing'))
             page.click('#menuTrace'); value("plan.reference=null;refresh()"); away('#panel'); away('#menuTrace')
+            # what waits in the Project menu shows on its name
+            dot = "getComputedStyle(menuProject,'::after').width"
+            self.assertEqual([value(dot), value("menuProject.dataset.note||''")], ['auto', ''])            # nothing waits
+            value("$('layoutBadge').textContent='2 problems';menuNotes()")
+            self.assertEqual([value(dot), page.get_attribute('#menuProject', 'title'), page.get_attribute('#menuProject', 'aria-label')], ['7px', '2 problems', 'Project · 2 problems'])
+            value("$('layoutBadge').textContent='';menuNotes()")
+            self.assertEqual([value(dot), page.get_attribute('#menuProject', 'aria-label')], ['auto', 'Project'])
             # the button beside the views keeps the panel open, as a column with every group, and that is remembered
             page.click('#panelToggle')
             shown('#browseLevels'); shown('#openDesigns'); shown('#groupBuild'); away('#panelMenus'); self.assertLess(room(), whole - 200)
@@ -6884,6 +6891,8 @@ class EditorBrowser(unittest.TestCase):
             hint(page, '3 comments pinned on the plan · Tap a pin to read it · 4 could not be read')
             expect(page.locator('#commentsState')).to_have_text('Changes requested by Aisha on 2026-12-20 · 3 comments · 4 could not be read')
             self.assertEqual([page.text_content('#commentsBadge'), pins(page), page.text_content('#loadComments'), page.is_visible('#clearComments')], ['3 to do', 3, 'Load another', True])
+            # the name of the Project menu says that they wait, for when the panel is away
+            self.assertEqual([page.get_attribute('#menuProject', a) for a in ('data-note', 'title', 'aria-label')], ['yes', '3 to do', 'Project · 3 to do'])
             self.assertEqual(rows(page), ['1. Can the sofa face the window?Living room', '2. Tiles <b>up to the ceiling</b> on this wallBathroom, wall', '3. A wardrobe hereBedroom'])
             self.assertEqual(page.locator('#commentsList b').count(), 0)       # words of a client are text, never a part of the page
             self.assertEqual(page.evaluate('review.comments[0]'), dict(floor=0, x=2400, d=3000, y=0, room='Living room', wall=False, text='Can the sofa face the window?', done=False))
@@ -6926,6 +6935,7 @@ class EditorBrowser(unittest.TestCase):
             sent(page, dict(plan=name, comments=[], sign=dict(name='Aisha', decision='approved', at='2026-12-21', version='x')))
             expect(page.locator('#commentsState')).to_have_text('Approved by Aisha on 2026-12-21 · 0 comments')
             self.assertEqual([page.text_content('#commentsBadge'), pins(page)], ['None', 0])
+            self.assertEqual([page.get_attribute('#menuProject', a) for a in ('data-note', 'title', 'aria-label')], ['', '', 'Project'])
             # Clear takes them off, here and for the next time
             sent(page, review)
             page.once('dialog', lambda d: d.dismiss())

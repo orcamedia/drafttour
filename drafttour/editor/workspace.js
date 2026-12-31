@@ -59,6 +59,15 @@ function keepPanel(on){
   if(!on) closeLists();
   showPanel(on||anyList());
 }
+// With the panel away its badges are out of sight, so what waits in the Project menu is said on the name of the menu: problems that the layout check
+// found, and comments of the client that are not done. A dot shows it, and the words are in the tip and for a screen reader.
+function menuNotes(){
+  const menu=$('menuProject'),waits=['layoutBadge','commentsBadge'].map(id=>$(id).textContent).filter(t=>/\d/.test(t));   // a number of things, in any language, not "All done"
+  if(!menu?.dataset) return;                                   // a page without a bar, as the tests of the scripts alone have
+  menu.dataset.note=waits.length?'yes':'';
+  menu.title=waits.join(' · ');
+  menu.setAttribute('aria-label',['Project',...waits].join(' · '));
+}
 function setupPanel(){
   $('panelToggle').onclick=()=>keepPanel($('panelToggle').getAttribute('aria-expanded')!=='true');
   if(!window.matchMedia||!document.documentElement) return;   // the scripts alone, without a page

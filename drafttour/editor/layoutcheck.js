@@ -72,6 +72,7 @@ function listFindings(){
   const solved=layoutFirst?[...layoutFirst].filter(k=>!now.has(k)).length:0;
   $('layoutState').textContent=([some(count('problem'),'problem','problems'),some(count('better'),'thing could be better','things could be better')].filter(Boolean).join(' · ')||'Nothing is in the way')+(solved?' · '+solved+' solved since you started':'');
   $('layoutBadge').textContent=count('problem')?some(count('problem'),'problem','problems'):'';
+  menuNotes();
   $('layoutList').replaceChildren(...Object.entries(LAYOUT_GROUPS).flatMap(([group,title])=>{
     const rows=list.map((f,i)=>f.group===group?layoutRow(f,i):null).filter(Boolean);
     if(!rows.length) return [];
