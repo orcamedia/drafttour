@@ -63,7 +63,7 @@ function wfOpenings(){
   const free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o), form=windowForm(o,free);return {...(at?{...o,at}:upright(o)),form};})
     .map(o=>({form:o.form,ends:o.form&&wfEnds(o),ring:wfRing(o.pose,o.at),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1]-(o.arch?windowArch(o).rise:0),arch:o.arch?windowArch(o):undefined}));
-  return [...doors,...windows];
+  return [...doors,...windows,...nichesHere().map(v=>{const arch=archOf(v,nicheLong(v));return {ring:wfRing(null,v.at),z0:nicheSill(v),z1:nicheHead(v)-(arch?.rise||0),arch};})];
 }
 // The two ends of an opening on the plan, along the middle of its wall.
 const wfEnds=({pose,at:[a,b,c,d]})=>{const v=!pose&&vertical([a,b,c,d]), q=v?[[(a+c)/2,b],[(a+c)/2,d]]:[[a,(b+d)/2],[c,(b+d)/2]];return pose?q.map(([x,y])=>posedBox(pose,[x,y,x,y])[0]):q;};
@@ -198,7 +198,9 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
 }
 // What the 3D view and a tour made here draw: each finish that has runs, as web.py gives them.
 function wallFinishData(cap=Infinity){
-  return wallFinishRuns(cap).filter(q=>q.runs.length).map(({f,runs,glows,boards})=>{
+  return [...wallFinishRuns(cap).filter(q=>q.runs.length).map(({f,runs,glows,boards})=>wallFinishLook(f,runs,glows,boards)),...nicheLinings(cap)];
+}
+function wallFinishLook(f,runs,glows=[],boards=[]){
     const kind=f.kind||'paint', [,colour,rough,repeat,deep]=wallFinishKind(f), color=String(f.color||colour).toLowerCase();
     const pattern=f.pattern??(kind==='wallpaper'&&!f.image?'stripes':undefined);
     const d={kind,color,rough,deep:Math.max(deep,f.glow?WALL_FINISH.glow:0,boards.length?WALL_FINISH.board:0),runs};
@@ -208,7 +210,6 @@ function wallFinishData(cap=Infinity){
     if(glows.length) d.glow=glows;
     if(boards.length) d.board={corners:wfCorners(f),spans:boards,...(f.edge?{edge:WALL_FINISH.edges[f.edge]}:{})};
     return d;
-  });
 }
 
 // ---------- the layer: each finish is a band beside its wall. Finishes of one room stand in their order, the later ones further in

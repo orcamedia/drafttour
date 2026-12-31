@@ -113,8 +113,9 @@ function animateOutside(world){
   let last=performance.now();
   const tick=now=>{
     if(scene!==world||canvas.hidden)return;
-    if(!document.hidden&&now-last>=50){
-      move(Math.min(.1,(now-last)/1000));last=now;paint();
+    const q=previewGraphics.state();
+    if(!document.hidden&&!q.simple&&!q.saving&&now-last>=(q.level?100:50)){
+      move(Math.min(.1,(now-last)/1000));last=now;previewGraphics.repaint();
     }
     world.userData.natureFrame=requestAnimationFrame(tick);
   };
@@ -193,7 +194,7 @@ function outsideButtons(){
 }
 function lookFromOutside(on){
   if(on===fromOutside) return;
-  if(interior)insideMode(false);
+  if(insideEdit)insideMode(false);
   if(on){modelUp(true);if(directTool){directTool=null;directUI();}if(libraryOpen) showFurniture(false);cancelPiece();}
   fromOutside=on;zoom=1;
   $('hint').textContent=on?'Drag to turn the house · Choose Rooms to move things':modelHint;
