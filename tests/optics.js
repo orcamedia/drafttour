@@ -18,12 +18,14 @@
   assert.ok(eyeAdapt(1,2,.1)>1&&eyeAdapt(1,2,.1)<2);
   const created=makeModel(true);
   assert.ok(created.userData.probe&&created.userData.meter);
-  const clear=created.children.filter(m=>m.material?.transmission===1);
-  assert.ok(clear.length&&clear.every(m=>!m.castShadow&&m.geometry.attributes.normal));
+  const clear=created.children.filter(m=>m.material?.userData.pane);
+  assert.ok(clear.length&&clear.every(m=>!m.castShadow&&m.geometry.attributes.normal&&!m.material.transmission));
   dropScene(created);
   assert.equal(walkGlass(T,{},()=>42),42);
   const classic=walkGlass(T,{reflections:true},()=>null);
   assert.ok(classic.transparent&&classic.transmission===0);
+  const plain=walkGlass(T,{glass:'clear'},()=>null,{isWebGLRenderer:true});          // clear glass lays its reflections over the picture, so that nothing is drawn twice
+  assert.ok(plain.transmission===0&&plain.transparent&&plain.color.getHex()===0&&plain.blending===T.CustomBlending);
   const smoke=walkGlass(T,{glass:'smoke',ior:1.62,thickness:18},()=>null);
   assert.equal(smoke.ior,1.62);
   assert.equal(smoke.thickness,.018);
@@ -32,7 +34,7 @@
   const ours=Object.create(T,{PMREMGenerator:{value:class{fromCubemap(cube,again){assert.ok(cube.isCubeTexture);if(again)return again;const copy={texture:new T.Texture(),gone:false,dispose(){this.gone=true;}};copies.push(copy);return copy;}dispose(){}}}});
   for(const coordinateSystem of [T.WebGLCoordinateSystem,T.WebGPUCoordinateSystem]){
     const world=new T.Scene(),position=new T.Vector3(0,1.6,0);
-    const pane=new T.Mesh(new T.BoxGeometry(),walkGlass(T,s,()=>null));
+    const pane=new T.Mesh(new T.BoxGeometry(),walkGlass(T,{...s,glass:'smoke'},()=>null));
     const shiny=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.18}));
     const matte=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.8}));
     const water=new T.Mesh(new T.BoxGeometry(),waterShine(T,{ripples:new T.Texture()},1,{isWebGLRenderer:true}));

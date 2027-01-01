@@ -36,10 +36,18 @@ function eyeAdapt(from,to,seconds){
   return from+(to-from)*(1-Math.exp(-seconds*(from<to?2.2:5)));
 }
 
-// A transmissive pane uses the renderer's scene-colour pass. Keep lightweight
-// reflective glass available on devices where a second pass costs too much.
-function walkGlass(T,s,original){
+// Smoked and frosted panes use the renderer's scene-colour pass, which draws everything twice. Keep lightweight
+// reflective glass available on devices where a second pass costs too much. Clear glass changes nothing of what is
+// behind it, so there its reflections are laid over the picture, and everything is drawn once.
+function walkGlass(T,s,original,rend){
   if(!s?.glass&&!s?.reflections)return original();
+  if(s.glass==='clear'){
+    const m=laidLight(T,new T.MeshPhysicalMaterial({color:0,roughness:.045,ior:s.ior??1.5,side:T.DoubleSide,
+      transparent:true,blending:T.AdditiveBlending,depthWrite:false}),rend);
+    m.forceSinglePass=true;
+    Object.assign(m.userData,{pane:true,transmit:false,alpha:1,physical:false});
+    return m;
+  }
   const smoke=s.glass==='smoke',soft=s.glass==='frosted';
   const m=new T.MeshPhysicalMaterial({
     color:smoke?0x93afb7:0xf5fcff,roughness:soft ? .46:.045,

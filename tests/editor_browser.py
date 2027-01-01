@@ -1894,6 +1894,28 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_lighter_plants_far_away(self):
+        """Who walks sees plants that are far away with fewer and wider leaves, and whole again from near by, in every other view and in their shadows."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml'); plan.environment = dict(reflections=True, glass='clear')
+        with self.tour_of(plan, inner='plants, leafy, fewer: fewerLeaves, far: farPlants, T: THREE, cam, draw: () => draw(), rend,') as page:
+            self.assertGreater(page.evaluate('__view.leafy.length'), 0); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
+            got = page.evaluate("""() => { const { T, fewer, far } = __view, P = [], I = []; for (let i = 0; i < 1000; i++) { const x = i % 40, y = i / 40 | 0, n = P.length / 3; P.push(x, y, 0, x + .1, y, 0, x + .1, y + .8, 0, x, y + .8, 0); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+              const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const half = fewer(T, g, 2), p = half.attributes.position, box = new T.BoxGeometry(1, 1, 1, 20, 20, 20);
+              const area = q => { let s = 0; const ix = q.index.array, v = [0, 1, 2].map(() => new T.Vector3()); for (let i = 0; i < ix.length; i += 3) { v.forEach((w, k) => w.fromBufferAttribute(q.attributes.position, ix[i + k])); s += v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).length() / 2; } return s; };
+              const m = new T.Mesh(g, new T.MeshStandardMaterial()), one = new T.Mesh(g, m.material); new T.Scene().add(m, one); const all = far(T, [m, one]), steps = [], r = 24; for (const d of [5, 17, 15, 13, 36, 34, 17]) { all.look(new T.Vector3(20, 12, d + r)); steps.push(g.index.count / m.geometry.index.count); }
+              const shared = m.geometry === one.geometry; all.look(null); return { part: half.index.count / g.index.count, area: area(half) / area(g), solid: fewer(T, box, 2), steps, shared, whole: m.geometry === g }; }""")
+            self.assertEqual([got[k] for k in ('part', 'solid', 'shared', 'whole')], [.5, None, True, True]); self.assertTrue(.8 < got['area'] < 1.2, got); self.assertEqual(got['steps'], [1, 2, 2, 1, 4, 4, 2])
+            page.click('[data-m=walk]', timeout=30000); page.evaluate("() => { __view.leafy.forEach(m => { m.position.x += 60; m.matrix.elements[12] += 60; }); }")
+            page.evaluate("() => { __view.plants.look(null); for (let i = 0; i < 80; i++) __view.draw(); }"); self.assertGreater(page.evaluate('__view.plants.count()'), 0)
+            page.click('[data-m=over]'); page.evaluate('__view.draw()'); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
+
+    def test_the_plan_while_loading(self):
+        """The floor plan of the building is there while the tour loads, and gone with its message when the tour is ready."""
+        seen = """new MutationObserver(() => { const q = document.querySelector('#opening'); if (q?.querySelector('.run path')) (window.__seen ||= { d: q.querySelector('path').getAttribute('d'), say: document.getElementById('say').textContent, run: getComputedStyle(q.querySelector('.run')).animationName }); }).observe(document, { childList: true, subtree: true });"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml')
+        with self.tour_of(plan, script=seen) as page:
+            got = page.evaluate('__seen'); self.assertRegex(got['d'], r'^M-?\d+ -?\d+L.*Z$'); self.assertEqual([got['say'], got['run']], ['Loading the 3D model', 'run']); expect(page.locator('#opening')).to_have_count(0)
+
     def test_a_first_visit_and_its_reflections(self):
         """The graphics programs are made side by side, and not one for each thing that is drawn. Everything that is lit has a direction, or one lamp turns all
         reflections black, and water keeps its own picture of what is around it."""

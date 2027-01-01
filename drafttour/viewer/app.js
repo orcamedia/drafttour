@@ -3,6 +3,12 @@ const $ = i => document.getElementById(i), T = THREE, M = v => v / 1000, stage =
 const ft = mm => { const t = Math.round(mm / 25.4 * 10); return `${Math.floor(t / 120)}' ${(t % 120 / 10).toFixed(1)}"`; };
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+// While the tour loads, its floor plan is shown and a light runs over it. Only transforms move, which go on while the page is busy
+const opening = $('opening'), opened = () => { opening.classList.add('done'); document.body.classList.remove('opening'); setTimeout(() => opening.remove(), still ? 0 : 400); };
+{ const walls = (PLAN.floors[0].fullWalls || PLAN.floors[0].plan).flatMap(p => p), at = walls.flat(), xs = at.map(p => p[0]), ys = at.map(p => p[1]), low = [Math.min(...xs), Math.min(...ys)], size = [Math.max(...xs) - low[0], Math.max(...ys) - low[1]];
+  const d = walls.map(q => 'M' + q.map(p => p.map(Math.round).join(' ')).join('L') + 'Z').join(''), drawing = `<svg viewBox="${[...low, ...size].map(Math.round).join(' ')}"><path fill-rule="evenodd" d="${d}"/><path class="line" d="M${(PLAN.floors[0].outline || walls[0]).map(p => p.map(Math.round).join(' ')).join('L')}Z"/></svg>`;
+  if (at.length) { opening.style.setProperty('--shape', size[0] / size[1]); opening.innerHTML = `<div>${drawing}<div class="run"><div>${drawing}</div></div></div>`; }
+  document.body.classList.add('opening'); await new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 200); }); } // on the screen before the work starts
 const tr = SPEECH.say, called = SPEECH.name; SPEECH.start($('language')); SPEECH.label(document.querySelector('title'), 'textContent', '{name} interactive plan', { name: PLAN.name });
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const { X, Y } = PLAN, FL = PLAN.floors.map((P, i) => ({ P, i, y: M(P.y), g: {}, low: {}, swap: [], maps: {}, VL: null, vAttr: [], rooms: P.rooms })); const OUT = PLAN.outside || null, G0 = OUT ? -M(OUT.drop) : 0; // OUT: what lies around the building, and G0 the height of its ground. FL every floor, F the one being looked at or walked on
@@ -13,7 +19,7 @@ const CX = M(X) / 2, CZ = M(Y) / 2, SIZE = Math.max(M(X), M(Y)), E = PLAN.extent
 const indoors = (x, d) => within(FL[0].P.outline, x, d), roomAt = (x, d) => F.rooms.find(r => r.out ? false : r.poly ? within(r.poly, x, d) : r.rects.some(q => x >= q[0] && x <= q[2] && d >= q[1] && d <= q[3])) || (OUT && F.i === 0 && !indoors(x, d) ? F.rooms.filter(r => r.out && within(r.poly, x, d)).sort((a, b) => a.area - b.area)[0] : undefined);
 
 // ---------- building and furniture (scene.js), coloured here and lit by the baked light when there is one
-const shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH, f.P.palette) }); if (OUT?.walls || OUT && typeof LIGHT !== 'undefined' && LIGHT && !PLAN.finishes?.wall && !f.P.finishes?.wall) { outerWalls(f.SC.panels, f.P, OUT, f.i); f.SC.MATS.facade = f.SC.MATS.wall; } const fine = !!(typeof LIGHT !== 'undefined' && LIGHT && LIGHT[f.i]?.fine); f.TH = buildThings(T, f.P, MODELS, shared[fine] ||= {}, fine); if (OUT && !f.i) inGarden(f.P, f.SC, f.TH); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
+const leafy = [], shared = {}; for (const f of FL) { f.SC = buildScene(T, { ...f.P, items: ownItems(f.P.items, f.P.doors, f.P.doorH, f.P.palette) }); if (OUT?.walls || OUT && typeof LIGHT !== 'undefined' && LIGHT && !PLAN.finishes?.wall && !f.P.finishes?.wall) { outerWalls(f.SC.panels, f.P, OUT, f.i); f.SC.MATS.facade = f.SC.MATS.wall; } const fine = !!(typeof LIGHT !== 'undefined' && LIGHT && LIGHT[f.i]?.fine); f.TH = buildThings(T, f.P, MODELS, shared[fine] ||= {}, fine); if (OUT && !f.i) inGarden(f.P, f.SC, f.TH); f.more = f.TH.reduce((a, t) => a + t.p.n, 0); f.total = f.SC.parts.reduce((a, p) => a + p.geo.attributes.position.count, 0); }
 const SC = FL[0].SC, BAKED = typeof LIGHT !== 'undefined' && LIGHT && FL.every(f => LIGHT[f.i]?.n === f.total && (LIGHT[f.i].m || 0) === f.more), KL = BAKED ? LIGHT[0].top * Math.PI : 0;
 const BOTH = BAKED && typeof NIGHT !== 'undefined' && FL.every(f => NIGHT[f.i]?.n === f.total && (NIGHT[f.i].m || 0) === f.more); // baked by day and by night
 
@@ -25,7 +31,7 @@ const immersive = navigator.xr?.isSessionSupported && await navigator.xr.isSessi
 const placeKey = 'drafttour-place:' + PLAN.name; let kept = null;
 try { kept = JSON.parse(sessionStorage.getItem(placeKey)); sessionStorage.removeItem(placeKey); } catch (e) { /* not allowed here: the tour starts as always */ }
 try { ({renderer:rend, environment} = await createRenderer($('c'), {studio:true, webgl:BAKED || immersive || !!kept})); }
-catch (e) { $('say').textContent = SPEECH.say('This browser could not start 3D graphics. Try another browser or device.'); throw e; }
+catch (e) { opened(); $('say').textContent = SPEECH.say('This browser could not start 3D graphics. Try another browser or device.'); throw e; }
 const cv = rend.domElement;
 rend.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .05, OUT?.shore ? 600 : 300);
@@ -36,7 +42,7 @@ const panorama = panoramaView(T), optics = PLAN.environment || {};
 rend.toneMapping = walkTone(T, optics);
 const textile = textileFinish(T, !BAKED && optics.textile);
 const bounce = !BAKED && optics.bounce ? floorBounce(T, scene) : null;
-const pane = walkGlass(T, optics, () => null);
+const pane = walkGlass(T, optics, () => null, rend);
 if (optics.auto_exposure) for (const f of FL) f.meter = windowMeter(f.P.windows || []);
 const SKY = skyDome(T, PLAN.sun || defaultSun); SKY.visible = false; scene.add(SKY);
 // three r180 asks the plain material, not the node material it makes of it, whether the graphics card does the cut. A plain material has no answer, so nothing was cut
@@ -141,7 +147,7 @@ sorted(SC.lamps, (g, mat, list) => { const P = []; for (const p of list) for (co
 if (!BAKED && SC.halos.length) { const m = haloMesh(T, SC.halos, rend); setHalo(m.material, lighting.lamps); haloLight.push(m.material); f.g.ceil.add(m); }
 
 for (const q of SC.mirrors) mirrors.add(f.g[q.g], q);
-f.tLight = []; { for (const t of joinPlain(T, f.TH, shared.joined ||= {})) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); for (const [from, to, n] of t.runs) f.tLight.push([V.subarray(to * 3, (to + n) * 3), from, a]); } add(t.g, g, skin(t), !t.p.clear).matrix.copy(t.matrix); } }
+f.tLight = []; { for (const t of joinPlain(T, f.TH, shared.joined ||= {})) { let g = t.geo; if (BAKED) { g = new T.BufferGeometry(); g.setIndex(t.geo.index); for (const n in t.geo.attributes) g.setAttribute(n, t.geo.attributes[n]); const V = new Uint8Array(t.p.n * 3), a = new T.BufferAttribute(V, 3, true); g.setAttribute('light', a); for (const [from, to, n] of t.runs) f.tLight.push([V.subarray(to * 3, (to + n) * 3), from, a]); } const m = add(t.g, g, skin(t), !t.p.clear); m.matrix.copy(t.matrix); if (t.plant) leafy.push(m); } }
 
 const fm = finish('floor', 'floor', () => std({ map: planks, roughness: .5 }, lm('floor'))), tm = std({ map: tiles, roughness: .35 }, lm('floor')); f.swap.push([fm, 'floor'], [tm, 'floor']);
 if (bounce || optics.casing && !BAKED) {
@@ -187,7 +193,7 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     const m = new T.MeshStandardMaterial({ ...o, envMapIntensity: d.clear ? .45 : .35, dithering: true }); if (m.emissiveMap) { m.userData.lit = d.lit; glows.push(m); } return m; };
   const sea = OUT.shore && rend.isWebGLRenderer ? seaWater(T, kept, OUT, aniso, SKY.material.map, sun.toArray()) : null; if (sea) { sea.name = 'Sea'; yard.add(sea); mats.seabed.c = OUT.shore.sand; }      // it has the colour of the water itself
   for (const { name, mat, geo, level } of parts) { if (sea && /^(watersea|foam)$/.test(mat)) continue; const m = new T.Mesh(geo, look(mat, name)); if (glow?.of(name, mat)) glow.lay(geo); if (m.material.userData.finish) finishUV(T, geo); const under = mats[mat].under; if (under !== undefined) underWater(T, geo, under); if (BAKED && m.material.vertexColors) { const deep = geo.attributes.color, n = geo.attributes.normal, c = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.fill(SUNLIT.sky + SUNLIT.up * n.getY(i) + SUNLIT.sun * Math.max(0, n.getX(i) * sun.x + n.getY(i) * sun.y + n.getZ(i) * sun.z), i * 3, i * 3 + 3); if (deep) for (let i = 0; i < c.length; i++) c[i] *= deep.array[i]; geo.setAttribute('color', new T.BufferAttribute(c, 3)); }
-    m.castShadow = !mats[mat].clear && !/^(ground|pool|seabed|far)/.test(mat); m.receiveShadow = !mats[mat].clear; m.matrixAutoUpdate = false; if (mats[mat].clear) m.renderOrder = 2; m.name = name; if (level !== undefined) { m.position.y = -FL[level].y; m.updateMatrix(); } const home = level !== undefined ? FL[level].g.base : name === 'Roof' ? roof : yard; home.add(m); if (optics.breeze) foliage.add(m, mat); if (mat === 'outerwall') outer.push(m); if (name === 'Plants' || name.startsWith('Beyond ')) inPieces(T, m, 3000, 3);
+    m.castShadow = !mats[mat].clear && !/^(ground|pool|seabed|far)/.test(mat); m.receiveShadow = !mats[mat].clear; m.matrixAutoUpdate = false; if (mats[mat].clear) m.renderOrder = 2; m.name = name; if (level !== undefined) { m.position.y = -FL[level].y; m.updateMatrix(); } const home = level !== undefined ? FL[level].g.base : name === 'Roof' ? roof : yard; home.add(m); if (optics.breeze) foliage.add(m, mat); if (mat === 'outerwall') outer.push(m); if (name === 'Plants' || name.startsWith('Beyond ')) leafy.push(...inPieces(T, m, 3000, 3));
     if (mats[mat].waves) { const s = mats[mat].far ? seaShine(T, kept, OUT, aniso, rend) : new T.Mesh(geo, waterShine(T, kept, aniso, rend)); shines.push(s); s.name = name; s.position.copy(m.position); s.updateMatrix(); s.matrixAutoUpdate = false; s.renderOrder = 3; home.add(s); } } // a pool on a floor is there whenever that floor is
   if (!OUT.sea) { const land = OUT.shore ? new T.Shape(shoreLand(OUT, 400e3, true).ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000))) : new T.Shape().absarc((OUT.bounds[0] + OUT.bounds[2]) / 2000, -(OUT.bounds[1] + OUT.bounds[3]) / 2000, 400, 0, 2 * Math.PI); if (!OUT.shore) for (const p of OUT.pools) if (p.y === undefined) for (const [ring] of p.water) land.holes.push(new T.Path(ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000)))); // open where a pool goes down through it, or the ground does
   if (!OUT.shore) { const pits = (OUT.pits || []).flatMap(q => q.hi === 0 ? q.polys : []); for (const [ring] of pits) { land.holes = land.holes.filter(h => !withinRing(ring, h.getPoint(0).x * 1000, -h.getPoint(0).y * 1000)); land.holes.push(new T.Path(ring.map(q => new T.Vector2(q[0] / 1000, -q[1] / 1000)))); } }
@@ -222,7 +228,7 @@ let nightGlow = null; const lampLit = []; { const glow = nightGlow = OUT && !BAK
     if (!own.has(m.material)) { const s = m.material.clone(); s.userData = m.material.userData; s.lightMap = glow.map; s.lightMapIntensity = 0; own.set(m.material, s); lampLit.push(s); } m.material = own.get(m.material);
     const geo = new T.BufferGeometry(); geo.setIndex(m.geometry.index); for (const n in m.geometry.attributes) geo.setAttribute(n, m.geometry.attributes[n]); glow.lay(geo, m.matrix, near); m.geometry = geo; }); }
 const photoSkin = cloth => skin({ p: { cloth } }); // for the leaves of doors
-const sight = setupSight({ T, doors: () => DOORS.doors, garden: SITE?.yard, M, posed }), DOORS = setupDoors(T, FL, building, { M, posed, lit, pane, baked: BAKED, skin: photoSkin, frame: (FL[0].P.palette || {}).frame });
+const plants = farPlants(T, leafy), sight = setupSight({ T, doors: () => DOORS.doors, garden: SITE?.yard, M, posed }), DOORS = setupDoors(T, FL, building, { M, posed, lit, pane, baked: BAKED, skin: photoSkin, frame: (FL[0].P.palette || {}).frame });
 if (nightGlow) DOORS.catchLamps(nightGlow, lampLit);
 
 // Baked surfaces already have parallax-corrected room reflections. Only
@@ -238,7 +244,7 @@ const readLight = set => Promise.all(FL.flatMap(f => { const L = set[f.i]; retur
 const ready = Promise.all(waiting).then(async () => { if (BAKED) for (const put of await readLight(LIGHT)) put(); });
 
 // ---------- the graphics card is lost: after a driver update, after sleep, or when it has too much to do
-const broken = () => { if (dead) return; say(`${tr('The graphics card stopped.')} <button id="again">${tr('Load the tour again')}</button>`); dead = true; document.body.classList.add('dead');
+const broken = () => { if (dead) return; opened(); say(`${tr('The graphics card stopped.')} <button id="again">${tr('Load the tour again')}</button>`); dead = true; document.body.classList.add('dead');
   $('again').onclick = () => { try { sessionStorage.setItem(placeKey, JSON.stringify({ floor: F.i, mode, at: [me.x, me.d], yaw: me.yaw, pitch: me.pitch })); } catch (e) { /* not allowed here: the tour starts as always */ } location.reload(); }; };
 if (rend.isWebGPURenderer) { const lost = rend.onDeviceLost; rend.onDeviceLost = info => { lost?.call(rend, info); broken(); }; }
 else { let wait; cv.addEventListener('webglcontextlost', () => { say(tr('The graphics card stopped. Waiting for it.')); clearTimeout(wait); wait = setTimeout(broken, 5000); });
@@ -580,8 +586,9 @@ const quality = setupQuality({ rend, daylight: daylight || SITE ? { detail: n =>
 // The graphics programs of the first view and of a walk, for the screen and for pictures of a room, made side by side before anything is drawn. Drawing makes
 // them one after another, which takes many times as long on a first visit. A browser that cannot do so goes on after a while. The walk comes last: its lights and
 // haze are then there for the picture that water mirrors, which would need programs of its own without them
-const warmUp = async () => { const from = mode, old = rend.getRenderTarget(), target = new (rend.isWebGPURenderer ? T.RenderTarget : T.WebGLRenderTarget)(4, 4, { type: T.HalfFloatType }), none = new T.Scene(), made = [];
-  try { mode = 'walk'; apply(); /* puts up the lamps, which stay */ for (mode of new Set([from, 'walk'])) { apply(); for (const to of [target, old]) { rend.setRenderTarget(to); rend.render(none, cam); /* tells the renderer how many planes cut the building */ unculled(() => made.push(rend.compileAsync(scene, cam))); } } } finally { rend.setRenderTarget(old); mode = from; }
+const warmUp = async () => { let through = false; scene.traverse(({ material: m }) => { if (!m?.isMeshStandardMaterial) return; m.dithering = true; through ||= m.transmission > 0; }); // one setting for all, so that more of them share a program
+  const from = mode, old = rend.getRenderTarget(), target = new (rend.isWebGPURenderer ? T.RenderTarget : T.WebGLRenderTarget)(4, 4, { type: T.HalfFloatType }), none = new T.Scene(), made = [];
+  try { mode = 'walk'; apply(); /* puts up the lamps, which stay */ for (mode of new Set([from, 'walk'])) { apply(); for (const to of mode === 'walk' || through ? [target, old] : [old]) { /* only a walk has reflections */ rend.setRenderTarget(to); rend.render(none, cam); /* tells the renderer how many planes cut the building */ unculled(() => made.push(rend.compileAsync(scene, cam))); } } } finally { rend.setRenderTarget(old); mode = from; }
   await Promise.race([Promise.all(made).catch(() => {}), new Promise(r => setTimeout(r, 20000))]); target.dispose(); };
 // The trial shows the garden when there is one, as that is the most to draw. Nobody sees it. Who chose a view in the meantime keeps it
 const tryOut = async () => { const from = [mode, V], own = OUT && fit(OUTV), at = [me.x, me.d]; cv.style.visibility = 'hidden';
@@ -603,7 +610,7 @@ const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOM
 const prepared = new Set(), prepare = show => { const key = [mode, yard, F.i, !!lighting.night, lighting.lamps > 0, $('tSty').checked, $('tLow').checked].join(); if (prepared.has(key)) return show(); prepared.add(key); unculled(show); }; // sight.js leaves nothing out then: see draw
 const unculled = show => { const all = []; scene.traverse(m => { if (m.frustumCulled && (m.isMesh || m.isLine || m.isPoints)) { m.frustumCulled = false; all.push(m); } }); try { show(); } finally { for (const m of all) m.frustumCulled = true; } };
 let plainGlass = false; // glass that became simpler on a slow device stays so, as it would flash each time it changes
-const draw = () => { follow = false; aim(); const own = mode === 'walk';
+const draw = () => { follow = false; aim(); const own = mode === 'walk'; if (plants.look(own && !shadowsDue() ? cam.position : null)) follow = true; // their shadows are those of the whole plants
   if (probe) {
     mirrors.rest(); person.show(false);
     const room = own && roomAt(me.x, me.d);
@@ -647,5 +654,5 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
   ahead: () => { aim(); const list = FL.filter(f => f.g.base.visible).flatMap(f => ['base', 'style', 'ceil', ...(f.g.site.visible ? ['site'] : [])].flatMap(n => solids(f.g[n]).filter(m => m.visible && !m.material.transparent && !m.material.transmission))), q = [[0, 0], [-.35, 0], [.35, 0], [0, -.3]].map(([x, y]) => { ray.setFromCamera({ x, y }, cam); return ray.intersectObjects(list, false)[0]?.distance ?? 99; }); return Math.max(...q); },
   tour: () => { setMode('tour'); const bad = new Set(); let n = 0, p = [me.x, me.d]; for (; tour && n < 20000; n++) { step(.05); if (Math.hypot(me.x - p[0], me.d - p[1]) > 250) bad.add(`the tour jumps near ${Math.round(me.x)}, ${Math.round(me.d)} because there is no way through on foot`); if (!climb && !ok(me.x, me.d)) bad.add(`the tour goes through something near ${Math.round(me.x / 100) * 100}, ${Math.round(me.d / 100) * 100}`); p = [me.x, me.d]; } if (routeError) bad.add(routeError); return { bad: [...bad], done: !tour && !routeError, seconds: n * .05 }; } };
 rend.xr.addEventListener?.('sessionstart', () => { reflections.rest(); probe?.draw(null, '', true); }); // a headset keeps the studio
-await ready.then(warmUp).then(() => reflections.warm(new T.Vector3(M(me.x), F.y + 1.5, M(me.d)))).then(() => { if (OUT) { SITE.shadows(); SITE.light(); SITE.reflect(); } }).then(tryOut).then(() => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => say(tr('The light images could not be read. Reload the page to try again.')));
+await ready.then(warmUp).then(() => reflections.warm(new T.Vector3(M(me.x), F.y + 1.5, M(me.d)))).then(() => { if (OUT) { SITE.shadows(); SITE.light(); SITE.reflect(); } }).then(tryOut).then(() => { if (BAKED) DOORS.light(); say(''); opened(); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); }, () => { opened(); say(tr('The light images could not be read. Reload the page to try again.')); });
 })();

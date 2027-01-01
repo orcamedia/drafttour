@@ -1172,6 +1172,7 @@ They leave the plan, exported settings and offline renders unchanged.
   Auto can make the same adjustments under sustained load.
 
 In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
+Plants, hedges and trees farther away than 16 m are drawn with half of their leaves, each twice as wide, and from 35 m with a quarter.
 A plain door on hinges counts as a wall while it is shut.
 
 Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
@@ -2274,12 +2275,13 @@ and clear refractive glass. **Reset camera & glass** keeps the panorama and floo
 - Choose a lens from Detail to Wide. Portrait screens get a wider view. ACES, AgX and Neutral
   change how highlights and colours appear. Exposure adapts to the estimated daylight from nearby
   windows as you turn. The estimate does not account for objects blocking the light.
-- Live reflections use a small picture of the room in six directions, refreshed as you change rooms,
-  move about two metres or change the lighting. Mirrors use a separate reflected camera. Polished
+- Live reflections use a small picture of the room in six directions, refreshed as you change rooms
+  or the lighting. Mirrors use a separate reflected camera. Polished
   finishes in baked tours keep their existing room reflections.
 - Clear, smoked and frosted glass apply to ordinary clear panes, including glazed doors. Explicit
-  window finishes keep their own appearance. Refraction uses the rendered scene, so panes behind
-  other panes may be missing. Fast mode and VR skip the extra room capture and refraction.
+  window finishes keep their own appearance. Clear glass only reflects. Smoked and
+  frosted glass also bend what is behind them, which draws the scene twice, so panes behind
+  other panes may be missing and a phone is slower. Fast mode and VR skip the extra room capture and refraction.
 
 In `plan.yaml` these choices share the project's `environment` settings. Glass thickness is in mm.
 Existing plans retain their original settings.

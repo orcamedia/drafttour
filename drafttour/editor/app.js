@@ -753,7 +753,7 @@ function makeModel(live=walking,only=null,shut=false,part=shut){ // only: these 
     for(const {polys,plane,bend} of M.tops||[]) if(!bend) for(const part of polys) sheet(part,0,'ceil',plane);
     const curved=vaultMesh(M.tops);if(curved) mesh(curved,'ceil');
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
-    const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
+    const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}),renderer);
     const panes=building.glass.map(g=>g.geo);              // small panes are many, so they are one thing to draw
     if(panes.length) scene.add(new T.Mesh(joinShapes(T,panes),glass));
   }
