@@ -133,12 +133,22 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 #stage.split #drawing{left:0;top:0;width:46%}
 #stage.split #model,#stage.split #walkUI{left:46%;width:54%;top:0}
 #stage.split #model{background:linear-gradient(var(--hue-a6cadd),var(--hue-fffaf1));border-left:2px solid var(--sand-100)}
+/* Walk has the whole stage. The plan is a small map in a corner (mapPlan) or away (noPlan), or beside the walk, at a size to work on */
+#stage.split:is(.mapPlan,.noPlan) :is(#model,#walkUI){left:0;top:0;width:100%;height:100%;border:0}
+#stage.split.noPlan #drawing{visibility:hidden;pointer-events:none}
+#stage.split.mapPlan #drawing,#stage>#walkMap{left:auto;top:auto;right:12px;bottom:12px;width:clamp(150px,27%,320px);height:auto;aspect-ratio:4/3;border-radius:10px}
+#stage.split.mapPlan #drawing{z-index:2;background:var(--sand-98);box-shadow:0 6px 22px var(--sand-11-s25);pointer-events:none}
+#stage.split.mapPlan #drawing :is(text,[data-handle]){display:none}
+#stage>#walkMap{z-index:3;box-sizing:border-box;border:2px solid var(--sand-100);cursor:crosshair}
+#stage>#walkMap:hover{border-color:var(--walnut-67)}
+#stage.insideWalk>#walkMap,#stage.insideWalk #walkPlan{display:none}
 #walkUI{pointer-events:none;padding:10px;color:var(--sand-11)}
 .walkTop{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .aspects{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}.aspects button{min-height:32px;padding:5px 2px;font-size:13px}.aspects button[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100);border-color:var(--sand-15)}
 #fields .aspectEnd{width:100%;margin-top:14px}#fields .aspectLine{display:flex;align-items:center;gap:6px;margin:6px 0}#fields .aspectNote{margin:8px 0;font-size:13px;color:var(--sand-35)}
 #walkUI button,#walkUI select{pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
-#jump{max-width:180px;flex:1}
+#walkUI .walkTop select{width:auto;flex:1 1 96px;max-width:190px}
+#walkUI #jump{max-width:180px}
 #stage>#modelInk{pointer-events:none;overflow:hidden}
 #wallUI,#modelUI{pointer-events:none;padding:10px;height:auto!important;color:var(--sand-11)}#wallUI .walkTop{flex-wrap:nowrap}:is(#wallUI,#modelUI) :is(button,select){pointer-events:auto;margin:0;font-size:13px;box-shadow:0 2px 7px var(--sand-11-s25)}
 #wallReady{margin-bottom:10px}#wallList{max-height:38vh;overflow:auto;margin:10px 0}#wallList fieldset{border:0;padding:0;margin:0 0 12px}#wallList legend{font-weight:600;padding:0 0 4px}#wallList label{display:flex;align-items:center;gap:8px;margin:0;min-height:32px}#wallList input{width:auto;margin:0}
@@ -172,7 +182,9 @@ footer{min-height:0;font-size:10px}aside{padding:10px}}
 .pad button{height:36px;padding:5px}
 #walkUI select,#walkUI button{font-size:12px;padding:4px;min-height:32px}
 #location{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage.split.mapPlan #drawing,#stage>#walkMap{right:auto;left:5px;bottom:5px;width:clamp(116px,34%,200px)}   /* the arrows are at the right here */
 }
+@media(max-height:500px){#stage.split.mapPlan #drawing,#stage>#walkMap{width:132px}}
 #home{color:var(--sand-85);font-size:13px;flex:none}
 #save{background:var(--walnut-67);color:var(--sand-11);border:none;flex:none}#save:hover:not(:disabled){background:var(--sand-85)}
 /* without Studio the plan is kept by exporting it, so that button is the one that Save is */
@@ -1434,13 +1446,13 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </div>
 </section>
 <div id="walkUI" hidden>
-<div class="walkTop"><button id="walkEdit" aria-pressed="false">Edit interiors</button><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select><button id="movieOpen" aria-haspopup="dialog">Video</button></div>
+<div class="walkTop"><button id="walkEdit" aria-pressed="false">Edit interiors</button><select id="jump" aria-label="Go to room"></select><button id="placeView" aria-pressed="false">Set position</button><select id="viewFor" aria-label="Use this view"></select><button id="movieOpen" aria-haspopup="dialog">Video</button><select id="walkPlan" aria-label="The plan while walking" title="Where the floor plan is while you walk"><option value="map">Small map</option><option value="beside">Plan beside</option><option value="none">No plan</option></select></div>
 <div id="movieBar" hidden><span id="movieTime"></span><button id="movieStop">Stop</button></div>
 <button id="crossLevel" hidden>Use stairs</button><div id="location" role="status"></div>
 <div class="pad" aria-label="Walk controls">
 <button id="KeyW" aria-label="Forward">↑</button><button id="KeyA" aria-label="Step left">←</button>
 <button id="KeyS" aria-label="Backward">↓</button><button id="KeyD" aria-label="Step right">→</button>
-</div></div></div>
+</div></div><div id="walkMap" hidden title="Click the map to stand there"></div></div>
 <footer><output id="liveCost" class="liveCost" hidden></output><span id="hint" role="status">Select and drag an object · Shift-click to select several · Drag empty space to pan</span><label class="footChoice" id="talkChoice"><span>Language</span><select id="talk" aria-label="Language" title="The language of this screen. The drawings have their own, under Project details." translate="no"></select></label><label class="footChoice" id="unitChoice"><span>Units</span><select id="rulerUnits" aria-label="Units" title="How lengths are shown and typed. The plan itself is kept in mm."><option value="mm">mm</option><option value="m">m</option><option value="ft">ft / in</option></select></label><span id="scale"></span><span class="zoom" role="group" aria-label="Zoom"><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></span></footer>
 </article>
 <div id="rail">

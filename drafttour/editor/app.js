@@ -349,7 +349,8 @@ function draw(){
   if(drawing.hidden===true || $('preview').classList.contains('active')) return renderModel();
   const measuring=layer!=='objects';
   const pad=layer==='dimensions'||layer==='structure'?dimPadding:(drag?.size?Math.max(...drag.size):span)*.12, [wide,deep]=drag?.size||[X,Y], W=(wide+2*pad)/zoom,H=(deep+2*pad)/zoom; // the scale holds still during a drag
-  drawing.setAttribute('viewBox',[cx-W/2,cy-H/2,W,H].join(' '));
+  // the small map of Walk shows the whole floor, however the plan was zoomed, and the garden as far as the walk has gone into it
+  drawing.setAttribute('viewBox',(walking&&walkPlan==='map'?mapBox(pad):[cx-W/2,cy-H/2,W,H]).join(' '));
   const list=records().sort((a,b)=>(a.obj.type==='rug'?-1:0)-(b.obj.type==='rug'?-1:0));
   const together=measuring?[]:group(), o=measuring||together.length?null:current();
   const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#1d1b19" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
@@ -1004,6 +1005,7 @@ function mode(preview,live=false,wall=null){
   orbit=null;
   walkVersion='';
   $('stage').classList.toggle('split',live);
+  walkPlanUI();
   $('walkUI').hidden=!live;
   $('wallDrawing').style.display=wall?'':'none'; // an SVG has no hidden property
   $('wallUI').hidden=!wall;
