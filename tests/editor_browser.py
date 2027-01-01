@@ -1820,11 +1820,12 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     @contextmanager
-    def tour_of(self, plan, query='?renderer=webgl', script=None):
+    def tour_of(self, plan, query='?renderer=webgl', script=None, inner=None):
         """The tour of a plan, open in a browser. Nothing in it may fail."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html, errors = Path(folder) / 'tour.html', []
             web.write(plan, html)
+            if inner: text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
             browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=900, height=600))
             page.set_default_timeout(20000)
@@ -1835,6 +1836,22 @@ class EditorBrowser(unittest.TestCase):
             yield page
             self.assertEqual(errors, [])
             browser.close()
+
+    def test_a_first_visit_and_its_reflections(self):
+        """The graphics programs are made side by side, and not one for each thing that is drawn. Everything that is lit has a direction, or one lamp turns all
+        reflections black, and water keeps its own picture of what is around it."""
+        count = """{ const G = WebGL2RenderingContext.prototype, q = window.__made = { all: 0, run: 0, most: 0 };
+          const link = G.linkProgram; G.linkProgram = function (p) { q.all++; q.most = Math.max(q.most, ++q.run); return link.call(this, p); };
+          for (const k of ['drawElements', 'drawArrays']) { const draw = G[k]; G[k] = function (...a) { q.run = 0; return draw.apply(this, a); }; } }"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml'); plan.environment = dict(reflections=True, glass='clear')
+        with self.tour_of(plan, script=count, inner='scene, rooms: ROOMS,') as page:
+            made = page.evaluate('__made'); self.assertGreater(made['most'], made['all'] * .6, made)
+            self.assertEqual(page.evaluate("() => { const bad = []; __view.scene.traverse(m => { if (m.isMesh && m.material.isMeshStandardMaterial && !m.geometry.attributes.normal) bad.push(m.name || m.material.type); }); return bad; }"), [])
+            water = "() => { let m; __view.scene.traverse(q => { if (q.material?.userData.water) m = q.material; }); return m.envMap?.uuid; }"
+            before = page.evaluate(water); self.assertTrue(before); page.click('[data-m=walk]', timeout=30000)
+            shown = "() => { let n = 0; __view.scene.traverse(q => { if (q.material?.userData.room) n++; }); return n > 0; }"
+            page.wait_for_function(shown, timeout=60000); self.assertEqual(page.evaluate(water), before)
+            page.evaluate("() => { const i = __view.rooms.findIndex(r => r.out); __kit.enter(i); }"); page.wait_for_timeout(1500); self.assertEqual(page.evaluate(water), before)
 
     def test_walls_hide_what_stands_behind_them(self):
         """What a tour leaves out of a picture does not show, with doors shut and open: the picture is the same as when all is drawn, and so are its shadows."""

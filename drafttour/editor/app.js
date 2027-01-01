@@ -782,7 +782,7 @@ function makeModel(live=walking,only=null,shut=false){ // only: these items and 
     mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');
   }
   if(live) batchSurfaces(scene);
-  if(live&&building.halos.length){const glow=haloMesh(T,building.halos);scene.add(glow);scene.userData.halo=glow.material;}
+  if(live&&building.halos.length){const glow=haloMesh(T,building.halos,renderer);scene.add(glow);scene.userData.halo=glow.material;}
   for(const mesh of scene.children){
     if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && (mesh.material.map||mesh.material.normalMap||mesh.material.roughnessMap)) finishUV(T,mesh.geometry);
   }

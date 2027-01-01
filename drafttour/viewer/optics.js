@@ -72,7 +72,7 @@ function walkProbe(T,rend,scene,settings){
     const m=o.material;
     if(!m?.isMeshStandardMaterial)return;
     if(m.userData.pane)panes.add(o);
-    if(settings.reflections&&(!m.envMap||m.userData.scenery)&&(m.userData.pane||!settings.glassOnly&&(m.roughness<.43||m.metalness>.35)))shiny.add(m);
+    if(settings.reflections&&!m.userData.water&&(!m.envMap||m.userData.scenery)&&(m.userData.pane||!settings.glassOnly&&(m.roughness<.43||m.metalness>.35)))shiny.add(m);
   });
   function bind(map){
     for(const m of shiny){
@@ -85,6 +85,12 @@ function walkProbe(T,rend,scene,settings){
         m.needsUpdate=true;
       }else showScenery(m);
     }
+  }
+  // Kept until the tour ends or the graphics card is lost: a WebGPURenderer can still hold on to a picture that nothing shows any more, and draws nothing at
+  // all once that is gone
+  function rest(){
+    if(done||job)bind(null);
+    done=job=null;
   }
   function clear(){
     bind(null);
@@ -110,7 +116,7 @@ function walkProbe(T,rend,scene,settings){
       for(const mesh of panes)glassQuality(mesh.material,fast);
     }
     if(!position||fast||failed||!shiny.size||rend.xr?.isPresenting){
-      if(cube)clear();
+      rest();
       return false;
     }
     if(done===key&&origin.distanceToSquared(position)<4)return false;
@@ -131,12 +137,10 @@ function walkProbe(T,rend,scene,settings){
       }
       side(job.step++);
       if(job.step<6)return true;
-      // Made here, and new each time: the copy that Three keeps of a cube can stay that of the capture before
-      const old=soft;
+      // Made here: the copy that Three keeps of a cube can stay that of the capture before
       maker??=new (rend.isWebGPURenderer?T.WebGPUPMREMGenerator:T.PMREMGenerator)(rend);
-      soft=maker.fromCubemap(cube.texture);
+      soft=maker.fromCubemap(cube.texture,soft||null);
       bind(soft.texture);
-      old?.dispose();
       done=key;
       job=null;
     }catch(error){
