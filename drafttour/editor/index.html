@@ -15,7 +15,7 @@ try{var k=window.draftTourPanel;try{k=k||localStorage.getItem("drafttour-panel")
    Corners: small for marks, the usual one for controls, large for surfaces. Sans is for what is read and pressed, mono for labels of fields and for measurements */
 :root{--small:12px;--text:13px;--body:14px;--title:16px;--big:20px;--ctl-s:32px;--ctl:36px;--ctl-l:44px;--round-s:4px;--round:8px;--round-l:12px;
 --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
---dlg-s:min(440px,96vw);--dlg-m:min(600px,96vw);--dlg-l:min(920px,96vw);--dlg-xl:min(1120px,97vw)}
+--dlg-s:min(440px,96vw);--dlg-m:min(560px,96vw);--dlg-l:min(920px,96vw);--dlg-xl:min(1120px,97vw)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--sand-95);color:var(--sand-11);font:var(--body) var(--sans);display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
@@ -245,16 +245,16 @@ header>#export{background:var(--walnut-67);color:var(--sand-11);border:none;flex
 @media(max-width:1560px){#saveAs{padding:8px}#saveAs span{display:none}#saveAs::after{content:'▾'}}
 #dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:var(--sand-95-aef);display:grid;place-items:center;border:3px dashed var(--sand-15);color:var(--sand-11);font-size:var(--big)}
 /* one frame for every dialog: one of three widths, the title at the left of its head and a cross at the right that closes it, and the main button last in its row */
-dialog{--pad:clamp(14px,3vw,22px);--edge:var(--pad);width:var(--dlg-m);max-height:92dvh;overflow:auto;background:var(--sand-100);color:var(--sand-11);border:0;padding:0 var(--edge) var(--edge);border-radius:var(--round-l);box-shadow:0 20px 90px var(--sand-11-s70)}
+dialog{--pad:clamp(14px,3vw,22px);--edge:var(--pad);width:var(--dlg-m);max-height:92dvh;overflow:auto;scroll-padding-top:calc(var(--pad) + 44px);background:var(--sand-100);color:var(--sand-11);border:0;padding:0 var(--edge) var(--edge);border-radius:var(--round-l);box-shadow:0 20px 90px var(--sand-11-s70)}
 dialog::backdrop{background:var(--sand-11-a99)}
 dialog p{margin:8px 0 12px}
 dialog h2{margin:0;font:600 var(--title)/1.3 var(--sans)}
 dialog h3{margin:14px 0 6px;font:600 var(--body)/1.3 var(--sans)}
 #askDialog,#seatDialog{padding-top:var(--edge)}
-.dialogHead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;position:sticky;top:0;z-index:5;margin:0 calc(-1*var(--edge)) 8px;padding:calc(var(--pad) - 8px) calc(var(--pad) - 10px) 8px var(--pad);background:var(--sand-100)}
+.dialogHead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;position:sticky;top:0;z-index:5;margin:0 calc(-1*var(--edge)) 8px;padding-block:calc(var(--pad) - 8px) 8px;padding-inline:var(--pad) calc(var(--pad) - 10px);background:var(--sand-100)}
 @media(max-height:500px){.dialogHead{position:static}}
 .dialogHead h2{flex:1;min-width:0;overflow-wrap:anywhere}
-.dialogX{flex:none;margin:0 0 0 auto;width:var(--ctl);min-height:var(--ctl);padding:0;display:grid;place-items:center;border-color:transparent;background:none;color:var(--sand-35)}
+.dialogX{flex:none;margin:0;margin-inline-start:auto;width:var(--ctl);min-height:var(--ctl);padding:0;display:grid;place-items:center;border-color:transparent;background:none;color:var(--sand-35)}
 .dialogX svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .dialogX:hover:not(:disabled){background:var(--sand-93);color:var(--sand-11);border-color:transparent}
 @media(pointer:coarse){.dialogX{width:var(--ctl-l);min-height:var(--ctl-l)}}
@@ -629,7 +629,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #moodDialog [hidden]{display:none!important}
 #moodControls{border:0;padding:0;margin:0;min-width:0}
 #moodDialog :is(button,input,select,textarea){margin:0;min-height:var(--ctl);font:500 var(--body)/1.25 var(--sans);color:var(--sand-11);padding:6px 8px}
-#moodDialog button{width:auto;white-space:normal}
+#moodDialog button{width:auto;white-space:normal}#moodDialog .dialogX{width:var(--ctl);padding:0}
 #moodDialog :is(#moodSave,#moodAddPhoto){background:var(--sand-11);color:var(--sand-100);padding-inline:15px}
 #moodDialog input[type=color]{padding:3px;width:58px}
 #moodDialog .moodRow{display:flex;align-items:center;gap:7px}

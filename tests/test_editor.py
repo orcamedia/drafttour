@@ -82,6 +82,41 @@ class EditorTests(unittest.TestCase):
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), page)
             subprocess.run(['node', root / 'tests/editor.cjs', page, 'room_review'], check=True, timeout=60)
 
+    def test_one_look(self):
+        """Text sizes, corners and typefaces come from the few values at the top of the stylesheet, and every dialog has the same frame:
+        its title and a cross that closes it in its head, and one of the widths."""
+        page = (editor.EDITOR / 'index.html').read_text(encoding='utf-8')
+        css = page[page.index('/* end of tokens */'):page.index('</style>')]
+        values = re.search(r':root\{--small.*?\}', css, re.S).group(0)
+        for name in 'small text body title big ctl-s ctl ctl-l round-s round round-l sans mono dlg-s dlg-m dlg-l dlg-xl'.split():
+            self.assertIn(f'--{name}:', values)
+        rest = css.replace(values, '')
+        sizes = set(re.findall(r'font-size:\s*([\d.]+px)', rest))
+        sizes |= {size for font in re.findall(r'(?<![-\w])font:\s*([^;}]+)', rest) for size in re.findall(r'(?<![\w./(,-])([\d.]+px)', font)}
+        self.assertEqual(sizes, {'16px'})                      # the one size written out keeps a phone from zooming into a field
+        for corner in set(re.findall(r'border-radius:\s*([^;}]+)', rest)):
+            self.assertNotRegex(corner, r'[1-9]\d*px', corner)
+        faces = set(re.findall(r'font-family:\s*([^;}!]+)', rest)) | {font.split(')')[-1].split('px')[-1].strip() or font for font in re.findall(r'(?<![-\w])font:\s*([^;}]+)', rest)}
+        self.assertEqual({face for face in faces if not re.search(r'var\(--(sans|mono)\)$|^inherit$|Georgia', face) and face}, set())
+        own = {'askDialog', 'seatDialog', 'decorDialog'}       # a question that has to be answered, and a screen of its own
+        dialogs = re.findall(r'<dialog\b([^>]*)>(.*?)</dialog>', page, re.S)
+        self.assertGreater(len(dialogs), 30)
+        for attrs, body in dialogs:
+            name = re.search(r'id="([^"]+)"', attrs).group(1)
+            with self.subTest(dialog=name):
+                crosses = re.findall(r'<button\b[^>]*class="dialogX"[^>]*>', body)
+                self.assertEqual(len(crosses), 0 if name in own else 1)
+                for cross in crosses:
+                    self.assertIn('aria-label="Close"', cross)
+                    presses = re.search(r'data-closes="([^"]+)"', cross)
+                    self.assertTrue(presses or ' id="' in cross)                     # it is the way out itself, or it presses the one there is
+                    if presses:
+                        self.assertRegex(body, r'<button\b[^>]*\bid="' + presses.group(1) + '"')
+                        self.assertLess(body.index(cross), body.index(f'id="{presses.group(1)}"'))
+                width = re.search(r'#' + name + r'\{[^}]*?(?<![-\w])width:([^;}]+)', css)
+                if width and name not in own:
+                    self.assertRegex(width.group(1), r'^var\(--dlg-(s|m|l|xl)\)$')
+
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
     def test_one_function_of_a_name(self):
         """The scripts of the editor share one scope, so a second function of a name takes the place of the first without a word."""

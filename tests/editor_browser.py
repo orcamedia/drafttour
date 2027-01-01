@@ -6487,6 +6487,47 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_every_dialog_has_the_same_frame(self):
+        """A dialog has its title at the left of its head and a cross at the right. The cross does what Cancel does. The dialog still opens with its
+        first field in hand, Cancel comes before the main button, and the widths are the few there are."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'editor.html', []
+            editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(html.as_uri())
+            value = page.evaluate
+            page.click('#layer-objects'); page.click('#cabNew')
+            expect(page.locator('#cabDialog')).to_be_visible()
+            self.assertEqual(value('document.activeElement.id'), 'cabKind')            # the first field, not the cross before it
+            expect(page.locator('#cabDialog .dialogHead h2')).to_have_text('Cabinetry designer')
+            self.assertEqual(value("[...document.querySelectorAll('#cabActions button')].map(b=>b.id)"), ['cabCancel', 'cabApply'])
+            before = value('yaml()')
+            page.fill('#cabWidth', '2400')
+            page.click('#cabDialog .dialogX'); expect(page.locator('#cabDialog')).to_be_hidden()
+            self.assertEqual(value('yaml()'), before)                                   # it cancelled: nothing was added
+            page.click('#showKeys'); expect(page.locator('#keysDialog')).to_be_visible()
+            self.assertEqual(value('document.activeElement.id'), 'keysClose')           # the cross is the one thing to press there, so the keyboard is on it
+            page.keyboard.press('Enter')
+            expect(page.locator('#keysDialog')).to_be_hidden()
+            frames = value("""[...document.querySelectorAll('dialog')].filter(d=>!['askDialog','seatDialog','decorDialog'].includes(d.id)).map(d=>{
+              d.showModal(); const box=d.getBoundingClientRect(),cross=d.querySelector('.dialogX').getBoundingClientRect(),title=d.querySelector('h2,b');
+              const found={id:d.id,width:Math.round(box.width),right:Math.round(box.right-cross.right),top:Math.round(cross.top-box.top),size:Math.round(Math.min(cross.width,cross.height)),
+                title:Math.round(title.getBoundingClientRect().top-box.top),left:title.getBoundingClientRect().left<cross.left,focus:document.activeElement?.className==='dialogX'&&d.querySelectorAll('input:not([type=hidden]),select,textarea').length>0&&[...d.querySelectorAll('input:not([type=hidden]),select,textarea')].some(e=>e.getClientRects().length&&!e.disabled)};
+              d.close(); return found})""")
+            self.assertGreater(len(frames), 30)
+            for frame in frames:
+                with self.subTest(dialog=frame['id']):
+                    self.assertIn(frame['width'], (440, 560, 920, 1120))
+                    self.assertLessEqual(frame['right'], 20); self.assertLessEqual(frame['top'], 20)      # the cross is in the top corner
+                    self.assertGreaterEqual(frame['size'], 36)
+                    self.assertLessEqual(frame['title'], 34); self.assertTrue(frame['left'])             # the title is at the top, before the cross
+                    self.assertFalse(frame['focus'])                                                      # a field there is has the keyboard, not the cross
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_what_the_editor_says_and_where(self):
         """The line under the plan says what the tool in hand does. What was done is a notice over the plan that goes away. A value that was not taken is said at its field.
         A question before something is lost is asked in the editor's own dialog, and the keys are listed behind the ? under the plan."""
@@ -6705,7 +6746,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(folded())
             page.tap('#plan')
             self.assertEqual([folded(), classes()], [False, []])
-            self.assertLess(abs(value("document.querySelector('#stage').clientHeight") - before), 6)       # but for a line more or less of the hint under it
+            self.assertLessEqual(abs(value("document.querySelector('#stage').clientHeight") - before), 15)      # but for a line more or less of the hint under it: a line is 15 high
             page.tap('#dockToggle')                            # folded by hand: Walk leaves that alone
             page.tap('#walk'); in_walk(); page.tap('#plan')
             self.assertTrue(folded())
