@@ -2562,21 +2562,21 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_the_sea_moves(self):
-        """The sea goes on moving for someone who stands and looks at it, in a tour with calculated light, and not for one who chose Fast. Without that light the sea is a simpler one, which rests."""
+        """The sea goes on moving for someone who stands and looks at it, with and without calculated light, and not for one who chose Fast. With WebGPU the sea is a simpler one, which rests."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=500, height=360)); page.on('pageerror', lambda e: errors.append(str(e)))
-            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.shore('down'), home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.shore('down'), home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name, query='': (page.goto((home / name).as_uri() + query), page.evaluate('window.tourReady'))
             visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
-            for name in ('tour.html', 'baked.html'):
-                with self.subTest(name):
-                    visit(name); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
+            for name, query in (('tour.html', ''), ('baked.html', ''), ('tour.html', '?renderer=webgpu')):
+                with self.subTest(name + query):
+                    visit(name, query); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
                     shot = lambda: page.locator('#c').screenshot()
                     def rests():                                       # a busy computer still draws the last of the view for a while
                         for _ in range(12):
                             a = shot(); page.wait_for_timeout(900)
                             if a == shot(): return True
                         return False
-                    self.assertEqual(rests(), name == 'tour.html')
+                    self.assertEqual(rests(), bool(query))
                     page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); self.assertTrue(rests())
             self.assertEqual(errors, []); browser.close()
 

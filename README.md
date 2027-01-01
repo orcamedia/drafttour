@@ -1106,8 +1106,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   There is no `fence`, and plants and lights stand on a deck. What the tour calls the garden is then called Deck, unless `outside` has a `name`.
 - `shore: {side: right}` puts the sea along that side of the plot: `right`, `left`, `down` or `up`. The last 6 m of the plot, or as much as you say with `beach`,
   are sand that falls to the water, 600 mm lower unless `below` says otherwise. The sea gets deeper from there, to `depth`, 2500 mm, and goes on as far as one can see. `color` is
-  that of the water. In a tour with calculated light the sea has waves that break, run up the sand and drain back, and it goes on moving while
-  a visitor stands outside, on devices that are fast enough. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
+  that of the water. The sea has waves that break, run up the sand and drain back, and it goes on moving while
+  a visitor stands outside, on devices that are fast enough. With WebGPU it is a simpler one, which rests. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
   pools, areas, steps and low walls have to stay on the level part. Plants, lights and furniture can stand on the slope. A fence ends where the beach begins to fall.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say. With `leaf: boards` or `leaf: bars` a gate has posts and leaves, which stand
   open towards the garden, and `width` is the way between them. By the sea, `beach: 900` lets the fence go on along the top of the beach, 900 mm high there, and a gate can stand in that part too.
