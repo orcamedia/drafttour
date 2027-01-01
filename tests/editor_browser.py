@@ -1299,7 +1299,7 @@ class EditorBrowser(unittest.TestCase):
                     context = browser.new_context(viewport=dict(width=900, height=800))
                     page = context.new_page()
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    url = tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else '')
+                    url = tour.as_uri() + f'?renderer={renderer}'
                     page.goto(url)
                     page.evaluate('window.tourReady')
                     person = lambda: page.evaluate('__view.person()')
@@ -1772,7 +1772,7 @@ class EditorBrowser(unittest.TestCase):
                 with self.subTest(renderer=renderer):
                     page = browser.new_page(viewport=dict(width=900, height=800))
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.goto(tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else ''))
+                    page.goto(tour.as_uri() + f'?renderer={renderer}')
                     page.evaluate('window.tourReady')
                     self.assertEqual(page.evaluate('__view.mirrors()'), 0)      # plain in the overview
                     page.evaluate('__view.stand(2000,1300);__view.face(2000,150,0)')
@@ -1799,7 +1799,7 @@ class EditorBrowser(unittest.TestCase):
             for renderer in ('webgl', 'webgpu'):
                 page = browser.new_page(viewport=dict(width=1100, height=760))
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(html.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else ''))
+                page.goto(html.as_uri() + f'?renderer={renderer}')
                 page.evaluate('window.tourReady')
 
                 def picture():
@@ -1946,7 +1946,7 @@ class EditorBrowser(unittest.TestCase):
           return { saved: saved / views, left: left / views, most: most / size[0] / size[1], where, views, again: v.nodes() }; }"""
         with sync_playwright() as runtime, tempfile.TemporaryDirectory() as folder:
             browser = launch(runtime, drawn=True)
-            for plan, query in (('examples/garden-house.yaml', ''), ('tests/projects/reef-house/plan.yaml', '?renderer=webgl')):
+            for plan, query in (('examples/garden-house.yaml', '?renderer=webgpu'), ('tests/projects/reef-house/plan.yaml', '?renderer=webgl')):
                 with self.subTest(plan=plan, query=query):
                     html, errors = Path(folder) / 'tour.html', []; web.write(model.load(Path(__file__).resolve().parents[1] / plan), html)
                     text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
@@ -2151,7 +2151,7 @@ class EditorBrowser(unittest.TestCase):
             html = Path(folder) / 'tour.html'
             web.write(model.parse(ROOM, root / 'examples/room.yaml'), html)
             browser = launch(runtime, drawn=True)
-            for query in ('?renderer=webgl', ''):
+            for query in ('?renderer=webgl', '?renderer=webgpu'):
                 with self.subTest(query=query):
                     errors = []
                     page = browser.new_page(viewport=dict(width=1100, height=760))

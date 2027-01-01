@@ -15,7 +15,7 @@ class MovieBrowser(unittest.TestCase):
             file = Path(folder) / 'editor.html'
             editor.write(model.load(root / 'examples/curtains.yaml'), file)
             browser = runtime.chromium.launch(args=['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader'])
-            for query, shape, width, height in [('?renderer=webgl', 'wide', 1280, 720), ('', 'tall', 720, 1280)]:
+            for query, shape, width, height in [('?renderer=webgl', 'wide', 1280, 720), ('?renderer=webgpu', 'tall', 720, 1280)]:
                 with self.subTest(query=query, shape=shape):
                     page = browser.new_page(viewport=dict(width=1100, height=760))
                     errors = []

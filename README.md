@@ -3195,15 +3195,16 @@ For a new light bake, first save the approved plan as the project's `plan.yaml`.
 
 ### 3D graphics
 
-The editor, furniture previews, live tours and panorama galleries try WebGPU first.
-If the browser lacks WebGPU or initialization fails, they use WebGL 2. If the
-editor loses its WebGPU device during a session, it rebuilds the preview in WebGL 2
+The editor, furniture previews, live tours and panorama galleries draw with WebGL 2.
+Where WebGL 2 does not start, they try WebGPU. If the editor loses the graphics card
+during a session, it rebuilds the preview in WebGL 2
 without reloading the plan or resetting the camera. Tours with
-baked lighting use WebGL 2 for their custom shaders, as do tours on devices that
+baked lighting only work with WebGL 2, for their custom shaders, as do tours on devices that
 support immersive VR. The Three.js r180 bundle travels inside the HTML and works offline.
 If a tour loses the graphics card, it waits for it or offers to load again at the same place.
 
-For troubleshooting, append `?renderer=webgl` to the page URL to force WebGL 2.
+To try WebGPU, append `?renderer=webgpu` to the page URL. The sky and glass can look different there.
+`?renderer=webgl` leaves WebGPU out, also where WebGL 2 does not start.
 Inspect the 3D canvas's `data-renderer` attribute to see which backend started.
 To rebuild the bundled library, follow the commands in `tools/build-three.sh`.
 

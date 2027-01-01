@@ -1,5 +1,6 @@
-// A canvas can only acquire one type of context. Keep the original available
-// for WebGL even if WebGPU fails after acquiring its context.
+// WebGL 2 first, WebGPU where that does not start or the address asks for it.
+// A canvas can only acquire one type of context, so WebGPU gets a copy and the
+// original stays free for WebGL.
 async function createRenderer(canvas, {alpha=true, webgl=false, studio=false}={}){
   const options={alpha,antialias:true};
   const finish=(renderer,api)=>{
@@ -12,7 +13,9 @@ async function createRenderer(canvas, {alpha=true, webgl=false, studio=false}={}
     renderer.domElement.dataset.renderer=api;
     return {renderer,environment};
   };
-  if(!webgl && globalThis.navigator?.gpu && new URLSearchParams(location.search).get('renderer')!=='webgl'){
+  const asked=new URLSearchParams(location.search).get('renderer');
+  const gpu=async ()=>{
+    if(webgl || asked==='webgl' || !globalThis.navigator?.gpu)return null;
     let candidate;
     try{
       const next=canvas.cloneNode(false);
@@ -29,10 +32,20 @@ async function createRenderer(canvas, {alpha=true, webgl=false, studio=false}={}
       return result;
     }catch(error){
       try{candidate?.dispose();}catch{} // partially initialised backend
-      console.warn('Could not initialise WebGPU. Trying WebGL.',error);
+      console.warn('Could not initialise WebGPU.',error);
+      return null;
     }
+  };
+  const first=asked==='webgpu' && await gpu();
+  if(first)return first;
+  let plain;
+  try{plain=new THREE.WebGLRenderer({...options,canvas});}
+  catch(error){
+    const other=asked!=='webgpu' && await gpu();
+    if(other)return other;
+    throw error;
   }
-  return finish(new THREE.WebGLRenderer({...options,canvas}),'webgl');
+  return finish(plain,'webgl');
 }
 
 function textureLimit(renderer){

@@ -857,10 +857,10 @@ function dropScene(previous){
 function recoverPreview(lost,info){
   if(renderer!==lost)return;
   walkMovie.stop(false);
-  console.warn('WebGPU device lost. Switching the editor to WebGL 2.',info);
+  console.warn('The graphics card stopped. The editor draws its preview again with WebGL 2.',info);
   preferWebGL=true;
   renderer=null;
-  // The old canvas is bound to the lost device. Keep the draft, camera and
+  // The old canvas is bound to what was lost. Keep the draft, camera and
   // current mode, and rebuild only the graphics resources on a fresh canvas.
   const next=canvas.cloneNode(false);
   delete next.dataset.renderer;
@@ -893,6 +893,9 @@ async function renderModel(){
       if(renderer.backend?.isWebGPUBackend){
         const active=renderer;
         active.onDeviceLost=info=>recoverPreview(active,info);
+      }else if(renderer.isWebGLRenderer){
+        const active=renderer;                                // three.js does not bring the reflections back
+        active.domElement.addEventListener('webglcontextrestored',()=>recoverPreview(active,'WebGL 2'));
       }
       if(canvas!==renderer.domElement)bindModelCanvas(renderer.domElement);
       if(canvas.hidden)return;
