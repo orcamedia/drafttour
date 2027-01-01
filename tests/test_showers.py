@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from shapely.geometry import Point
 
-from drafttour import model, showers, symbols, web
+from drafttour import bake, model, showers, symbols, web
 from drafttour.bake import NODE, program
 import test_bathroom
 
@@ -87,6 +87,13 @@ def model_opts(o):
         m = self.load(dict(type='shower', at=[1000, 150, 3000, 1350], face='down')); a, b = showers.parts(2000, {})['panel']
         self.assertTrue(m.blocks.contains(Point(2000 + (a + b) / 2, 1350))); self.assertFalse(m.blocks.intersects(Point(2000 + (b + 1000) / 2, 1350)))
         for o, k in ({}, 1), (dict(opening='left'), -1): m = self.load(dict(type='shower', at=[1000, 150, 3000, 1350], face='down') | o); self.assertAlmostEqual(m.blocks.distance(Point(2000 + k * 1000, 1350)) , 0, delta=1); self.assertFalse(m.blocks.intersects(Point(2000 + k * (b - 50), 1350)))
+
+    def test_light_from_before_the_bar_moved_is_kept(self):
+        """The bar over the glass is too thin to change the light, so what was calculated with the old one still counts."""
+        project = ROOT / 'projects/reef-house'; m = model.load(project / 'plan.yaml'); self.assertIn('shower', {i['type'] for f in m.floors for i in web.data(f, m.floors)['items']})
+        text = (ROOT / 'drafttour/viewer/scene.js').read_text(encoding='utf-8'); self.assertEqual(len(re.findall(r'/\*steady\*/', text)), 1)
+        self.assertNotIn('/*', bake.STEADY_BEFORE); self.assertIn('k, z); }', bake.STEADY_BEFORE)
+        for f in m.floors: self.assertEqual(bake.floor_light(f, m.floors, project, False, 1)[1], 'baked')
 
 
 if __name__ == '__main__':

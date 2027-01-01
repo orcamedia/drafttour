@@ -237,7 +237,8 @@ drain, a rain head, a hand shower and glass:
 
 `glass` is `front` (as it is without the word), `left`, `right`, a list of them, or `none`. Left and right are as you see
 the shower from the front. Leave out the sides that are walls. From 1200 mm wide it is a walk-in shower: fixed glass at the
-front, and a way in of 500 to 700 mm beside it, at the `opening`: `right` (the usual one) or `left`. A narrower one has a
+front, and a way in of 500 to 700 mm beside it, at the `opening`: `right` (the usual one) or `left`. A bar
+across the corner holds the glass to the side wall, clear of a window at the back. A narrower one has a
 glass door that opens outwards, hinged at that side, and its swing is on the drawing. `metal` is `chrome`, `black` or `brass`. A shower needs
 700 mm or more each way. In the tour you can walk into a walk-in shower, but not into one with a door. In Studio, choose shower under Add to plan, then select it for these settings.
 
@@ -2464,7 +2465,8 @@ wall_finishes:
 - `room` is the room that sees the finish. `line` is a stretch of one of its walls: the two ends, on the face of the wall
   or within 60 mm of it. Without a line the finish covers every wall of the room.
 - `kind` is one of the finishes from photos above, or `paint`, `wallpaper`, `tile`, `wood`, `marble`, `concrete`, `slats` (battens with a gap between them),
-  `fluted` (a reeded panel) or `panels` (framed panelling). Left out, it is paint.
+  `fluted` (a reeded panel) or `panels` (framed panelling). Left out, it is paint. Slats stand 29 mm off the wall, a reeded panel 16
+  and panelling 24: hang a picture or a mirror that much further into the room.
 - `from` and `to` are heights in millimetres above the floor. Left out, the finish runs from the floor to the ceiling.
 - `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
 - Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an
