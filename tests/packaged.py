@@ -104,7 +104,7 @@ def use(url, photo):
         page.click('#saveGo')
         page.wait_for_url('**/p/villa*/')
         if photo: assert page.evaluate('DATA.studio.photo')
-        page.click('#roomImages')
+        page.click('#menuProject'); page.click('#roomImages')
         slow = page.evaluate('!!DATA.studio.slow')           # Cycles on the processor: one room is enough, as small() drew them all
         if slow: expect(page.locator('#renderStatus')).to_contain_text('processor')
         else: page.select_option('#renderRoom', label='Every room')
@@ -112,20 +112,20 @@ def use(url, photo):
         page.select_option('#renderQuality', 'draft')
         page.click('#renderNow')
         assert f'{2 if slow else 20} pictures are ready' in job(page)
-        page.click('#buildFiles')
+        page.click('#exportMenu'); page.click('#buildFiles')
         expect(page.locator('#buildCheck')).to_be_visible(timeout=180000)
         print(page.locator('#buildStatus').inner_text())
         page.click('#buildCheck')
         assert 'Everything works' in job(page)
         if photo:                                          # realistic light, without Blender
-            page.click('#browseLighting')
+            page.click('#menuStyle'); page.click('#browseLighting')
             page.click('#makeLight')
             if slow: expect(page.locator('#bakeStatus')).to_contain_text('processor')
             page.select_option('#bakeQuality', 'quick')
             page.click('#bakeNow')
             assert 'light' in job(page).lower()
             page.click('#closeLighting')
-        page.click('#buildFiles')                          # again, over the files of the first build
+        page.click('#exportMenu'); page.click('#buildFiles')                          # again, over the files of the first build
         expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=180000)
 
 

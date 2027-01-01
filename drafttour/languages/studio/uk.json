@@ -11,8 +11,6 @@
 "Export 3D ↓": "Експорт 3D ↓",
 "Headset on": "VR-шолом увімкнено",
 "Build files": "Створити файли",
-"Generate Tour": "Створити тур",
-"Download Tour": "Завантажити тур",
 "Publish & Share": "Опублікувати",
 "Configure furniture": "Налаштувати меблі",
 "Original size": "Початковий розмір",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Створюється поточний план поверху…",
 "X-Tour": "X-Tour",
 "Ready to view": "Готово до перегляду",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Тур готовий, але не опублікований. Щоб опублікувати, запустіть Studio знову з --pages-repo OWNER/REPOSITORY. Спершу експортуйте YAML, щоб не втратити правки.",
 "Preparing measured sheets and client packet…": "Готуються аркуші з розмірами та пакет для клієнта…",
 "Client packet ready. Send the downloaded HTML to your client.": "Пакет для клієнта готовий. Надішліть клієнту завантажений HTML.",
 "Publishing the generated tour…": "Публікується створений тур…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Не вдалося прочитати це зображення. Вибрати інший файл",
 "Invalid photo proposal.": "Фото · Недійсна пропозиція",
 "Open an HTML file saved by Mood boards.": "Відкрити · Дошки натхнення (HTML)",
-"Offline colour match": "Підібрати кольори за фото · Обробляється на цьому пристрої"
+"Offline colour match": "Підібрати кольори за фото · Обробляється на цьому пристрої",
+"Export": "Експорт"
 }

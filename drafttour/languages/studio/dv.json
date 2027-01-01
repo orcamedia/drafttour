@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D އެކްސްޕޯޓުކުރުން ↓",
 "Headset on": "ހެޑްސެޓު އޮން",
 "Build files": "ފައިލްތައް އުފެއްދުން",
-"Generate Tour": "ޓުއަރ އުފެއްދުން",
-"Download Tour": "ޓުއަރ ޑައުންލޯޑުކުރުން",
 "Publish & Share": "ޕަބްލިޝްކޮށް ޝެއާކުރުން",
 "Configure furniture": "ފަރުނީޗަރު ބަދަލުކުރުން",
 "Original size": "އަސްލު ސައިޒު",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "މިހާރުގެ ފްލޯ ޕްލޭން އުފައްދަނީ…",
 "X-Tour": "X-Tour",
 "Ready to view": "ބެލުމަށް ތައްޔާރު",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ޓުއަރ ތައްޔާރެވެ. އެކަމަކު ޕަބްލިޝެއް ނުކުރެއެވެ. ޕަބްލިޝްކުރެއްވުމަށް --pages-repo OWNER/REPOSITORY އާއެކު Studio އަލުން ފައްޓަވާ. އެޑިޓުތައް ގެއްލިނުދިއުމަށް ފުރަތަމަ YAML އެކްސްޕޯޓުކުރައްވާ.",
 "Preparing measured sheets and client packet…": "މިންޖަހާފައިވާ ޝީޓުތަކާއި ކްލައިންޓު ޕެކެޓު ތައްޔާރުކުރަނީ…",
 "Client packet ready. Send the downloaded HTML to your client.": "ކްލައިންޓު ޕެކެޓު ތައްޔާރެވެ. ޑައުންލޯޑުކުރި HTML ކްލައިންޓަށް ފޮނުއްވާ.",
 "Publishing the generated tour…": "އުފެއްދި ޓުއަރ ޕަބްލިޝްކުރަނީ…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "މި ފޮޓޯއެއް ނުކިޔުނެވެ. އެހެން ފައިލެއް ހިޔާރުކުރުން",
 "Invalid photo proposal.": "ފޮޓޯ · ހުށަހެޅުން ރަނގަޅެއް ނޫން",
 "Open an HTML file saved by Mood boards.": "ހުޅުވާ · ޑިޒައިން ބޯޑުތައް (HTML)",
-"Offline colour match": "ފޮޓޯގެ ކުލަތަކާ ގުޅުވާލާ · މި ޑިވައިސްގައި ޕްރޮސެސްކުރެވޭނެ"
+"Offline colour match": "ފޮޓޯގެ ކުލަތަކާ ގުޅުވާލާ · މި ޑިވައިސްގައި ޕްރޮސެސްކުރެވޭނެ",
+"Export": "އެކްސްޕޯޓުކުރުން"
 }

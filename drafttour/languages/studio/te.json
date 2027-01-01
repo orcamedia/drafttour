@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D ఎగుమతి చేయండి ↓",
 "Headset on": "హెడ్‌సెట్ ఆన్‌లో ఉంది",
 "Build files": "ఫైళ్లను తయారు చేయండి",
-"Generate Tour": "టూర్‌ను తయారు చేయండి",
-"Download Tour": "టూర్‌ను డౌన్‌లోడ్ చేయండి",
 "Publish & Share": "ప్రచురించి షేర్ చేయండి",
 "Configure furniture": "ఫర్నిచర్ అమర్పులు",
 "Original size": "అసలు సైజు",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "ప్రస్తుత ఫ్లోర్ ప్లాన్‌ను బిల్డ్ చేస్తోంది…",
 "X-Tour": "X-Tour",
 "Ready to view": "చూడటానికి సిద్ధం",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "టూర్ సిద్ధంగా ఉంది, కానీ ప్రచురించలేదు. ప్రచురించడానికి, --pages-repo OWNER/REPOSITORYతో Studioను మళ్లీ ప్రారంభించండి. మీ సవరణలను ఉంచుకోవడానికి ముందుగా YAML ఎగుమతి చేయండి.",
 "Preparing measured sheets and client packet…": "కొలతల షీట్లను, క్లయింట్ ప్యాకెట్‌ను సిద్ధం చేస్తోంది…",
 "Client packet ready. Send the downloaded HTML to your client.": "క్లయింట్ ప్యాకెట్ సిద్ధం. డౌన్‌లోడ్ చేసిన HTMLను మీ క్లయింట్‌కు పంపండి.",
 "Publishing the generated tour…": "తయారైన టూర్‌ను ప్రచురిస్తోంది…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "ఈ చిత్రాన్ని చదవలేకపోయాం. మరో ఫైల్‌ను ఎంచుకోండి",
 "Invalid photo proposal.": "ఫొటో · ప్రతిపాదన చెల్లదు",
 "Open an HTML file saved by Mood boards.": "తెరవండి · ప్రేరణ బోర్డులు (HTML)",
-"Offline colour match": "ఫోటో రంగులు సరిపోల్చండి · ఈ పరికరంలోనే ప్రాసెస్ అవుతుంది"
+"Offline colour match": "ఫోటో రంగులు సరిపోల్చండి · ఈ పరికరంలోనే ప్రాసెస్ అవుతుంది",
+"Export": "ఎగుమతి చేయండి"
 }

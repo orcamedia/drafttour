@@ -11,8 +11,6 @@
 "Export 3D ↓": "Ekspor 3D ↓",
 "Headset on": "Headset urip",
 "Build files": "Gawe file",
-"Generate Tour": "Gawe Tur",
-"Download Tour": "Undhuh Tur",
 "Publish & Share": "Publikasi & Bagi",
 "Configure furniture": "Atur mebel",
 "Original size": "Ukuran asli",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Nggawe denah saiki…",
 "X-Tour": "X-Tour",
 "Ready to view": "Siap dideleng",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Tur wis dadi, nanging durung dipublikasekake. Kanggo publikasi, wiwitana Studio maneh nganggo --pages-repo OWNER/REPOSITORY. Ekspor YAML dhisik supaya suntingan panjenengan ora ilang.",
 "Preparing measured sheets and client packet…": "Nyiapake lembar ukuran lan paket klien…",
 "Client packet ready. Send the downloaded HTML to your client.": "Paket klien wis dadi. Kirimna HTML sing diundhuh menyang klien panjenengan.",
 "Publishing the generated tour…": "Mublikasekake tur sing wis digawe…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Gambar iki ora bisa diwaca. Pilih file liya",
 "Invalid photo proposal.": "Foto · Usulan ora sah",
 "Open an HTML file saved by Mood boards.": "Bukak · Papan inspirasi (HTML)",
-"Offline colour match": "Cocogaké warna foto · Diolah ing piranti iki"
+"Offline colour match": "Cocogaké warna foto · Diolah ing piranti iki",
+"Export": "Ekspor"
 }

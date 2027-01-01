@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D 내보내기 ↓",
 "Headset on": "헤드셋 켜짐",
 "Build files": "파일 생성",
-"Generate Tour": "투어 생성",
-"Download Tour": "투어 다운로드",
 "Publish & Share": "게시 및 공유",
 "Configure furniture": "가구 설정",
 "Original size": "원래 크기",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "현재 평면도로 만드는 중…",
 "X-Tour": "X-Tour",
 "Ready to view": "볼 준비가 되었습니다",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "투어는 준비되었지만 게시되지 않았습니다. 게시하려면 --pages-repo OWNER/REPOSITORY를 붙여 Studio를 다시 시작하세요. 변경 내용을 보관하려면 먼저 YAML을 내보내세요.",
 "Preparing measured sheets and client packet…": "치수 도면 시트와 고객용 패키지 준비 중…",
 "Client packet ready. Send the downloaded HTML to your client.": "고객용 패키지가 준비되었습니다. 다운로드한 HTML을 고객에게 보내세요.",
 "Publishing the generated tour…": "생성한 투어를 게시하는 중…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "이 그림을 읽을 수 없습니다. 다른 파일 선택",
 "Invalid photo proposal.": "사진 · 제안이 올바르지 않습니다",
 "Open an HTML file saved by Mood boards.": "열기 · 무드 보드 (HTML)",
-"Offline colour match": "사진 색상 맞추기 · 이 기기에서 처리됨"
+"Offline colour match": "사진 색상 맞추기 · 이 기기에서 처리됨",
+"Export": "내보내기"
 }

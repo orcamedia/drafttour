@@ -246,26 +246,10 @@ function setupProjects(){
 function setupMobile(){
   if(!window.matchMedia)return;
   const compact=matchMedia('(max-width:750px),(max-width:950px) and (max-height:500px)');
-  const tools=$('dockToggle'),menu=$('tourMenu');
+  const tools=$('dockToggle');
   $('mobileFurniture').onclick=()=>showFurniture(!libraryOpen);
   tools.onclick=()=>foldDock(tools.getAttribute('aria-expanded')==='true');
-  function arrange(){
-    foldDock(false);
-    menu.setAttribute('aria-expanded','false');
-    if(compact.matches)$('tourActions').append($('exportModel'));
-    else $('export').after($('exportModel'));
-  }
-  arrange();
-  compact.addEventListener('change',arrange);
-  menu.onclick=()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true'));
-  document.addEventListener('click',e=>{
-    if(e.target!==menu)menu.setAttribute('aria-expanded','false');
-  });
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){
-      menu.setAttribute('aria-expanded','false');menu.focus();e.stopPropagation();
-    }
-  });
+  compact.addEventListener('change',()=>foldDock(false));
   $('rail').addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(compact.matches&&button&&button!==tools)foldDock(false);

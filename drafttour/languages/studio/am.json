@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D ወደ ውጭ ላክ ↓",
 "Headset on": "ሄድሴት በርቷል",
 "Build files": "ፋይሎችን አዘጋጅ",
-"Generate Tour": "ጉብኝት ፍጠር",
-"Download Tour": "ጉብኝት አውርድ",
 "Publish & Share": "ይፋ አድርግና አጋራ",
 "Configure furniture": "የቤት ዕቃ አስተካክል",
 "Original size": "የመጀመሪያ መጠን",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "የአሁኑን የወለል ፕላን በመገንባት ላይ…",
 "X-Tour": "X-Tour",
 "Ready to view": "ለማየት ዝግጁ",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "ጉብኝቱ ዝግጁ ነው፣ ግን ይፋ አልሆነም። ይፋ ለማድረግ Studio በ --pages-repo OWNER/REPOSITORY እንደገና ያስጀምሩ። ለውጦችዎን ለማቆየት መጀመሪያ YAML ወደ ውጭ ይላኩ።",
 "Preparing measured sheets and client packet…": "ልኬት ያላቸውን የሥዕል ገጾችና የደንበኛ ጥቅሉን በማዘጋጀት ላይ…",
 "Client packet ready. Send the downloaded HTML to your client.": "የደንበኛ ጥቅሉ ዝግጁ ነው። የወረደውን HTML ለደንበኛዎ ይላኩ።",
 "Publishing the generated tour…": "የተፈጠረውን ጉብኝት ይፋ በማድረግ ላይ…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "ይህ ምስል ሊነበብ አልቻለም። ሌላ ፋይል ምረጥ",
 "Invalid photo proposal.": "ፎቶ · ልክ ያልሆነ ሐሳብ",
 "Open an HTML file saved by Mood boards.": "ክፈት · የሐሳብ ሰሌዳዎች (HTML)",
-"Offline colour match": "የፎቶ ቀለሞችን ያዛምዱ · በዚህ መሣሪያ ላይ የሚሠራ"
+"Offline colour match": "የፎቶ ቀለሞችን ያዛምዱ · በዚህ መሣሪያ ላይ የሚሠራ",
+"Export": "ወደ ውጭ ላክ"
 }

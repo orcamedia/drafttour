@@ -11,8 +11,6 @@
 "Export 3D ↓": "导出 3D ↓",
 "Headset on": "头显已开启",
 "Build files": "生成文件",
-"Generate Tour": "生成漫游",
-"Download Tour": "下载漫游",
 "Publish & Share": "发布与分享",
 "Configure furniture": "配置家具",
 "Original size": "原始尺寸",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "正在生成当前平面图…",
 "X-Tour": "X-Tour",
 "Ready to view": "可以查看",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "漫游已就绪，但尚未发布。要发布，请使用 --pages-repo OWNER/REPOSITORY 重新启动 Studio。请先导出 YAML 以保留您的编辑。",
 "Preparing measured sheets and client packet…": "正在准备带尺寸的图纸和客户图册…",
 "Client packet ready. Send the downloaded HTML to your client.": "客户图册已就绪。请将下载的 HTML 发送给客户。",
 "Publishing the generated tour…": "正在发布生成的漫游…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "无法读取此图片。 选择其他文件",
 "Invalid photo proposal.": "照片 · 建议无效",
 "Open an HTML file saved by Mood boards.": "打开 · 灵感板 (HTML)",
-"Offline colour match": "匹配照片配色 · 在此设备上处理"
+"Offline colour match": "匹配照片配色 · 在此设备上处理",
+"Export": "导出"
 }

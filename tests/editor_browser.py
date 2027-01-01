@@ -49,17 +49,25 @@ def setUpModule():
 
 def launch(runtime, drawn=False, autosave=False):
     """The browser to test in. Chromium draws 3D without a graphics card when a test looks at the picture.
-    Autosave is off, so that a test decides when a plan is saved."""
+    Autosave is off, so that a test decides when a plan is saved. The panel is kept open at the side, so that a test reaches what is in it with one click:
+    test_the_panel_is_away_and_its_groups_are_menus has the panel as a wide window first shows it."""
     browser = getattr(runtime, ENGINE).launch() if ENGINE != 'chromium' else runtime.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if drawn else [])
-    if not autosave:
-        def quiet(make):
-            def made(**options):
-                place = make(**options)
-                place.add_init_script("try{localStorage.setItem('drafttour.autosave','off')}catch{}")
-                return place
-            return made
-        browser.new_page, browser.new_context = quiet(browser.new_page), quiet(browser.new_context)
+    def quiet(make):
+        def made(**options):
+            place = make(**options)
+            place.add_init_script("window.draftTourPanel='kept';" + ('' if autosave else "try{localStorage.setItem('drafttour.autosave','off')}catch{}"))
+            if hasattr(place, 'set_content'): place.evaluate("window.draftTourPanel='kept'")           # a page written with set_content runs no such script
+            return place
+        return made
+    browser.new_page, browser.new_context = quiet(browser.new_page), quiet(browser.new_context)
     return browser
+
+
+def export(page, click=None):
+    """Asks for the plan as a file. On a small screen, and with Studio, its button is in the Export menu."""
+    click = click or page.click
+    if not page.locator('#export').is_visible(): click('#exportMenu')
+    click('#export')
 
 
 def bare(o):
@@ -1996,14 +2004,22 @@ class EditorBrowser(unittest.TestCase):
                 self.assertEqual(len(line('#floor', '#undo', '#redo')), 1)
                 self.assertGreater(page.locator('#plan').bounding_box()['y'], page.locator('#floor').bounding_box()['y'] + 30)
                 self.assertEqual(round(wide('header .logo')), 26)
-                self.assertEqual(len(line('#importFile', '#export', '#tourMenu')), 1)
-                ink, paper = page.evaluate("""(()=>{const s=getComputedStyle(document.querySelector('#tourMenu')),d=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),
+                self.assertEqual(len(line('#importFile', '#exportMenu', '#generateTour')), 1)
+                # on a small screen the plan and the model are exported from one menu
+                expect(page.locator('#export')).to_be_hidden()
+                page.tap('#exportMenu')
+                for kind in ('#export', '#exportModel'): expect(page.locator(kind)).to_be_visible()
+                self.assertGreaterEqual(page.locator('#export').bounding_box()['height'], 44)
+                self.assertGreaterEqual(page.locator('#exportActions').bounding_box()['x'], 0)
+                page.keyboard.press('Escape')
+                expect(page.locator('#export')).to_be_hidden()
+                ink, paper = page.evaluate("""(()=>{const s=getComputedStyle(document.querySelector('#exportMenu')),d=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),
                     light=c=>{d.fillStyle=c;d.fillRect(0,0,1,1);const [r,g,b]=d.getImageData(0,0,1,1).data;return .2126*r+.7152*g+.0722*b;};return [light(s.color),light(s.backgroundColor)];})()""")
                 self.assertGreater(abs(ink - paper), 120)
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
                 page.evaluate("for(const i of ['home','save','saveAs'])document.getElementById(i).hidden=false")      # as in Studio
                 expect(page.locator('header .logo')).to_be_hidden()
-                self.assertEqual(len(line('#importFile', '#save', '#export', '#tourMenu')), 1)
+                self.assertEqual(len(line('#importFile', '#save', '#exportMenu', '#generateTour')), 1)
             browser.close()
 
     def test_a_turned_phone_shows_the_whole_plan(self):
@@ -2211,7 +2227,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#saveGo')
             page.wait_for_url('**/p/beach-flat-b/')                        # and it does not ask about unsaved changes
             self.assertEqual((sun('flat'), sun('beach-flat-b')), (None, [1, 2, 3]))
-            page.click('#buildFiles'); expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
+            page.click('#exportMenu'); page.click('#buildFiles'); expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
             expect(page.locator('#saveFile')).to_be_hidden()               # only where it is offered
 
             page.goto(home)
@@ -3127,16 +3143,25 @@ class EditorBrowser(unittest.TestCase):
             page = browser.new_page()
             page.set_default_timeout(8000)
             page.set_content(html.read_text(encoding='utf-8'))
+            # without Studio the plan is kept by exporting it: that button and the model are in the bar, with no menu
+            for shown, ident in [(True, '#export'), (True, '#exportModel'), (False, '#exportMenu')]: expect(page.locator(ident)).to_be_visible(visible=shown)
+            # one button makes the tour, and what is done with it is in its window
+            expect(page.locator('#generateTour')).to_have_text('Tour')
             page.click('#generateTour')
             expect(page.locator('#previewTour')).to_be_visible()
-            page.click('#closeTour')
             with page.expect_download() as download:
-                page.click('#downloadTour')
+                page.click('#saveTour')
             self.assertIn('const PLAN=', download.value.path().read_text(encoding='utf-8'))
-            page.click('#closeTour')
             page.click('#publishTour')
             expect(page.locator('#offlineShare')).to_be_visible()
             expect(page.locator('#confirmPublish')).to_be_hidden()
+            expect(page.locator('#publishTour')).to_be_hidden()
+            expect(page.locator('#tourHeading')).to_have_text('Publish & Share')
+            page.click('#closeTour')
+            page.click('#generateTour')                      # asked for again, it offers publishing again
+            expect(page.locator('#publishTour')).to_be_visible()
+            expect(page.locator('#offlineShare')).to_be_hidden()
+            expect(page.locator('#tourHeading')).to_have_text('Tour')
             browser.close()
 
     def test_brand(self):
@@ -4285,7 +4310,7 @@ class EditorBrowser(unittest.TestCase):
             page.goto(f'http://{server.host}/p/flat/')
             count = len(yaml.safe_load((projects / 'flat/plan.yaml').read_text(encoding='utf-8'))['items'])
             page.click('#add')                             # saved first, so that the files belong to the plan on disk
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
             self.assertEqual(len(yaml.safe_load((projects / 'flat/plan.yaml').read_text(encoding='utf-8'))['items']), count + 1)
             expect(page.locator('#save')).to_have_text('Saved')
@@ -4300,10 +4325,10 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(tour.value.evaluate('()=>!!REVIEW.version'))
             page.click('#closeBuild')
             (projects / 'flat/plan.yaml').write_text((projects / 'flat/plan.yaml').read_text(encoding='utf-8') + '# by hand\n')
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('changed outside this window')
             page.goto(f'http://{server.host}/p/_starter/')
-            page.click('#buildFiles')                      # an example is copied before it is built
+            page.click('#exportMenu'); page.click('#buildFiles')                      # an example is copied before it is built
             expect(page.locator('#saveHeading')).to_have_text('Save a copy')
             self.assertFalse((projects / '_starter/output').exists())
             self.assertEqual(errors, [])
@@ -4352,7 +4377,7 @@ class EditorBrowser(unittest.TestCase):
             page.fill('#detailNotes', 'First note\n\nCeiling is {2700}')
             page.click('#detailSave')
             expect(page.locator('#title')).to_have_text('Sea view')
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
             page.click('#closeBuild')
             plan = yaml.safe_load(file.read_text(encoding='utf-8'))
@@ -4418,7 +4443,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#undo')
             self.assertFalse(page.evaluate("yaml().includes('photos/photo-')"))
             page.click('#redo')
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
             self.assertEqual(len(list((projects / 'house/photos').iterdir())), 1)
             client = browser.new_page()
@@ -4462,7 +4487,7 @@ class EditorBrowser(unittest.TestCase):
             ready = lambda: expect(page.locator('#buildStatus')).to_contain_text('files are ready', timeout=60000)
             row = page.locator('.built', has_text='flat-360.html')
 
-            page.click('#buildFiles')                                      # not ticked: nothing more is made
+            page.click('#exportMenu'); page.click('#buildFiles')                                      # not ticked: nothing more is made
             ready()
             expect(page.locator('#aroundToo')).not_to_be_checked()
             expect(page.locator('#aroundNow')).to_be_hidden()
@@ -4474,7 +4499,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBuild')
 
             page.reload()
-            page.click('#buildFiles')                                      # remembered, and it starts by itself
+            page.click('#exportMenu'); page.click('#buildFiles')                                      # remembered, and it starts by itself
             ready()
             expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
             page.evaluate("TALK.use('de',GERMAN)".replace('GERMAN', (Path(studio.__file__).parent / 'languages/studio/de.json').read_text(encoding='utf-8')))
@@ -4497,12 +4522,12 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeBuild')
 
             go.clear()                                                     # closed meanwhile: the window of the work comes when it is ready
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             ready()
             expect(page.locator('#aroundStatus')).to_contain_text('Making the 360° tour')
             page.click('#closeBuild')
             expect(page.locator('#jobPill')).to_be_visible()
-            page.click('#buildFiles')                                      # and built again while it is made
+            page.click('#exportMenu'); page.click('#buildFiles')                                      # and built again while it is made
             ready()
             expect(page.locator('#aroundStatus')).to_contain_text('of the plan as it was before')
             page.wait_for_timeout(1500)                                    # not only until the next word of how far it is
@@ -4513,7 +4538,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#closeJob')
 
             wrong[0] = 'Install Blender or Node first.'                    # what is missing is said, and the files are there all the same
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             ready()
             expect(page.locator('#aroundStatus')).to_have_text('Install Blender or Node first.')
             expect(page.locator('#aroundNow')).to_be_visible()
@@ -4709,7 +4734,7 @@ class EditorBrowser(unittest.TestCase):
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(f'http://{server.host}/p/flat/')
-            page.click('#buildFiles')
+            page.click('#exportMenu'); page.click('#buildFiles')
             page.click('#buildCheck')                      # the real check, of the real tour
             expect(page.locator('#jobText')).to_contain_text(re.compile('Everything works|to look at'), timeout=120000)
             found = re.findall(r'<li>(.*?)</li>', (projects / 'flat/output/check/check.html').read_text(encoding='utf-8'))
@@ -4763,7 +4788,7 @@ class EditorBrowser(unittest.TestCase):
             expect(b.locator('#seatHeading')).to_have_text('Aisha is editing this project')
             b.click('#closeSeat')
             expect(b.locator('#save')).to_have_text('Save a copy')
-            expect(b.locator('#publishTour')).to_be_hidden()
+            self.assertTrue(b.evaluate("$('publishTour').hidden"))
             a.click('#add')
             a.click('#save')
             expect(a.locator('#save')).to_have_text('Saved')
@@ -6424,8 +6449,9 @@ class EditorBrowser(unittest.TestCase):
                     if wide: self.assertTrue(page.evaluate(seen, 'objects'))
                     click('#closeCatalog')
                     expect(page.locator('#properties')).to_be_visible()
-                    # the panel is put away for more room, and comes back when one of its lists is asked for
+                    # the panel is put away for more room, and is there while one of its lists is open
                     expect(page.locator('#panelToggle')).to_be_visible(visible=wide)
+                    expect(page.locator('#panelMenus')).to_be_hidden()                 # kept open, or in a narrower window: the groups are in the panel
                     if wide:
                         room = page.evaluate('stage.clientWidth')
                         page.click('#panelToggle')
@@ -6441,12 +6467,116 @@ class EditorBrowser(unittest.TestCase):
                         expect(page.locator('#panelToggle')).to_have_attribute('aria-expanded', 'true')
                         # the cards of the design options stand side by side: a rule for the plan's own article must not reach them
                         page.click('#closeLevels')
+                        expect(page.locator('#panel')).to_be_hidden()
+                        page.click('#menuProject')
                         page.click('#openDesigns')
                         cards = page.evaluate("[...document.querySelectorAll('dialog[open] article')].map(a => { const r = a.getBoundingClientRect(); return [r.left, r.right]; })")
                         self.assertEqual(len(cards), 2)
                         self.assertLessEqual(cards[0][1], cards[1][0])
                     self.assertEqual(errors, [])
                     page.close()
+            browser.close()
+
+    def test_the_panel_is_away_and_its_groups_are_menus(self):
+        """In a wide window the plan has the room of the panel. The groups of the panel are menus in the bar at the top: each flies out under its name and
+        goes when something is chosen. A list still opens as a column, and the button beside the views keeps the panel open."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'
+            editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            browser, errors = launch(runtime), []
+            def opened(width, height):
+                page = browser.new_page(viewport=dict(width=width, height=height))
+                page.add_init_script("window.draftTourPanel=''")                    # as a first visit
+                page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(8000); page.goto(html.as_uri()); return page
+            page = opened(1440, 900)
+            value, shown, away = page.evaluate, lambda at: expect(page.locator(at)).to_be_visible(), lambda at: expect(page.locator(at)).to_be_hidden()
+            focus, room = lambda: value('document.activeElement.id'), lambda: value('stage.clientWidth')
+            away('#panel'); shown('#panelMenus'); away('#menuTrace')
+            whole = room()
+            self.assertEqual(whole, 1440 - 74 - 272)                                   # the rail and the inspector, and the plan has the rest
+            self.assertEqual(page.get_attribute('#panelToggle', 'aria-expanded'), 'false')
+            self.assertEqual(len({round(page.locator(at).bounding_box()['y'] / 10) for at in ('#menuBuild', '#importFile', '#generateTour')}), 1)
+            # a menu shows its group alone, over the plan, with the keyboard in it
+            page.click('#menuBuild')
+            shown('#browseLevels'); shown('#drawWalls'); away('#browseFurniture'); away('#openDesigns'); away('#groupBuild')
+            self.assertEqual([page.get_attribute('#menuBuild', 'aria-expanded'), focus(), room()], ['true', 'browseLevels', whole])
+            box, menu = page.locator('#panel').bounding_box(), page.locator('#menuBuild').bounding_box()
+            self.assertEqual([round(box['x']), round(box['y'])], [round(menu['x']), round(page.locator('header').bounding_box()['height'])])
+            self.assertLessEqual(box['y'] + box['height'], 900)
+            # the next one opens under the pointer, and a click on it leaves it open
+            page.click('#menuFurnish')
+            shown('#browseFurniture'); away('#browseLevels')
+            self.assertEqual([page.get_attribute(at, 'aria-expanded') for at in ('#menuBuild', '#menuFurnish')], ['false', 'true'])
+            page.click('#menuFurnish'); away('#panel')                                  # and the click after that closes it
+            # arrows move in a menu and from menu to menu, and Escape gives the keyboard back to the name of the menu
+            page.focus('#menuFurnish'); page.keyboard.press('Enter')
+            self.assertEqual(focus(), 'browseFurniture')
+            page.keyboard.press('ArrowDown'); self.assertEqual(focus(), 'pfNew')
+            page.keyboard.press('ArrowUp'); page.keyboard.press('ArrowUp'); self.assertEqual(focus(), 'add')
+            page.keyboard.press('ArrowUp'); self.assertEqual(focus(), 'library')
+            page.keyboard.press('ArrowDown'); self.assertEqual(focus(), 'library')      # in a list to choose from, the arrows choose
+            page.focus('#tvNew'); page.keyboard.press('ArrowRight')
+            shown('#browseMaterials'); self.assertEqual(focus(), 'browseMaterials')
+            page.keyboard.press('ArrowLeft'); self.assertEqual(focus(), 'browseFurniture')
+            page.keyboard.press('Escape')
+            away('#panel'); self.assertEqual([focus(), page.get_attribute('#menuFurnish', 'aria-expanded')], ['menuFurnish', 'false'])
+            # what is chosen closes the menu: a window opens over the whole plan
+            page.click('#menuFurnish'); page.click('#pfNew')
+            shown('#pfDialog'); away('#panel')
+            page.keyboard.press('Escape'); away('#pfDialog')
+            # a thing to add is chosen in the menu, which stays for that, and added with its button
+            count = value('plan.items.length')
+            page.click('#menuFurnish'); page.select_option('#library', index=1); shown('#add'); page.click('#add')
+            away('#panel'); self.assertEqual(value('plan.items.length+plan.walls.length+plan.doors.length+plan.windows.length>' + str(count)), True)
+            # a click on the plan closes it as well
+            page.click('#menuProject'); shown('#openDesigns')
+            page.mouse.click(700, 500); away('#panel')
+            # a list is a column beside the plan while it is open, and the plan has its room again after
+            page.click('#menuFurnish'); page.click('#browseFurniture')
+            shown('#catalog'); away('#properties'); self.assertLess(room(), whole - 200)
+            self.assertEqual(page.get_attribute('#panelToggle', 'aria-expanded'), 'true')
+            page.click('#closeCatalog')
+            away('#panel'); self.assertEqual([room(), focus()], [whole, 'menuFurnish'])
+            # another menu takes the place of a list that is open
+            page.click('#menuStyle'); page.click('#browseLighting'); shown('#lightingPanel')
+            page.click('#menuProject'); away('#lightingPanel'); shown('#openCosts'); self.assertEqual([value('lightingOpen'), room()], [False, whole])
+            page.keyboard.press('Escape')
+            # the image to trace has its tools in a menu of its own, which is there with the image
+            value("plan.reference={image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',mm_per_px:10,origin_px:[0,0]};refresh()")
+            shown('#menuTrace'); page.click('#menuTrace')
+            shown('#opacity'); shown('#trace'); away('#browseLevels')
+            page.fill('#opacity', '30'); shown('#trace')                                 # a slider is worked in the menu
+            page.click('#trace'); away('#panel'); self.assertTrue(value('tracing'))
+            page.keyboard.press('Escape'); self.assertFalse(value('tracing'))
+            page.click('#menuTrace'); value("plan.reference=null;refresh()"); away('#panel'); away('#menuTrace')
+            # what waits in the Project menu shows on its name
+            dot = "getComputedStyle(menuProject,'::after').width"
+            self.assertEqual([value(dot), value("menuProject.dataset.note||''")], ['auto', ''])            # nothing waits
+            value("$('layoutBadge').textContent='2 problems';menuNotes()")
+            self.assertEqual([value(dot), page.get_attribute('#menuProject', 'title'), page.get_attribute('#menuProject', 'aria-label')], ['7px', '2 problems', 'Project · 2 problems'])
+            value("$('layoutBadge').textContent='';menuNotes()")
+            self.assertEqual([value(dot), page.get_attribute('#menuProject', 'aria-label')], ['auto', 'Project'])
+            # the button beside the views keeps the panel open, as a column with every group, and that is remembered
+            page.click('#panelToggle')
+            shown('#browseLevels'); shown('#openDesigns'); shown('#groupBuild'); away('#panelMenus'); self.assertLess(room(), whole - 200)
+            self.assertEqual([value("localStorage.getItem('drafttour-panel')"), value('document.documentElement.dataset.panel')], ['kept', 'kept'])
+            page.click('#browseFurniture'); page.click('#closeCatalog'); shown('#browseLevels'); self.assertEqual(focus(), 'browseFurniture')
+            page.click('#panelToggle')
+            away('#panel'); shown('#panelMenus'); self.assertEqual([value("localStorage.getItem('drafttour-panel')"), room()], [None, whole])
+            # put away with a list open, the list is closed
+            page.click('#menuFurnish'); page.click('#browseFurniture'); page.click('#panelToggle')
+            away('#panel'); self.assertEqual(value('libraryOpen'), False)
+            # a narrower window has the panel in the column it shares with the inspector, and no menus. Made wide again, they are back
+            page.click('#menuBuild'); page.set_viewport_size(dict(width=1024, height=768))
+            away('#panelMenus'); shown('#browseLevels'); shown('#openDesigns'); shown('#groupBuild')
+            self.assertEqual(value("getComputedStyle(panel).position"), 'static')
+            self.assertFalse(value('document.documentElement.scrollWidth > innerWidth'))
+            page.set_viewport_size(dict(width=1280, height=720))
+            shown('#panelMenus'); away('#panel'); self.assertEqual(room(), 1280 - 74 - 272)
+            page.click('#menuProject'); box = page.locator('#panel').bounding_box()
+            self.assertLessEqual(box['y'] + box['height'], 720)                           # the longest menu fits a small laptop
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_light_and_dark(self):
@@ -6818,6 +6948,8 @@ class EditorBrowser(unittest.TestCase):
             hint(page, '3 comments pinned on the plan · Tap a pin to read it · 4 could not be read')
             expect(page.locator('#commentsState')).to_have_text('Changes requested by Aisha on 2026-12-20 · 3 comments · 4 could not be read')
             self.assertEqual([page.text_content('#commentsBadge'), pins(page), page.text_content('#loadComments'), page.is_visible('#clearComments')], ['3 to do', 3, 'Load another', True])
+            # the name of the Project menu says that they wait, for when the panel is away
+            self.assertEqual([page.get_attribute('#menuProject', a) for a in ('data-note', 'title', 'aria-label')], ['yes', '3 to do', 'Project · 3 to do'])
             self.assertEqual(rows(page), ['1. Can the sofa face the window?Living room', '2. Tiles <b>up to the ceiling</b> on this wallBathroom, wall', '3. A wardrobe hereBedroom'])
             self.assertEqual(page.locator('#commentsList b').count(), 0)       # words of a client are text, never a part of the page
             self.assertEqual(page.evaluate('review.comments[0]'), dict(floor=0, x=2400, d=3000, y=0, room='Living room', wall=False, text='Can the sofa face the window?', done=False))
@@ -6860,6 +6992,7 @@ class EditorBrowser(unittest.TestCase):
             sent(page, dict(plan=name, comments=[], sign=dict(name='Aisha', decision='approved', at='2026-12-21', version='x')))
             expect(page.locator('#commentsState')).to_have_text('Approved by Aisha on 2026-12-21 · 0 comments')
             self.assertEqual([page.text_content('#commentsBadge'), pins(page)], ['None', 0])
+            self.assertEqual([page.get_attribute('#menuProject', a) for a in ('data-note', 'title', 'aria-label')], ['', '', 'Project'])
             # Clear takes them off, here and for the next time
             sent(page, review)
             page.once('dialog', lambda d: d.dismiss())
@@ -6977,7 +7110,8 @@ class EditorBrowser(unittest.TestCase):
             saved = lambda: model.parse(yaml.safe_load(value('planYaml()')), plan)
             before = value('planYaml()')
             # one sofa, also with the panel closed
-            page.click('#panelToggle'); field = look(f'items-{n}'); self.assertRegex(field, '^p[cm]-'); self.assertEqual(page.get_attribute('#panelToggle', 'aria-expanded'), 'true')
+            page.click('#panelToggle'); field = look(f'items-{n}'); self.assertRegex(field, '^p[cm]-'); self.assertEqual(page.get_attribute('#panelToggle', 'aria-expanded'), 'false')
+            expect(page.locator('#' + field)).to_be_visible()                       # in the inspector, which is there without the panel
             colour(field, '#336655'); self.assertEqual(value('i=>Object.values(plan.items[i].colors)', n), ['#336655']); saved()
             # two of them together
             value('n=>{pick(["items-"+n,"items-"+(n+1)],"items-"+n);refresh();}', n); field = look(f'items-{n}'); colour(field, '#884422')
@@ -8331,7 +8465,7 @@ class EditorBrowser(unittest.TestCase):
                     click('#plan')
                     expect(page.locator('#model')).to_be_hidden()
                     with page.expect_download() as download:
-                        click('#export')
+                        export(page, click)
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual(draft['items'][0]['at'], [350, 600, 1250, 2600])
                     self.assertEqual(draft['rooms'][0]['size'], [4650, '~5700'])
@@ -8533,7 +8667,7 @@ class EditorBrowser(unittest.TestCase):
                     page.locator('#m-left').blur()
                     page.click('#plan')
                     with page.expect_download() as download:
-                        page.click('#export')
+                        export(page)
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual(draft['floors'][0]['rooms'][4]['shape'][0], [210, 5600])
                     page.select_option('#floor', '1')
@@ -8544,7 +8678,7 @@ class EditorBrowser(unittest.TestCase):
                     page.click('#end')
                     page.click('#walk')
                     with page.expect_download() as download:
-                        page.click('#export')
+                        export(page)
                     draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
                     self.assertEqual({k: draft['floors'][1]['doors'][0][k] for k in ('swing', 'hinge', 'slide')}, dict(swing='down', hinge='left', slide='wall'))
                     model.parse(draft, src)
@@ -9266,6 +9400,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
             browser = launch(runtime)
             page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.evaluate("window.draftTourPanel=''")                                  # as a first visit, with the menus of the panel in the bar
             page.set_content(html.read_text(encoding='utf-8'))
             page.add_style_tag(content='*{transition:none!important}')
             contrast = """b=>{const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
@@ -9274,13 +9409,27 @@ items: [{type: rug, at: [500,500,1500,1500]}]
                 const s=getComputedStyle(b),back=light(s.backgroundColor),ink=light(s.backgroundColor,s.color);return (Math.max(back,ink)+.05)/(Math.min(back,ink)+.05);}"""
             for mode in ('first', 'other'):
                 buttons = [b for b in page.locator('header button').all() if b.is_visible()]
-                self.assertGreaterEqual(len(buttons), 6)
+                self.assertGreaterEqual(len(buttons), 8)
                 for button in buttons:
                     name = button.inner_text()
                     page.mouse.move(700, 500)
                     self.assertGreater(button.evaluate(contrast), 4.5, f'{name}, {mode} mode')
                     button.hover()
                     self.assertGreater(button.evaluate(contrast), 4.5, f'{name} under the pointer, {mode} mode')
+                # a menu that is open, and what the Export menu holds with Studio
+                page.click('#menuStyle')
+                self.assertGreater(page.locator('#menuStyle').evaluate(contrast), 4.5, f'an open menu, {mode} mode')
+                page.keyboard.press('Escape')
+                page.evaluate("exportMenu.hidden=false;exportActions.append($('export'))")
+                page.click('#exportMenu')
+                for button in [page.locator('#exportMenu'), *page.locator('#exportActions button').all()]:
+                    if not button.is_visible(): continue
+                    page.mouse.move(700, 500)
+                    self.assertGreater(button.evaluate(contrast), 4.5, f'{button.inner_text()} of the Export menu, {mode} mode')
+                    button.hover()
+                    self.assertGreater(button.evaluate(contrast), 4.5, f'{button.inner_text()} of the Export menu under the pointer, {mode} mode')
+                page.keyboard.press('Escape')
+                page.evaluate("exportMenu.hidden=true;exportMenu.before($('export'))")
                 page.click('#theme')
             browser.close()
 

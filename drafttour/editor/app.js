@@ -263,7 +263,8 @@ function refresh(){
   if(checkOpen) checkSoon();
   historyButtons();
   swapStays();
-  $('referenceTools').hidden=!isRaster(plan.reference?.image);
+  $('referenceTools').hidden=$('menuTrace').hidden=!isRaster(plan.reference?.image);
+  if(flown?.hidden) fly(null);
   $('trace').classList.toggle('active',tracing);
   $('fitPlan').hidden=$('scaleFix').hidden=!sheetModel||!!M.grid||!!all.floors||!plan.walls.length;
   $('trace').setAttribute('aria-pressed',String(tracing));
@@ -510,7 +511,7 @@ drawing.onlostpointercapture=e=>{
   stairHold=null;if(drag?.id===e.pointerId) finishDrag(false);};
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
-$('panelToggle').onclick=()=>showPanel($('panelToggle').getAttribute('aria-expanded')!=='true');
+setupPanel();
 $('theme').onclick=()=>setTheme(themeNow()==='dark'?'light':'dark');
 watchTheme();
 $('redo').onclick=()=>restore(future,past);
@@ -1137,6 +1138,7 @@ setupSave();
 setupVersions();
 setupLayoutCheck();
 setupBuild();
+setupExports();
 setupDetails();
 setupPhotos();
 setupJobs();

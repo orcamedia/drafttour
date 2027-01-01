@@ -11,8 +11,6 @@
 "Export 3D ↓": "Eksport 3D ↓",
 "Headset on": "Set kepala VR aktif",
 "Build files": "Bina fail",
-"Generate Tour": "Jana jelajah",
-"Download Tour": "Muat turun jelajah",
 "Publish & Share": "Terbitkan & kongsi",
 "Configure furniture": "Konfigurasi perabot",
 "Original size": "Saiz asal",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Membina pelan lantai semasa…",
 "X-Tour": "X-Tour",
 "Ready to view": "Sedia untuk dilihat",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Jelajah sudah siap, tetapi belum diterbitkan. Untuk menerbitkannya, mulakan Studio semula dengan --pages-repo OWNER/REPOSITORY. Eksport YAML dahulu untuk mengekalkan suntingan anda.",
 "Preparing measured sheets and client packet…": "Menyediakan helaian berukuran dan pakej klien…",
 "Client packet ready. Send the downloaded HTML to your client.": "Pakej klien sudah siap. Hantar HTML yang dimuat turun kepada klien anda.",
 "Publishing the generated tour…": "Menerbitkan jelajah yang dijana…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Gambar ini tidak dapat dibaca. Pilih fail lain",
 "Invalid photo proposal.": "Foto · Cadangan tidak sah",
 "Open an HTML file saved by Mood boards.": "Buka · Papan inspirasi (HTML)",
-"Offline colour match": "Padankan warna foto · Diproses pada peranti ini"
+"Offline colour match": "Padankan warna foto · Diproses pada peranti ini",
+"Export": "Eksport"
 }

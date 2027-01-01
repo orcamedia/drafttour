@@ -11,8 +11,6 @@
 "Export 3D ↓": "Hamisha 3D ↓",
 "Headset on": "Kifaa cha VR kimewashwa",
 "Build files": "Tengeneza faili",
-"Generate Tour": "Tengeneza ziara",
-"Download Tour": "Pakua ziara",
 "Publish & Share": "Chapisha na ushiriki",
 "Configure furniture": "Rekebisha fanicha",
 "Original size": "Ukubwa wa awali",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Inajenga ramani ya sasa ya nyumba…",
 "X-Tour": "X-Tour",
 "Ready to view": "Tayari kutazamwa",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Ziara iko tayari, lakini haijachapishwa. Ili kuichapisha, washa Studio tena kwa --pages-repo OWNER/REPOSITORY. Kwanza hamisha YAML ili kubakiza mabadiliko yako.",
 "Preparing measured sheets and client packet…": "Inaandaa karatasi zenye vipimo na kifurushi cha mteja…",
 "Client packet ready. Send the downloaded HTML to your client.": "Kifurushi cha mteja kiko tayari. Mtumie mteja wako HTML iliyopakuliwa.",
 "Publishing the generated tour…": "Inachapisha ziara iliyotengenezwa…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Picha hii haikuweza kusomwa. Chagua faili nyingine",
 "Invalid photo proposal.": "Picha · Pendekezo si sahihi",
 "Open an HTML file saved by Mood boards.": "Fungua · Mbao za mawazo (HTML)",
-"Offline colour match": "Linganisha rangi za picha · Huchakatwa kwenye kifaa hiki"
+"Offline colour match": "Linganisha rangi za picha · Huchakatwa kwenye kifaa hiki",
+"Export": "Hamisha"
 }

@@ -11,8 +11,6 @@
 "Export 3D ↓": "3D අපනයනය කරන්න ↓",
 "Headset on": "හෙඩ්සෙට් එක සක්‍රියයි",
 "Build files": "ගොනු තනන්න",
-"Generate Tour": "චාරිකාව සාදන්න",
-"Download Tour": "චාරිකාව බාගන්න",
 "Publish & Share": "පළ කර බෙදාගන්න",
 "Configure furniture": "ගෘහ භාණ්ඩ සකසන්න",
 "Original size": "මුල් මිනුම",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "වත්මන් ගෙබිම් සැලැස්ම තනමින්…",
 "X-Tour": "X-Tour",
 "Ready to view": "බැලීමට සූදානම්",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "චාරිකාව සූදානම්, නමුත් පළ කර නැත. පළ කිරීමට --pages-repo OWNER/REPOSITORY සමඟ Studio නැවත අරඹන්න. ඔබේ සංස්කරණ තබාගැනීමට පළමුව YAML අපනයනය කරන්න.",
 "Preparing measured sheets and client packet…": "මිනුම් සහිත පත්‍ර සහ සේවාලාභී පැකේජය සූදානම් කරමින්…",
 "Client packet ready. Send the downloaded HTML to your client.": "සේවාලාභී පැකේජය සූදානම්. බාගත් HTML ගොනුව ඔබේ සේවාලාභියාට යවන්න.",
 "Publishing the generated tour…": "සෑදූ චාරිකාව පළ කරමින්…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "මෙම පින්තූරය කියවිය නොහැකි විය. වෙනත් ගොනුවක් තෝරන්න",
 "Invalid photo proposal.": "ඡායාරූපය · යෝජනාව වලංගු නැත",
 "Open an HTML file saved by Mood boards.": "විවෘත කරන්න · අදහස් පුවරු (HTML)",
-"Offline colour match": "ඡායාරූපයේ වර්ණ ගළපන්න · මෙම උපාංගයේ සැකසේ"
+"Offline colour match": "ඡායාරූපයේ වර්ණ ගළපන්න · මෙම උපාංගයේ සැකසේ",
+"Export": "අපනයනය කරන්න"
 }

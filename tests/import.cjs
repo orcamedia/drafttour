@@ -385,7 +385,8 @@ vm.runInContext(`(async()=>{
   $('closeTour').click();
   let downloads=0;
   $('saveTour').onclick=()=>downloads++;
-  await $('downloadTour').onclick();
+  await $('generateTour').onclick();                       // asked for again with nothing changed, it is the tour that was made
+  $('saveTour').click();
   assert.equal(downloads,1);
   assert.equal(tourResult,generatedResult);
   assert.equal($('saveTour').download,'traced-tour.html');
@@ -443,7 +444,10 @@ vm.runInContext(`(async()=>{
     assert.equal(options.body,'tour-key');
     return {ok:true,json:async()=>({url:'https://example.org/tour/'})};
   };
-  await $('publishTour').onclick();
+  await $('generateTour').onclick();
+  assert.equal(calls.join(','),'/generate');
+  assert.equal($('confirmPublish').hidden,true);
+  $('publishTour').onclick();                              // asked for in the window of the tour, it sends nothing until it is confirmed
   assert.equal(calls.join(','),'/generate');
   assert.equal($('confirmPublish').hidden,false);
   assert.equal($('publishTarget').textContent,'example/plans');
@@ -451,15 +455,18 @@ vm.runInContext(`(async()=>{
   assert.equal(calls.join(','),'/generate,/publish');
   assert.equal($('publicLink').href,'https://example.org/tour/');
   $('closeTour').click();
-  await $('publishTour').onclick();
+  await $('generateTour').onclick();
+  assert.equal($('sharedTour').hidden,true);
+  $('publishTour').onclick();                              // published before: its link is there at once
   assert.equal($('confirmPublish').hidden,true);
   assert.equal($('sharedTour').hidden,false);
   assert.equal(calls.length,2);
   $('closeTour').click();
   DATA.studio.repo=null;tourResult=null;
-  await $('publishTour').onclick();
+  await $('generateTour').onclick();
+  $('publishTour').onclick();
   assert.equal($('confirmPublish').hidden,true);
-  assert.ok($('tourStatus').textContent.includes('--pages-repo'));
+  assert.ok($('tourStatus').textContent.includes('Publishing is not set up'));
   assert.equal(calls.join(','),'/generate,/publish,/generate');
   $('closeTour').click();
   $('roomImages').click();

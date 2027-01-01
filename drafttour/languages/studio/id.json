@@ -11,8 +11,6 @@
 "Export 3D ↓": "Ekspor 3D ↓",
 "Headset on": "Headset aktif",
 "Build files": "Buat file",
-"Generate Tour": "Buat tur",
-"Download Tour": "Unduh tur",
 "Publish & Share": "Terbitkan & bagikan",
 "Configure furniture": "Atur furnitur",
 "Original size": "Ukuran asli",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "Membangun denah saat ini…",
 "X-Tour": "X-Tour",
 "Ready to view": "Siap dilihat",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Tur siap, tetapi belum diterbitkan. Untuk menerbitkannya, jalankan lagi Studio dengan --pages-repo OWNER/REPOSITORY. Ekspor YAML dulu agar perubahan Anda tersimpan.",
 "Preparing measured sheets and client packet…": "Menyiapkan lembar berukuran dan paket klien…",
 "Client packet ready. Send the downloaded HTML to your client.": "Paket klien siap. Kirim HTML yang diunduh kepada klien Anda.",
 "Publishing the generated tour…": "Menerbitkan tur yang dibuat…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "Gambar ini tidak dapat dibaca. Pilih file lain",
 "Invalid photo proposal.": "Foto · Usulan tidak valid",
 "Open an HTML file saved by Mood boards.": "Buka · Papan inspirasi (HTML)",
-"Offline colour match": "Cocokkan warna foto · Diproses di perangkat ini"
+"Offline colour match": "Cocokkan warna foto · Diproses di perangkat ini",
+"Export": "Ekspor"
 }

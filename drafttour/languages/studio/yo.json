@@ -11,8 +11,6 @@
 "Export 3D ↓": "Gbé 3D jáde ↓",
 "Headset on": "Agbékarí wà ní títàn",
 "Build files": "Ṣe àwọn fáìlì",
-"Generate Tour": "Ṣe ìrìn-yíká",
-"Download Tour": "Gba ìrìn-yíká sílẹ̀",
 "Publish & Share": "Ṣe àtẹ̀jáde àti pín",
 "Configure furniture": "Ṣètò ohun èlò ilé",
 "Original size": "Ìwọ̀n àtilẹ̀wá",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "À ń ṣe pílánù ilé ìsinsìnyí…",
 "X-Tour": "X-Tour",
 "Ready to view": "Ó ṣetán láti wò",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "Ìrìn-yíká ti ṣetán, ṣùgbọ́n a kò tíì ṣe àtẹ̀jáde rẹ̀. Láti ṣe àtẹ̀jáde rẹ̀, tún Studio bẹ̀rẹ̀ pẹ̀lú --pages-repo OWNER/REPOSITORY. Kọ́kọ́ gbé YAML jáde kí àwọn àtúnṣe rẹ má baà sọnù.",
 "Preparing measured sheets and client packet…": "À ń ṣètò àwọn ojú ìwé oníwọ̀n àti ìwé oníbàárà…",
 "Client packet ready. Send the downloaded HTML to your client.": "Ìwé oníbàárà ti ṣetán. Fi HTML tí o gbà sílẹ̀ ránṣẹ́ sí oníbàárà rẹ.",
 "Publishing the generated tour…": "À ń ṣe àtẹ̀jáde ìrìn-yíká náà…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "A kò lè ka àwòrán yìí. Yan fáìlì mìíràn",
 "Invalid photo proposal.": "Fọ́tò · Àbá náà kò tọ́",
 "Open an HTML file saved by Mood boards.": "Ṣí i · Àwọn pátákó ìmísí (HTML)",
-"Offline colour match": "Bá àwọ̀ fọ́tò mu · A ń ṣiṣẹ́ lé e lórí ẹ̀rọ yìí"
+"Offline colour match": "Bá àwọ̀ fọ́tò mu · A ń ṣiṣẹ́ lé e lórí ẹ̀rọ yìí",
+"Export": "Gbé jáde"
 }

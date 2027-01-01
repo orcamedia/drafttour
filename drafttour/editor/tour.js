@@ -135,7 +135,7 @@ async function studioRequest(action,body,headers={}){
 function setupTours(){
   const dialog=$('tourDialog'),status=$('tourStatus');
   const busy=on=>{
-    for(const id of ['clientPacket','generateTour','downloadTour','publishTour','confirmPublish','closeTour']) $(id).disabled=on;
+    for(const id of ['clientPacket','generateTour','publishTour','confirmPublish','closeTour']) $(id).disabled=on;
     dialog.oncancel=e=>{if(on)e.preventDefault();};
   };
   const showLink=url=>{
@@ -145,13 +145,14 @@ function setupTours(){
     $('confirmPublish').hidden=true;
     status.textContent='Published to GitHub. Pages may take a few minutes to deploy.';
   };
-  async function open(action){
+  // One button makes the tour. What can be done with it is in the window that opens: look at it, download it, check it, and publish it
+  async function open(){
     if(dragging()||dialog.open)return;
     if(walking) stopSteps();
     $('clientPacket').hidden=true;
-    for(const id of ['tourCheck','tourHeadset']) $(id).style.display='';
+    for(const id of ['tourCheck','tourHeadset','publishTour']) $(id).style.display='';
     for(const id of ['tourReady','sharedTour','confirmPublish','offlineShare','publishNote']) $(id).hidden=true;
-    $('tourHeading').textContent=action==='publish'?'Publish & Share':action==='download'?'Download Tour':'Generate Tour';
+    $('tourHeading').textContent='Tour';
     status.textContent='Building the current floor plan…';
     dialog.showModal();
     busy(true);
@@ -165,33 +166,36 @@ function setupTours(){
         if(tourResult) URL.revokeObjectURL(tourResult.url);
         tourResult={draft,blob,name,url:URL.createObjectURL(blob),id:response?.headers.get('X-Tour')};
       }
-      const {blob,name,url,publicURL}=tourResult;
+      const {blob,name,url}=tourResult;
       $('previewTour').href=$('saveTour').href=url;
       $('saveTour').download=name;
       $('tourReady').hidden=false;
       $('clientPacket').hidden=!DATA.studio;
       status.textContent=name+' · '+(blob.size/1048576).toFixed(1)+' MB · Ready to view';
-      if(action==='download') $('saveTour').click();
-      if(action==='publish'){
-        if(publicURL) showLink(publicURL);
-        else if(DATA.studio&&!DATA.studio.repo) status.textContent='Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.';
-        else if(DATA.studio){
-          $('publishNote').hidden=$('confirmPublish').hidden=false;
-          $('publishTarget').textContent=DATA.studio.repo;
-        }else{
-          $('offlineShare').hidden=false;
-          $('shareFile').hidden=!navigator.canShare?.({files:[new File([blob],name,{type:'text/html'})]});
-        }
-      }
     }catch(error){status.textContent=error.message;}
     finally{busy(false);}
+  }
+  // The tour that was made goes public: the link if it is there already, else where it would go, to be confirmed
+  function publish(){
+    const {blob,name,publicURL}=tourResult;
+    $('tourHeading').textContent='Publish & Share';
+    $('publishTour').style.display='none';
+    if(publicURL) showLink(publicURL);
+    else if(DATA.studio&&!DATA.studio.repo) status.textContent='Publishing is not set up for this Studio, so the tour stays on this computer. Download the HTML and send that file instead. The README says how to set publishing up, under Start Studio.';
+    else if(DATA.studio){
+      $('publishNote').hidden=$('confirmPublish').hidden=false;
+      $('publishTarget').textContent=DATA.studio.repo;
+    }else{
+      $('offlineShare').hidden=false;
+      $('shareFile').hidden=!navigator.canShare?.({files:[new File([blob],name,{type:'text/html'})]});
+    }
   }
   sharePano=result=>{ // the 360° tour goes the same way. The next 3D tour is made anew
     if(dialog.open) return;
     if(tourResult) URL.revokeObjectURL(tourResult.url);
     tourResult={...result,draft:null,url:URL.createObjectURL(result.blob)};
     for(const id of ['sharedTour','offlineShare','clientPacket']) $(id).hidden=true;
-    for(const id of ['tourCheck','tourHeadset']) $(id).style.display='none'; // they are for the 3D tour
+    for(const id of ['tourCheck','tourHeadset','publishTour']) $(id).style.display='none'; // they are for the 3D tour, and publishing is asked here already
     $('tourHeading').textContent='Publish & Share';
     status.textContent=result.name+' · '+(result.blob.size/1048576).toFixed(1)+' MB · Ready to view';
     $('previewTour').href=$('saveTour').href=tourResult.url;$('saveTour').download=result.name;
@@ -211,9 +215,8 @@ function setupTours(){
     }catch(error){status.textContent=error.message;}
     finally{busy(false);}
   };
-  $('generateTour').onclick=()=>open('generate');
-  $('downloadTour').onclick=()=>open('download');
-  $('publishTour').onclick=()=>open('publish');
+  $('generateTour').onclick=open;
+  $('publishTour').onclick=publish;
   $('closeTour').onclick=()=>dialog.close();
   $('confirmPublish').onclick=async()=>{
     busy(true);

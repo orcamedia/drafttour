@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -82,6 +83,14 @@ class EditorTests(unittest.TestCase):
             subprocess.run(['node', root / 'tests/editor.cjs', page, 'room_review'], check=True, timeout=60)
 
     @unittest.skipUnless(shutil.which('node'), 'Node is needed to exercise the editor scripts')
+    def test_one_function_of_a_name(self):
+        """The scripts of the editor share one scope, so a second function of a name takes the place of the first without a word."""
+        found = {}
+        for script in sorted((Path(__file__).resolve().parents[1] / 'drafttour/editor').glob('*.js')):
+            for name in re.findall(r'^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)\s*\(', script.read_text(encoding='utf-8'), re.M):
+                found.setdefault(name, []).append(script.name)
+        self.assertEqual({name: scripts for name, scripts in found.items() if len(scripts) > 1}, {})
+
     def test_other_languages(self):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as folder:

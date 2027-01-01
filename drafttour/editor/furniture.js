@@ -276,7 +276,7 @@ function showFurniture(open){
   $('browseFurniture').setAttribute('aria-expanded',String(open));
   if(!open) endSwap();
   panelTop();
-  (open?$('closeCatalog'):swapped?$('stage'):$('browseFurniture')).focus({preventScroll:true});
+  (open?$('closeCatalog'):swapped?$('stage'):launcher('browseFurniture')).focus({preventScroll:true});
 }
 const hideGhost=on=>$('pieceGhost').toggleAttribute('hidden',on); // an SVG has no .hidden
 function cancelPiece(){

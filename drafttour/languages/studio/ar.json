@@ -11,8 +11,6 @@
 "Export 3D ↓": "تصدير 3D ↓",
 "Headset on": "النظارة تعمل",
 "Build files": "إنشاء الملفات",
-"Generate Tour": "توليد الجولة",
-"Download Tour": "تنزيل الجولة",
 "Publish & Share": "نشر ومشاركة",
 "Configure furniture": "ضبط قطعة الأثاث",
 "Original size": "المقاس الأصلي",
@@ -2708,7 +2706,6 @@
 "Building the current floor plan…": "جارٍ إنشاء مخطط الطابق الحالي…",
 "X-Tour": "X-Tour",
 "Ready to view": "جاهزة للعرض",
-"Tour ready, but not published. To publish, start Studio again with --pages-repo OWNER/REPOSITORY. Export YAML first to keep your edits.": "الجولة جاهزة، لكنها لم تُنشر. للنشر، شغّل Studio من جديد مع --pages-repo OWNER/REPOSITORY. صدّر YAML أولًا للاحتفاظ بتعديلاتك.",
 "Preparing measured sheets and client packet…": "جارٍ إعداد اللوحات بمقاساتها وحزمة العميل…",
 "Client packet ready. Send the downloaded HTML to your client.": "حزمة العميل جاهزة. أرسل ملف HTML الذي تم تنزيله إلى عميلك.",
 "Publishing the generated tour…": "جارٍ نشر الجولة المولّدة…",
@@ -3996,5 +3993,6 @@
 "Could not read that photo. Try a different room image.": "تعذّرت قراءة هذه الصورة. اختيار ملف آخر",
 "Invalid photo proposal.": "صورة · مقترح غير صالح",
 "Open an HTML file saved by Mood boards.": "فتح · لوحات الإلهام (HTML)",
-"Offline colour match": "مطابقة ألوان صورة · تتم المعالجة على هذا الجهاز"
+"Offline colour match": "مطابقة ألوان صورة · تتم المعالجة على هذا الجهاز",
+"Export": "تصدير"
 }
