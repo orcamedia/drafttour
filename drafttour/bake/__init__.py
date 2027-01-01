@@ -30,6 +30,8 @@ NIGHT = dict(direct=0., sky=.02, warmth=0., softness=0.)   # no sun and a dark b
 GEOMETRY = 'X Y y ceil doorH outline floor roof plan fullWalls lowWalls columns solid leans windows hoods doors partitions items fittings palette sun stairs voids slab floorLevels wells treads tops caps rises open lifts wallFinishes skirting lightFiles under railings curtains curves skyholes canopies signs letters niches'.split()
 
 
+# The bar that steadies a shower's glass, as scene.js drew it before January 2027. It is too thin for the light to change with it.
+STEADY_BEFORE = 'if (!c) { const e = Math.abs(a) > Math.abs(b) - .001 && a < 0 && b < W - .001 ? b : a, s = e === b ? -1 : 1; bar(m, Math.min(e + s * .06, e + s * .076), Math.max(e + s * .06, e + s * .076), H - .02, H, k, z); } } // the bar at the top holds the free edge to the wall'
 # The basin and the toilet as scene.js drew them before December 2026. The light of a plan without either was baked with these lines in the file.
 VANITY_BEFORE = '', "mixer('brass', c + rx + .05, .835, k + .07, .24, .13)", 'Math.min(.38, W - .06 - (lit ? .13 : 0))', '2.2'
 PLAIN_BATHROOM = r'''  basin: (w, l) => { const q = Math.min(w, l); pan('oak', -w / 2, w / 2, .5, .74, -l / 2, l / 2); box('white', 0, .805, .02, Math.min(.46, w * .86), .13, Math.min(.36, l * .76), { r: .04 }); box('black', 0, .89, -l / 2 + .045, .025, .3, .025); box('black', 0, 1.03, -l / 2 + .11, .025, .02, .14); if (!byWindow(Math.min(.6, w + .04), -l / 2)) { box('mirror', 0, 1.5, -l / 2 + .012, Math.min(.6, w + .04), .8, .016); box('black', 0, 1.5, -l / 2 + .006, Math.min(.62, w + .06), .82, .012); } },
@@ -193,6 +195,7 @@ def floor_light(m, floors, project, bake, samples, job=None, night=False):
         drawn = re.sub(r'/\*vanity\*/.*?/\*endVanity\*/', lambda _: next(before), drawn, flags=re.S)
     if not any('tint' in item for item in plan['items']): drawn = re.sub(r'/\*tint\*/.*?/\*endTint\*/\n?', '', drawn, flags=re.S)      # no coloured glass
     if 'tub' not in used: drawn = re.sub(r'/\*tub\*/.*?/\*endTub\*/\n?', '', drawn, flags=re.S)
+    drawn = re.sub(r'/\*steady\*/.*', lambda _: STEADY_BEFORE, drawn)      # to the end of its line
     if 'shower' not in used: drawn = re.sub(r'/\*shower\*/.*?/\*endShower\*/', '', drawn, flags=re.S)
     if 'locker' not in used: drawn = re.sub(r'/\*locker\*/.*?/\*endLocker\*/', '', drawn, flags=re.S)
     if not any(item['type'] == 'shelf' and 'height' in item for item in plan['items']):     # every rack is as tall as racks were
