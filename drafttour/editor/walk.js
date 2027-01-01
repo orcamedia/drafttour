@@ -192,7 +192,7 @@ function moveView(forward,side,ms){
     if(canStray(view.x+dx,view.y)) view.x+=dx;
     if(canStray(view.x,view.y+dy)) view.y+=dy;
   }
-  if(!floor&&!all.outside&&(plan.doors||[]).some(d=>d.outside&&edgeDistance(boxRing(upright(d).at),[view.x,view.y])<500)) $('hint').textContent='To walk out of the house, turn on Outside in the panel first';
+  if(!floor&&!all.outside&&(plan.doors||[]).some(d=>d.outside&&edgeDistance(boxRing(upright(d).at),[view.x,view.y])<500)) $('hint').textContent='To walk out of the house, turn on Outside first, under Project';
 }
 function markView(){
   const mark=$('walker');
