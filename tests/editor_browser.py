@@ -6500,8 +6500,14 @@ class EditorBrowser(unittest.TestCase):
                     self.assertEqual(page.evaluate(twice), [])
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight'))
                     # the tools and the view are in reach without scrolling
-                    for name in ['layer-objects', 'plan', 'preview', 'walk', 'undo', 'redo', 'fit', 'rulerUnits'] + ([] if phone else ['layer-structure', 'direct-wall', 'direct-opening', 'measureNow', 'theme', 'objects']):
+                    for name in ['layer-objects', 'plan', 'preview', 'walk', 'undo', 'redo', 'fit'] + ([] if phone else ['rulerUnits', 'layer-structure', 'direct-wall', 'direct-opening', 'measureNow', 'theme', 'objects']):
                         self.assertTrue(page.evaluate(seen, name), name)
+                    # the units are under the plan where its line is long, and with the plan's settings in the column where it is short: there the line is for the hint
+                    self.assertEqual(page.evaluate("rulerUnits.closest('footer, #footChoices').id"), '' if width >= 1024 else 'footChoices')
+                    if phone:
+                        page.evaluate("rulerUnits.scrollIntoView({block: 'center'})"); self.assertTrue(page.evaluate(seen, 'rulerUnits'))
+                        self.assertEqual(page.evaluate("hint.scrollHeight <= hint.clientHeight + 1 && hint.textContent.includes('pan')"), True)      # and the hint is whole
+                        page.evaluate("dock.scrollTop = 0")
                     # the bar above the plan keeps to one row
                     self.assertEqual(page.evaluate("new Set([...document.querySelectorAll('main>article>nav>*')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 40); })).size"), 1)
                     # what is selected is shown at once, also when the column was scrolled away from it
@@ -7467,10 +7473,20 @@ class EditorBrowser(unittest.TestCase):
             shown = lambda: page.wait_for_function('!$("planMenu").hidden', timeout=3000)
             before = value('planYaml()'); sofa = at(*middle('items-1')); floor = at(2400, 4300)
             told(page, 'Drag an object to move · Hold a finger still for its menu · Drag empty space to pan')      # where a finger is the pointer, the line under the plan says so
+            # A long press is half a second. On a busy computer this test's own fingers can be slower than that from one touch to the next, and then the page rightly
+            # sees a finger held still. So a step that has to fall inside the half second is timed in the page, and done once more when it came too late
+            value("()=>{window.stamps=[];for(const type of ['pointerdown','pointermove'])addEventListener(type,()=>stamps.push([type,performance.now()]),true)}")
+            took = lambda then: value("then=>(then?stamps.slice(1).find(s=>s[0]===then)?.[1]??1e9:performance.now())-stamps[0][1]", then)
+            def inside(step, then=None):
+                for _ in range(10):
+                    value('stamps.length=0'); found = step()
+                    if took(then) < 400: return found
+                    lift(); wait(300); value('closePlanMenu(false);picked=[];selected="";refresh()')
+                self.fail('this computer is too busy to time a long press')
             # ---- on a piece: nothing at once, then its menu. The piece is selected and has not moved, and the finger that stays down moves nothing
             own = lambda spot: value("([x,y])=>{const e=new PointerEvent('contextmenu',{pointerType:'touch',clientX:x,clientY:y,bubbles:true,cancelable:true});document.elementFromPoint(x,y).dispatchEvent(e);return e.defaultPrevented}", spot)
-            press(sofa); wait(200)
-            self.assertEqual([own(sofa), menu()], [True, None])      # the long press that an Android phone sends of its own is left out: the menu comes once, from the press timed here
+            found = inside(lambda: (press(sofa), wait(100), [own(sofa), menu()])[-1])
+            self.assertEqual(found, [True, None])                   # the long press that an Android phone sends of its own is left out: the menu comes once, from the press timed here
             shown()
             self.assertEqual([value('selected'), value('!!drag'), menu()[:4], menu()[-1]], ['items-1', False, ['duplicate', 'copy', 'cut', 'rotate'], 'remove'])
             slide([sofa[0] + 70, sofa[1] + 40]); lift(); wait(200)
@@ -7487,18 +7503,28 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([menu(), value('layer')], [None, 'objects'])
             value('picked=[];selected="";refresh()')
             # ---- a finger that moves drags the piece, and no menu comes however long it stays down
-            was = middle('items-1'); press(sofa)
-            for step in (20, 40, 60): slide([sofa[0] + step, sofa[1]])
-            wait(700)
+            was = middle('items-1')
+            def drags(spot):
+                press(spot)
+                for step in (20, 40, 60): slide([spot[0] + step, spot[1]])
+            inside(lambda: drags(sofa), 'pointermove'); wait(700)
             self.assertIsNone(menu())
             lift()
             self.assertNotEqual(middle('items-1'), was)
             page.click('#undo')
             self.assertEqual(value('planYaml()'), before)
             # ---- two fingers are a pinch
-            press(floor); wait(100); press(floor, [floor[0] + 120, floor[1] + 60]); wait(700)
+            inside(lambda: (press(floor), wait(100), press(floor, [floor[0] + 120, floor[1] + 60])), 'pointerdown'); wait(700)
             self.assertIsNone(menu())
             lift()
+            # ---- a lone finger that the browser calls the second one still has its menu: an iPhone has said so of every finger, after a touch that began while the page was loading
+            value("""spot => { for (const name of ['setPointerCapture', 'releasePointerCapture']) { const real = Element.prototype[name]; Element.prototype[name] = function (id) { try { real.call(this, id); } catch (error) { if (id < 40) throw error; } }; }
+                window.lone = type => (type === 'pointerdown' ? document.elementFromPoint(...spot) : drawing).dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: false, button: 0,
+                    buttons: type === 'pointerup' ? 0 : 1, clientX: spot[0], clientY: spot[1], bubbles: true, cancelable: true, composed: true })); lone('pointerdown'); }""", sofa)
+            shown(); value("lone('pointerup');lone('lostpointercapture')"); wait(200)
+            self.assertEqual([value('selected'), value('!!drag'), menu()[0]], ['items-1', False, 'duplicate'])
+            page.keyboard.press('Escape'); value('picked=[];selected="";refresh()')
+            self.assertEqual([menu(), value('planYaml()')], [None, before])
             # ---- a wall being drawn keeps its first corner: a long press there is not the right-click that ends the wall
             value('$("direct-wall").click()'); press(floor); wait(800)
             self.assertEqual([own(floor), menu(), value('directTool.points.length')], [True, None, 1])
@@ -7519,10 +7545,149 @@ class EditorBrowser(unittest.TestCase):
             slide([spot[0] + 90, spot[1]]); lift(); wait(150)
             self.assertEqual([value('angle'), value('orbit'), menu() is None], [turn, None, False])
             page.keyboard.press('Escape')
-            press(spot)
-            for step in (30, 60, 90): slide([spot[0] + step, spot[1]])
-            wait(700); lift()
+            inside(lambda: drags(spot), 'pointermove'); wait(700)
             self.assertEqual([menu(), value('angle') != turn], [None, True])
+            press([spot[0] + 60, spot[1]], [spot[0] + 200, spot[1] + 120]); wait(700); lift()       # and a second finger, come to pinch while the first turns the model, opens nothing however still it is
+            self.assertIsNone(menu())
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_under_a_finger_every_control_is_large_enough(self):
+        """Where the pointer is a finger, everything that can be pressed is at least 44 px high and wide: on the plan's screen in each layer, with a menu open, in the furniture browser,
+        in the 3D and wall views and in every dialog, on a phone and on a tablet. A tick box counts with its line of text. With a mouse the three heights of a control stay.
+        One exception, on a phone with a single floor: Walk and Wall share one line with the other views, Undo and Redo, and are 44 high but only as wide as that line leaves them."""
+        root = Path(__file__).resolve().parents[1]
+        small = r"""() => { const root = document.querySelector('dialog[open]') || document.body;
+            const shown = e => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility === 'visible' && +s.opacity > 0 && r.width > 0 && r.height > 0; };
+            const cut = e => { const r = e.getBoundingClientRect();       // what a box that hides its overflow cuts away is not there to be pressed
+                for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) { const s = getComputedStyle(p), b = p.getBoundingClientRect();
+                    if (/hidden|clip/.test(s.overflowY) && (r.bottom <= b.top + 1 || r.top >= b.bottom - 1)) return true;
+                    if (/hidden|clip/.test(s.overflowX) && (r.right <= b.left + 1 || r.left >= b.right - 1)) return true; } return false; };
+            const out = new Set(); let all = 0;
+            for (const e of root.querySelectorAll('button,a[href],select,textarea,summary,input:not([type=hidden]),[role=button],[role=tab],[role=menuitem],[role=option],[role=switch]')) {
+                if (!shown(e) || cut(e)) continue;
+                const r = e.getBoundingClientRect(); let box = [r.left, r.top, r.right, r.bottom];
+                if (e.matches('input[type=checkbox],input[type=radio]')) { const l = e.closest('label') || (e.id && document.querySelector(`label[for="${e.id}"]`));
+                    if (l && shown(l)) { const q = l.getBoundingClientRect(); box = [Math.min(box[0], q.left), Math.min(box[1], q.top), Math.max(box[2], q.right), Math.max(box[3], q.bottom)]; } }
+                const w = box[2] - box[0], h = box[3] - box[1]; all++;
+                if (w < 43.5 || h < 43.5) out.add(`${e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + e.className} ${Math.round(w)}x${Math.round(h)}`); }
+            return [all, [...out], document.documentElement.scrollWidth > innerWidth + 1]; }"""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True); errors = []
+            for name, width, height in (('phone', 390, 844), ('tablet', 820, 1180), ('tablet on its side', 1180, 820)):
+                page = browser.new_page(viewport=dict(width=width, height=height), has_touch=True, is_mobile=True); page.set_default_timeout(20000)
+                page.on('pageerror', lambda error: errors.append(str(error))); page.goto(html.as_uri())
+                value = page.evaluate; press = lambda ident: value('id=>document.getElementById(id).click()', ident); counted = 0
+                def check(where):
+                    nonlocal counted
+                    page.wait_for_timeout(120); count, found, wide = value(small); counted += count
+                    if name == 'phone':                                    # Walk and Wall, in the line they share: at least 36 wide on a phone of 390, and 44 high
+                        narrow = [q for q in found if q.split()[0] in ('#walk', '#elevation')]; found = [q for q in found if q not in narrow]
+                        for q in narrow: w, h = map(int, q.split()[1].split('x')); self.assertGreaterEqual(w, 36, (where, q)); self.assertGreaterEqual(h, 44, (where, q))
+                    self.assertEqual(found, [], (name, where)); self.assertFalse(wide, (name, where))
+                self.assertEqual(value("[matchMedia('(pointer:coarse)').matches, getComputedStyle(document.documentElement).getPropertyValue('--ctl-s').trim()]"), [True, '44px'])
+                check('start')
+                self.assertEqual(value("[hint.textContent.includes('Hold a finger still'),hint.scrollHeight<=hint.clientHeight+1&&hint.scrollWidth<=hint.clientWidth+1]"), [True, True], name)      # and what a finger does is said in full
+                value("selected='items-1';refresh()"); check('a piece')
+                for layer in ('rooms', 'dimensions', 'outline', 'services', 'wallfinish', 'railings', 'structure'): press('layer-' + layer); check(layer)
+                press('layer-rooms'); spot = value("(()=>{const r=drawing.getBoundingClientRect();return [r.left+r.width*.45,r.top+r.height*.5]})()")
+                value("([x,y])=>document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('contextmenu',{clientX:x,clientY:y,bubbles:true,cancelable:true}))", spot)
+                expect(page.locator('#planMenu')).to_be_visible(); check('the menu of a room'); page.keyboard.press('Escape'); press('layer-objects')
+                press('browseFurniture'); expect(page.locator('#catalog')).to_be_visible(); page.wait_for_function("document.querySelectorAll('#catalog .catalogStar').length>3"); check('the furniture browser'); press('closeCatalog')
+                if name == 'phone':
+                    for view in ('preview', 'elevation'):
+                        press(view); page.wait_for_function("document.getElementById('viewBusy').hidden", timeout=90000); check(view)
+                    told(page, 'Drag things up, down or along the wall · Drag the wall to move the view'); press('preview'); page.wait_for_function("document.getElementById('viewBusy').hidden", timeout=90000)
+                    told(page, 'Click a thing or a wall to select it · Drag to orbit · Two fingers to zoom and slide · Doors shown as openings')      # no right button under a finger
+                    press('plan')
+                for dialog in value("[...document.querySelectorAll('dialog')].map(d=>d.id)"):
+                    value("id=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();document.getElementById(id).showModal();}", dialog); check(dialog)
+                    value("id=>{const d=document.getElementById(id);if(d.open)d.close();}", dialog)
+                self.assertGreater(counted, 900, name)
+                if name == 'phone':                                        # narrower phones: no name of a view is cut, Undo and Redo are whole and on the screen, and nothing is less than 30 wide
+                    for narrow in (412, 375, 360, 355, 320):
+                        page.set_viewport_size(dict(width=narrow, height=800)); page.wait_for_timeout(200)
+                        sizes = value("[...document.querySelectorAll('nav .seg button, #undo, #redo')].map(b=>[b.id, Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height), b.scrollWidth>b.clientWidth+1])")
+                        self.assertEqual([q[0] for q in sizes if q[3]], [], narrow)
+                        self.assertEqual([q for q in sizes if q[2] < 44 or q[1] < (30 if q[0] in ('walk', 'elevation') and 355 < narrow < 412 else 44)], [], narrow)
+                        self.assertLessEqual(value('redo.getBoundingClientRect().right'), narrow, narrow); self.assertLessEqual(value('document.documentElement.scrollWidth'), narrow, narrow)
+                page.close()
+            page = browser.new_page(viewport=dict(width=1440, height=900)); page.goto(html.as_uri())              # with a mouse nothing grows
+            self.assertEqual(page.evaluate("[matchMedia('(pointer:coarse)').matches, ...['--ctl-s','--ctl','--ctl-l'].map(n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()), Math.round(undo.getBoundingClientRect().height)]"),
+                             [False, '32px', '36px', '44px', 36])
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_the_panel_has_three_heights_on_a_phone(self):
+        """On a phone held upright the panel under the plan is folded away, half the screen, or tall with a strip of the plan above it. Its top edge is a handle: a tap makes the panel
+        tall and half again, a drag takes it to any of the three, and the height stays for the next time. Units and Language are with the plan's settings, so the hint is whole.
+        On a tablet the panel is at the side and has no handle, and the floors have a line of their own above the views."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            browser = launch(runtime); context = browser.new_context(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True)
+            page = context.new_page(); errors = []; page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000); page.goto(html.as_uri())
+            value = page.evaluate; wait = page.wait_for_timeout
+            state = lambda: value("""(() => { const h = e => Math.round(e.getBoundingClientRect().height), folded = dock.classList.contains('folded');
+                return { plan: h(document.querySelector('main>article')), panel: folded ? 0 : h(dock), tall: dock.classList.contains('tall'), folded, pressed: dockHeight.getAttribute('aria-pressed'),
+                         open: dockToggle.getAttribute('aria-expanded'), foot: document.querySelector('main>article>footer').getClientRects().length > 0 }; })()""")
+            half = state()
+            self.assertEqual((half['tall'], half['folded'], half['pressed'], half['open'], half['foot']), (False, False, 'false', 'true', True))
+            handle = page.locator('#dockHeight'); expect(handle).to_be_visible()
+            self.assertGreaterEqual(handle.bounding_box()['height'], 44); self.assertGreaterEqual(handle.bounding_box()['width'], 380)
+            self.assertEqual(handle.get_attribute('aria-label'), 'Tall panel')
+            # a tap: tall, with the plan still there above it, and half again
+            handle.tap(position=dict(x=195, y=12)); tall = state()
+            self.assertEqual((tall['tall'], tall['pressed'], tall['foot']), (True, 'true', False))
+            self.assertGreater(tall['panel'], half['panel'] * 1.5); self.assertGreater(tall['plan'], 200)
+            self.assertGreater(page.locator('#stage').bounding_box()['height'], 100)
+            handle.tap(position=dict(x=195, y=12)); self.assertEqual(state(), half)
+            handle.focus(); page.keyboard.press('Enter'); self.assertEqual(state(), tall)                           # and with a key
+            page.keyboard.press('Enter'); self.assertEqual(state(), half)
+            # a drag: the panel follows the finger and stays at the nearest of the three
+            press, slide, lift = finger(page)
+            def drag(to):
+                box = handle.bounding_box(); y = box['y'] + 12
+                press((195, y))
+                for step in range(1, 9): slide((195, y + (to - y) * step / 8)); wait(25)
+                following = value("document.querySelector('main').style.gridTemplateRows"); lift(); wait(450)      # the click a lifted finger may bring is not a tap
+                self.assertIn('px', following); self.assertEqual(value("document.querySelector('main').style.gridTemplateRows"), '')
+                return state()
+            self.assertEqual(drag(210), tall)
+            self.assertEqual(drag(540), half)
+            folded = drag(800)
+            self.assertEqual((folded['folded'], folded['open'], folded['tall'], folded['panel']), (True, 'false', False, 0)); self.assertGreater(folded['plan'], half['plan'] + 200)
+            expect(handle).to_be_hidden()
+            page.tap('#dockToggle'); self.assertEqual(state(), half)                                               # the Panel button brings it back
+            # the height is kept
+            self.assertEqual(drag(180), tall)
+            where = "[rulerUnits.closest('footer, #footChoices').id, snap.closest('label').nextElementSibling.id].join()"
+            if value("(()=>{try{return localStorage.getItem('drafttour-dock')}catch{return null}})()") == 'tall':
+                page.reload(); page.wait_for_function("typeof dockHeight==='object'&&dock.classList.contains('tall')"); self.assertEqual(state(), tall)
+                page.wait_for_function(where + "==='footChoices,footChoices'")                                     # also when the page opens with the panel tall, and no line under the plan
+                handle.tap(position=dict(x=195, y=12)); self.assertEqual(state(), half); self.assertIsNone(value("localStorage.getItem('drafttour-dock')"))
+            else: handle.tap(position=dict(x=195, y=12)); self.assertEqual(state(), half)
+            # the line under the plan is for the hint and the zoom: the units are with the plan's settings
+            page.wait_for_function(where + "==='footChoices,footChoices'")
+            self.assertTrue(value("hint.scrollHeight <= hint.clientHeight + 1"))
+            value("rulerUnits.scrollIntoView({block:'center'})"); page.select_option('#rulerUnits', 'ft'); self.assertEqual(value('rulerUnits.value'), 'ft'); page.select_option('#rulerUnits', 'mm')
+            # with several floors the views have a line of their own at every width of a phone: each is 44 wide, its name whole, and Undo and Redo are on the screen
+            for width in (390, 360, 320):
+                page.set_viewport_size(dict(width=width, height=780)); wait(200)
+                self.assertEqual(value("[...document.querySelectorAll('nav .seg button')].filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)"), [], width)
+                self.assertLessEqual(value("redo.getBoundingClientRect().right"), width, width)
+                self.assertGreaterEqual(value("Math.min(...[...document.querySelectorAll('nav .seg button, #undo, #redo')].map(b=>b.getBoundingClientRect().width))"), 44, width)
+                self.assertLessEqual(value('document.documentElement.scrollWidth'), width, width)
+            context.close()
+            # a tablet held upright: the panel is at the side, so no handle; the floors have their line, and Undo and Redo stay over the plan
+            page = browser.new_page(viewport=dict(width=820, height=1180), has_touch=True, is_mobile=True); page.on('pageerror', lambda error: errors.append(str(error))); page.goto(html.as_uri())
+            expect(page.locator('#dockHeight')).to_be_hidden()
+            lines = page.evaluate("(()=>{const q=id=>document.getElementById(id).getBoundingClientRect(),a=document.querySelector('main>article').getBoundingClientRect();return [q('floor').width,Math.abs(q('floor').top-q('undo').top),q('redo').right<=a.right,q('plan').top>q('floor').bottom,rulerUnits.closest('footer, #footChoices').id]})()")
+            self.assertGreater(lines[0], 200); self.assertLess(lines[1], 12); self.assertEqual(lines[2:], [True, True, 'footChoices'])
+            page.set_viewport_size(dict(width=1366, height=1024)); page.wait_for_function("rulerUnits.closest('footer, #footChoices').id===''")     # on a wide screen the line under the plan is long, and they are back in it
+            if ENGINE == 'webkit':                                         # Safari's engine gives a dropdown list the height that is asked for (it has its own mind about lists that keep their look)
+                self.assertEqual(page.evaluate("[...document.querySelectorAll('select')].filter(s=>s.getClientRects().length&&s.getBoundingClientRect().height<43.5).map(s=>s.id)"), [])
             self.assertEqual(errors, [])
             browser.close()
 

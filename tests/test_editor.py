@@ -91,12 +91,13 @@ class EditorTests(unittest.TestCase):
         for name in 'small text body title big ctl-s ctl ctl-l round-s round round-l sans mono dlg-s dlg-m dlg-l dlg-xl'.split():
             self.assertIn(f'--{name}:', values)
         rest = css.replace(values, '')
+        # a font inside brackets is a question put to the browser (@supports), not a font that is set
         sizes = set(re.findall(r'font-size:\s*([\d.]+px)', rest))
-        sizes |= {size for font in re.findall(r'(?<![-\w])font:\s*([^;}]+)', rest) for size in re.findall(r'(?<![\w./(,-])([\d.]+px)', font)}
+        sizes |= {size for font in re.findall(r'(?<![-\w(])font:\s*([^;}]+)', rest) for size in re.findall(r'(?<![\w./(,-])([\d.]+px)', font)}
         self.assertEqual(sizes, {'16px'})                      # the one size written out keeps a phone from zooming into a field
         for corner in set(re.findall(r'border-radius:\s*([^;}]+)', rest)):
             self.assertNotRegex(corner, r'[1-9]\d*px', corner)
-        faces = set(re.findall(r'font-family:\s*([^;}!]+)', rest)) | {font.split(')')[-1].split('px')[-1].strip() or font for font in re.findall(r'(?<![-\w])font:\s*([^;}]+)', rest)}
+        faces = set(re.findall(r'font-family:\s*([^;}!]+)', rest)) | {font.split(')')[-1].split('px')[-1].strip() or font for font in re.findall(r'(?<![-\w(])font:\s*([^;}]+)', rest)}
         self.assertEqual({face for face in faces if not re.search(r'var\(--(sans|mono)\)$|^inherit$|Georgia', face) and face}, set())
         own = {'askDialog', 'seatDialog', 'decorDialog'}       # a question that has to be answered, and a screen of its own
         dialogs = re.findall(r'<dialog\b([^>]*)>(.*?)</dialog>', page, re.S)

@@ -1290,6 +1290,8 @@ clear angle stay angled.
 ## Edit on a phone or install DraftTour
 
 On a phone, tap **Panel** to give the plan more space. Tap it again to bring back the settings.
+The panel has three heights. The short line on its top edge is a handle: drag it up for a tall panel with a strip of the plan above it,
+down to the middle for half and half, and further down to put the panel away. A tap on the handle changes between tall and half. The height is kept for the next visit.
 **Furniture** opens the library. Tap an item and then its position on the plan. In selection mode,
 pinch to zoom the plan or 3D model. Move both fingers together to pan the plan.
 Choose **Import → Photograph a plan** to trace a paper plan from the camera. Use **Tour** for
@@ -1411,6 +1413,15 @@ The sizes are a few values next to the colours, and a new style uses them, not a
 presses (`--ctl-s`, `--ctl`, `--ctl-l`), with the tiles of the tool rail as their own kind; corners are 4, 8 or 12 px
 (`--round-s`, `--round`, `--round-l`). There are two typefaces: sans for what is read and pressed, and monospace, as on a drawing,
 for the names of fields, the headings of groups, the keys and the sizes.
+
+Where the pointer is a finger, on a phone, a tablet or a touch screen that says so (`pointer: coarse`), everything that can be pressed is at least
+44 px high and wide: buttons, lists, fields, the lines of tick boxes, the stars and pins on pictures. `--ctl-s` and `--ctl` are 44 px there, so a new
+control that uses them needs nothing more. One exception is on a phone with a single floor, where **Walk** and **Wall** share a line with the other
+views, Undo and Redo: they are 44 px high and as wide as that line leaves them, 41 and 37 px on a phone of 390. With a mouse nothing changes.
+Where the plan's column is narrow, on a phone, an upright tablet or in a narrow window, **Language** and **Units** are in **Plan settings** and not
+under the plan, and the line under the plan has its room for the hint. In Safari, and so in the Mac app and in every browser on an iPhone or an iPad,
+a dropdown list keeps the height of its letters whatever a page asks for; the editor draws its lists itself there, with its own arrow, so that they
+have the height of the other controls.
 
 Every dialog has the same frame. Its title is at the left of its head and a cross at the right closes it: where the dialog has
 **Cancel**, the cross does what Cancel does. The head stays in place while a long dialog scrolls. A dialog is 440, 560 or 920 px
