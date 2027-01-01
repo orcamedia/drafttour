@@ -1409,6 +1409,18 @@ is kept for the next visit, also on the Projects, Library and sign-in screens. T
 the top of each page's stylesheet, each with a light and a dark value. After adding styles with plain colours,
 `python tools/retone.py drafttour/editor/index.html` moves them onto the tokens; it takes `home.html`, `library.html` and `login.html` as well.
 
+The sizes are a few values next to the colours, and a new style uses them, not a number of its own: text is 12, 13, 14, 16 or
+20 px (`--small`, `--text`, `--body`, `--title`, `--big`); a control is 32 px high in a bar, 36 otherwise and 44 where a finger
+presses (`--ctl-s`, `--ctl`, `--ctl-l`), with the tiles of the tool rail as their own kind; corners are 4, 8 or 12 px
+(`--round-s`, `--round`, `--round-l`). There are two typefaces: sans for what is read and pressed, and monospace, as on a drawing,
+for the names of fields, the headings of groups, the keys and the sizes.
+
+Every dialog has the same frame. Its title is at the left of its head and a cross at the right closes it: where the dialog has
+**Cancel**, the cross does what Cancel does. The head stays in place while a long dialog scrolls. A dialog is 440, 560 or 920 px
+wide (`--dlg-s`, `--dlg-m`, `--dlg-l`), and the mood board and the design options 1120. **Cancel** comes before the main
+button, which is the one dark button and the last in its row. A question that has to be answered, such as the one before
+something is deleted, has no cross; and **Decorate** is a screen of its own.
+
 To work on several objects at once, hold Shift and click each one, or hold Shift and drag a box over open floor: drawn to
 the right it takes what lies inside it, drawn to the left also what it touches. Ctrl+A selects everything on the floor.
 Drag one of them, or use the arrow keys, to move them all. Doors and windows in a wall that moves go along. Rooms stay
