@@ -136,6 +136,14 @@ class DesignSkill(unittest.TestCase):
         self.assertTrue(self.told(room('Den', chairs), '3 library styles'))
         self.assertFalse(self.told(room('Den', chairs[:2]), 'library styles'))
 
+    def test_what_hangs_on_a_wall_is_in_front_of_its_finish(self):
+        """A picture between battens is a problem, and one in front of them is not. Nor is a wall lamp on plaster, or a picture beside the finish or above it."""
+        def told(d=165, kind='slats', item=None, **more):
+            plan = room('Bedroom', [item or dict(type='decor', at=[3000, d], face='down', model='wall_picture')], wall_finishes=[dict(room='Bedroom', line=[1500, 150, 4500, 150], kind=kind, **more)])
+            return [k for k, _ in self.told(plan, 'inside the finish')]
+        self.assertEqual(told(), ['problem']); self.assertEqual(told(d=220), []); self.assertEqual(told(kind='paint'), []); self.assertEqual(told(glow=True), ['problem']); self.assertEqual(told(to=600), [])
+        self.assertEqual(told(kind='limewash', item=dict(type='wall_light', at=[2970, 150, 3030, 260], face='down')), [])
+
     def test_shower_stands_against_a_wall(self):
         shower = lambda y: room('Bathroom', [dict(type='shower', at=[2000, y, 3400, y + 900], face='down')])
         self.assertEqual(self.told(shower(150), 'no wall behind'), [])

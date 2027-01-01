@@ -1948,6 +1948,17 @@ class EditorBrowser(unittest.TestCase):
             self.assertGreater(page.evaluate('__view.plants.count()'), 0)
             page.click('[data-m=over]'); page.evaluate('__view.draw()'); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
 
+    def test_the_bar_of_a_shower_stays_off_its_window(self):
+        """The bar that holds the glass of a walk-in shower goes to the wall the glass starts from, and not to the one at the back, where a window can be."""
+        for way in ('left', 'right'):
+            plan = dict(name='Home', ceiling=2700, outline=[[0, 0], [3300, 0], [3300, 3300], [0, 3300]], walls=[[0, 0, 3300, 150], [0, 3150, 3300, 3300], [0, 150, 150, 3150], [3150, 150, 3300, 3150]],
+                        windows=[dict(at=[800, 0, 2600, 150], sill=1000, head=2400)], rooms=[dict(name='Bathroom', rects=[[150, 150, 3150, 3150]])], start=dict(at=[1600, 2700], look=[1600, 500]),
+                        items=[dict(type='shower', at=[150, 150, 3150, 1150], face='down', metal='brass', **(dict(opening='left') if way == 'left' else {}))])
+            with self.subTest(way=way), self.tour_of(model.parse(plan, Path('plan.yaml')), inner='scene, T: THREE,') as page:
+                met = page.evaluate("""() => { const { scene, T } = __view, r = new T.Raycaster(), out = {}; scene.updateMatrixWorld(true); const all = []; scene.traverse(m => { if (m.isMesh) all.push(m); });
+                  for (const [n, d] of [['back', .5], ['front', 1]]) { out[n] = 0; for (const s of [1, -1]) { r.set(new T.Vector3(1.65, 2.04, d), new T.Vector3(s, 0, 0)); r.far = 1.4; out[n] += r.intersectObjects(all, false).length; } } return out; }""")
+                self.assertEqual(met['back'], 0); self.assertGreater(met['front'], 0)
+
     def test_the_plan_while_loading(self):
         """The floor plan of the building is there while the tour loads, and gone with its message when the tour is ready."""
         seen = """new MutationObserver(() => { const q = document.querySelector('#opening'); if (q?.querySelector('.run path')) (window.__seen ||= { d: q.querySelector('path').getAttribute('d'), say: document.getElementById('say').textContent, run: getComputedStyle(q.querySelector('.run')).animationName }); }).observe(document, { childList: true, subtree: true });"""
