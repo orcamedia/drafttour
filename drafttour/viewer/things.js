@@ -396,4 +396,19 @@ function buildThings(T, PLAN, MODELS, ready = {}, fine = false) {
     if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= made(MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
     return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : made(MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, plainCloth, isCloth, finerCloth, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };
+// The parts of one piece that have only a colour, and shine alike, are one thing to draw: their corners carry the colours. A palm has eight of them.
+// runs: which corners each part has among those of all things, and where they are in the new shape, for the light at the corners
+const PICTURED = ['map', 'bump', 'rough', 'grain', 'gain', 'cloth', 'holes', 'dye', 'diffuser', 'shade', 'clear'];
+function joinPlain(T, things, ready = {}) {
+  const groups = new Map(), out = []; let first = 0;
+  for (const t of things) { const at = first; first += t.p.n; const look = !t.geo.index || PICTURED.some(k => t.p[k]) ? null : [t.p.r, t.p.m, t.p.two || 0].join(' ');
+    if (look === null) { out.push([{ t, at }]); continue; }
+    let of = groups.get(t.matrix); if (!of) groups.set(t.matrix, of = new Map()); if (of.has(look)) of.get(look).push({ t, at }); else { const list = [{ t, at }]; of.set(look, list); out.push(list); } }
+  return out.map(list => { const { t, at } = list[0]; if (list.length < 2) return { ...t, runs: [[at, 0, t.p.n]] };
+    let n = 0; const runs = list.map(({ t, at }) => { const run = [at, n, t.p.n]; n += t.p.n; return run; }), { r, m, two } = t.p;
+    const geo = ready[`joined ${t.name} ${list.map(({ t }) => t.k + t.p.c).join(' ')}`] ||= (() => { const g = new T.BufferGeometry(), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), I = [];
+      list.forEach(({ t }, k) => { const to = runs[k][1], { position, normal } = t.geo.attributes, c = lightOf(t.p.c); P.set(position.array, to * 3); N.set(normal.array, to * 3); for (let i = 0; i < t.p.n; i++) C.set(c, (to + i) * 3); for (const i of t.geo.index.array) I.push(to + i); });
+      for (const [key, a] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(key, new T.BufferAttribute(a, 3)); g.setIndex(new T.BufferAttribute(n < 65536 ? Uint16Array.from(I) : Uint32Array.from(I), 1)); return g; })();
+    return { ...t, name: 'plain', k: [r, m, two || 0].join(' '), geo, p: { n, c: '#ffffff', mean: '#ffffff', r, m, two, tinted: 1 }, runs }; });
+}
+if (typeof module !== 'undefined') module.exports = { joinPlain, insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, plainCloth, isCloth, finerCloth, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };
