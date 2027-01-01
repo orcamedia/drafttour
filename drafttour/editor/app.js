@@ -949,6 +949,7 @@ function paint(){
 bindOrbit();
 function bindOrbit(){
   setupPinch(canvas);
+  setupLongPress(canvas,(id,at)=>viewMenuOpens(at),at=>{insideUp(null,true);modelUp(true);orbit=null;viewMenu(at);});
   canvas.onpointerdown=e=>{
     if(orbit||(!view&&walking)||walkMovie.shot()?.guided) return;
     if(piece) return dropPiece(e);
@@ -974,10 +975,7 @@ function bindOrbit(){
     }else angle=orbit.angle+(e.clientX-orbit.x)*.01;
     paint();
   };
-  canvas.oncontextmenu=e=>{                                 // a Mac sends this when the button goes down, so the menu waits until it is up
-    e.preventDefault();
-    if(e.pointerType==='touch'){viewMenu(e);}
-  };
+  canvas.oncontextmenu=e=>e.preventDefault();               // a Mac sends this when the button goes down, so the menu waits until it is up. A finger: setupLongPress
   canvas.onpointerup=e=>{
     if(orbit?.right&&orbit.id===e.pointerId){if(!orbit.moved) viewMenu(e);return;}
     if(insideEdit)return insideUp(e);

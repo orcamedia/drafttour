@@ -63,6 +63,23 @@ def launch(runtime, drawn=False, autosave=False):
     return browser
 
 
+def finger(page):
+    """Fingers that can stay on the screen: Playwright's own can only tap. press and slide take where each finger is, lift takes them all off.
+    Chromium is sent real touches, so its own long press comes too, as on a phone. The other engines get pointer events written by hand."""
+    if ENGINE == 'chromium':
+        wire = page.context.new_cdp_session(page)
+        send = lambda kind, points: wire.send('Input.dispatchTouchEvent', dict(type=kind, touchPoints=[dict(x=round(x), y=round(y), id=i) for i, (x, y) in enumerate(points)]))
+        return (lambda *points: send('touchStart', points)), (lambda *points: send('touchMove', points)), (lambda: send('touchEnd', []))
+    page.evaluate("""() => { window.fingers = [];
+        for (const name of ['setPointerCapture', 'releasePointerCapture']) { const real = Element.prototype[name]; Element.prototype[name] = function (id) { try { real.call(this, id); } catch (error) { if (id < 40) throw error; } }; }
+        window.fingerSays = (kind, points) => { const say = (type, i, [x, y], on) => on.dispatchEvent(new PointerEvent(type, { pointerId: 40 + i, pointerType: 'touch', isPrimary: i === 0, button: type === 'pointermove' ? -1 : 0,
+            buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y, bubbles: true, cancelable: true, composed: true }));
+          if (kind === 'lift') { fingers.forEach((f, i) => { say('pointerup', i, f.at, f.on); say('lostpointercapture', i, f.at, f.on); }); fingers.length = 0; return; }
+          points.forEach((at, i) => { if (fingers[i]) { fingers[i].at = at; say('pointermove', i, at, fingers[i].on); return; }       // what took the press keeps the finger, as the plan and the 3D view do
+            const under = document.elementFromPoint(...at); fingers[i] = { at, on: under.closest('#drawing,#model') || under }; say('pointerdown', i, at, under); }); }; }""")
+    return (lambda *points: page.evaluate('p=>fingerSays("press",p)', [list(p) for p in points])), (lambda *points: page.evaluate('p=>fingerSays("slide",p)', [list(p) for p in points])), (lambda: page.evaluate('fingerSays("lift")'))
+
+
 def last_said(page):
     """What the editor said last: at the field whose value was not taken, or else in the notice over the plan."""
     return page.locator('#fieldWrong, #noticeText').last
@@ -7434,6 +7451,80 @@ class EditorBrowser(unittest.TestCase):
             page.click('#serviceButtons button'); self.assertTrue(value('!!serviceTool')); right(2400, 4300); self.assertEqual([value('serviceTool'), menu()], [None, None])      # it puts the tool down
             for _ in range(4): page.click('#undo')
             self.assertEqual([value('planYaml()'), errors], [before, []]); browser.close()
+
+    def test_a_finger_held_still_opens_the_menu(self):
+        """A finger held still for half a second opens the menu of a right-click, on the plan and in the 3D view: an iPhone or an iPad sends nothing of its own for such a press.
+        A finger that moves drags as before, two fingers are a pinch, and a tool that draws is left alone."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(root / 'projects/_starter/plan.yaml'), html)
+            browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=820, height=1180), has_touch=True, is_mobile=True); errors = []
+            page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000); page.goto(html.as_uri())
+            press, slide, lift = finger(page); value = page.evaluate; wait = page.wait_for_timeout
+            at = lambda x, y: value('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
+            middle = lambda ident: value('id=>{const o=records().find(o=>o.id===id);return [o.x+o.w/2,o.y+o.h/2]}', ident)
+            menu = lambda: value('$("planMenu").hidden?null:[...$("planMenu").querySelectorAll("button")].map(b=>b.dataset.do)')
+            shown = lambda: page.wait_for_function('!$("planMenu").hidden', timeout=3000)
+            before = value('planYaml()'); sofa = at(*middle('items-1')); floor = at(2400, 4300)
+            told(page, 'Drag an object to move · Hold a finger still for its menu · Drag empty space to pan')      # where a finger is the pointer, the line under the plan says so
+            # ---- on a piece: nothing at once, then its menu. The piece is selected and has not moved, and the finger that stays down moves nothing
+            own = lambda spot: value("([x,y])=>{const e=new PointerEvent('contextmenu',{pointerType:'touch',clientX:x,clientY:y,bubbles:true,cancelable:true});document.elementFromPoint(x,y).dispatchEvent(e);return e.defaultPrevented}", spot)
+            press(sofa); wait(200)
+            self.assertEqual([own(sofa), menu()], [True, None])      # the long press that an Android phone sends of its own is left out: the menu comes once, from the press timed here
+            shown()
+            self.assertEqual([value('selected'), value('!!drag'), menu()[:4], menu()[-1]], ['items-1', False, ['duplicate', 'copy', 'cut', 'rotate'], 'remove'])
+            slide([sofa[0] + 70, sofa[1] + 40]); lift(); wait(200)
+            self.assertEqual([value('planYaml()'), value('!!drag'), menu()[0]], [before, False, 'duplicate'])      # lifting the finger presses no row and closes nothing
+            count = value('plan.items.length')
+            page.tap('#planMenu [data-do="duplicate"]')
+            self.assertEqual([value('plan.items.length'), menu()], [count + 1, None])
+            page.click('#undo')
+            self.assertEqual(value('planYaml()'), before)
+            # ---- on open floor: the menu of the room there, and a tap elsewhere closes it
+            press(floor); shown(); lift(); wait(200)
+            self.assertLessEqual({'paste', 'all', 'fit'}, set(menu()))
+            page.touchscreen.tap(floor[0], floor[1] - 160)      # above the menu, which opens down and to the right of the finger
+            self.assertEqual([menu(), value('layer')], [None, 'objects'])
+            value('picked=[];selected="";refresh()')
+            # ---- a finger that moves drags the piece, and no menu comes however long it stays down
+            was = middle('items-1'); press(sofa)
+            for step in (20, 40, 60): slide([sofa[0] + step, sofa[1]])
+            wait(700)
+            self.assertIsNone(menu())
+            lift()
+            self.assertNotEqual(middle('items-1'), was)
+            page.click('#undo')
+            self.assertEqual(value('planYaml()'), before)
+            # ---- two fingers are a pinch
+            press(floor); wait(100); press(floor, [floor[0] + 120, floor[1] + 60]); wait(700)
+            self.assertIsNone(menu())
+            lift()
+            # ---- a wall being drawn keeps its first corner: a long press there is not the right-click that ends the wall
+            value('$("direct-wall").click()'); press(floor); wait(800)
+            self.assertEqual([own(floor), menu(), value('directTool.points.length')], [True, None, 1])
+            lift(); page.keyboard.press('Escape'); page.keyboard.press('Escape')
+            self.assertEqual([value('!!directTool'), value('planYaml()')], [False, before])
+            # ---- the rooms have their menu too
+            value('$("layer-rooms").click()'); press(floor); shown(); lift()
+            self.assertEqual(menu()[-1], 'r-delete')
+            expect(page.locator('#planMenu button').first).to_be_focused()       # the keyboard stays with the menu when the finger lifts
+            page.keyboard.press('Escape'); value('$("layer-objects").click()')
+            self.assertEqual([menu(), value('layer')], [None, 'objects'])
+            # ---- in the 3D model: held still on a floor it is the menu of the view, and the finger turns nothing; a finger that moves turns the model
+            wait(200); page.tap('#preview'); page.wait_for_function('scene&&renderer&&!canvas.hidden&&!walkTimer&&!viewWait', timeout=30000)   # no finger taps again at once
+            spot = value("""() => { const room = plan.rooms.find(r => freeSpot(roomCentre(r), r)), [x, y] = freeSpot(roomCentre(room), room), r = canvas.getBoundingClientRect(), eye = cutawayCamera(r.width / r.height);
+                eye.updateMatrixWorld(); const v = new THREE.Vector3(x / 1000, 0, y / 1000).project(eye); return [r.left + (1 + v.x) * r.width / 2, r.top + (1 - v.y) * r.height / 2]; }""")
+            turn = value('angle'); press(spot); shown()
+            self.assertLessEqual({'standHere', 'zoomHere', 'fitView', 'showPlan'}, set(menu()))
+            slide([spot[0] + 90, spot[1]]); lift(); wait(150)
+            self.assertEqual([value('angle'), value('orbit'), menu() is None], [turn, None, False])
+            page.keyboard.press('Escape')
+            press(spot)
+            for step in (30, 60, 90): slide([spot[0] + step, spot[1]])
+            wait(700); lift()
+            self.assertEqual([menu(), value('angle') != turn], [None, True])
+            self.assertEqual(errors, [])
+            browser.close()
 
     def test_right_click_colours(self):
         """Colour and material in the menu leads to the settings of a sofa, of two together, of a door and of a window."""

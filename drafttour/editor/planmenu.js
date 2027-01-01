@@ -120,6 +120,7 @@ function menuRows(cmd){                                    // {name, rows} for w
   const all=models.length>1?'Mirror all floors':'Mirror the floor';
   return {name:room?.name,rows:[...(room?[...room.rows,null]:[]),['paste','Paste here',cmd('V'),!copied],['all','Select all',cmd('A'),!records().some(o=>!isHeld(o.key))],['floorAcross',all+' left to right',''],['floorDown',all+' top to bottom',''],fit]};
 }
+const planMenuOpens=()=>['objects','rooms','services'].includes(layer)&&!(ruler||tracing||placing||piece||libraryOpen||floorsOpen);
 function planMenu(e){
   if(directTool){ // while drawing, a right-click ends the wall, as Enter does
     e.preventDefault();
@@ -127,7 +128,7 @@ function planMenu(e){
     else if(directTool.points.length){directTool.points=[];directTool.hover=null;directPaint();}
     return;
   }
-  if(!['objects','rooms','services'].includes(layer)||drag||ruler||tracing||placing||piece||libraryOpen||floorsOpen) return;
+  if(!planMenuOpens()||drag) return;
   e.preventDefault();
   if(serviceTool||linking) return $('serviceStop').click(); // and it puts down what was being added
   const id=e.target.closest('[data-id]')?.dataset.id||'', p=point(e);

@@ -52,6 +52,52 @@ function setupPinch(surface){
   surface.addEventListener('pointerleave',end);
 }
 
+// A finger held still opens the menu that a right-click opens, on the plan and in the 3D views. An iPhone or an iPad sends nothing for such a press, and other
+// touch screens send their contextmenu while the press still holds what it touched, so the press is timed here and the browser's own is left out.
+// ready says whether this press may open a menu: not where a tool draws, a handle is held or a piece is set down. open ends what the press began and shows the menu.
+const PRESS_MS=500, PRESS_SLOP=8;
+function setupLongPress(surface,ready,open){
+  if(!surface.addEventListener)return;
+  let held=null;
+  const drop=()=>{if(held)clearTimeout(held.timer);held=null;};
+  surface.addEventListener('pointerdown',e=>{
+    drop();
+    if(e.pointerType==='mouse'||!e.isPrimary||e.button!==0)return;   // a second finger is a pinch
+    const press=held={id:e.pointerId,x:e.clientX,y:e.clientY,shown:false};
+    press.timer=setTimeout(()=>{
+      if(held!==press)return;
+      const at={clientX:press.x,clientY:press.y,pointerType:e.pointerType,preventDefault(){},get target(){return document.elementFromPoint(press.x,press.y)||surface;}};
+      if(!ready(press.id,at))return drop();
+      open(at);
+      press.shown=!$('planMenu').hidden;
+      if(!press.shown)drop();
+    },PRESS_MS);
+  },true);
+  surface.addEventListener('pointermove',e=>{
+    if(held?.id!==e.pointerId)return;
+    if(held.shown)e.stopImmediatePropagation();            // the finger that opened the menu moves nothing more
+    else if(Math.hypot(e.clientX-held.x,e.clientY-held.y)>PRESS_SLOP)drop();
+  },true);
+  const lift=e=>{
+    if(held?.id!==e.pointerId)return;
+    const {shown}=held;
+    drop();
+    if(!shown)return;
+    e.stopImmediatePropagation();
+    // the mouse press and the click that a browser makes up as the finger lifts belong to the press: they would take the keyboard from the menu,
+    // and press the plan or the row of the menu under the finger. A click from the keyboard or from the page itself is not one of them
+    const made=['mousedown','mouseup','click'], eat=k=>{if(k.isTrusted&&!(k.type==='click'&&!k.detail)){k.stopPropagation();k.preventDefault();}};
+    for(const type of made)document.addEventListener(type,eat,true);
+    setTimeout(()=>{for(const type of made)document.removeEventListener(type,eat,true);},120);
+  };
+  for(const type of ['pointerup','pointercancel'])surface.addEventListener(type,lift,true);
+  surface.addEventListener('lostpointercapture',e=>{if(held?.id===e.pointerId&&!held.shown)drop();},true);
+  surface.addEventListener('contextmenu',e=>{
+    if(!held&&e.pointerType!=='touch')return;              // a mouse, and the side button of a pen, open the menu as before
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+}
+
 // The structured clone made by IndexedDB keeps sheetModel and its floor
 // together. Save the imported meshes too, never the renderer or the undo stack.
 function projectState(){
@@ -272,7 +318,9 @@ function setupMobile(){
     }catch{if(ticket===importTicket&&$('importDialog').open)loadImport([file]);}
   };
 
+  if(byFinger())$('hint').textContent=layerHint();         // the line under the plan speaks of a finger from the start
   setupPinch(drawing);
+  setupLongPress(drawing,id=>drag?.id===id&&!drag.handle&&planMenuOpens(),at=>{finishDrag(true);planMenu(at);});
   if(DATA.pwa){setupProjects();setupCapture();}
 }
 function foldDock(folded){

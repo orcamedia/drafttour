@@ -1445,6 +1445,8 @@ On a touch screen, choose **Select several** under the object list. Each tap the
 over open floor draws the box. Choose **Done selecting** to move them.
 
 A right-click on the plan or in a 3D view opens a menu for what is under the pointer. The arrow keys and Enter work in it, and Escape closes it.
+On a phone or a tablet, hold a finger still for half a second: the same menu opens, also on an iPhone and an iPad, which have no long press of their
+own for a page. A finger that moves still drags, two fingers still zoom, and while a wall is being drawn a long press does nothing.
 
 | Right-click on | What it offers |
 |---|---|

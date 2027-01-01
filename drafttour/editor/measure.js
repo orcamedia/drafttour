@@ -399,8 +399,9 @@ function layerHint(){
   if(modelView()) return modelHint;
   return layer==='outline'?'Drag an edge or a corner of the building':layer==='rooms'?roomHint():
     layer==='dimensions'?'Drag a line or a note to move it, or an endpoint to change a length':
-    'Drag an object to move · Shift-click to select several · Drag empty space to pan';
+    'Drag an object to move · '+(byFinger()?'Hold a finger still for its menu':'Shift-click to select several')+' · Drag empty space to pan';
 }
+const byFinger=()=>!!globalThis.matchMedia?.('(pointer:coarse)').matches;   // a phone or a tablet: there is no Shift and no right button
 function addDimension(axis){
   edit(()=>{
     const list=plan.dimensions??=[];
