@@ -596,7 +596,10 @@ const tryOut = async () => { const from = [mode, V], own = OUT && fit(OUTV), at 
   if (own) { mode = 'out'; V = own; apply(); } await quality.trial(() => draw()); cv.style.visibility = ''; if (own && mode === 'out' && V === own) [mode, V] = from; apply(); };
 // A tour with WebGL 2 shows its first view as soon as that is there, and makes ready for a walk after that: a little at a time, while nothing moves. hurried:
 // someone wants to walk already. They see the floor plan again until it is ready, and nothing waits for them any more
-const early = !rend.isWebGPURenderer && !kept; let walkable = !early, hurried = false, touched = 0, words = null;
+// Without a graphics card, or with a weak one, a page that makes ready behind its first view would give no answer: then all of it comes first. LONG: ms for one picture, 0 for never early
+const byHand = () => { const gl = rend.getContext(), known = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(`${gl.getParameter(gl.RENDERER)} ${known ? gl.getParameter(known.UNMASKED_RENDERER_WEBGL) : ''}`); };
+const LONG = rend.isWebGPURenderer || byHand() ? 0 : 250;
+const early = LONG > 0 && !kept; let walkable = !early, hurried = false, touched = 0, words = null;
 for (const on of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(on, () => { touched = performance.now(); }, { passive: true, capture: true });
 const quiet = () => new Promise(done => { const look = () => rend.xr.isPresenting ? setTimeout(look, 500) : hurried ? setTimeout(done) : ptr.size || goal || performance.now() - touched < 250 ? setTimeout(look, 60) : setTimeout(done, 16); look(); });
 const waits = () => { const on = mode === 'walk' && !walkable; if (on !== (words !== null)) { hurried = on; if (on) { words = $('say').innerHTML; say(tr('Loading the 3D model')); } else { if (mode === 'walk') say(words); words = null; dirty = true; } cover(on); } return on; };
@@ -687,7 +690,8 @@ window.__kit = { vr: vr.state, quality: quality.state, floors: FL.map(f => f.P.t
 rend.xr.addEventListener?.('sessionstart', () => { reflections.rest(); probe?.draw(null, '', true); }); // a headset keeps the studio
 const begin = () => { if (BAKED) DOORS.light(); say(''); if (kept && FL[kept.floor] && [...(kept.at || []), kept.yaw, kept.pitch].every(Number.isFinite) && kept.at.length === 2) { if (kept.mode === 'walk' || kept.mode === 'plan') setMode(kept.mode); setFloor(kept.floor); [me.x, me.d] = near(...kept.at) || kept.at; me.yaw = kept.yaw; me.pitch = kept.pitch; } apply(); drawDims(); requestAnimationFrame(frame); };
 const tidy = () => { opened(); const ahead = () => { if (plants.next()) setTimeout(ahead, 30); }; setTimeout(ahead, 600); };
-await ready.then(early ? async () => { await firstView(); cover(false); begin(); await theRest().catch(e => { console.error(e); walkable = true; }); waits(); tidy(); }
-  : () => warmUp().then(() => reflections.warm(new T.Vector3(M(me.x), F.y + 1.5, M(me.d)))).then(() => { if (OUT) { SITE.shadows(); SITE.light(); SITE.reflect(); } }).then(tryOut).then(() => { begin(); tidy(); }))
+const long = async () => { for (let i = 0; i < 3; i++) { const t = performance.now(); draw(); await finished(); if (performance.now() - t < LONG) return false; } return true; }; // one slow picture can have another cause
+const allFirst = () => warmUp().then(() => reflections.warm(new T.Vector3(M(me.x), F.y + 1.5, M(me.d)))).then(() => { if (OUT) { SITE.shadows(); SITE.light(); SITE.reflect(); } }).then(tryOut).then(() => { walkable = true; begin(); tidy(); });
+await ready.then(early ? async () => { await firstView(); if (await long()) { for (const q of tinies) q.dispose(); return allFirst(); } cover(false); begin(); await theRest().catch(e => { console.error(e); walkable = true; }); waits(); tidy(); } : allFirst)
   .catch(e => { console.error(e); opened(); say(tr('The light images could not be read. Reload the page to try again.')); });
 })();

@@ -3204,7 +3204,7 @@ support immersive VR. The Three.js r180 bundle travels inside the HTML and works
 If a tour loses the graphics card, it waits for it or offers to load again at the same place.
 
 A tour shows its first view as soon as that is ready, and prepares the walk, the garden and the mirrors in small steps while you look at it.
-Someone who starts to walk before that is done sees the floor plan again for a moment. With WebGPU, and when a tour loads again at
+Someone who starts to walk before that is done sees the floor plan again for a moment. With WebGPU, on a computer without a graphics card, and when a tour loads again at
 the place where you were, everything is prepared first. A script that drives a tour waits for `window.tourReady`.
 
 To try WebGPU, append `?renderer=webgpu` to the page URL. The sky and glass can look different there.

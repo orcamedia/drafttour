@@ -1877,12 +1877,13 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     @contextmanager
-    def tour_of(self, plan, query='?renderer=webgl', script=None, inner=None):
-        """The tour of a plan, open in a browser. Nothing in it may fail."""
+    def tour_of(self, plan, query='?renderer=webgl', script=None, inner=None, long=None):
+        """The tour of a plan, open in a browser. Nothing in it may fail. long: from how many ms for one picture it prepares everything before it shows, 0 for a computer without a graphics card."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html, errors = Path(folder) / 'tour.html', []
             web.write(plan, html)
             if inner: text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
+            if long is not None: text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('byHand() ? 0 : 250'), 1); html.write_text(text.replace('byHand() ? 0 : 250', f'false ? 0 : {long}'), encoding='utf-8')
             browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=900, height=600))
             page.set_default_timeout(20000)
@@ -1927,9 +1928,17 @@ class EditorBrowser(unittest.TestCase):
           window.__then = () => { window.__soon = !window.__ready; const press = m => document.querySelector(`[data-m=${m}]`).click(), frame = () => new Promise(requestAnimationFrame), at = () => [document.querySelector('[data-m][aria-pressed=true]').dataset.m, !document.getElementById('opening').classList.contains('done'), document.getElementById('say').textContent];
             window.__told = (async () => { const all = []; await frame(); all.push(at()); press('walk'); await frame(); await frame(); all.push(at()); press('over'); await frame(); await frame(); all.push(at()); press('walk'); return all; })(); };"""
         plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml')
-        with self.tour_of(plan, script=early, inner='mode: () => mode, walkable: () => walkable,') as page:
+        with self.tour_of(plan, script=early, inner='mode: () => mode, walkable: () => walkable,', long=1e9) as page:
             self.assertTrue(page.evaluate('__soon')); first, walking, back = page.evaluate('__told'); self.assertEqual(first[:2], ['over', False]); self.assertEqual(walking, ['walk', True, 'Loading the 3D model']); self.assertEqual(back, ['over', False, ''])
             self.assertEqual(page.evaluate('[__view.mode(), __view.walkable(), __order.at(-1)]'), ['walk', True, True]); expect(page.locator('#say')).to_contain_text('Drag to look around'); expect(page.locator('#opening')).to_have_count(0)
+
+    def test_a_slow_computer_prepares_everything_first(self):
+        """Where one picture takes long, as without a graphics card, the plan stays until the whole tour is ready. Then the page answers at once."""
+        seen = """window.__early = 0; new MutationObserver(() => { const q = document.getElementById('opening'); if (q?.classList.contains('done') && !window.__view.walkable()) __early++; }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml')
+        for long in (0, .0001):
+          with self.subTest(long=long), self.tour_of(plan, script=seen, inner='walkable: () => walkable, mode: () => mode,', long=long) as page:
+            self.assertEqual(page.evaluate('[__early, __view.walkable(), __view.mode()]'), [0, True, 'over']); page.click('[data-m=walk]', timeout=30000); expect(page.locator('#say')).to_contain_text('Drag to look around')
 
     def test_a_first_visit_and_its_reflections(self):
         """The graphics programs are made side by side, a group for each view, and not one for each thing that is drawn. Everything that is lit has a direction, or one lamp turns all
