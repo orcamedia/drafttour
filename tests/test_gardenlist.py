@@ -109,6 +109,14 @@ class GardenList(unittest.TestCase):
             siteplan.write(self.m, out, 's'); words = [e.dxf.text for e in ezdxf.readfile(out / 's.dxf').modelspace().query('TEXT')]
             for mark, _, each in gardenlist.groups(self.m): self.assertEqual(words.count(mark), len(each), mark)
 
+    def test_a_plant_of_the_library_is_round_on_the_site_plan(self):
+        """A tree with a model of its own is drawn as its leaves, and a long hedge keeps its corners."""
+        raw = copy.deepcopy(self.raw); raw['items'] += [dict(type='plant', model='arc_cactus', at=[16000, 15000, 18000, 16800]), dict(type='plant', model='arc_cactus', at=[16000, 12000, 20000, 12600])]
+        with tempfile.TemporaryDirectory() as folder:
+            siteplan.write(model.parse(raw, SAMPLE), Path(folder), 's'); drawn = ezdxf.readfile(Path(folder) / 's.dxf').modelspace()
+        rings = lambda layer: [[round(v) for v in (min(x for x, _ in q), min(-d for _, d in q), max(x for x, _ in q), max(-d for _, d in q))] + [len(q)] for e in drawn.query(f'LWPOLYLINE[layer=="{layer}"]') if (q := [p[:2] for p in e.get_points()])]
+        self.assertIn([16000, 15000, 18000, 16800, 48], rings('L-PLANT')); self.assertIn([16000, 12000, 20000, 12600, 4], rings('L-FURNITURE'))
+
     def test_nothing_to_order(self):
         """A roof on a lawn has no schedule, and a plan without an outside neither. A pool on a terrace is listed with its floor."""
         with tempfile.TemporaryDirectory() as folder:

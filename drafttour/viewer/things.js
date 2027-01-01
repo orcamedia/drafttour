@@ -432,18 +432,21 @@ function fewerLeaves(T, geo, step) {
   out.setIndex(new T.BufferAttribute(from.length < 65536 ? Uint16Array.from(I) : Uint32Array.from(I), 1)); return out;
 }
 // Draws plants that are far from the eye with fewer leaves. meshes: what may be one. look: to call before each picture with the place of the eye, or without one to show all of them whole. A plant
-// gets such a shape when it is first that far away, one in each picture, as that takes a moment; it returns true while some wait. Copies of one shape share it
+// gets such a shape when it is first that far away, one in each picture, as that takes a moment; it returns true while some wait. Copies of one shape share it.
+// next: makes one of them ahead of time, and returns whether there was one to make
 const AWAY = [[35, 4], [16, 2]], SLACK = 2; // from how many metres one leaf in how many, and how much nearer it must come to change back
 function farPlants(T, meshes) {
   const list = meshes.filter(m => m.geometry.index?.count / 3 >= LEAFY && !m.material.transparent).map(m => ({ m, near: m.geometry, step: 1, at: null })), made = new Map(), none = new Set();
+  const lit = q => q.near.attributes.light?.version || 0; // light at the corners changes between day and night
+  const make = (q, step) => { const all = made.get(q.near) || new Map(), old = all.get(step), light = lit(q); if (old?.light === light) return null; old?.geo.dispose(); const geo = fewerLeaves(T, q.near, step); if (!geo) { none.add(q.near); return null; } made.set(q.near, all.set(step, { geo, light })); return geo; };
+  const next = () => { for (const q of list) if (!none.has(q.near)) for (const [, step] of AWAY) if (make(q, step)) return true; return false; };
   const look = eye => { let waits = false, busy = false; if (!eye) { for (const q of list) { q.m.geometry = q.near; q.step = 1; } return false; }
     for (const q of list) {
       if (none.has(q.near)) continue; if (!q.at) { if (!q.near.boundingSphere) q.near.computeBoundingSphere(); q.m.updateWorldMatrix(true, false); q.at = q.near.boundingSphere.center.clone().applyMatrix4(q.m.matrixWorld); q.r = q.near.boundingSphere.radius * q.m.matrixWorld.getMaxScaleOnAxis(); }
       const d = eye.distanceTo(q.at) - q.r, step = AWAY.find(([from, n]) => d > from - (q.step >= n ? SLACK : 0))?.[1] || 1; if (step === 1) { q.m.geometry = q.near; q.step = 1; continue; }
-      const light = q.near.attributes.light?.version || 0; const all = made.get(q.near) || new Map(); let has = all.get(step); // light at the corners changes between day and night
-      if (!has || has.light !== light) { if (busy) { waits = true; continue; } busy = true; has?.geo.dispose(); const geo = fewerLeaves(T, q.near, step); if (!geo) { none.add(q.near); continue; } made.set(q.near, all.set(step, has = { geo, light })); }
+      let has = made.get(q.near)?.get(step); if (has?.light !== lit(q)) { if (busy) { waits = true; continue; } busy = true; if (!make(q, step)) continue; has = made.get(q.near).get(step); }
       q.m.geometry = has.geo; q.step = step;
     } return waits; };
-  return { look, count: () => list.filter(q => q.m.geometry !== q.near).length };
+  return { look, next, count: () => list.filter(q => q.m.geometry !== q.near).length };
 }
 if (typeof module !== 'undefined') module.exports = { joinPlain, fewerLeaves, farPlants, insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, plainCloth, isCloth, finerCloth, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };

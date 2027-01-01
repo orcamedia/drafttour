@@ -1902,9 +1902,9 @@ class EditorBrowser(unittest.TestCase):
             got = page.evaluate("""() => { const { T, fewer, far } = __view, P = [], I = []; for (let i = 0; i < 1000; i++) { const x = i % 40, y = i / 40 | 0, n = P.length / 3; P.push(x, y, 0, x + .1, y, 0, x + .1, y + .8, 0, x, y + .8, 0); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
               const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const half = fewer(T, g, 2), p = half.attributes.position, box = new T.BoxGeometry(1, 1, 1, 20, 20, 20);
               const area = q => { let s = 0; const ix = q.index.array, v = [0, 1, 2].map(() => new T.Vector3()); for (let i = 0; i < ix.length; i += 3) { v.forEach((w, k) => w.fromBufferAttribute(q.attributes.position, ix[i + k])); s += v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).length() / 2; } return s; };
-              const m = new T.Mesh(g, new T.MeshStandardMaterial()), one = new T.Mesh(g, m.material); new T.Scene().add(m, one); const all = far(T, [m, one]), steps = [], r = 24; for (const d of [5, 17, 15, 13, 36, 34, 17]) { all.look(new T.Vector3(20, 12, d + r)); steps.push(g.index.count / m.geometry.index.count); }
-              const shared = m.geometry === one.geometry; all.look(null); return { part: half.index.count / g.index.count, area: area(half) / area(g), solid: fewer(T, box, 2), steps, shared, whole: m.geometry === g }; }""")
-            self.assertEqual([got[k] for k in ('part', 'solid', 'shared', 'whole')], [.5, None, True, True]); self.assertTrue(.8 < got['area'] < 1.2, got); self.assertEqual(got['steps'], [1, 2, 2, 1, 4, 4, 2])
+              const m = new T.Mesh(g, new T.MeshStandardMaterial()), one = new T.Mesh(g, m.material); new T.Scene().add(m, one); const all = far(T, [m, one]), ahead = [all.next(), all.next(), all.next()], steps = [], r = 24; for (const d of [5, 17, 15, 13, 36, 34, 17]) { all.look(new T.Vector3(20, 12, d + r)); steps.push(g.index.count / m.geometry.index.count); }
+              const shared = m.geometry === one.geometry; all.look(null); return { part: half.index.count / g.index.count, area: area(half) / area(g), solid: fewer(T, box, 2), steps, ahead, shared, whole: m.geometry === g }; }""")
+            self.assertEqual([got[k] for k in ('part', 'solid', 'shared', 'whole')], [.5, None, True, True]); self.assertTrue(.8 < got['area'] < 1.2, got); self.assertEqual(got['steps'], [1, 2, 2, 1, 4, 4, 2]); self.assertEqual(got['ahead'], [True, True, False])
             page.click('[data-m=walk]', timeout=30000); page.evaluate("() => { __view.leafy.forEach(m => { m.position.x += 60; m.matrix.elements[12] += 60; }); }")
             page.evaluate("() => { __view.plants.look(null); for (let i = 0; i < 80; i++) __view.draw(); }"); self.assertGreater(page.evaluate('__view.plants.count()'), 0)
             page.click('[data-m=over]'); page.evaluate('__view.draw()'); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
@@ -2749,7 +2749,10 @@ class EditorBrowser(unittest.TestCase):
         floors[0] |= dict(lifts=[dict(at=[5000, 5000, 6800, 6800], door='left', second_door='right', opens=['left', 'both', 'right'])],
                           stairs=[dict(at=[150, 150, 3150, 2850], up='up', shape='three', winders=True), dict(at=[5000, 150, 7100, 3150], up='up', shape='u', winders=True, color='#8a4a2b')])
         floors[1]['stairs'] = [dict(at=[150, 4900, 3050, 7800], up='down', shape='three')]
-        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src)) as page:
+        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src), inner='STAIRS, me, keys, step: t => step(t), on: () => !!climb,') as page:
+            turned = page.evaluate("""() => { const v = __view, q = v.STAIRS[1], [a, b] = [q.foot, q.line[0]]; __kit.stand(...a, b); v.me.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); v.keys.add('f'); let n = 0; while (!v.on() && n++ < 200) v.step(.05); while (v.on() && n++ < 600) v.step(.05);
+              v.keys.clear(); const top = v.me.yaw; for (let i = 0; i < 60; i++) v.step(.05); return [n < 600, Math.abs(v.me.yaw - top)]; }""")      # who walks up the stairs is not turned to the room at the top
+            self.assertTrue(turned[0]); self.assertLess(turned[1], .01)
             for i in range(3):
                 for up in (True, False):
                     walked = page.evaluate('([i,up])=>__kit.climb(i,up)', [i, up])
