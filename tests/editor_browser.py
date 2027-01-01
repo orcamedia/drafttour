@@ -6550,6 +6550,12 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#walkPlan', 'none')
             page.reload(); page.click('#walk'); in_walk()
             self.assertEqual([classes(), page.input_value('#walkPlan')], [['noPlan', 'split'], 'none'])
+            # while a video is made nothing lies over the picture
+            page.select_option('#walkPlan', 'map')
+            value("document.querySelector('#walkUI').classList.add('filming')")
+            self.assertEqual([page.is_visible('#walkMap'), value("getComputedStyle(drawing).visibility")], [False, 'hidden'])
+            value("document.querySelector('#walkUI').classList.remove('filming')")
+            self.assertEqual([page.is_visible('#walkMap'), value("getComputedStyle(drawing).visibility")], [True, 'visible'])
             # changing the interiors in Walk has neither the map nor the choice
             page.select_option('#walkPlan', 'map')
             page.click('#walkEdit')
