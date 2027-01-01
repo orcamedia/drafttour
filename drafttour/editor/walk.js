@@ -2,6 +2,7 @@
 // Recompute obstacles from the draft, never from the exported tour's old grid.
 const walkHint='Drag to look · WASD or arrows on screen to walk';
 let walking=false, placing=false, walkTimer, walkVersion='', obstacles=[], view=null;
+let walkPlan='map', walkChoice='map', walkFolded=false;      // the plan while walking: a small map, beside the walk, or none. What was chosen. And whether Walk put the inspector away on a phone
 const held=new Set(), touches=new Map();
 const bodyRadius=190;
 
@@ -202,6 +203,11 @@ function markView(){
   if(link) $('crossLevel').textContent=link.lift?'Take the lift to '+models[link.to].title:link.up?'Go upstairs ↑':'Go downstairs ↓';
   mark.setAttribute('visibility',view?'visible':'hidden');
   if(!view) return;
+  if(walkPlan==='map'&&!mapGrows&&(!onMap()||mapGrown&&!offFloor())){   // walked off the map, into the garden, or back: the map is drawn again, and marks the view
+    mapGrows=true;
+    try{draw();}finally{mapGrows=false;}
+    return;
+  }
   mark.setAttribute('transform','translate('+view.x+' '+view.y+') rotate('+(view.yaw*180/Math.PI)+') scale('+(1/drawing.getScreenCTM().a)+')');
   $('location').textContent=roomAtView(view.x,view.y)?.name||(inYard()?yardPlace(view.x,view.y)?.name||outsideNames()[0]:'Doorway');
 }
@@ -274,6 +280,52 @@ function positionView(p){
   togglePlacement(false);
   paintWalk();
 }
+// Walk has the whole stage. The plan is a small map in a corner, on which a click is a place to stand; beside the walk it is the plan to work on, as it
+// always was; or it is away. A tool of the plan brings the plan beside the walk, as it needs the room.
+const phoneSize=()=>!!window.matchMedia&&matchMedia('(max-width:750px),(max-width:950px) and (max-height:500px)').matches;
+function walkPlanUI(){
+  if(!walking) walkPlan=walkChoice;                           // a tool brought the plan beside the walk for that visit only
+  const full=walking&&walkPlan!=='beside';
+  $('stage').classList.toggle('mapPlan',walking&&walkPlan==='map');
+  $('stage').classList.toggle('noPlan',walking&&walkPlan==='none');
+  $('walkMap').hidden=!(walking&&walkPlan==='map');
+  $('placeView').hidden=full;                                 // on the map every click is a place to stand
+  $('walkPlan').value=walkPlan;
+  // on a phone the inspector is under the stage: Walk takes its room, and gives it back with the plan
+  if(full&&phoneSize()&&!$('dock').classList.contains('folded')){foldDock(true);walkFolded=true;}
+  else if(!full&&walkFolded){foldDock(false);walkFolded=false;}
+}
+function setWalkPlan(kind,keep=true){
+  walkPlan=['beside','none'].includes(kind)?kind:'map';
+  if(keep){walkChoice=walkPlan;try{localStorage.setItem('drafttour-walk-plan',walkPlan);}catch{}}
+  if(placing&&walkPlan!=='beside') togglePlacement(false);
+  walkPlanUI();
+  if(walking){draw();paint();}
+}
+// The map is the floor. In the garden it is the floor and the way to where the view is, and it is the floor again when the walk is back on it.
+let mapGrows=false,mapGrown=false;
+const offFloor=()=>!!view&&(view.x<0||view.y<0||view.x>X||view.y>Y);
+function mapBox(pad){
+  const far=1500,out=offFloor(),a=out?Math.min(0,view.x-far):0,b=out?Math.min(0,view.y-far):0,c=out?Math.max(X,view.x+far):X,d=out?Math.max(Y,view.y+far):Y;
+  mapGrown=out;
+  return [a-pad,b-pad,c-a+2*pad,d-b+2*pad];
+}
+function onMap(){                                             // is the place of the view on the map as it is drawn?
+  const box=drawing.getAttribute?.('viewBox');
+  if(!box) return true;                                       // the scripts alone, without a page
+  const [x,y,w,h]=box.split(' ').map(Number);
+  return !(view.x<x||view.y<y||view.x>x+w||view.y>y+h);
+}
+function arrived(){                                           // after a jump the map is as large as where the view is now asks for
+  if(walkPlan==='map'&&(mapGrown||offFloor())) draw();
+  paintWalk();
+}
+function standOnMap(e){
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse()),at=[p.x,p.y],room=roomAtView(...at);
+  if(room?setView(at,null,room):setView(at)) arrived();      // the free floor nearest to the click, in the room that was clicked
+  else $('hint').textContent='No clear standing space there';
+  canvas.focus({preventScroll:true});
+}
 function togglePlacement(on){
   if(on&&libraryOpen)showFurniture(false);
   placing=on;
@@ -315,6 +367,15 @@ function setupWalk(){
   $('crossLevel').onclick=crossLevel;
   $('walk').onclick=()=>mode(false,true);
   $('placeView').onclick=()=>togglePlacement(!placing);
+  try{walkPlan=localStorage.getItem('drafttour-walk-plan')||'map';}catch{}
+  if(!['map','beside','none'].includes(walkPlan)) walkPlan='map';
+  walkChoice=walkPlan;
+  $('walkPlan').onchange=e=>{setWalkPlan(e.target.value);canvas.focus({preventScroll:true});};
+  $('walkMap').onclick=standOnMap;
+  $('walkMap').oncontextmenu=e=>e.preventDefault();
+  $('rail').addEventListener?.('click',e=>{                   // before the tool itself
+    if(walking&&walkPlan!=='beside'&&e.target.closest?.('.layers,#directTools,.measure')) setWalkPlan('beside',false);
+  },true);
   setupRoomViews();
   newFloor();
   $('jump').onchange=e=>{
@@ -322,13 +383,13 @@ function setupWalk(){
     e.target.value='';
     if(to.startsWith('out ')){
       const place=yardData()?.places.find(p=>p.name===to.slice(4));
-      if(place&&setView(place.spot,place.look)){togglePlacement(false);paintWalk();}
+      if(place&&setView(place.spot,place.look)){togglePlacement(false);arrived();}
       else $('hint').textContent='No clear standing space there';
       return canvas.focus({preventScroll:true});
     }
     if(!room) return;
     if(setView(tourStand(room),tourLook(room),room)){
-      togglePlacement(false);paintWalk();
+      togglePlacement(false);arrived();
     }else $('hint').textContent='No clear standing space in '+room.name;
     canvas.focus({preventScroll:true});
   };

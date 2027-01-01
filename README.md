@@ -3013,11 +3013,24 @@ image when a reference is present.
 
 ### Walk through a draft while editing
 
-Choose **Walk** to keep the editable plan and an eye-level view open together. Drag in the
-3D view to look around. Use **W A S D** or hold the on-screen arrows to move. The blue marker
-shows your position and direction. When the house has an **Outside**, walk through an outside door on the ground
-floor into the garden, or choose one of its places under **Go to room**. There you see every floor and the roof. Use **Go to room** to jump to a room, or choose **Set position**
-and click clear floor on the plan. Press Escape to cancel placement.
+Choose **Walk** for an eye-level view that fills the window. Drag in it to look around. Use **W A S D** or hold
+the on-screen arrows to move. The floor plan is a small map in a corner, and the blue marker on it shows your position
+and direction. Click a room on the map to stand there: you land on the clear floor nearest to the click. When the house
+has an **Outside**, walk through an outside door on the ground floor into the garden, or choose one of its places under
+**Go to room**. There you see every floor and the roof, and the map grows to show where you are. **Go to room** jumps to
+a room.
+
+The last menu above the view says where the plan is while you walk, and Studio remembers the choice:
+
+- **Small map**: the map in the corner.
+- **Plan beside**: the editable plan at the left, at the size and zoom it had, and the walk at the right. Change the
+  plan there and watch the walk follow. **Set position** is here: choose it and click clear floor on the plan, and press
+  Escape to cancel.
+- **No plan**: the walk alone.
+
+Taking a tool of the plan from the rail (a layer, **Wall**, **Door**, **Measure** and the others) brings the plan
+beside the walk for that visit, as the tool needs the plan at a size to work on. On a phone Walk also takes the room of
+the inspector below it, and gives it back when the plan is beside the walk or you leave Walk.
 
 **Use this view** keeps what is on screen. **As the tour's stop in this room** makes the tour stop where you stand in
 the room you are in, facing what you face. **For the picture of this room** puts the camera of its rendered picture
@@ -3028,7 +3041,7 @@ nearby clear spot, preferring the same room. Walking respects the outline, inter
 columns, partitions, windows and solid furniture. The preview uses live lighting and continuous
 collision checks. The exported tour uses its own navigation grid. Camera movements leave the YAML
 start position unchanged, unless you choose **Use this view**.
-Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the full drawing.
+Walk shows one floor at a time: change floor with the floor menu, or with **Go upstairs** and **Go downstairs** beside the stairs, or **Take the lift** at a lift. Choose **Floor plan** to return to the drawing.
 
 ### Record a walkthrough video
 

@@ -6477,6 +6477,121 @@ class EditorBrowser(unittest.TestCase):
                     page.close()
             browser.close()
 
+    def test_walk_has_the_stage_and_the_plan_is_a_map(self):
+        """Walk fills the stage. The plan is a small map in a corner, and a click on it is a place to stand. The plan comes beside the walk when that is chosen,
+        or when a tool of the plan is taken. On a phone Walk has the room of the inspector as well."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors = Path(folder) / 'editor.html', []
+            editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            browser = launch(runtime, drawn=True)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(html.as_uri())
+            value = page.evaluate
+            box = lambda s: value("s=>{const b=document.querySelector(s).getBoundingClientRect();return [b.left,b.top,b.width,b.height].map(Math.round)}", s)
+            classes = lambda: sorted(value("[...stage.classList].filter(c=>['split','mapPlan','noPlan'].includes(c))"))
+            spot = lambda x, y: value("([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}", [x, y])
+            in_walk = lambda: page.wait_for_function("walking&&!!view&&!document.querySelector('#model').hidden")
+            value('magnify(2)')                                # the plan is zoomed in, as someone at work on it has it
+            zoomed = page.get_attribute('#drawing', 'viewBox')
+            page.click('#walk'); in_walk()
+            stage, walk, plan = box('#stage'), box('#model'), box('#drawing')
+            self.assertEqual([classes(), walk, box('#walkUI')], [['mapPlan', 'split'], stage, stage])
+            self.assertTrue(150 <= plan[2] <= 320 and abs(plan[2] * 3 / 4 - plan[3]) <= 1, plan)
+            gaps = [stage[0] + stage[2] - plan[0] - plan[2], stage[1] + stage[3] - plan[1] - plan[3]]
+            self.assertTrue(all(abs(gap - 12) <= 1 for gap in gaps), gaps)            # in the corner at the bottom right
+            self.assertEqual([box('#walkMap'), page.is_visible('#walkMap'), page.is_visible('#placeView'), page.input_value('#walkPlan')], [plan, True, False, 'map'])
+            self.assertEqual(value("(([x,y,w,h])=>document.elementFromPoint(x+w/2,y+h/2).id)", plan), 'walkMap')   # the map is over the walk, and takes the click
+            # the map is the whole floor without its words, and the place of the view is on it
+            x, y, w, h = map(float, page.get_attribute('#drawing', 'viewBox').split())
+            self.assertTrue(x < 0 and y < 0 and x + w > value('X') and y + h > value('Y'), [x, y, w, h])
+            self.assertEqual([value("getComputedStyle(drawing.querySelector('text')).display"), page.get_attribute('#walker', 'visibility')], ['none', 'visible'])
+            # a click on the map is a place to stand: in the room that was clicked, on the free floor nearest to the click
+            rooms = {r['name']: r for r in value('plan.rooms.map(r=>({name:r.name,at:tourStand(r)}))')}
+            page.mouse.click(*spot(*rooms['Study']['at']))
+            expect(page.locator('#location')).to_have_text('Study')
+            self.assertEqual(value('document.activeElement.id'), 'model')          # the keys walk on from there
+            taken = value("(()=>{const p=plan.items.map(a=>[a.at[0]+a.at[2]/2,a.at[1]+a.at[3]/2]).find(p=>roomAtView(...p)&&roomAtView(...p).name!=='Study'&&!canStand(...p));return {p,room:roomAtView(...p).name}})()")
+            page.mouse.click(*spot(*taken['p']))               # the middle of a piece of furniture
+            expect(page.locator('#location')).to_have_text(taken['room'])
+            self.assertTrue(value('canStand(view.x,view.y)'))
+            # off the floor, in a garden, the map is the floor and the way to where the view is. It is the floor again when the walk is back on it
+            floor, home = page.get_attribute('#drawing', 'viewBox'), value('[view.x,view.y]')
+            value('view.x=-6000;view.y=Y+9000;markView()')
+            x, y, w, h = map(float, page.get_attribute('#drawing', 'viewBox').split())
+            self.assertTrue(x < -7000 and y < 0 and x + w > value('X') and y + h > value('Y') + 10000, [x, y, w, h])
+            self.assertEqual(page.get_attribute('#walker', 'visibility'), 'visible')
+            value('([x,y])=>{view.x=x;view.y=y;markView()}', home)
+            self.assertEqual(page.get_attribute('#drawing', 'viewBox'), floor)
+            # the plan beside the walk, at the size and the zoom it had: the plan to work on. The choice is kept
+            page.select_option('#walkPlan', 'beside')
+            plan, walk = box('#drawing'), box('#model')
+            self.assertEqual([classes(), plan[0], plan[1], plan[3], walk[0] + walk[2]], [['split'], stage[0], stage[1], stage[3], stage[0] + stage[2]])
+            self.assertTrue(abs(plan[2] - stage[2] * .46) <= 1 and abs(walk[2] - stage[2] * .54) <= 1, [plan, walk])
+            self.assertEqual([page.get_attribute('#drawing', 'viewBox'), page.is_visible('#walkMap'), page.is_visible('#placeView'), value("localStorage.getItem('drafttour-walk-plan')")],
+                             [zoomed, False, True, 'beside'])
+            self.assertEqual(value("getComputedStyle(drawing.querySelector('text')).display"), 'block')
+            # no plan at all
+            page.select_option('#walkPlan', 'none')
+            self.assertEqual([classes(), box('#model'), value("getComputedStyle(drawing).visibility"), page.is_visible('#placeView')], [['noPlan', 'split'], stage, 'hidden', False])
+            # a tool of the plan needs the plan: it comes beside the walk, and the choice that was made stays the choice
+            for tool in ('#layer-rooms', '#direct-wall', '#measureNow'):
+                page.select_option('#walkPlan', 'map')
+                page.click(tool)
+                self.assertEqual([classes(), page.input_value('#walkPlan'), value("localStorage.getItem('drafttour-walk-plan')"), value('walking')], [['split'], 'beside', 'map', True], tool)
+                page.keyboard.press('Escape')
+            page.click('#layer-objects')
+            # out of Walk the plan has the stage again, as it was
+            page.click('#plan')
+            self.assertEqual([classes(), box('#drawing'), page.get_attribute('#drawing', 'viewBox'), page.is_visible('#walkMap')], [[], stage, zoomed, False])
+            page.click('#walk'); in_walk()
+            self.assertEqual(classes(), ['mapPlan', 'split'])                       # the choice that was kept
+            page.select_option('#walkPlan', 'none')
+            page.reload(); page.click('#walk'); in_walk()
+            self.assertEqual([classes(), page.input_value('#walkPlan')], [['noPlan', 'split'], 'none'])
+            # while a video is made nothing lies over the picture
+            page.select_option('#walkPlan', 'map')
+            value("document.querySelector('#walkUI').classList.add('filming')")
+            self.assertEqual([page.is_visible('#walkMap'), value("getComputedStyle(drawing).visibility")], [False, 'hidden'])
+            value("document.querySelector('#walkUI').classList.remove('filming')")
+            self.assertEqual([page.is_visible('#walkMap'), value("getComputedStyle(drawing).visibility")], [True, 'visible'])
+            # changing the interiors in Walk has neither the map nor the choice
+            page.select_option('#walkPlan', 'map')
+            page.click('#walkEdit')
+            self.assertEqual([page.is_visible('#walkMap'), page.is_visible('#walkPlan'), box('#model')], [False, False, box('#stage')])
+            page.click('#insideClose')
+            self.assertEqual([page.is_visible('#walkMap'), page.is_visible('#walkPlan'), classes()], [True, True, ['mapPlan', 'split']])
+            page.close()
+
+            # a phone: Walk has the room of the inspector, the map is at the left as the arrows are at the right, and the inspector comes back with the plan
+            phone = browser.new_page(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True)
+            phone.on('pageerror', lambda e: errors.append(str(e)))
+            phone.goto(html.as_uri())
+            page, before = phone, phone.evaluate("document.querySelector('#stage').clientHeight")
+            value = page.evaluate
+            folded = lambda: value("dock.classList.contains('folded')")
+            self.assertFalse(folded())
+            page.tap('#walk'); in_walk()
+            stage, plan, pad = box('#stage'), box('#drawing'), box('.pad')
+            self.assertTrue(folded() and stage[3] > before + 200 and box('#model') == stage, [before, stage])
+            self.assertTrue(plan[0] == 5 and plan[2] >= 116 and pad[0] > plan[0] + plan[2] and abs(stage[1] + stage[3] - plan[1] - plan[3] - 5) <= 1, [plan, pad])
+            self.assertEqual(value('document.documentElement.scrollWidth<=innerWidth'), True)
+            page.touchscreen.tap(*spot(*rooms['Study']['at']))
+            expect(page.locator('#location')).to_have_text('Study')
+            page.tap('#layer-rooms')
+            self.assertEqual([folded(), page.input_value('#walkPlan'), box('#stage')[3] < stage[3]], [False, 'beside', True])
+            page.select_option('#walkPlan', 'map')
+            self.assertTrue(folded())
+            page.tap('#plan')
+            self.assertEqual([folded(), classes()], [False, []])
+            self.assertLess(abs(value("document.querySelector('#stage').clientHeight") - before), 6)       # but for a line more or less of the hint under it
+            page.tap('#dockToggle')                            # folded by hand: Walk leaves that alone
+            page.tap('#walk'); in_walk(); page.tap('#plan')
+            self.assertTrue(folded())
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_the_panel_is_away_and_its_groups_are_menus(self):
         """In a wide window the plan has the room of the panel. The groups of the panel are menus in the bar at the top: each flies out under its name and
         goes when something is chosen. A list still opens as a column, and the button beside the views keeps the panel open."""
