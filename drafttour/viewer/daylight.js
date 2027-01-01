@@ -10,8 +10,18 @@ function setLampSurface(material,intensity,alone=false){
   material.emissiveIntensity=off ? .8 : 3.5*intensity;
 }
 
+// Light laid over what is drawn already. A WebGPURenderer adds it before the picture is made ready for the screen, a WebGLRenderer after that, where the same
+// light is far too bright and turns a pool white. There it is added as plain light, and the more there is the less it adds.
+function laidLight(T,m,rend){
+  if(!rend?.isWebGLRenderer)return m;
+  Object.assign(m,{blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcColorFactor});
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <colorspace_fragment>','gl_FragColor.rgb=min(gl_FragColor.rgb*gl_FragColor.a,vec3(1.));');};
+  m.customProgramCacheKey=()=>'laid';
+  return m;
+}
+
 // The glow of hidden strips on a ceiling, for a view without baked light: brightest at the strip, fading to nothing.
-function haloMesh(T,halos){
+function haloMesh(T,halos,rend){
   const spots=[],colors=[],n=8;
   for(const {p:[a,b,c,d],c:tint} of halos){
     const at=(u,v)=>[0,1,2].map(k=>(a[k]+(b[k]-a[k])*u)*(1-v)+(d[k]+(c[k]-d[k])*u)*v);
@@ -22,7 +32,7 @@ function haloMesh(T,halos){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(spots,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+  return new T.Mesh(g,laidLight(T,new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}),rend));
 }
 const setHalo=(material,intensity)=>material.color.setScalar(.75*Math.min(1.5,intensity));
 

@@ -1106,8 +1106,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   There is no `fence`, and plants and lights stand on a deck. What the tour calls the garden is then called Deck, unless `outside` has a `name`.
 - `shore: {side: right}` puts the sea along that side of the plot: `right`, `left`, `down` or `up`. The last 6 m of the plot, or as much as you say with `beach`,
   are sand that falls to the water, 600 mm lower unless `below` says otherwise. The sea gets deeper from there, to `depth`, 2500 mm, and goes on as far as one can see. `color` is
-  that of the water. In a tour with calculated light the sea has waves that break, run up the sand and drain back, and it goes on moving while
-  a visitor stands outside, on devices that are fast enough. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
+  that of the water. The sea has waves that break, run up the sand and drain back, and it goes on moving while
+  a visitor stands outside, on devices that are fast enough. With WebGPU it is a simpler one, which rests. On the other sides a strip of beach goes on beside the plot, with green land behind it. Visitors can walk down to the water. The plot has to be a box, and the building,
   pools, areas, steps and low walls have to stay on the level part. Plants, lights and furniture can stand on the slope. A fence ends where the beach begins to fall.
 - `fence` is `timber`, a `wall`, `bars` or a `hedge` along the edge of the plot, with `gates` where you say. With `leaf: boards` or `leaf: bars` a gate has posts and leaves, which stand
   open towards the garden, and `width` is the way between them. By the sea, `beach: 900` lets the fence go on along the top of the beach, 900 mm high there, and a gate can stand in that part too.
@@ -1172,6 +1172,7 @@ They leave the plan, exported settings and offline renders unchanged.
   Auto can make the same adjustments under sustained load.
 
 In **Walk inside**, furniture and plants that stand wholly behind walls are not drawn, so a tour of many rooms stays about as fast as a tour of one.
+Plants, hedges and trees farther away than 16 m are drawn with half of their leaves, each twice as wide, and from 35 m with a quarter.
 A plain door on hinges counts as a wall while it is shut.
 
 Baked light is also faster to draw than live light, so bake the light for visitors with slow devices. The setting does not
@@ -2035,7 +2036,7 @@ group, or put the newest, the heaviest or the most used first.
   screen there offers the rest. Without a connection, plain boxes stand in and the plan's warnings say so.
 - **Lamps give light, and corner sofas show their shape**, when the list of the collection says so: `lampWatts`, `lampAt` (how far
   above its foot the light of a standing lamp leaves, in mm; without it, 60% of its height) and `long` (`left` or `right`), as in `drafttour/library/models.json`.
-- **Visitors walk under a parasol or a pergola and around its posts**, when the list says where they are: `posts: [[x, z, radius], ...]`, in mm
+- **Visitors walk under a parasol, a pergola or a tree and around its posts or trunk**, when the list says where they are: `posts: [[x, z, radius], ...]`, in mm
   from the middle of the piece, with its front on the side of the larger `z`. `walk_through: true` on the item lets them through.
 - **Remove** takes a collection off this computer. It asks twice, because a project that uses it then needs a connection.
 - **A model that was downloaded stays the file it was.** Each collection lists the checksum of every file. A file that
@@ -2296,12 +2297,13 @@ and clear refractive glass. **Reset camera & glass** keeps the panorama and floo
 - Choose a lens from Detail to Wide. Portrait screens get a wider view. ACES, AgX and Neutral
   change how highlights and colours appear. Exposure adapts to the estimated daylight from nearby
   windows as you turn. The estimate does not account for objects blocking the light.
-- Live reflections use a small picture of the room in six directions, refreshed as you change rooms,
-  move about two metres or change the lighting. Mirrors use a separate reflected camera. Polished
+- Live reflections use a small picture of the room in six directions, refreshed as you change rooms
+  or the lighting. Mirrors use a separate reflected camera. Polished
   finishes in baked tours keep their existing room reflections.
 - Clear, smoked and frosted glass apply to ordinary clear panes, including glazed doors. Explicit
-  window finishes keep their own appearance. Refraction uses the rendered scene, so panes behind
-  other panes may be missing. Fast mode and VR skip the extra room capture and refraction.
+  window finishes keep their own appearance. Clear glass only reflects. Smoked and
+  frosted glass also bend what is behind them, which draws the scene twice, so panes behind
+  other panes may be missing and a phone is slower. Fast mode and VR skip the extra room capture and refraction.
 
 In `plan.yaml` these choices share the project's `environment` settings. Glass thickness is in mm.
 Existing plans retain their original settings.
@@ -3230,15 +3232,20 @@ For a new light bake, first save the approved plan as the project's `plan.yaml`.
 
 ### 3D graphics
 
-The editor, furniture previews, live tours and panorama galleries try WebGPU first.
-If the browser lacks WebGPU or initialization fails, they use WebGL 2. If the
-editor loses its WebGPU device during a session, it rebuilds the preview in WebGL 2
+The editor, furniture previews, live tours and panorama galleries draw with WebGL 2.
+Where WebGL 2 does not start, they try WebGPU. If the editor loses the graphics card
+during a session, it rebuilds the preview in WebGL 2
 without reloading the plan or resetting the camera. Tours with
-baked lighting use WebGL 2 for their custom shaders, as do tours on devices that
+baked lighting only work with WebGL 2, for their custom shaders, as do tours on devices that
 support immersive VR. The Three.js r180 bundle travels inside the HTML and works offline.
 If a tour loses the graphics card, it waits for it or offers to load again at the same place.
 
-For troubleshooting, append `?renderer=webgl` to the page URL to force WebGL 2.
+A tour shows its first view as soon as that is ready, and prepares the walk, the garden and the mirrors in small steps while you look at it.
+Someone who starts to walk before that is done sees the floor plan again for a moment. With WebGPU, on a computer without a graphics card, and when a tour loads again at
+the place where you were, everything is prepared first. A script that drives a tour waits for `window.tourReady`.
+
+To try WebGPU, append `?renderer=webgpu` to the page URL. The sky and glass can look different there.
+`?renderer=webgl` leaves WebGPU out, also where WebGL 2 does not start.
 Inspect the 3D canvas's `data-renderer` attribute to see which backend started.
 To rebuild the bundled library, follow the commands in `tools/build-three.sh`.
 

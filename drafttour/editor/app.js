@@ -756,7 +756,7 @@ function makeModel(live=walking,only=null,shut=false,part=shut){ // only: these 
     for(const {polys,plane,bend} of M.tops||[]) if(!bend) for(const part of polys) sheet(part,0,'ceil',plane);
     const curved=vaultMesh(M.tops);if(curved) mesh(curved,'ceil');
     for(const {polys,top} of M.open||[]) for(const part of polys) sheet(part,top/1000,'ceil');
-    const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}));
+    const glass=walkGlass(T,all.environment,()=>new T.MeshStandardMaterial({color:0x93c6d5,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false}),renderer);
     const panes=building.glass.map(g=>g.geo);              // small panes are many, so they are one thing to draw
     if(panes.length) scene.add(new T.Mesh(joinShapes(T,panes),glass));
   }
@@ -785,7 +785,7 @@ function makeModel(live=walking,only=null,shut=false,part=shut){ // only: these 
     mesh(new T.BoxGeometry((b-x)/1000,height,(d-y)/1000).translate((x+b)/2000,height/2,(y+d)/2000),'wall');
   }
   if(live) batchSurfaces(scene);
-  if(live&&building.halos.length){const glow=haloMesh(T,building.halos);scene.add(glow);scene.userData.halo=glow.material;}
+  if(live&&building.halos.length){const glow=haloMesh(T,building.halos,renderer);scene.add(glow);scene.userData.halo=glow.material;}
   for(const mesh of scene.children){
     if((mesh.material?.userData.surface||mesh.material?.userData.patterned) && (mesh.material.map||mesh.material.normalMap||mesh.material.roughnessMap)) finishUV(T,mesh.geometry);
   }
@@ -860,10 +860,10 @@ function dropScene(previous){
 function recoverPreview(lost,info){
   if(renderer!==lost)return;
   walkMovie.stop(false);
-  console.warn('WebGPU device lost. Switching the editor to WebGL 2.',info);
+  console.warn('The graphics card stopped. The editor draws its preview again with WebGL 2.',info);
   preferWebGL=true;
   renderer=null;
-  // The old canvas is bound to the lost device. Keep the draft, camera and
+  // The old canvas is bound to what was lost. Keep the draft, camera and
   // current mode, and rebuild only the graphics resources on a fresh canvas.
   const next=canvas.cloneNode(false);
   delete next.dataset.renderer;
@@ -896,6 +896,9 @@ async function renderModel(){
       if(renderer.backend?.isWebGPUBackend){
         const active=renderer;
         active.onDeviceLost=info=>recoverPreview(active,info);
+      }else if(renderer.isWebGLRenderer){
+        const active=renderer;                                // three.js does not bring the reflections back
+        active.domElement.addEventListener('webglcontextrestored',()=>recoverPreview(active,'WebGL 2'));
       }
       if(canvas!==renderer.domElement)bindModelCanvas(renderer.domElement);
       if(canvas.hidden)return;

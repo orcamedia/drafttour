@@ -394,6 +394,59 @@ function buildThings(T, PLAN, MODELS, ready = {}, fine = false) {
     const dress = t => { const p = ownCloth(t.p, t.k, covers); if (!p) return t; const { at, way } = covers === i ? {} : runCloth(i, front, cabinet, t.p.dye, { x, y, z, r }), id = `${t.name} cloth ${s}${at ? ' at ' + at : ''}`, geo = ready[`${id} ${t.k} ${p.cloth.grain || ''}`] ||= layCloth(T, t.geo, s, p.cloth.grain, at, way); return { ...t, name: id, geo, p: { ...p, n: geo.attributes.position.count } }; };
     const mine = (i.colors ? ' ' + Object.entries(i.colors).flat().join(' ') : '') + (i.cloth ? ' ' + Object.entries(i.cloth).map(([part, q]) => `${part} ${q.kind} ${q.color}`).join(' ') : ''), hue = front && i.fronts, top = hue && (front === 'splashback' && hue.splashback || hue.worktop), own = hue ? { ...PLAN.palette, ...(hue[front] && { char: hue[front] }), ...(top && { stone: top }), ...(hue.plinth && { plinth: hue.plinth }) } : PLAN.palette, look = /*wood*/(i.wood ? 'wood ' : '') + /*endWood*/(hue ? `${name} ${hue[front] || ''} ${top || ''}${hue.plinth ? ' ' + hue.plinth : ''}` : name + mine); // a run can have colours of its own, and so can one piece
     if (i.flipped && i.model) return (ready[name + ' flipped'] ||= flippedParts(T, ready[name] ||= made(MODELS[name]))).map(({ geo, p }, k) => ({ g: i.added ? 'style' : 'base', name: name + ' flipped' + mine, k, p: ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).map(dress);
-    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : made(MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }));
+    return (ready[name] ||= cabinet ? cabinetParts(T, cabinet) : only ? (q => black ? blackened(q) : q)(bareModel ? appliance(T, modelParts(T, MODELS[only]), only) : modelParts(T, MODELS[only])) : made(MODELS[name])).map(({ geo, p }, k) => bare && p.dye === 'stone' ? null : ({ g: i.added ? 'style' : 'base', name: look, k, p: /*wood*/i.wood && cabinet && p.dye === 'char' ? { ...dyed(p, own), grain: 1 } : /*endWood*/ownColour(p, k, i.colors) || dyed(p, own), geo, matrix })).filter(Boolean).map(dress); }).map(t => i.type === 'plant' ? { ...t, plant: 1 } : t));
 }
-if (typeof module !== 'undefined') module.exports = { insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, plainCloth, isCloth, finerCloth, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };
+// The parts of one piece that have only a colour, and shine alike, are one thing to draw: their corners carry the colours. A palm has eight of them.
+// runs: which corners each part has among those of all things, and where they are in the new shape, for the light at the corners
+const PICTURED = ['map', 'bump', 'rough', 'grain', 'gain', 'cloth', 'holes', 'dye', 'diffuser', 'shade', 'clear'];
+function joinPlain(T, things, ready = {}) {
+  const groups = new Map(), out = []; let first = 0;
+  for (const t of things) { const at = first; first += t.p.n; const look = !t.geo.index || PICTURED.some(k => t.p[k]) ? null : [t.p.r, t.p.m, t.p.two || 0].join(' ');
+    if (look === null) { out.push([{ t, at }]); continue; }
+    let of = groups.get(t.matrix); if (!of) groups.set(t.matrix, of = new Map()); if (of.has(look)) of.get(look).push({ t, at }); else { const list = [{ t, at }]; of.set(look, list); out.push(list); } }
+  return out.map(list => { const { t, at } = list[0]; if (list.length < 2) return { ...t, runs: [[at, 0, t.p.n]] };
+    let n = 0; const runs = list.map(({ t, at }) => { const run = [at, n, t.p.n]; n += t.p.n; return run; }), { r, m, two } = t.p;
+    const geo = ready[`joined ${t.name} ${list.map(({ t }) => t.k + t.p.c).join(' ')}`] ||= (() => { const g = new T.BufferGeometry(), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), I = [];
+      list.forEach(({ t }, k) => { const to = runs[k][1], { position, normal } = t.geo.attributes, c = lightOf(t.p.c); P.set(position.array, to * 3); N.set(normal.array, to * 3); for (let i = 0; i < t.p.n; i++) C.set(c, (to + i) * 3); for (const i of t.geo.index.array) I.push(to + i); });
+      for (const [key, a] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(key, new T.BufferAttribute(a, 3)); g.setIndex(new T.BufferAttribute(n < 65536 ? Uint16Array.from(I) : Uint32Array.from(I), 1)); return g; })();
+    return { ...t, name: 'plain', k: [r, m, two || 0].join(' '), geo, p: { n, c: '#ffffff', mean: '#ffffff', r, m, two, tinted: 1 }, runs }; });
+}
+// A plant as it can be drawn from far away: one leaf in `step`, each as much wider, so that the crown covers as much of the sky. A leaf is a small piece of its
+// own, of at most LEAF triangles. What is not a leaf stays. Nothing for a shape that is not mostly leaves, or too small to be worth it
+const LEAF = 16, LEAFY = 1500;
+function fewerLeaves(T, geo, step) {
+  const ix = geo.index?.array, p = geo.attributes.position, n = p.count; if (!ix || ix.length / 3 < LEAFY) return null;
+  const up = Int32Array.from({ length: n }, (_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < ix.length; i += 3) { const a = root(ix[i]); up[root(ix[i + 1])] = a; up[root(ix[i + 2])] = a; }
+  const size = new Int32Array(n), rank = new Int32Array(n).fill(-1); for (let i = 0; i < ix.length; i += 3) size[root(ix[i])]++;
+  let leaves = 0, count = 0; for (let i = 0; i < ix.length; i += 3) { const r = root(ix[i]); if (size[r] > LEAF) continue; count++; if (rank[r] < 0) rank[r] = leaves++; }
+  if (count < ix.length / 3 * .6) return null;
+  const kept = i => { const r = root(i); return rank[r] < 0 || rank[r] % step === 0; }, to = new Int32Array(n).fill(-1), from = [], I = [], own = new Map();
+  for (let i = 0; i < ix.length; i++) { const v = ix[i]; if (!kept(v)) continue; if (to[v] < 0) { to[v] = from.length; from.push(v); const r = root(v); if (rank[r] >= 0) { if (own.has(r)) own.get(r).push(v); else own.set(r, [v]); } } I.push(to[v]); }
+  const out = new T.BufferGeometry(), at = i => [p.getX(i), p.getY(i), p.getZ(i)], off = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (const name in geo.attributes) { const a = geo.attributes[name], s = a.itemSize, A = new a.array.constructor(from.length * s); from.forEach((v, i) => { for (let k = 0; k < s; k++) A[i * s + k] = a.array[v * s + k]; }); out.setAttribute(name, new T.BufferAttribute(A, s, a.normalized)); }
+  const P = out.attributes.position; for (const leaf of own.values()) { // wider across its length, which is the line between the two corners that are farthest apart
+    const c = leaf.map(at); let most = 0, way = null, base = c[0]; for (let i = 0; i < c.length; i++) for (let k = 0; k < i; k++) { const d = off(c[i], c[k]), l = dot(d, d); if (l > most) { most = l; way = d; base = c[k]; } } if (!way) continue;
+    const mid = base.map((v, k) => v + way[k] * c.reduce((s, q) => s + dot(off(q, base), way) / most, 0) / c.length); // on that line
+    c.forEach((q, i) => { const d = off(q, mid), t = dot(d, way) / most; P.setXYZ(to[leaf[i]], ...q.map((_, k) => mid[k] + way[k] * t + (d[k] - way[k] * t) * step)); }); }
+  out.setIndex(new T.BufferAttribute(from.length < 65536 ? Uint16Array.from(I) : Uint32Array.from(I), 1)); return out;
+}
+// Draws plants that are far from the eye with fewer leaves. meshes: what may be one. look: to call before each picture with the place of the eye, or without one to show all of them whole. A plant
+// gets such a shape when it is first that far away, one in each picture, as that takes a moment; it returns true while some wait. Copies of one shape share it.
+// next: makes one of them ahead of time, and returns whether there was one to make
+const AWAY = [[35, 4], [16, 2]], SLACK = 2; // from how many metres one leaf in how many, and how much nearer it must come to change back
+function farPlants(T, meshes) {
+  const list = meshes.filter(m => m.geometry.index?.count / 3 >= LEAFY && !m.material.transparent).map(m => ({ m, near: m.geometry, step: 1, at: null })), made = new Map(), none = new Set();
+  const lit = q => q.near.attributes.light?.version || 0; // light at the corners changes between day and night
+  const make = (q, step) => { const all = made.get(q.near) || new Map(), old = all.get(step), light = lit(q); if (old?.light === light) return null; old?.geo.dispose(); const geo = fewerLeaves(T, q.near, step); if (!geo) { none.add(q.near); return null; } made.set(q.near, all.set(step, { geo, light })); return geo; };
+  const next = () => { for (const q of list) if (!none.has(q.near)) for (const [, step] of AWAY) if (make(q, step)) return true; return false; };
+  const look = eye => { let waits = false, busy = false; if (!eye) { for (const q of list) { q.m.geometry = q.near; q.step = 1; } return false; }
+    for (const q of list) {
+      if (none.has(q.near)) continue; if (!q.at) { if (!q.near.boundingSphere) q.near.computeBoundingSphere(); q.m.updateWorldMatrix(true, false); q.at = q.near.boundingSphere.center.clone().applyMatrix4(q.m.matrixWorld); q.r = q.near.boundingSphere.radius * q.m.matrixWorld.getMaxScaleOnAxis(); }
+      const d = eye.distanceTo(q.at) - q.r, step = AWAY.find(([from, n]) => d > from - (q.step >= n ? SLACK : 0))?.[1] || 1; if (step === 1) { q.m.geometry = q.near; q.step = 1; continue; }
+      let has = made.get(q.near)?.get(step); if (has?.light !== lit(q)) { if (busy) { waits = true; continue; } busy = true; if (!make(q, step)) continue; has = made.get(q.near).get(step); }
+      q.m.geometry = has.geo; q.step = step;
+    } return waits; };
+  return { look, next, count: () => list.filter(q => q.m.geometry !== q.near).length };
+}
+if (typeof module !== 'undefined') module.exports = { joinPlain, fewerLeaves, farPlants, insideOf, islandHood, cabinetBoxes, cabinetLegs, cabinetRing, cabinetJoinery, cabinetLights, slabPart, placed, inflate, unpack, shape, modelNames, ownItems, modelParts, plainCloth, isCloth, finerCloth, buildThings, roomFloors, floorHeight, ownColour, layCloth, panelShape };

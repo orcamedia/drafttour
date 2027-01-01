@@ -63,10 +63,10 @@ float toRoomWall( vec3 here, vec3 way ) {
   };
   // The colours of a picture that is not the screen need shaders of their own. They are made while the tour loads, with those for the screen, and one picture is taken from eye and thrown away,
   // so that walking in does not wait for any of it
-  const warm = async (eye, hide = () => {}) => {
-    if (!on) return; tools(); const old = rend.getRenderTarget(), made = []; try { for (const to of [cube, old]) { rend.setRenderTarget(to); made.push(rend.compileAsync(scene, look.children[0])); } } finally { rend.setRenderTarget(old); }
-    const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]); await within(Promise.all(made), 4000);
-    for (let i = 0; eye && i < 6; i++) { side(eye, i, hide); await within(new Promise(requestAnimationFrame), 60); } // a page in the background gets no frames
+  const warm = async (eye, hide = () => {}, within = job => job(), pause = () => {}) => { // within: what each step is done in
+    if (!on) return; tools(); const old = rend.getRenderTarget(), made = []; within(() => { try { for (const to of [cube, old]) { rend.setRenderTarget(to); made.push(rend.compileAsync(scene, look.children[0])); } } finally { rend.setRenderTarget(old); } });
+    const soon = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]); await soon(Promise.all(made), 4000);
+    for (let i = 0; eye && i < 6; i++) { await pause(); within(() => side(eye, i, hide)); await soon(new Promise(requestAnimationFrame), 60); } // a page in the background gets no frames
     if (eye) maker.fromCubemap(cube.texture).dispose();
   };
   const put = room => {

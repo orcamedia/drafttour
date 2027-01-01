@@ -17,7 +17,7 @@ class RendererBrowser(unittest.TestCase):
             web.write(plan, tour, review=True)
             editor.write(plan, preview)
             browser = runtime.chromium.launch(args=['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader'])
-            for query in ('?renderer=webgl', ''):
+            for query in ('', '?renderer=webgl', '?renderer=webgpu'):
                 for file in (tour, preview):
                     with self.subTest(file=file.name, query=query):
                         page = browser.new_page(viewport=dict(width=1100, height=750))
@@ -34,22 +34,25 @@ class RendererBrowser(unittest.TestCase):
                             page.evaluate('__kit.enter(0)')
                         api = page.locator('canvas[data-renderer]').first.get_attribute('data-renderer')
                         print(file.name, query or 'auto', api, flush=True)
-                        self.assertEqual(api, 'webgpu' if available and not query else 'webgl')
+                        self.assertEqual(api, 'webgpu' if available and query == '?renderer=webgpu' else 'webgl')
                         if file == preview:
                             page.click('#walk')
                             page.wait_for_function('walking && !!view && !!scene && walkTimer === null')
-                            if api == 'webgpu':
+                            if query != '?renderer=webgl':
                                 before = page.evaluate('JSON.stringify([plan,view])')
                                 # Exercise actual device loss, including Three's callback.
                                 page.wait_for_timeout(800)
-                                page.evaluate('if (renderer?.backend?.isWebGPUBackend) renderer.backend.device.destroy()')
-                                page.wait_for_function('''renderer?.isWebGLRenderer && renderer.info.render.calls > 0
+                                page.evaluate('''() => { window.lost = renderer; if (renderer.backend?.isWebGPUBackend) return renderer.backend.device.destroy();
+                                    const gone = renderer.getContext().getExtension('WEBGL_lose_context'); gone.loseContext(); setTimeout(() => gone.restoreContext(), 300); }''')
+                                page.wait_for_function('''renderer !== window.lost && renderer?.isWebGLRenderer && renderer.info.render.calls > 0
                                     && document.getElementById("model").dataset.renderer === "webgl"''')
                                 self.assertTrue(page.evaluate('walking && !canvas.hidden'))
                                 self.assertEqual(page.evaluate('JSON.stringify([plan,view])'), before)
                                 page.click('#preview')
                                 page.wait_for_function('!walking && !!scene && renderer.info.render.calls > 0')
                         page.wait_for_timeout(800)
+                        # a browser without a window can let go of WebGPU by itself
+                        errors = [e for e in errors if 'external Instance reference no longer exists' not in e]
                         self.assertFalse(errors, errors[:3])
                         page.close()
             browser.close()

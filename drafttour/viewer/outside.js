@@ -326,13 +326,13 @@ function outsideLook(T, d, { photos = {}, sharp = 1, done = () => {}, plain = fa
   return { ...o, roughness: d.waves ? 1 : d.r, ...(photo?.bumps && { normalMap: laid(photo.bumps, false, photo.size) }), ...(d.under !== undefined && { emissive: '#ffffff', emissiveIntensity: .3, emissiveMap: kept.shimmer ||= waterPicture(T, 'shimmer', sharp) }) };
 }
 // The mirror of the water: only what it reflects, laid over it, so that it is clear from above and a mirror from the side
-const waterShine = (T, kept, sharp = 1) => kept.shine ||= new T.MeshPhysicalMaterial({ color: 0, ior: 1.85, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.3, .3), transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+const waterShine = (T, kept, sharp = 1, rend = null) => kept.shine ||= laidLight(T, new T.MeshPhysicalMaterial({ color: 0, ior: 1.85, roughness: .04, envMapIntensity: .8, normalMap: kept.ripples ||= waterPicture(T, 'ripples', sharp), normalScale: new T.Vector2(.3, .3), transparent: true, blending: T.AdditiveBlending, depthWrite: false, userData: { water: true } }), rend);
 // The same over the sea around a plot, which ends far off: it fades out before the haze begins, or its light would come on top of that. O: the data of the outside
-function seaShine(T, kept, O, sharp) {
+function seaShine(T, kept, O, sharp, rend) {
   const [a, b, c, d] = O.bounds, x = (a + c) / 2000, z = (b + d) / 2000, near = Math.hypot(c - a, d - b) / 2000 + 15, geo = new T.RingGeometry(.01, near + 110, 48, O.shore ? 48 : 24).rotateX(-Math.PI / 2).translate(x, -(O.drop + (O.sea || O.shore).below) / 1000, z), p = geo.attributes.position, uv = geo.attributes.uv, tone = new Float32Array(p.count * 4).fill(1);
   for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i), -p.getZ(i)); const t = Math.min(1, Math.max(0, (Math.hypot(p.getX(i) - x, p.getZ(i) - z) - near) / 100)); tone[i * 4 + 3] = (1 - t) ** 2; }
   if (O.shore) { const [k, s] = seaward(O.shore.side), out = i => ((k ? p.getZ(i) : p.getX(i)) * 1000 - O.shore.edge) * s > 0, all = [...geo.index.array], left = []; for (let i = 0; i < all.length; i += 3) if (all.slice(i, i + 3).some(out)) left.push(...all.slice(i, i + 3)); geo.setIndex(left); }      // none under the land
-  geo.setAttribute('color', new T.BufferAttribute(tone, 4)); const m = kept.seashine = waterShine(T, kept, sharp).clone(); m.vertexColors = true; m.fog = false; return new T.Mesh(geo, m);
+  geo.setAttribute('color', new T.BufferAttribute(tone, 4)); const m = kept.seashine = laidLight(T, waterShine(T, kept, sharp, rend).clone(), rend); m.vertexColors = true; m.fog = false; return new T.Mesh(geo, m);
 }
 // The sea along a plot, for a tour on WebGL. Waves come in from far out, slow down and crowd together where it gets shallow, break, run up the beach as a thin
 // sheet and drain back. Every stretch of the beach has a time and a strength of its own. They leave torn foam, and sand that is wet for a while. Written for

@@ -80,7 +80,7 @@ function gardenGroup(data,low){
     mesh.castShadow=!d.clear&&!/^(ground|pool|seabed)/.test(mat);mesh.receiveShadow=!d.clear;mesh.userData={garden:true,part:name,level};
     group.add(mesh);
     if(!low&&all.environment?.breeze)foliage.add(mesh,mat);
-    if(d.waves){water=true;const shine=new T.Mesh(geo,waterShine(T,groundPictures,8));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
+    if(d.waves){water=true;const shine=new T.Mesh(geo,waterShine(T,groundPictures,8,renderer));shine.renderOrder=3;shine.userData=mesh.userData;group.add(shine);}
   }
   if(!data.sea){
   // The edge of the land, like the side of a scale model, so that nobody looks under the ground into a pool
