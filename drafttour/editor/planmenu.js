@@ -1,9 +1,11 @@
-// The menu of a right-click on the plan, for what is under the pointer: the commands that also have keys, and the settings of a
+// The menu of a right-click on the plan and in the 3D views (viewmenu.js), for what is under the pointer: the commands that also have keys, and the settings of a
 // room, a wall, a door, a window or a lamp that are otherwise in a panel or on another layer.
+const APPLE=/Mac|iPhone|iPad/.test(globalThis.navigator?.platform||'');
 let menuAt=null, menuPress=null;                           // where on the plan, and the press itself
 function closePlanMenu(focus=true){
   if($('planMenu').hidden) return;
   $('planMenu').hidden=true;
+  if(decorating) focus=false;
   document.removeEventListener('pointerdown',menuAway,true);
   if(focus) $('stage').focus({preventScroll:true});
 }
@@ -128,7 +130,7 @@ function planMenu(e){
   if(!['objects','rooms','services'].includes(layer)||drag||ruler||tracing||placing||piece||libraryOpen||floorsOpen) return;
   e.preventDefault();
   if(serviceTool||linking) return $('serviceStop').click(); // and it puts down what was being added
-  const id=e.target.closest('[data-id]')?.dataset.id||'', p=point(e), menu=$('planMenu');
+  const id=e.target.closest('[data-id]')?.dataset.id||'', p=point(e);
   menuAt=[p.x,p.y];menuPress={clientX:e.clientX,clientY:e.clientY};
   if(layer==='rooms'){
     const i=plan.rooms.findIndex(r=>inRoom(r,menuAt));     // the part under the pointer
@@ -136,7 +138,13 @@ function planMenu(e){
     roomAspect='shape';
   }else if(!id||!group().some(o=>o.id===id)){picked=[];selected=id;} // what is under the pointer, unless it is one of the group
   refresh();
-  const mac=/Mac|iPhone|iPad/.test(navigator.platform), {name,rows}=menuRows(k=>(mac?'⌘':'Ctrl+')+k);
+  openMenu(e,menuRows(menuKey));
+}
+const menuKey=k=>(APPLE?'⌘':'Ctrl+')+k;
+// The rows at the pointer. In Decorate the menu is part of its window, which covers everything else
+function openMenu(e,{name,rows}){
+  const menu=$('planMenu');
+  (decorating?$('decorDialog'):document.body).append(menu);
   menu.innerHTML=(name?'<strong>'+escapeText(name)+'</strong>':'')+rows.map(row=>{
     if(!row) return '<hr>';
     const [what,text,key,off]=row;

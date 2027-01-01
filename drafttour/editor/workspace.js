@@ -44,7 +44,7 @@ function fly(menu){
   $('panel').scrollTop=0;
 }
 const flyStops=()=>[...$('properties').querySelectorAll('.flown :is(button,select,input,summary)')].filter(e=>!e.disabled&&e.offsetParent);
-function openMenu(menu){
+function openPanelMenu(menu){
   if(flown===menu) return fly(null);
   closeLists();                                              // the list that is open gives its place back
   showPanel(false);
@@ -76,8 +76,8 @@ function setupPanel(){
   showPanel(panelKept);
   for(const menu of menus){
     // as in a bar of menus: with one open, the next opens under the pointer. A click on it then leaves it open
-    menu.onclick=()=>{if(flown===menu&&flownByHover) flownByHover=false;else openMenu(menu);};
-    menu.onpointerenter=e=>{if(flown&&flown!==menu&&e.pointerType==='mouse'){openMenu(menu);flownByHover=true;}};
+    menu.onclick=()=>{if(flown===menu&&flownByHover) flownByHover=false;else openPanelMenu(menu);};
+    menu.onpointerenter=e=>{if(flown&&flown!==menu&&e.pointerType==='mouse'){openPanelMenu(menu);flownByHover=true;}};
   }
   // what is chosen in a menu closes it. A field, a list to choose from and the comments are worked in, so they stay
   $('properties').addEventListener('click',e=>{
@@ -98,7 +98,7 @@ function setupPanel(){
       stops[e.key==='Home'?0:e.key==='End'?n-1:e.key==='ArrowDown'?(i+1)%n:(i<0?n-1:(i+n-1)%n)]?.focus();
     }else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       const shown=menus.filter(m=>!m.hidden),i=shown.indexOf(flown),step=(e.key==='ArrowRight')===(getComputedStyle(flown).direction!=='rtl')?1:-1;
-      openMenu(shown[(i+step+shown.length)%shown.length]);
+      openPanelMenu(shown[(i+step+shown.length)%shown.length]);
     }else return;
     e.preventDefault();e.stopImmediatePropagation();
   },true);

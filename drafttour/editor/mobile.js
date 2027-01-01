@@ -22,7 +22,7 @@ function setupPinch(surface){
     else if(drag)finishDrag(true);
     orbit=null;
     const start=pair();
-    pinch={zoom,distance:start.distance,anchor:surface===drawing?local(start):null};
+    pinch={zoom,distance:start.distance,anchor:surface===drawing?local(start):modelLevel({clientX:start.x,clientY:start.y},viewLevel())};
   },true);
   surface.addEventListener('pointermove',e=>{
     if(!fingers.has(e.pointerId))return;
@@ -33,6 +33,12 @@ function setupPinch(surface){
     const now=pair();
     magnify(pinch.zoom*now.distance/pinch.distance/zoom);
     if(pinch.anchor){
+      if(surface===canvas){
+        const q=modelLevel({clientX:now.x,clientY:now.y},viewLevel());
+        if(q) shiftView(pinch.anchor.map((v,i)=>v-q[i]));
+        paint();
+        return;
+      }
       const q=local(now);
       cx+=pinch.anchor.x-q.x;cy+=pinch.anchor.y-q.y;
       draw();
