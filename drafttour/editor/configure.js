@@ -92,7 +92,7 @@ function configureModel(o){
   const side=['left','right'].includes(obj.face);
   const [w,d]=side?[o.h,o.w]:[o.w,o.h];
   const initial=[w,d,obj.height??(obj.at.length===2?original[2]:tenth(b*Math.sqrt(w*d/a/c)))];
-  const overhead=meta.hangs||meta.rests||obj.type==='decor'||obj.walk_through;
+  const overhead=meta.hangs||meta.rests||obj.type==='decor'||hasTrunk(obj)||obj.walk_through;
   const blocks=[...walkObstacles(overhead?'wall':true,obj),...liftsOn().map(l=>l.at)];
   const now=modelFootprint(o,w,d,obj.angle||0,'centre');
   const read=()=>inputs.map(el=>Number(el.value));

@@ -3,6 +3,7 @@ import math
 
 import ezdxf
 from ezdxf.enums import TextEntityAlignment as TA
+from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import polylabel, unary_union
 
@@ -135,6 +136,8 @@ def write(m, out, stem):
             for t in (0, 120): line((x + v * 250 - u * t, d + u * 250 - v * t), (x - v * 250 - u * t, d - u * 250 - v * t), 'L-STEPS')
     for i in m.floors[0].items:                            # furniture that stands in the garden
         if p['building'].contains(Point(i.x, i.d)) or i.type == 'wall_light': continue
+        if i.type == 'plant' and max(i.w, i.l) < 2 * min(i.w, i.l):      # a tree or a bush is round, a hedge is not
+            ring([rotate(Point(i.x + (i.at[2] - i.at[0]) / 2 * math.cos(k * math.pi / 24), i.d + (i.at[3] - i.at[1]) / 2 * math.sin(k * math.pi / 24)), i.angle, (i.x, i.d)).coords[0] for k in range(48)], 'L-PLANT'); continue
         ring(i.area.exterior.coords[:-1], 'L-FURNITURE')
     ring(o['plot'], 'L-PLOT')
 
