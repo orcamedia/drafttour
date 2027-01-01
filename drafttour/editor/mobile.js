@@ -192,12 +192,12 @@ function setupProjects(){
         const b=document.createElement('button');b.textContent=text;
         b.onclick=()=>action(async()=>{
           if(text==='Delete'){
-            if(!confirm('Delete the saved copy “'+row.name+'” from this device?'))return;
+            if(!await askFirst('Delete the saved copy “'+row.name+'” from this device?',{yes:'Delete',danger:true}))return;
             await store('delete',row.key);await list();
           }else{
             const state=await store('open',row.key);
             if(!dialog.open)return;
-            if(yaml()!==saved&&!confirm('Open this copy and discard unsaved changes?'))return;
+            if(yaml()!==saved&&!await askFirst('Open this copy and discard unsaved changes?',{yes:'Open',danger:true}))return;
             if(!state){await list();return;}
             loadProject(state);dialog.close();
           }
@@ -221,18 +221,18 @@ function setupProjects(){
     try{
       const draft=yaml();
       await store('save',null,name);
-      if(yaml()===draft){saved=draft;$('hint').textContent='Copy saved on this device';}
+      if(yaml()===draft){saved=draft;sayDone('Copy saved on this device');}
       await list();
     }finally{save.disabled=false;}
   });
-  $('blankProject').onclick=()=>{
+  $('blankProject').onclick=async()=>{
     const width=Number($('blankWidth').value),height=Number($('blankDepth').value);
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<500||height<500||
        width>200000||height>200000||width*height>2e9){
       error.textContent='Use whole millimetres from 500 to 200,000 per side, up to 2,000 m².';
       return;
     }
-    if(yaml()!==saved&&!confirm('Start a blank floor and discard unsaved changes?'))return;
+    if(yaml()!==saved&&!await askFirst('Start a blank floor and discard unsaved changes?',{yes:'Start blank',danger:true}))return;
     const sheet=newSheet($('projectName').value.trim()||'Untitled',width,height);
     loadProject({all:sheet.doc,models:[sheet.model],floor:0,sheetModel:sheet.model,imports:{}});
     saved='';

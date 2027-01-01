@@ -108,7 +108,7 @@ function wireRound(){
   const run=make=>()=>{let at=-1;editOutline(()=>{const {i}=current(), now=roundAt(plan.outline,i), ok=useOutline(()=>{const next=make(now,i);at=next.at;return next.level;});if(ok) selected='corner-'+at;return ok;});};
   $('o-round').onclick=()=>{
     const radius=$('o-radius').valueAsNumber;
-    if(!(radius>=100&&radius<=50000)){$('hint').textContent='Use a radius from 100 to 50000 mm';return;}
+    if(!(radius>=100&&radius<=50000)){sayWrong('Use a radius from 100 to 50000 mm');return;}
     run((now,i)=>{const level=now?squareCorner(plan,now,followWalls()):plan, at=now?0:i, made=roundCorner(level,at,radius,followWalls());return {level:made,at:Math.min(at+2,made.outline.length-1)};})();
   };
   if($('o-square')) $('o-square').onclick=run(now=>({level:squareCorner(plan,now,followWalls()),at:0}));

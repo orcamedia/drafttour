@@ -54,8 +54,7 @@ class CaptureBrowser(unittest.TestCase):
             page.set_input_files('#capFiles', [out/'icon-180.png', out/'icon-512.png'])
             expect(page.locator('#capStrip img')).to_have_count(2)
             page.locator('#capStrip button').first.tap()
-            page.once('dialog', lambda question: question.accept())
-            page.tap('#capRemove')
+            page.tap('#capRemove'); page.tap('#askYes')
             expect(page.locator('#capStrip img')).to_have_count(1)
             with page.expect_download() as got:
                 page.tap('#capExport')
@@ -65,7 +64,6 @@ class CaptureBrowser(unittest.TestCase):
                 self.assertEqual(meta['name'], 'Guest bedroom')
                 self.assertEqual([p['width'] for p in meta['photos']], [192, 512])
             page.tap('#capBack')
-            page.once('dialog', lambda question: question.accept())
-            page.locator('#capSessions button').last.tap()
+            page.locator('#capSessions button').last.tap(); page.tap('#askYes')
             expect(page.locator('#capSessions')).to_have_text('No sessions yet.')
             browser.close()

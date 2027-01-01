@@ -174,7 +174,7 @@ function configureModel(o){
     dialog.close();
     if(JSON.stringify(item)===JSON.stringify(obj))return;
     edit(()=>{plan.items[o.i]=item;});
-    $('hint').textContent=pieceLabel(obj.model)+' updated';
+    sayDone(pieceLabel(obj.model)+' updated');
   };
   update();
   dialog.showModal();

@@ -50,8 +50,8 @@ function setupModelFile(){
       a.href=URL.createObjectURL(blob);
       a.download=(String(all.name).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'plan')+'-model.glb';
       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-      $('hint').textContent='3D model exported, '+(blob.size/1048576).toFixed(1)+' MB · Open the .glb in Blender, SketchUp or another 3D program';
-    }catch(error){$('hint').textContent=error.message;}
+      sayDone('3D model exported, '+(blob.size/1048576).toFixed(1)+' MB · Open the .glb in Blender, SketchUp or another 3D program');
+    }catch(error){sayWrong(error.message);}
     finally{button.disabled=false;}
   };
 }

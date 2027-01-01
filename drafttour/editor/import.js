@@ -18,7 +18,7 @@ function referenceLayer(){
     imageCache.clear();
     imageCache.set(ref.image,asset);
     asset.onload=()=>{if(plan.reference?.image===ref.image) draw();};
-    asset.onerror=()=>{$('hint').textContent='Could not read the tracing image.';};
+    asset.onerror=()=>{sayWrong('Could not read the tracing image.');};
     asset.src=ref.image;
     return '';
   }
@@ -59,7 +59,7 @@ function spread(g){
 // A new draft starts as large as the whole image. Cut it down to the walls and move everything along.
 function fitPlan(){
   const [x,y,b,d]=spread(plan).map(Math.round), width=b-x, height=d-y;
-  if(width<500||height<500) return $('hint').textContent='Trace walls on at least two sides first';
+  if(width<500||height<500) return sayWrong('Trace walls on at least two sides first');
   edit(()=>{
     const moved=movedPlan(all,-x,-y), shape=footprint(moved.walls), fits=shape&&bounds(shape).every((v,i)=>Math.abs(v-[0,0,width,height][i])<=1);
     const {doc,model}=newSheet(all.name,width,height,fits?shape:null);
@@ -75,7 +75,7 @@ function fitPlan(){
     show();
   });
   $('fit').click();
-  $('hint').textContent='The plan is now '+dimensionsLabel(width,height)+(all.outline.length>4?', with the shape of its walls':'');
+  sayDone('The plan is now '+dimensionsLabel(width,height)+(all.outline.length>4?', with the shape of its walls':''));
 }
 // A draft from a picture, made larger or smaller about its top left corner: for a scale that was set a little off.
 // What came from the picture takes the new scale. Furniture and columns move with it and keep their size.
@@ -106,11 +106,11 @@ function scaledPlan(level,f){
 // Type the true length of the selected wall to correct the scale of the whole draft.
 function correctScale(){
   const o=current(), want=$('trueLength').valueAsNumber;
-  if(o?.key!=='walls') return $('hint').textContent='Select a wall whose length you know first';
+  if(o?.key!=='walls') return sayWrong('Select a wall whose length you know first');
   const now=o.points?o.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-o.points[i][0],p[1]-o.points[i][1]),0):Math.max(o.w,o.h);
-  if(!(want>0)) return $('hint').textContent='Type the true length of the selected wall in mm';
+  if(!(want>0)) return sayWrong('Type the true length of the selected wall in mm');
   const f=want/now;
-  if(f<.5||f>2) return $('hint').textContent='That would change the scale more than twice: import the picture again and set the scale there';
+  if(f<.5||f>2) return sayWrong('That would change the scale more than twice: import the picture again and set the scale there');
   edit(()=>{
     const scaled=scaledPlan(all,f), width=tenth(M.X*f), height=tenth(M.Y*f), {doc,model}=newSheet(all.name,width,height,scaled.outline);
     if(M.found) model.found=M.found.map(s=>({...s,at:s.at.map(v=>tenth(v*f))}));
@@ -119,7 +119,7 @@ function correctScale(){
     show();
   });
   $('fit').click();
-  $('hint').textContent='Scale corrected by '+((f-1)*100).toFixed(1).replace(/^(?!-)/,'+')+'% · the plan is now '+dimensionsLabel(tenth(M.X),tenth(M.Y));
+  sayDone('Scale corrected by '+((f-1)*100).toFixed(1).replace(/^(?!-)/,'+')+'% · the plan is now '+dimensionsLabel(tenth(M.X),tenth(M.Y)));
 }
 const UNSURE_NOTE='Sizes marked * are marked as not sure on the original drawing. Check them on site.';
 // The sizes read from a picture, moved with its walls. A line outside the building is led to the side it is
@@ -176,7 +176,8 @@ function applyImport(spec){
   }
   selected='';layer='objects';tracing=!!reference&&!walls.length;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent=tracing?'Pick two points to trace a wall · Escape to stop':walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(dims.length?' · '+dims.length+(dims.length>1?' dimensions':' dimension')+' drawn':'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+foundWord(stairs)+' found, see Floors & stairs':'');
+  if(tracing) $('hint').textContent='Pick two points to trace a wall · Escape to stop';
+  else sayDone(walls.length+' editable wall objects imported'+(spec.fitted?' · fitted to '+spec.fitted+' written size'+(spec.fitted>1?'s':''):'')+(dims.length?' · '+dims.length+(dims.length>1?' dimensions':' dimension')+' drawn':'')+(rooms.length?' · '+rooms.length+(rooms.length>1?' rooms':' room'):'')+(stairs.length?' · '+foundWord(stairs)+' found, see Floors & stairs':''));
 }
 function previewImage(){
   const {image}=pendingFile,w=image.naturalWidth,h=image.naturalHeight;
@@ -281,7 +282,7 @@ function applyLayers({doc,model}){
   all=doc;sheetModel=model;models=[model];floor=0;plan=all;
   selected='';layer='objects';tracing=false;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent='All layers imported · Compare the draft with the drawing underneath';
+  sayDone('All layers imported · Compare the draft with the drawing underneath');
 }
 function importSpec(){
   const fresh=$('destination').value!=='current', update=$('destination').value==='update';

@@ -159,7 +159,7 @@ function rulerPick(e){
       const list=plan.dimensions??=[];
       selected='dim-'+list.length;list.push(dim);
     });
-    $('hint').textContent='Dimension placed · Drag the line or its endpoints';
+    sayDone('Dimension placed · Drag the line or its endpoints');
     return;
   }
   if(points.length&&gapTo(at,points.at(-1))<1||

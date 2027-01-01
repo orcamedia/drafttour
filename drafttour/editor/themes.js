@@ -75,7 +75,7 @@ function applyTheme(style){
     if($('styleLight').checked)all.lighting={...all.lighting,...style.lighting};
     finishGesture=lightGesture=null;
   });
-  $('hint').textContent=style.name+' applied · Undo to restore previous settings';
+  sayDone(style.name+' applied · Undo to restore previous settings');
 }
 function setupThemes(){
   $('styleCards').innerHTML=interiors.map((style,i)=>

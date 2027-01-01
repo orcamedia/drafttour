@@ -167,7 +167,7 @@ function setupOpeningStyles(){
   $('osFrame').oninput=e=>setPlanWindows(windows(n=>{n.frame=e.target.value;}),e.target);
   $('osFrameWide').onchange=e=>{
     const v=e.target.valueAsNumber;
-    if(!(v>=20&&v<=150)){syncOpeningStyles();$('hint').textContent='The frame must be from 20 to 150 mm wide';return;}
+    if(!(v>=20&&v<=150)){syncOpeningStyles();sayWrong('The frame must be from 20 to 150 mm wide');return;}
     setPlanWindows(windows(n=>{if(v===(OPENING_STYLES.styles[n.style].frame_width??45)) delete n.frame_width;else n.frame_width=v;}));
   };
   $('osMade').onchange=e=>setPlanDoors(n=>{delete n.color;if(DATA.photos[e.target.value]) n.finish=e.target.value;else delete n.finish;});
@@ -177,8 +177,8 @@ function setupOpeningStyles(){
   $('osReady').onchange=e=>{const q=DOOR_READY[e.target.value];if(q) setPlanDoors(n=>{for(const k of DOOR_LOOK) delete n[k];Object.assign(n,structuredClone(q[1]));});};
   for(const [id,k] of [['osHandle','handle'],['osMetal','metal'],['osBars','bars'],['osBelow','solid_below']]) $(id).onchange=e=>setPlanDoors(n=>putPart(n,k,e.target.value));
   for(const id of ['osFrame','osColour']) $(id).onchange=()=>{finishGesture=null;};
-  $('osWindowsFollow').onclick=()=>{const list=windowsApart();edit(()=>{for(const a of list) dressWindow(a,'');});syncOpeningStyles();$('hint').textContent=openingCount(list.length,'window')+' now '+(list.length===1?'follows':'follow')+' the plan';};
-  $('osDoorsFollow').onclick=()=>{const list=doorsApart();edit(()=>{for(const a of list) followDoor(a);});syncOpeningStyles();$('hint').textContent=openingCount(list.length,'door')+' now '+(list.length===1?'follows':'follow')+' the plan';};
+  $('osWindowsFollow').onclick=()=>{const list=windowsApart();edit(()=>{for(const a of list) dressWindow(a,'');});syncOpeningStyles();sayDone(openingCount(list.length,'window')+' now '+(list.length===1?'follows':'follow')+' the plan');};
+  $('osDoorsFollow').onclick=()=>{const list=doorsApart();edit(()=>{for(const a of list) followDoor(a);});syncOpeningStyles();sayDone(openingCount(list.length,'door')+' now '+(list.length===1?'follows':'follow')+' the plan');};
 }
 function followDoor(a){ // what it is made of comes from the plan. Glass stays glass, and wood stays wood
   const glass=glassDoor(a);

@@ -29,7 +29,7 @@
   for(const k of [0,1]){
     const [lo,hi]=[Math.min,Math.max].map(f=>f(...(all.floors||[all]).flatMap(l=>l.outline.map(p=>p[k])))), sum=lo+hi;
     await mirrorFloor(k,true);
-    assert.ok($('hint').textContent.includes('mirrored'),$('hint').textContent);
+    assert.ok($('noticeText').textContent.includes('mirrored'),$('noticeText').textContent);
     out.mirrored.push(structuredClone(all));out.models.push(structuredClone(models));
     out.rails.push(tourData().floors.map(f=>[f.stairs.map(s=>s.rails),f.voids.map(v=>v.rails)]));
     const now=world();

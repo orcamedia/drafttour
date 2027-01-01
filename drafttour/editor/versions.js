@@ -17,7 +17,7 @@ function setupVersions(){
   try{ // the page was loaded again after going back
     const when=sessionStorage.getItem('drafttour.version');
     sessionStorage.removeItem('drafttour.version');
-    if(when) $('hint').textContent='The plan is as it was on '+versionTime(+when)+' · The one you had is under Earlier versions';
+    if(when) sayDone('The plan is as it was on '+versionTime(+when)+' · The one you had is under Earlier versions');
   }catch{}
   let busy=false;
   dialog.onkeydown=e=>e.stopPropagation();

@@ -77,15 +77,15 @@ function wireNote(){
   field.onchange=()=>{
     const q=current(), text=field.value.trim();
     if(!q?.note) return;
-    if(!text){field.value=q.note.text;$('hint').textContent='Write the note, or delete it';draw();return;}
+    if(!text){field.value=q.note.text;sayWrong('Write the note, or delete it');draw();return;}
     if(text===String(q.note.text)){field.value=text;draw();return;}
     edit(()=>{plan.labels[q.i]={...q.note,text};});
-    $('hint').textContent='Note changed';
+    sayDone('Note changed');
   };
   field.onkeydown=e=>{if(e.key==='Enter') $('stage').focus({preventScroll:true});}; // the note is done: keys go to the plan again
   $('noteArrow').onclick=()=>edit(()=>{
     const q=current(), {to,...note}=q.note;
-    if(to){plan.labels[q.i]=note;$('hint').textContent='Arrow removed';return;}
+    if(to){plan.labels[q.i]=note;sayDone('Arrow removed');return;}
     const box=noteBox(note), reach=Math.max(600,noteTall(note)*3), ten=v=>Math.round(v/10)*10;
     plan.labels[q.i]={...note,to:[ten(box[2]+reach),ten(note.at[1]+reach)]};
     $('hint').textContent='Drag the round handle to what the note is about';

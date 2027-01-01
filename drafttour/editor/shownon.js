@@ -13,12 +13,12 @@ function dimensionSets(o){
     const q=current(), mark=String($('d-mark').value??'').trim();
     if(mark===dimensionMark(q.dim)) return;
     edit(()=>{const dim=plan.dimensions[q.i];if(mark)dim.suffix=mark;else delete dim.suffix;});
-    $('hint').textContent=mark?q.name+' is written '+rulerLength(q.dim.mm)+mark+' · Say what '+mark+' means in the notes of the plan':q.name+' has no mark';
+    sayDone(mark?q.name+' is written '+rulerLength(q.dim.mm)+mark+' · Say what '+mark+' means in the notes of the plan':q.name+' has no mark');
   };
   $('d-tourOnly').onchange=()=>{
     const q=current(), on=$('d-tourOnly').checked;
     edit(()=>{const dim=plan.dimensions[q.i];if(on)dim.tour_only=true;else delete dim.tour_only;});
-    $('hint').textContent=on?q.name+' is drawn on the floor in the tour and left off the drawing':q.name+' is on the drawing and in the tour';
+    sayDone(on?q.name+' is drawn on the floor in the tour and left off the drawing':q.name+' is on the drawing and in the tour');
   };
 }
 // The tick of a chosen partition that has gaps.
@@ -32,6 +32,6 @@ function wireGapsDrawn(){
   $('s-gapsDrawn').onchange=()=>{
     const q=current(), on=$('s-gapsDrawn').checked;
     edit(()=>{const partition=plan.partitions[q.i];if(on)delete partition.gaps_on_plan;else partition.gaps_on_plan=false;});
-    $('hint').textContent=on?'The drawing shows the gaps of '+q.name:'The drawing has an unbroken line for '+q.name+' · The gaps stay open in 3D and in the tour';
+    sayDone(on?'The drawing shows the gaps of '+q.name:'The drawing has an unbroken line for '+q.name+' · The gaps stay open in 3D and in the tour');
   };
 }

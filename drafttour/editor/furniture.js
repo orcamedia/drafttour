@@ -303,7 +303,7 @@ async function loadPiece(name,card){
     if(!response.ok) throw Error();
     library[name]=await response.json();
     if(libraryOpen&&!card.parentElement.hidden&&(!swap||swap.wanted===name)) choosePiece(name,card); // unless another was tapped meanwhile
-  }catch{$('hint').textContent=pieceLabel(name)+' could not be loaded from '+(DATA.catalog[name].studio?'the studio library':'its collection')+'. Reload the page to see what is in it now.';}
+  }catch{sayWrong(pieceLabel(name)+' could not be loaded from '+(DATA.catalog[name].studio?'the studio library':'its collection')+'. Reload the page to see what is in it now.');}
   finally{card.removeAttribute('aria-busy');}
 }
 function studioPiece(name){ // the name and group of the chosen model, for the studio's whole library
@@ -372,7 +372,7 @@ async function removeStudioPiece(){
     delete DATA.catalog[name];
     delete furnitureTypes[name];
     filterFurniture();
-    $('hint').textContent='Removed from the studio library';
+    sayDone('Removed from the studio library');
   }catch(e){$('studioNote').textContent=e.message;}
 }
 function choosePiece(name,card){
@@ -500,7 +500,7 @@ function addPiece(target){
   });
   recentPieces=[name,...recentPieces.filter(n=>n!==name)].slice(0,20);
   saveShelf('recent',recentPieces);
-  $('hint').textContent=pieceLabel(name)+' added · Rotate or adjust its position';
+  sayDone(pieceLabel(name)+' added · Rotate or adjust its position');
   return true;
 }
 function dropPiece(e){

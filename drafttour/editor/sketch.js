@@ -219,11 +219,11 @@ function setupSketch(){
       selected='';tracing=false;firstPoint=null;
       if(kind==='walls'){
         plan.walls.push(...next);layer='objects';selected='walls-'+(plan.walls.length-1);
-        refresh();$('hint').textContent='Walls added · Select a wall to edit or split it';
+        refresh();sayDone('Walls added · Select a wall to edit or split it');
       }else if(kind==='partition'){
         const list=plan.partitions??=[];
         selected='partitions-'+list.length;list.push(next);layer='objects';
-        refresh();$('hint').textContent='Partition added · Drag its ends or edit gaps in the sidebar';
+        refresh();sayDone('Partition added · Drag its ends or edit gaps in the sidebar');
       }else{
         layer='outline';
         settleOutline('');$('fit').click();

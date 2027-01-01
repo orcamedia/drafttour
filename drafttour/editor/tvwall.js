@@ -207,7 +207,7 @@ function setupTvWall(){
   }
   $('tvNew').onclick=()=>{
     rooms=plan.rooms.filter(r=>tvStretches(r).length);
-    if(!rooms.length){$('hint').textContent='No room has '+lengthText(TV_LEAST)+' of straight wall without a door or a window';return;}
+    if(!rooms.length){sayWrong('No room has '+lengthText(TV_LEAST)+' of straight wall without a door or a window');return;}
     const o=current(), at=o?.key==='items'&&[o.x+o.w/2,o.y+o.h/2], best=[r=>at&&inRoom(r,at),r=>tvStretches(r).some(w=>tvFound({...w,room:r.name})),r=>inferUse(String(r.name))==='Lounge'].map(f=>rooms.findIndex(f)).find(i=>i>=0)??0;
     $('tv-room').innerHTML=rooms.map((r,i)=>`<option value="${i}">${escapeText(String(r.name))}</option>`).join('');
     $('tv-room').value=best;listWalls();dialog.showModal();
@@ -234,6 +234,6 @@ function setupTvWall(){
       if(s.led) tvCeiling(w,s,r);
       selected='items-'+(plan.items.length-items.length);
     });
-    $('hint').textContent=(found?'TV wall changed':'TV wall added')+' · Open TV wall again to resize it, or select a piece to change it on its own';
+    sayDone((found?'TV wall changed':'TV wall added')+' · Open TV wall again to resize it, or select a piece to change it on its own');
   };
 }

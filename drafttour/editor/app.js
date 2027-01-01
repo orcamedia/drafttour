@@ -151,24 +151,24 @@ function fields(){
     const o=current();
     const v={...o,[k]:$(k).valueAsNumber};
     if(![v.x,v.y,v.w,v.h].every(Number.isFinite)||!o.points&&(v.w<=0||v.h<=0)){
-      $('hint').textContent='Use numbers and positive sizes.';updateFields();return;
+      sayWrong('Use numbers and positive sizes.');updateFields();return;
     }
     if(v[k]===o[k]) return;
     if(o.obj.parametric){
       const side=['left','right'].includes(o.obj.face);
       const error=furnitureProblem({...o.obj,w:side?v.h:v.w,l:side?v.w:v.h},M.ceil);
-      if(error){$('hint').textContent=error;updateFields();return;}
+      if(error){sayWrong(error);updateFields();return;}
     }
     if(o.key==='walls'){
       const before=snapshot(),original=planIn(before);
       const error=k==='x'||k==='y'?moveOnPlan(o,v.x,v.y,original,0).error:reviseWall(o.i,[v.x,v.y,v.x+v.w,v.y+v.h],original);
       if(!error)remember(before);
-      refresh();$('hint').textContent=error||o.name+' updated';return;
+      refresh();error?sayWrong(error):sayDone(o.name+' updated');return;
     }
     remember();
     if(o.key==='partitions' && (k==='x'||k==='y')) moveOnPlan(o,v.x,v.y,planIn(past.at(-1)),0);
     else place(o,v.x,v.y,v.w,v.h);
-    $('hint').textContent=o.name+' updated';
+    sayDone(o.name+' updated');
     syncShapes();
     updateFields();
     historyButtons();
@@ -513,6 +513,7 @@ drawing.onlostpointercapture=e=>{
 $('objects').onchange=e=>{selected=e.target.value;refresh();};
 $('undo').onclick=()=>restore(past,future);
 setupPanel();
+setupNotices();
 $('theme').onclick=()=>setTheme(themeNow()==='dark'?'light':'dark');
 watchTheme();
 $('redo').onclick=()=>restore(future,past);
@@ -527,7 +528,7 @@ $('add').onclick=()=>edit(()=>{
   list.push(t==='angled'?{path:[[x,y+h],[x+w,y]],thickness:150}:key==='partitions'?{line:at}:key==='walls'?at:key==='doors'?{at,swing:'down',hinge:'left'}:key==='windows'?{at}:{type:t,at});
   if($('magnet').checked && (canvas.hidden||walking) && (key==='walls'&&t!=='angled'||key==='doors')){
     const guides=moveOnPlan(current(),x,y,cloneFloor(plan),snapRadius());
-    if(guides.length) $('hint').textContent='Snapped to '+standsIn(guides[0].wall);
+    if(guides.length) sayDone('Snapped to '+standsIn(guides[0].wall));
   }
 });
 function section(now,before,text){ // the settings of a plan or of one floor, rewriting only the lists that changed
@@ -619,7 +620,7 @@ $('export').onclick=()=>{
   saved=yaml();
   a.href=URL.createObjectURL(new Blob([saved],{type:'text/yaml'}));
   a.download='draft.yaml';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-  $('hint').textContent='Draft exported · Build with --draft to validate';
+  sayDone('Draft exported · Build with --draft to validate');
 };
 
 // Low-wall study model. Split walls at each opening before drawing the cutaway.
@@ -912,7 +913,7 @@ async function renderModel(){
       decorating.wall=null;
       leaveDecorate();
     }else if(!wallView) mode(false);
-    $('hint').textContent='3D preview unavailable. Check WebGPU or WebGL 2 support.';
+    sayWrong('3D preview unavailable. Check WebGPU or WebGL 2 support.');
     console.error(e);
   }finally{
     if(!viewWait&&!startingRenderer) viewBusy(false);
@@ -1053,7 +1054,7 @@ window.addEventListener('keydown',e=>{
     if(piece&&e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey){turnPiece();return;}
     if(piece&&e.key==='Enter'&&e.target===piece.card){
       e.preventDefault();
-      if(!addPiece(piecePosition(cx,cy))) $('hint').textContent='Centre occupied · Choose another spot';
+      if(!addPiece(piecePosition(cx,cy))) sayWrong('Centre occupied · Choose another spot');
       return;
     }
     if(!e.ctrlKey&&!e.metaKey)return;
@@ -1096,7 +1097,7 @@ window.addEventListener('keydown',e=>{
       const before=snapshot();
       if(shiftMeasure(o,null,direction[0]*step,direction[1]*step)){
         remember(before);refresh();
-      }else $('hint').textContent=measureError(o);
+      }else sayWrong(measureError(o));
       return;
     }
     const before=snapshot(), together=group();
@@ -1106,7 +1107,7 @@ window.addEventListener('keydown',e=>{
       return;
     }
     const result=moveOnPlan(o,o.x+direction[0]*step,o.y+direction[1]*step,planIn(before),0);
-    if(result.error){$('hint').textContent=result.error;return;}
+    if(result.error){sayWrong(result.error);return;}
     repeatStays=true;remember(before);refresh();
   }
   if((e.key==='Delete'||e.key==='Backspace')&&selected&&$('remove')){e.preventDefault();$('remove').click();}

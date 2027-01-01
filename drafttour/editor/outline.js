@@ -369,11 +369,11 @@ function settleOutline(id){
   show();
   const out=outsideOf(plan);
   const stuck=records().filter(o=>o.key==='items'&&o.obj.type!=='rug'&&o.w&&!withinOutline([o.x+5,o.y+5,o.x+o.w-5,o.y+o.h-5])).map(o=>o.name);
-  $('hint').textContent=out.length?out.join(', ')+(out.length>1?' lie':' lies')+' partly outside the outline · Adjust under Rooms':stuck.length?'Outline updated · Now outside: '+stuck.slice(0,3).join(', ')+(stuck.length>3?' and '+(stuck.length-3)+' more':''):'Outline updated · '+ringArea(plan.outline).toFixed(1)+' m²';
+  sayDone(out.length?out.join(', ')+(out.length>1?' lie':' lies')+' partly outside the outline · Adjust under Rooms':stuck.length?'Outline updated · Now outside: '+stuck.slice(0,3).join(', ')+(stuck.length>3?' and '+(stuck.length-3)+' more':''):'Outline updated · '+ringArea(plan.outline).toFixed(1)+' m²');
 }
 function editOutline(fn){
   const before=snapshot(), id=selected;
-  if(!fn()){syncMeasure(current());$('hint').textContent=outlineError;draw();return;}
+  if(!fn()){syncMeasure(current());sayWrong(outlineError);draw();return;}
   remember(before);
   settleOutline(id);
 }
@@ -387,13 +387,13 @@ function wireOutline(){
   if($('o-step')) $('o-step').onclick=keep(()=>addStep(cloneFloor(plan),current().i,followWalls()));
   if($('o-corner')) $('o-corner').onclick=()=>{
     const {i,edge:[p,q]}=current();
-    if(gapTo(p,q)<200){$('hint').textContent='This edge is too short for another corner';return;}
+    if(gapTo(p,q)<200){sayWrong('This edge is too short for another corner');return;}
     edit(()=>{plan.outline=plan.outline.toSpliced(i+1,0,p.map((v,k)=>tenth((v+q[k])/2)));selected='corner-'+(i+1);});
     $('hint').textContent='Drag the new corner into place';
   };
   if($('remove')) $('remove').onclick=()=>{
     const {i}=current();
-    if(plan.outline.length<4){$('hint').textContent='The outline needs three corners';return;}
+    if(plan.outline.length<4){sayWrong('The outline needs three corners');return;}
     editOutline(()=>{const ok=useOutline(()=>{
       const n=plan.outline.length, p=plan.outline[i], a=plan.outline[(i+n-1)%n], b=plan.outline[(i+1)%n], {l,along}=beside(p,a,b), t=Math.max(.2,Math.min(.8,along/l));
       const next=moveCorners(plan,[[p,a.map((v,k)=>v+(b[k]-v)*t)]],followWalls());

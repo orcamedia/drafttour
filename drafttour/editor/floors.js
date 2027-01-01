@@ -361,7 +361,7 @@ function setupLevels(){
   const action=fn=>()=>{try{fn();}catch(e){$('floorNote').textContent=e.message;}};
   $('addLevel').onclick=action(()=>addLevel(false));
   $('copyLevel').onclick=action(()=>addLevel(true));
-  $('removeLevel').onclick=action(()=>{if(confirm('Remove this floor and the stairs leading to it? Lifts then stop one floor lower.')) removeLevel();});
+  $('removeLevel').onclick=async()=>{if(await askFirst('Remove this floor and the stairs leading to it? Lifts then stop one floor lower.',{yes:'Remove the floor',danger:true})) action(removeLevel)();};
   $('saveLevel').onclick=action(floorSettings);
   $('stairIndex').onchange=e=>chooseStair(/^\d/.test(e.target.value)?Number(e.target.value):e.target.value);
   for(const id of [...stairFields,'stairUp','stairShape','stairTurn','stairLeave','liftTop','liftSecond','stairWinders','flightWidth','stairTimber','stairColor']) $(id).oninput=stairPreview;

@@ -118,7 +118,7 @@ function wireLevel(o){
       remember(before);
     }
     refresh();
-    $('hint').textContent=why||plan.rooms[o.i].name+': '+(h?'its floor lies '+lengthText(Math.abs(h))+(h>0?' higher':' lower')+levelHelp(h):'its floor is level with the others');
+    why?sayWrong(why):sayDone(plan.rooms[o.i].name+': '+(h?'its floor lies '+lengthText(Math.abs(h))+(h>0?' higher':' lower')+levelHelp(h):'its floor is level with the others'));
   };
 }
 const levelHelp=h=>{const wrong=uneven()?.wrong[0];return wrong?' · '+wrong:Math.abs(h)>LEVEL.step?' · More than '+lengthText(LEVEL.step)+' needs steps, under Structure':'';};

@@ -318,7 +318,7 @@ function findRoomsAgain(){
       if(names.size) renameRooms(names);
       selected='';
     });
-    $('hint').textContent=changes.join(' · ')||(found.added.length||found.lost.length||kept.length||found.skipped?'No room changes applied':'The rooms already match the walls');
+    sayDone(changes.join(' · ')||(found.added.length||found.lost.length||kept.length||found.skipped?'No room changes applied':'The rooms already match the walls'));
   };
   detect();dialog.showModal();dialog.scrollTop=0;
 }

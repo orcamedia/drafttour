@@ -117,10 +117,10 @@ function syncRailing(o){
 function railingFields(o){
   const number=(name,id,v)=>'<label>'+name+'<input id="'+id+'" type="number" data-mm step="any" value="'+v+'"></label>';
   const pick=(id,list,now)=>'<select id="'+id+'">'+list.map(([v,text])=>'<option value="'+escapeText(v)+'"'+(v===now?' selected':'')+'>'+escapeText(text)+'</option>').join('')+'</select>';
-  const refuse=said=>{fields();$('hint').textContent=said;}, kinds=Object.entries(RAIL.types);
+  const refuse=said=>{fields();sayWrong(said);}, kinds=Object.entries(RAIL.types);
   const height=()=>{const v=$('rlHeight').valueAsNumber;return v>=RAIL.lowest&&v<=RAIL.highest?v:null;}, limits='A railing is from '+RAIL.lowest+' to '+RAIL.highest+' mm high';
   if(o.deck){
-    const own=()=>plan.rooms[o.i], name=o.obj.name, update=(next,said)=>{edit(()=>{plan.rooms[o.i]=next;});$('hint').textContent=said;};
+    const own=()=>plan.rooms[o.i], name=o.obj.name, update=(next,said)=>{edit(()=>{plan.rooms[o.i]=next;});sayDone(said);};
     $('fields').innerHTML='<label>Railing'+pick('rlType',[...kinds,['none','No railing']],balconyOf(o.obj))+'</label>'+
       (railingOf(o.obj)?number('Height of the railing','rlHeight',o.obj.railing_height??RAIL.height):'')+
       '<label class="magnet"><input type="checkbox" id="rlSky"'+(o.obj.ceiling==='sky'?' checked':'')+'>Open to the sky</label>'+
@@ -140,16 +140,16 @@ function railingFields(o){
       const before=snapshot(), error=setCeiling(o.i,$('rlSky').checked?'sky':undefined);
       if(!error) remember(before);
       refresh();
-      $('hint').textContent=error||name+($('rlSky')?.checked?' is open to the sky':' has the ceiling of the floor');
+      error?sayWrong(error):sayDone(name+($('rlSky')?.checked?' is open to the sky':' has the ceiling of the floor'));
     };
     $('remove').onclick=()=>{
       const {balcony,railing_height,...rest}=own(), {ceiling,...indoors}=rest;
       edit(()=>{plan.rooms[o.i]=ceiling==='sky'?indoors:rest;selected='';});
-      $('hint').textContent=name+' is a room indoors again';
+      sayDone(name+' is a room indoors again');
     };
     return;
   }
-  const f=o.obj, own=()=>plan.railings[o.i], mark=o.name.split(' · ')[0], update=(next,said)=>{edit(()=>{plan.railings[o.i]=next;});$('hint').textContent=said||mark+' updated';};
+  const f=o.obj, own=()=>plan.railings[o.i], mark=o.name.split(' · ')[0], update=(next,said)=>{edit(()=>{plan.railings[o.i]=next;});sayDone(said||mark+' updated');};
   $('fields').innerHTML='<label>Railing'+pick('rlType',kinds,f.type||'glass')+'</label>'+number('Height','rlHeight',f.height??RAIL.height)+
     (f.line?'<div class="serviceGrid">'+f.line.map((n,i)=>number(['X','Y','End X','End Y'][i],'rl'+i,n)).join('')+'</div>':'<p>Drag its points on the plan.</p>')+
     '<button id="remove">Delete railing</button>';
@@ -166,7 +166,7 @@ function railingFields(o){
     if(!railInside([line.slice(0,2),line.slice(2)])) return refuse('Keep the railing inside the building');
     update({...own(),line});
   });
-  $('remove').onclick=()=>{edit(()=>{plan.railings.splice(o.i,1);selected='';});$('hint').textContent=mark+' is deleted';};
+  $('remove').onclick=()=>{edit(()=>{plan.railings.splice(o.i,1);selected='';});sayDone(mark+' is deleted');};
 }
 function railStatus(){
   const runs=railingRuns(), decks=plan.rooms.filter(balconyOf).length, drawn=plan.railings?.length||0, long=runs.reduce((n,q)=>n+railLength(q.path),0);
@@ -196,7 +196,7 @@ function railPick(e){
     railTool=null;
     if(balconyOf(plan.rooms[i])){selected='deck-'+i;refresh();}
     else edit(()=>{plan.rooms[i]={...plan.rooms[i],balcony:railLast.type||'glass'};selected='deck-'+i;});
-    $('hint').textContent=balconyRails(i).length?plan.rooms[i].name+' is a balcony · Choose its railing in the panel':plan.rooms[i].name+' is a balcony, but none of its sides is open at the edge of the building · Draw a railing along it';
+    sayDone(balconyRails(i).length?plan.rooms[i].name+' is a balcony · Choose its railing in the panel':plan.rooms[i].name+' is a balcony, but none of its sides is open at the edge of the building · Draw a railing along it');
     return;
   }
   const at=railSettle([Math.round(p.x/step)*step,Math.round(p.y/step)*step]);

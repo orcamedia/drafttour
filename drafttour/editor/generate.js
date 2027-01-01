@@ -295,6 +295,6 @@ function setupPlanGenerator(){
     selected='';layer='objects';tracing=false;firstPoint=null;
     lightGesture=finishGesture=null;
     clear();dialog.close();show();$('fit').click();
-    $('hint').textContent=designName+' added · Compare in Design options or undo';
+    sayDone(designName+' added · Compare in Design options or undo');
   };
 }

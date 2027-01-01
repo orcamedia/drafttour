@@ -251,7 +251,7 @@ function renameRooms(names){
 }
 function wireRoom(o){
   const text=id=>$(id).value.trim().replace(/\s+/g,' '), room=()=>plan.rooms[o.i];
-  const change=(fn,said)=>{const before=snapshot(), error=fn();if(!error) remember(before);refresh();$('hint').textContent=error||said();};
+  const change=(fn,said)=>{const before=snapshot(), error=fn();if(!error) remember(before);refresh();error?sayWrong(error):sayDone(said());};
   $('r-name').onchange=()=>{
     const {name,short,label}=room();
     if(text('r-name')===String(name)) return refresh();
@@ -306,7 +306,7 @@ function measureFields(o){
       }
     }
     if(ok) remember(before);
-    $('hint').textContent=ok?q.name+' updated':measureError(q);
+    if(ok) sayDone(q.name+' updated');else sayWrong(measureError(q));
     syncMeasure(current()); historyButtons(); draw();
   };
   if(layer==='outline') return wireOutline();

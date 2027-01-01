@@ -262,8 +262,8 @@ function wallFinishFields(o){
       '<label>Room'+pick('wfRoom',plan.rooms.map(r=>[String(r.name),String(r.name)]),String(f.room))+'</label><button id="wfTop">Show on top</button>')+
     '<button id="remove">Delete wall finish</button>';
   syncWallFinish(o);
-  const mark=o.name.split(' · ')[0], update=(next,said)=>{edit(()=>{plan.wall_finishes[o.i]=next;});$('hint').textContent=said||mark+' updated';};
-  const refuse=said=>{fields();$('hint').textContent=said;};
+  const mark=o.name.split(' · ')[0], update=(next,said)=>{edit(()=>{plan.wall_finishes[o.i]=next;});sayDone(said||mark+' updated');};
+  const refuse=said=>{fields();sayWrong(said);};
   $('wfKind').onchange=()=>{                               // a pattern, a repeat and a turn belong to the kind they were chosen for, and so does a colour that was its own
     const {pattern,image,scale,rotation,color,second,...rest}=own(), next=$('wfKind').value;
     wallFinishLast={kind:next};
@@ -311,7 +311,7 @@ function wallFinishFields(o){
   $('wfTop').onclick=()=>edit(()=>{
     const list=plan.wall_finishes;
     list.push(...list.splice(o.i,1));selected='wf-'+(list.length-1);
-    $('hint').textContent='Where finishes meet, the last one in the list shows';
+    sayDone('Where finishes meet, the last one in the list shows');
   });
   $('remove').onclick=()=>edit(()=>{plan.wall_finishes.splice(o.i,1);selected='';});
 }
@@ -345,7 +345,7 @@ function wallFinishPick(e){
     list.push({room:room.name,...(line?{line}:{}),...wallFinishLast});
   });
   const made=wallFinishKind(plan.wall_finishes.at(-1))[0].toLowerCase();
-  $('hint').textContent=line?'Drag an end to cover part of the wall · It is '+made+' until you choose another finish':'Every wall of '+room.name+' has '+made+' · Choose another finish in the panel';
+  sayDone(line?'Drag an end to cover part of the wall · It is '+made+' until you choose another finish':'Every wall of '+room.name+' has '+made+' · Choose another finish in the panel');
 }
 function wallFinishOverlay(px){
   const found=wallFinishRuns(), before=new Map(), wide=Math.max(40,5*px);

@@ -158,8 +158,8 @@ function structFields(o){
   if(o.kind==='sky') wireSky();
   const change=(value,said)=>{
     const before=snapshot(), now=current();
-    if(!setStruct(now,value)){syncStruct(now);$('hint').textContent=structWrong;return;}
-    remember(before);refresh();$('hint').textContent=said+(o.kind==='level'?levelHelp(value.level):'');
+    if(!setStruct(now,value)){syncStruct(now);sayWrong(structWrong);return;}
+    remember(before);refresh();sayDone(said+(o.kind==='level'?levelHelp(value.level):''));
   };
   if(shop) wireShop(o.kind,change);
   if(o.kind==='niche') wireNiche(change);
@@ -170,7 +170,7 @@ function structFields(o){
   };
   if($('st-up')) $('st-up').onchange=()=>{
     const now=current(), up=$('st-up').value, made=stepsIn(now.value.at,up);
-    if(made.up!==up){$('st-up').value=now.value.up;$('hint').textContent='The floor on that side is not higher'+(made.up?'':' · '+made.why);return;}
+    if(made.up!==up){$('st-up').value=now.value.up;sayWrong('The floor on that side is not higher'+(made.up?'':' · '+made.why));return;}
     change({...now.value,up},'Steps '+(o.i+1)+' updated');
   };
   if($('st-out')) $('st-out').onchange=()=>{if($('st-out').value!=='') change(current().value.filter((_,i)=>i!==+$('st-out').value),'Corner taken out');};
@@ -181,11 +181,11 @@ function structFields(o){
     const ways=[[step,0],[-step,0],[0,d-b+200],[0,b-d-200]];
     if(['left','right'].includes(now.value.face)) ways.reverse();       // along its wall
     for(const [dx,dy] of [...ways,[0,0]]) if(shiftStruct({...now,i:n},null,dx,dy)) break;
-    if((structList(o.kind)?.length||0)===n){$('hint').textContent=structWrong;return;}       // no room for another one in this wall
+    if((structList(o.kind)?.length||0)===n){sayWrong(structWrong);return;}       // no room for another one in this wall
     remember(before);selected='st-'+o.kind+'-'+n;refresh();
-    $('hint').textContent='Drag the copy into place, or type where it goes';
+    sayDone('Drag the copy into place, or type where it goes');
   };
-  $('remove').onclick=()=>{edit(()=>{putStruct(o.kind,o.i,null);selected='';});$('hint').textContent=structWords[o.kind]+' '+(o.i+1)+' is deleted';};
+  $('remove').onclick=()=>{edit(()=>{putStruct(o.kind,o.i,null);selected='';});sayDone(structWords[o.kind]+' '+(o.i+1)+' is deleted');};
 }
 function structStatus(){
   const count=(kind,one,many)=>{const n=structList(kind)?.length||0;return n&&n+' '+(n>1?many:one);}, around=['lines','rects','arcs'].reduce((n,k)=>n+(structList(k)?.length||0),0);

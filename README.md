@@ -1380,7 +1380,19 @@ The editor is laid out like a drawing program, around the plan:
 - The **inspector** at the right shows what is selected, with its position, size and actions at the top, and under them
   the plan's settings: snapping, the move increment, and locking and hiding.
 - Above the plan are the floor, the view (**Floor plan**, **3D model**, **Walk**, **Wall**), Undo and Redo. Under it are the hint
-  for the tool in hand, the units and the zoom.
+  for the tool in hand, the language, the units, the **?** that lists the keys, and the zoom.
+
+What the editor tells you has its place, by what it is:
+
+- **What the tool in hand does** is the line under the plan, and nothing else is written there.
+- **What just happened** ("Sofa updated", what an import changed, "Saved to …") is a notice over the plan. It goes away by
+  itself, a long one later than a short one; it waits while the pointer is on it, and **×** closes it. What went wrong where
+  there is no field to point at, such as a plan that could not be saved, is a red notice with an exclamation mark, and stays
+  twice as long.
+- **A value that was not taken** is said at its field: the field is marked in red, keeps the value it had, and the reason is
+  written under it until you type there again.
+- **Before something is lost** (a floor, a copy saved on the device, photographs, the client's comments) the editor asks in
+  a dialog of its own. The keyboard is on the answer that loses nothing, and Escape is that answer.
 
 In a narrower window the panel and the inspector share one column at the right, and there are no menus. On a phone the plan is on top, the tool
 rail runs across under it, and the inspector and the panel follow. In a low window the tools on the rail draw closer, and
@@ -1437,6 +1449,7 @@ Everything in the menu is also in a panel or on a button, for a tablet or a phon
 repeat the same step: that makes a row of desks. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste under the pointer, also on
 another floor and in another project. The **Copy** and **Paste** buttons in the inspector do the same without a keyboard. Delete or Backspace removes the selection. Other keys on the floor plan: R rotates the selected furniture
 or door, F fits the plan, + and − zoom, M measures, and W, P, D and N draw a wall, partition, door or window. On a Mac, ⌘ works as Ctrl.
+The **?** under the plan, or the ? key, lists every key.
 
 **Copy to another project:** copy a kitchen, a wardrobe or any selection, open the other project in the same browser, in this tab or
 in another, and choose **Paste**. The pieces keep their sizes, their own colours and their places among each other. Pieces without a colour
@@ -2840,7 +2853,7 @@ import that opens. Without a drawing you begin with an empty room.
 Each of your projects there has **Make a copy** and **Save as file**. See [Copies, files and other folders](#copies-files-and-other-folders).
 
 Studio saves by itself, two seconds after your last change, and at once when you go to another tab or back to the projects.
-The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and the line under the plan says why;
+The button at the top says **Saved**. If a plan cannot be saved, it says **Not saved** and a notice over the plan says why;
 choose the button to try again or to decide. To save only when you choose, turn off **Save automatically** under
 **Plan settings**. This computer remembers the choice. An example, a project somebody else is editing and an editor opened
 from disk do not save by themselves, and the browser still warns before you leave one with changes.
@@ -2904,7 +2917,7 @@ You can undo the import. Choose **Save** in Studio, or **Export YAML** in an edi
 you have, wherever it sits on its sheet. Walls that did not change stay exactly as they were, new walls are added and walls
 that are gone are removed. Doors and windows keep how they open, also one that moved a little along its wall. Furniture, room
 names, floors, finishes, heights and the tour stay. Rooms take their new shape, sizes on walls that are gone are removed, and
-furniture that now stands in a wall or outside the building is selected for you to move. The line under the plan says what
+furniture that now stands in a wall or outside the building is selected for you to move. A notice over the plan says what
 changed, and one **Undo** takes it all back. Check these by eye afterwards:
 
 - A picture does not show every door and window. One that the new drawing does not show stays while its wall is there, and is

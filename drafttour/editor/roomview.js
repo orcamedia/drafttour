@@ -267,7 +267,7 @@ function roomAspectPanel(o){
 }
 function wireRoomAspect(o){
   const room=()=>plan.rooms[o.i], called=()=>String(room().name);
-  const change=(fn,said)=>{const before=snapshot(), error=fn();if(!error) remember(before);refresh();$('hint').textContent=error||said();};
+  const change=(fn,said)=>{const before=snapshot(), error=fn();if(!error) remember(before);refresh();error?sayWrong(error):sayDone(said());};
   const typed=id=>$(id).value.trim()===''?null:$(id).valueAsNumber, drop=key=>{const {[key]:gone,...rest}=room();plan.rooms[o.i]=rest;};
   for(const [key] of ROOM_ASPECTS) $('ra-'+key).onclick=()=>{roomAspect=key;refresh();$('hint').textContent=layerHint();};
   if(roomAspect==='shape') $('r-delete').onclick=()=>{
@@ -309,7 +309,7 @@ function setupRoomViews(){
     const before=snapshot(), error=addRoom();
     if(!error) remember(before);
     refresh();
-    $('hint').textContent=error||'Drag '+current().room.name+' into place, size it with the handles and give it its name';
+    if(error) sayWrong(error);else $('hint').textContent='Drag '+current().room.name+' into place, size it with the handles and give it its name';
   };
   $('viewFor').replaceChildren(new Option('Use this view…',''),new Option('As the tour’s stop in this room','stand'),new Option('For the picture of this room','camera'),new Option('As the start of the tour','start'));
   $('viewFor').onchange=e=>{
@@ -318,7 +318,7 @@ function setupRoomViews(){
     if(!kind) return;
     if(!error) remember(before);
     refresh();
-    $('hint').textContent=error||(kind==='start'?'The tour starts here, facing this way':kind==='stand'?'The tour stops here in '+name+', facing this way':'The picture of '+name+' is taken from here');
+    error?sayWrong(error):sayDone((kind==='start'?'The tour starts here, facing this way':kind==='stand'?'The tour stops here in '+name+', facing this way':'The picture of '+name+' is taken from here'));
     canvas.focus({preventScroll:true});
   };
 }

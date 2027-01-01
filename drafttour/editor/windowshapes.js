@@ -115,5 +115,5 @@ const doorTrimFields=a=>a.passage||!glassDoor(a)?'':`<div class="numbers"><label
 function wireDoorTrim(){
   if($('doorFrame')) $('doorFrame').onchange=e=>edit(()=>{current().obj.frame=e.target.value;});
   if($('doorFrameOff')) $('doorFrameOff').onclick=()=>edit(()=>{delete current().obj.frame;});
-  if($('doorFrameWide')) $('doorFrameWide').onchange=e=>{const v=e.target.valueAsNumber;if(!(v>=20&&v<=150)){refresh();$('hint').textContent='The frame must be from 20 to 150 mm wide';return;}edit(()=>{const a=current().obj;if(v===(all.door_style?.frame_width??45))delete a.frame_width;else a.frame_width=v;});};
+  if($('doorFrameWide')) $('doorFrameWide').onchange=e=>{const v=e.target.valueAsNumber;if(!(v>=20&&v<=150)){refresh();sayWrong('The frame must be from 20 to 150 mm wide');return;}edit(()=>{const a=current().obj;if(v===(all.door_style?.frame_width??45))delete a.frame_width;else a.frame_width=v;});};
 }

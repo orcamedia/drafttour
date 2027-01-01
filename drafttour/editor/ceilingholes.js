@@ -130,7 +130,7 @@ function paneNumbers(text){                                         // 3, or 1, 
 function wireSky(){
   const set=(change)=>{                                             // refused here when it cannot be built, not when the plan is saved
     const o=current(), next=structuredClone(o.obj);change(next);
-    const wrong=skyFault(next);if(wrong){refresh();$('hint').textContent=wrong;return;}
+    const wrong=skyFault(next);if(wrong){refresh();sayWrong(wrong);return;}
     edit(()=>putStruct('sky',o.i,next));
   }, on=(id,fn)=>{if($(id)) $(id).onchange=()=>set(a=>fn(a,$(id)));}, put=(a,k,v,usual)=>{if(v===usual||v===undefined) delete a[k];else a[k]=v;};
   on('skyShape',(a,el)=>put(a,'shape',el.value==='own'?ownOutline(a):el.value,''));

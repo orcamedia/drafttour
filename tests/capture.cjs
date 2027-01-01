@@ -41,7 +41,7 @@ const track={stop(){stopped=true;}};
 const stream={getTracks:()=>[track],getVideoTracks:()=>[track]};
 const ctx=vm.createContext({$,indexedDB,Blob,URL,TextEncoder,crypto:webcrypto,location:{href:'https://test.invalid/app/'},
   navigator:{mediaDevices:{getUserMedia:async options=>{assert.equal(options.audio,false);return stream;}}},
-  window:eventTarget,document:{...eventTarget,createElement:()=>new Element()},Option:Element,confirm:()=>true,
+  window:eventTarget,document:{...eventTarget,createElement:()=>new Element()},Option:Element,askFirst:async()=>true,
   createImageBitmap:async()=>({width:640,height:480,close(){}}),
   DATA:{pwa:'starter'},plan:{rooms:[{name:'Bedroom'}]},all:{name:'Starter'},M:{},floor:0,designName:'Option A',
   dragging:()=>false,orbit:null,walking:false});

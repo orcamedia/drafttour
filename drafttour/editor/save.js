@@ -15,7 +15,7 @@ function saveSoon(){
 }
 function couldNotSave(step,why,again){
   notSaved={step,why};
-  $('hint').textContent='Not saved · '+why;
+  sayWrong('Not saved · '+why);
   if(again) setTimeout(()=>{if(notSaved&&notSaved.step===step){notSaved=null;saveButton();}},AUTOSAVE.again);
 }
 function saveButton(){
@@ -55,7 +55,7 @@ async function saveFile(){
     a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
     if(copies()) saved=draft;
     $('saveDialog').close();
-    $('hint').textContent='Saved as one file · '+a.download;
+    sayDone('Saved as one file · '+a.download);
   }catch(e){$('saveText').textContent=e.message;}
   finally{$('saveFile').disabled=false;}
 }
@@ -81,7 +81,7 @@ async function savePlan({force=false,name,auto=false}={}){
     savedStep=step;
     DATA.studio.draft=false;notSaved=null;
     pictureSoon();
-    if(!auto) $('hint').textContent='Saved to '+DATA.studio.folder+'/plan.yaml'+(result.backup?' · Earlier version kept in backups':'');
+    if(!auto) sayDone('Saved to '+DATA.studio.folder+'/plan.yaml'+(result.backup?' · Earlier version kept in backups':''));
     return true;
   }catch(e){if(auto) couldNotSave(step,e.message,e.again);else saveNote('Not saved',e.message);}
   finally{saving=false;saveButton();}
@@ -92,7 +92,7 @@ async function openDrawing(){ // the drawing that was chosen on the start screen
   try{
     const response=await studioRequest('drawing','{}'),bytes=await response.blob();
     await loadImport([new File([bytes],String(DATA.name).replaceAll('/',' ')+DATA.studio.drawing)]);
-  }catch(e){$('hint').textContent='Could not open the drawing. Choose Import to add it.';}
+  }catch(e){sayWrong('Could not open the drawing. Choose Import to add it.');}
 }
 function setupSave(){
   $('save').hidden=$('home').hidden=!savable();
@@ -106,7 +106,7 @@ function setupSave(){
   $('autosave').onchange=()=>{
     autosave=$('autosave').checked;
     try{if(autosave) localStorage.removeItem('drafttour.autosave');else localStorage.setItem('drafttour.autosave','off');}catch{}
-    $('hint').textContent=autosave?'Changes are saved automatically':'Autosave is off · Choose Save to keep your changes';
+    sayDone(autosave?'Changes are saved automatically':'Autosave is off · Choose Save to keep your changes');
     saveButton();
   };
   const now=()=>{if(autosaves()&&unsaved()&&!notSaved&&!dragging()) return savePlan({auto:true});};
