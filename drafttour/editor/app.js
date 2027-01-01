@@ -355,7 +355,7 @@ function draw(){
   const together=measuring?[]:group(), o=measuring||together.length?null:current();
   const label=(x,y,s)=>`<text x="${x}" y="${y}" pointer-events="none" text-anchor="middle" fill="#1d1b19" font-family="Menlo,monospace" font-size="${span*.017}" stroke="white" stroke-width="50" paint-order="stroke">${escapeText(s)}</text>`;
   drawing.innerHTML=`<defs><pattern id="grid" width="500" height="500" patternUnits="userSpaceOnUse"><path d="M500 0H0V500" stroke="#d3cec6" stroke-width="9" fill="none"/></pattern></defs>
-    <polygon points="${M.outline.join(' ')}" fill="white" stroke="#a39d94" stroke-width="12"/>
+    ${gardenInk()}<polygon points="${M.outline.join(' ')}" fill="white" stroke="#a39d94" stroke-width="12"/>
     <rect x="${-span*5}" y="${-span*5}" width="${span*11}" height="${span*11}" fill="url(#grid)"/>`+
     referenceLayer()+
     structureSymbols()+structInk()+skyInk()+railingInk()+
@@ -1030,10 +1030,17 @@ function mode(preview,live=false,wall=null){
   draw();
 }
 function magnify(n){
-  zoom=Math.min(8,Math.max(.3,zoom*n));
+  zoom=Math.min(8,Math.max(leastZoom(),zoom*n));
   canvas.hidden||walking||wallView?draw():paint();
 }
-$('fit').onclick=()=>{viewShift=[0,0];if(wallView)wallView.pan=[0,0];fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;magnify(1);};
+// Fit shows the house. When a person asks and it is in view already, the whole plot
+function fitView(again=false){
+  const plot=again&&drawing.style.display!=='none'&&!walking&&zoom===1&&cx===X/2&&cy===Y/2&&wholePlot();
+  viewShift=[0,0];if(wallView)wallView.pan=[0,0];fitDimensions();cx=X/2;cy=Y/2;angle=-.35;zoom=1;
+  if(plot) ({cx,cy,zoom}=plot);
+  magnify(1);
+}
+$('fit').onclick=e=>fitView(!!e?.isTrusted);
 $('plus').onclick=()=>magnify(1.25);
 $('minus').onclick=()=>magnify(.8);
 $('plan').onclick=()=>mode(false);

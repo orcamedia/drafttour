@@ -128,6 +128,23 @@ function outsideProblem(o,doc=all){
   const names=outsideNames({outside:o}), rooms=levels.flatMap(l=>l.rooms||[]).map(r=>String(r.name)), twice=names.find((n,i)=>names.indexOf(n)!==i||rooms.includes(n));
   return twice?'Another room or place is called '+twice+'. Each needs its own name':'';
 }
+// Where furniture can stand in the garden: on the plot, clear of pools, steps, low walls and posts. Null on other floors and without a garden
+const poolRim=p=>poolEdge(p)?growRegion([[leftTurning(poolRing(p))]],poolEdge(p),!POOL_SHARP.includes(p.form||'rectangle'))[0][0]:poolRing(p);
+function gardenPlaces(){
+  const o=all.outside;
+  if(floor||!o) return null;
+  return {plot:outsidePlot(o,M.outline),dry:onDeck(o),taken:[...(o.pools||[]).filter(p=>!p.floor).map(poolRim),...(o.steps||[]).map(stepsRing),...(o.low_walls||[]).map(q=>q.shape||boxRing(q.at)),
+    ...(o.posts||[]).map(({at:[x,y],width})=>{const r=(width??DATA.outsideRules.post.width)/2;return boxRing([x-r,y-r,x+r,y+r]);})]};
+}
+// The plot on the floor plan, faintly, with what furniture has to stay clear of
+function gardenInk(){
+  const o=all.outside;
+  if(floor||!o||walking) return '';
+  const ring=(points,look)=>`<polygon points="${points.join(' ')}" ${look}/>`;
+  return '<g id="gardenInk" pointer-events="none" stroke="#8a9a72" stroke-width="1.5">'+ring(outsidePlot(o,M.outline),'fill="#e9efe0" fill-opacity=".45" stroke-dasharray="8 5" vector-effect="non-scaling-stroke"')+
+    [...(o.steps||[]).map(stepsRing),...(o.low_walls||[]).map(q=>q.shape||boxRing(q.at))].map(q=>ring(q,'fill="#dedbd3" stroke="none"')).join('')+
+    (o.pools||[]).filter(p=>!p.floor).map(p=>ring(poolRing(p),'fill="#cfe6ee" stroke="#8fb6c4" vector-effect="non-scaling-stroke"')).join('')+'</g>';
+}
 // Whether there is something to stand on at a point: over water only where a deck is
 const onDeck=o=>o.ground!=='water'?()=>true:(rings=>(x,y)=>rings.some(r=>insideRing(r,[x,y])))((o.areas||[]).map(q=>q.shape||boxRing(q.at)));
 function outsideSummary(){

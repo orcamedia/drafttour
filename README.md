@@ -1134,7 +1134,9 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   of a lit pool beside them, also with realistic light at night (`lighting: {night: true}`). Furniture near a path light throws a shadow on
   the ground.
 - Furniture in the garden goes in the `items` of the ground floor, as in the house, and stands on the ground there. The library has
-  daybeds, loungers, a cabana and an outdoor shower.
+  daybeds, loungers, a cabana and an outdoor shower. In Studio, choose a piece under 3D furniture and click in the garden, which the floor plan
+  shows faintly: **Fit** (or F) shows all of it when the house is in view already, and the house again the next time. It stays clear of pools, steps, low walls and other furniture. A tree, a parasol
+  or a pergola only needs room for its posts, so leaves may hang over a roof or a table.
 - A door leads into the garden when it is in an outer wall. The build tells you when no door does.
 
 In Studio, **Outside** in the Project panel has all of this. Draw the plot, ground, low walls and pools on the board by dragging a box or tapping the

@@ -378,7 +378,7 @@ async function removeStudioPiece(){
 function choosePiece(name,card){
   if(swap) return swapTo(name,card);
   cancelPiece();
-  piece={name,card,turn:0,blocks:walkObstacles(DATA.catalog[name].hangs||DATA.catalog[name].rests?'wall':true)};
+  piece={name,card,turn:0,yard:gardenPlaces(),blocks:walkObstacles(DATA.catalog[name].hangs||DATA.catalog[name].rests?'wall':true)};
   card.setAttribute('aria-pressed','true');
   $('catalogControls').hidden=false;
   studioPiece(name);
@@ -399,6 +399,16 @@ function crossesFootprint(ring,[x,y,b,d]){
     return start<end;
   });
 }
+const meetsBox=(q,b)=>Array.isArray(q[0])?insideRing(q,middle(b))||crossesFootprint(q,b):overlaps(b,q);
+// In the garden a tree, a parasol or a pergola only needs room for its posts. Null where the piece is not in the garden
+function inGardenSpot(at,box,w,h){
+  const {name,turn,yard,blocks}=piece, {type,hangs}=DATA.catalog[name];
+  if(!yard) return null;
+  const posts=postsOf({model:name,face:faces[turn]},...at,w,h).map(ring=>bounds(ring)), feet=posts.length?posts:[box];
+  if([...feet,...(posts.length&&type==='plant'?[]:[box])].some(b=>meetsBox(M.outline,b))) return null;
+  if(hangs==='ceiling'||hangs&&edgeDistance(M.outline,at)>Math.min(w,h)/2+150) return false;      // what hangs needs a wall of the house
+  return feet.every(b=>insideRing(yard.plot,middle(b))&&!crossesFootprint(yard.plot,b)&&boxRing(b).every(p=>yard.dry(...p))&&![...yard.taken,...blocks].some(q=>meetsBox(q,b)));
+}
 function piecePosition(x,y){
   const step=+$('snap').value||1;
   const at=[x,y].map(n=>Math.round(n/step)*step);
@@ -406,9 +416,11 @@ function piecePosition(x,y){
   const [w,h]=piece.turn%2?[depth,width]:[width,depth];
   const box=[at[0]-w/2,at[1]-h/2,at[0]+w/2,at[1]+h/2];
   const base=DATA.catalog[piece.name].rests?topAt(at):hangAt({model:piece.name,at},w,h);
+  const garden=inGardenSpot(at,box,w,h);
+  if(garden!==null) return {at,box,clear:garden,height,base,low:garden?gardenDrop({x:at[0],d:at[1]}):all.outside.drop??150};      // not down to the floor of a pool
   const clear=base>=0&&Math.floor(base+height)<=ceilingOver(at)+1&&insideRing(M.outline,at)&&!crossesFootprint(M.outline,box)&&
     !piece.blocks.some(q=>Array.isArray(q[0])?insideRing(q,at)||crossesFootprint(q,box):overlaps(box,q));
-  return {at,box,clear,height,base};
+  return {at,box,clear,height,base,low:0};
 }
 
 function pieceTarget(e){
@@ -432,7 +444,9 @@ function pieceTarget(e){
     const q=new T.Vector3(x/1000,z/1000,y/1000).project(camera);
     return {x:rect.left+(1+q.x)*rect.width/2,y:rect.top+(1-q.y)*rect.height/2};
   };
-  return {...piecePosition(p.x*1000,p.z*1000),project,volume:true};
+  const spot=piecePosition(p.x*1000,p.z*1000);
+  const ground=spot.low&&ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),spot.low/1000),new T.Vector3());      // the garden lies lower than the floor
+  return {...(ground?piecePosition(ground.x*1000,ground.z*1000):spot),project,volume:true};
 }
 
 // The temporary mesh belongs only to the preview, never to YAML or undo history.
@@ -453,7 +467,7 @@ function previewMesh(target){
   }
   const group=piece.ghost;
   if(group.parent!==scene) scene.add(group);
-  group.position.set(target.at[0]/1000,target.base/1000,target.at[1]/1000);
+  group.position.set(target.at[0]/1000,(target.base-target.low)/1000,target.at[1]/1000);
   group.rotation.y=piece.turn*Math.PI/2;
   for(const mesh of group.children) mesh.material.emissive.setHex(target.clear?0x003127:0x810d08);
   paint();
@@ -471,15 +485,15 @@ function previewPiece(e){
     const p=target.project(q,z);
     return [p.x-left,p.y-top].join(',');
   };
-  const base=corners.map(q=>screen(q,target.base)), color=target.clear?'#00816e':'#c54426';
+  const foot=target.base-target.low, base=corners.map(q=>screen(q,foot)), color=target.clear?'#00816e':'#c54426';
   let lines='';
   if(target.volume){
-    const roof=corners.map(q=>screen(q,target.base+target.height));
+    const roof=corners.map(q=>screen(q,foot+target.height));
     lines='<polygon points="'+roof.join(' ')+'"/><path d="'+base.map((p,i)=>'M'+p+'L'+roof[i]).join('')+'"/>';
   }
   ghost.innerHTML=`<g fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="2">
     <polygon points="${base.join(' ')}"/>${lines}<path stroke-width="5" d="M${base[(2-piece.turn+4)%4]}L${base[(3-piece.turn+4)%4]}"/></g>`;
-  $('hint').textContent=target.clear?pieceLabel(piece.name)+' · '+target.at.join(', ')+' mm · '+faces[piece.turn]+(DATA.catalog[piece.name].rests&&target.base?' · on top, at '+target.base+' mm':''):'Choose clear space inside the floor';
+  $('hint').textContent=target.clear?pieceLabel(piece.name)+' · '+target.at.join(', ')+' mm · '+faces[piece.turn]+(DATA.catalog[piece.name].rests&&target.base?' · on top, at '+target.base+' mm':''):piece.yard?'Choose clear space inside the floor or in the garden':'Choose clear space inside the floor';
 }
 function turnPiece(){
   if(!piece)return;

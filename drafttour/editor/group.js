@@ -236,7 +236,7 @@ function planKey(e){
   if(modelView()&&!e.shiftKey&&(key==='f'||key==='r')) return press(key==='f'?'fit':'rotate');
   if(key==='r'&&e.shiftKey&&!group().length&&current()&&canTilt(current())){setAngle((current().obj.angle||0)+15);return true;}
   if(!canvas.hidden&&!modelView()||e.shiftKey) return false;
-  if(key==='f') return press('fit');
+  if(key==='f'){fitView(true);return true;}
   if(key==='r') return press('rotate');
   const tool={w:'wall',p:'partition',d:'door',n:'window'}[key];
   if(tool){

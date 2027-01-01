@@ -1,5 +1,11 @@
 // Moving in the 3D views: zooming to the pointer, sliding the picture, and the sign that a view is being made.
 let viewShift=[0,0], viewWait=null, viewKind='';           // viewShift: mm, in Decorate and from outside. The cutaway turns around cx, cy as the plan does
+function wholePlot(){                                      // the middle and the zoom that show all of the garden on the floor plan
+  if(floor||!all.outside||layer!=='objects') return null;
+  const [a,b,c,d]=bounds([...outsidePlot(all.outside,M.outline),...M.outline]), pad=span*.12;
+  return {cx:(a+c)/2,cy:(b+d)/2,zoom:Math.min(1,(X+2*pad)/(c-a+2*pad),(Y+2*pad)/(d-b+2*pad))};
+}
+const leastZoom=()=>modelView()||wallView||walking?.3:Math.min(.3,wholePlot()?.zoom??.3);
 const ownCentre=()=>!!decorating||outsideOn();
 const viewLevel=()=>decorating?500:outsideOn()?1000:0;     // the height that each camera looks at, in mm
 function viewArea(){
@@ -21,7 +27,7 @@ function viewCentre(){
 // What is under the pointer stays under it
 function zoomAt(e,by){
   const at=wallView||walking&&e.target===canvas?null:modelView()?modelLevel(e,viewLevel()):(({x,y})=>[x,y])(point(e));
-  const next=Math.min(8,Math.max(.3,zoom*by)), mid=viewCentre();
+  const next=Math.min(8,Math.max(leastZoom(),zoom*by)), mid=viewCentre();
   if(at) shiftView(at.map((v,i)=>(v-mid[i])*(1-zoom/next)));
   magnify(next/zoom);
 }
