@@ -1909,6 +1909,8 @@ class EditorBrowser(unittest.TestCase):
             shown = "() => { let n = 0; __view.scene.traverse(q => { if (q.material?.userData.room) n++; }); return n > 0; }"
             page.wait_for_function(shown, timeout=60000); self.assertEqual(page.evaluate(water), before)
             page.evaluate("() => { const i = __view.rooms.findIndex(r => r.out); __kit.enter(i); }"); page.wait_for_timeout(1500); self.assertEqual(page.evaluate(water), before)
+            page.select_option('#quality', 'fast'); page.wait_for_timeout(500)      # a pool without its mirror looks empty
+            self.assertEqual(page.evaluate("() => { const seen = []; __view.scene.traverse(q => { if (q.material?.userData.water) seen.push(q.visible); }); return seen.every(Boolean) && seen.length > 0; }"), True)
 
     def test_walls_hide_what_stands_behind_them(self):
         """What a tour leaves out of a picture does not show, with doors shut and open: the picture is the same as when all is drawn, and so are its shadows."""

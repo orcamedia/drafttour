@@ -81,7 +81,7 @@ function walkProbe(T,rend,scene,settings){
       if(map){                                           // the room has the scenery in it, behind its windows, and is never turned
         m.envMap=map;
         m.envMapRotation.y=0;
-        if(m.userData.scenery)m.envMapIntensity=m.userData.scenery.own;
+        m.envMapIntensity=m.userData.scenery?.own??m.userData.share??m.envMapIntensity;
         m.needsUpdate=true;
       }else showScenery(m);
     }
@@ -115,7 +115,7 @@ function walkProbe(T,rend,scene,settings){
       quick=fast;
       for(const mesh of panes)glassQuality(mesh.material,fast);
     }
-    if(!position||fast||failed||!shiny.size||rend.xr?.isPresenting){
+    if(!position||failed||!shiny.size||rend.xr?.isPresenting){
       rest();
       return false;
     }
@@ -128,8 +128,7 @@ function walkProbe(T,rend,scene,settings){
         eye.updateCoordinateSystem();
       }
       if(!job||job.key!==key){
-        bind(null);
-        origin.copy(position);
+        origin.copy(position);                            // what was shown stays until the new picture is there, or glass would flash
         eye.position.copy(origin);
         eye.updateMatrixWorld(true);
         job={key,step:0};

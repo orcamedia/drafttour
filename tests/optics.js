@@ -40,14 +40,15 @@
     assert.equal(waterShine(T,{ripples:new T.Texture()},1,{}).blending,T.AdditiveBlending);
     const mirrored=water.material.envMap=new T.Texture();
     world.add(shiny,pane,matte,water);
-    let target=null,face=0;
+    let target=null,face=0,shown=null;
     const calls=[];
     const rend={coordinateSystem,getRenderTarget:()=>target,getActiveCubeFace:()=>face,
       setRenderTarget:(a,b)=>{target=a;face=b;},
       render:(scene,camera)=>{
         calls.push(face);
         assert.ok(camera.isPerspectiveCamera&&target.texture.isCubeTexture);
-        assert.ok(!pane.visible&&!shiny.material.envMap);
+        assert.ok(!pane.visible);
+        assert.equal(shiny.material.envMap,shown);                // nothing changes until the new picture is there
       }};
     const camera=new T.PerspectiveCamera(65,1,.05,30);
     camera.coordinateSystem=coordinateSystem;
@@ -82,14 +83,18 @@
     assert.equal(calls.length,6);
     showScenery(pane.material);                                 // the scenery waits while the room is shown
     assert.equal(pane.material.envMap,copies.at(-1).texture);
+    shown=copies.at(-1).texture;
     for(let i=0;i<6;i++)probe.draw(position,'night');
     assert.ok(copies.length===made+1&&!copies.at(-1).gone);
     assert.equal(shiny.material.envMap,copies.at(-1).texture);
     assert.equal(probe.draw(position,'other'),true);
-    probe.draw(position,'other',true);
+    probe.draw(position,'other',true);                          // a slow device: simpler glass, the same picture
+    assert.equal(pane.material.envMap,copies.at(-1).texture);
+    assert.equal(pane.material.transmission,0);
+    probe.draw(null,'');
+    shown=null;
     assert.ok(!copies.at(-1).gone);
     assert.equal(water.material.envMap,mirrored);                 // it has a picture of its own
-    assert.equal(pane.material.transmission,0);
     assert.equal(pane.material.envMap,sky);
     assert.equal(pane.material.envMapRotation.y,1);
     assert.equal(pane.material.envMapIntensity,.6);

@@ -201,8 +201,8 @@ const SITE = OUT && (() => { const yard = new T.Group(), roof = new T.Group(), f
     const at = p ? new T.Vector3(M(p.reduce((a, q) => a + q[0], 0) / n), G0 + .7, M(p.reduce((a, q) => a + q[1], 0) / n)) : new T.Vector3(mid[0], G0 + 1, mid[1]);
     const seen = [yard, roof, SKY, ...FL.flatMap(f => ['base', 'slab', 'style', 'site'].map(n => f.g[n]))], was = seen.map(q => q.visible), back = scene.background, fog = scene.fog; for (const q of seen) q.visible = true; for (const q of shines) q.visible = false; scene.background = daylightSky(T, lighting); SKY.tint(scene.background, rend); scene.updateMatrixWorld();
     const maker = new (rend.isWebGPURenderer ? T.WebGPUPMREMGenerator : T.PMREMGenerator)(rend), map = maker.fromScene(scene, 0, .1, 120, { size: 512, position: at }).texture; maker.dispose();
-    seen.forEach((q, i) => { q.visible = was[i]; }); for (const q of shines) q.visible = !plainer; scene.background = back; for (const m of new Set(shines.map(q => q.material))) { m.envMap = map; delete m.userData.scenery; m.needsUpdate = true; } };
-  let plainer = false; const simple = on => { plainer = on; for (const q of shines) q.visible = !on; sea?.simple(on); shade?.simple(on); }; // for a slow device: water without its mirror, and shadows with a plain edge
+    seen.forEach((q, i) => { q.visible = was[i]; }); for (const q of shines) q.visible = !plainer || q.material === kept.shine; scene.background = back; for (const m of new Set(shines.map(q => q.material))) { m.envMap = map; delete m.userData.scenery; m.needsUpdate = true; } };
+  let plainer = false; const simple = on => { plainer = on; for (const q of shines) q.visible = !on || q.material === kept.shine; sea?.simple(on); shade?.simple(on); }; // for a slow device: a sea without its mirror, and shadows with a plain edge
   return { shadows, lightAt, reflect, simple, mirror: () => shines.map(q => [q.visible, !!q.material.envMap]), shaded: (x, y, d) => shade?.at(M(x), M(y), M(d)), yard, roof, outer, belts: yard.children.filter(m => m.name.startsWith('Beyond ')).map(m => [m.name.slice(7), m]), sea: () => !!sea, moving: () => foliage.active() || !!(optics.ripples && kept.ripples),
     flow: dt => {
       if (foliage.active()) foliage.move(dt, optics.breeze);
@@ -602,12 +602,14 @@ const around = r => { if (!r || r.out) return null; const key = F.i + '|' + ROOM
 // what lies out of sight: then nothing is left to prepare while someone turns or walks. tryOut does so for the views of the tour while it loads
 const prepared = new Set(), prepare = show => { const key = [mode, yard, F.i, !!lighting.night, lighting.lamps > 0, $('tSty').checked, $('tLow').checked].join(); if (prepared.has(key)) return show(); prepared.add(key); unculled(show); }; // sight.js leaves nothing out then: see draw
 const unculled = show => { const all = []; scene.traverse(m => { if (m.frustumCulled && (m.isMesh || m.isLine || m.isPoints)) { m.frustumCulled = false; all.push(m); } }); try { show(); } finally { for (const m of all) m.frustumCulled = true; } };
+let plainGlass = false; // glass that became simpler on a slow device stays so, as it would flash each time it changes
 const draw = () => { follow = false; aim(); const own = mode === 'walk';
   if (probe) {
     mirrors.rest(); person.show(false);
     const room = own && roomAt(me.x, me.d);
     const key = [F.i, ROOMS.indexOf(room), lighting.night, $('tSty').checked].join('|');
-    if (probe.draw(room && !room.out ? cam.position : null, key, quality.state().simple)) follow = true;
+    const q = quality.state(); plainGlass = q.simple || plainGlass && q.mode === 'auto';
+    if (probe.draw(around(room)?.eye, key, plainGlass)) follow = true; // from the middle of the room, so that nothing changes while someone walks in it
   }
   if (reflections.draw(own, own && around(roomAt(me.x, me.d)), () => { mirrors.rest(); person.show(false); })) follow = true; person.show(own || ok(me.x, me.d)); mirrors.draw(own, quality.state().simple); if (own && person.near()) person.show(false); sight.without(own && !climb && !ride && !shadowsDue() ? sight.behind(F, cam.position, indoors(cam.position.x * 1000, cam.position.z * 1000)) : [], () => prepare(() => rend.render(scene, cam))); if (follow) dirty = true; };
 // The sea goes on while someone stands and looks at it: outside, on a device that has power to spare, and not faster than 30 pictures a second
