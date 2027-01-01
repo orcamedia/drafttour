@@ -1905,7 +1905,8 @@ class EditorBrowser(unittest.TestCase):
               const m = new T.Mesh(g, new T.MeshStandardMaterial()), one = new T.Mesh(g, m.material); new T.Scene().add(m, one); const all = far(T, [m, one]), ahead = [all.next(), all.next(), all.next()], steps = [], r = 24; for (const d of [5, 17, 15, 13, 36, 34, 17]) { all.look(new T.Vector3(20, 12, d + r)); steps.push(g.index.count / m.geometry.index.count); }
               const shared = m.geometry === one.geometry; all.look(null); return { part: half.index.count / g.index.count, area: area(half) / area(g), solid: fewer(T, box, 2), steps, ahead, shared, whole: m.geometry === g }; }""")
             self.assertEqual([got[k] for k in ('part', 'solid', 'shared', 'whole')], [.5, None, True, True]); self.assertTrue(.8 < got['area'] < 1.2, got); self.assertEqual(got['steps'], [1, 2, 2, 1, 4, 4, 2]); self.assertEqual(got['ahead'], [True, True, False])
-            page.click('[data-m=walk]', timeout=30000); page.evaluate("() => { __view.leafy.forEach(m => { m.position.x += 60; m.matrix.elements[12] += 60; }); }")
+            page.evaluate("() => { __view.leafy.forEach(m => { m.position.x += 60; m.matrix.elements[12] += 60; }); }")        # before the walk, which keeps where each plant stands
+            page.click('[data-m=walk]', timeout=30000)
             page.evaluate("() => { __view.plants.look(null); for (let i = 0; i < 80; i++) __view.draw(); }"); self.assertGreater(page.evaluate('__view.plants.count()'), 0)
             page.click('[data-m=over]'); page.evaluate('__view.draw()'); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
 
