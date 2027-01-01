@@ -16,7 +16,7 @@ import sys
 from shapely.geometry import Point, Polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from drafttour import cabinets, model, models                # noqa: E402
+from drafttour import cabinets, model, models, wall_finishes  # noqa: E402
 
 # mm: (below the first is a problem, below the second could be better). Where they come from is in SKILL.md
 HOB, HOB_FAR, SINK, SINK_FAR = (100, 230), (230, 380), (300, 450), (400, 600)      # worktop beside them: the short side and the long side
@@ -129,7 +129,7 @@ class Design:
         lit = {r.name: self.lights(r) for r in self.f.rooms}
         for r in self.f.rooms:
             if only and only.lower() not in r.name.lower(): continue
-            for part in (self.kitchen, self.living, self.dining, self.sleeping, self.bathroom): part(r)
+            for part in (self.kitchen, self.living, self.dining, self.sleeping, self.bathroom, self.on_walls): part(r)
             self.light(r, lit)
         if not only: self.whole()
         return self.found
@@ -285,6 +285,19 @@ class Design:
             for side in (-1, 1):
                 free = next((far - 5 for far in range(5, 501, 5) if (s := side_strip(t, side, far, (.1, .9))).difference(room.U.buffer(1)).area > 500 or any(s.intersection(o).area > 500 for o in around)), 500)
                 self.rate(room, t.w / 2 + free, *WC_SIDE, 'Middle of the toilet to what is beside it')
+
+    # ---- what hangs on a wall
+    def on_walls(self, room):
+        """Pictures, mirrors and wall lamps in front of the finish of their wall, and not inside it."""
+        for i in self.f.items:
+            if not (known(i).get('hangs') or i.type == 'wall_light') or hangs(i) or not room.U.buffer(60).contains(Point(middle(i))): continue
+            dx, dy = heading(i); x, y = middle(i); deep = (i.area.bounds[2] - i.area.bounds[0]) * abs(dx) + (i.area.bounds[3] - i.area.bounds[1]) * abs(dy); foot = i.opts.get('above_floor') or known(i).get('hangs') or 0; most = 0
+            for f in self.f.wall_finishes:
+                out = max(wall_finishes.KINDS[f.kind][4], wall_finishes.GLOW if f.glow else 0, wall_finishes.BOARD if f.boards else 0) + wall_finishes.OUT.get(f.kind, 0)
+                for x0, y0, x1, y1, low, high in (r[:6] for r in f.runs or ()):
+                    gap = (x - x0) * dx + (y - y0) * dy - deep / 2; a, b = sorted((x0 * abs(dy) + y0 * abs(dx), x1 * abs(dy) + y1 * abs(dx))); at = x * abs(dy) + y * abs(dx)
+                    if abs((x1 - x0) * dx + (y1 - y0) * dy) < 5 and -deep - 60 < gap < out - 2 and a < at < b and low <= foot < high: most = max(most, out - gap)
+            if most > deep / 5: self.say('problem', room, f'{known(i).get("name") or i.model or i.type} hangs {most:.0f} mm inside the finish of its wall. Move it that far into the room')
 
     # ---- light and the whole home
     def lights(self, room):

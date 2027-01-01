@@ -76,7 +76,7 @@ items:                            # model: a realistic piece. at: [x, d] keeps i
   - {type: decor, at: [5650, 7900], above_floor: 1850, model: mid-century/orbit_starburst_chandelier}
   - {type: decor, at: [5650, 7900], above_floor: 745, model: mid-century/orbit_bottle_vases}
   - {type: cabinet, at: [5550, 4740], face: down, model: mid-century/orbit_sideboard}
-  - {type: decor, at: [5550, 4515], face: down, model: mid-century/orbit_framed_prints}
+  - {type: decor, at: [5550, 4543], face: down, model: mid-century/orbit_framed_prints}          # in front of the slats, which stand 29 off the wall
   - {type: decor, at: [6150, 4740], above_floor: 784, model: mid-century/orbit_table_lamp}
   - {type: decor, at: [5050, 4740], above_floor: 784, model: mid-century/orbit_pierced_sculpture}
   # kitchen: tall cabinets and the hob along the wall, and an island with the sink and three seats

@@ -22,6 +22,7 @@ PHOTOS = {kind: (q['name'], q['color'], q['rough'], q['size'], FLAT.get(q['like'
 TWO = {kind: (q['name'], q['color'], q['rough'], q['size'], FLAT[q['like']][4]) for kind, q in tilings.KINDS.items()}         # tiles in two colours
 # These stand out from their backing: battens with a gap between them, a reeded panel, and frames of moulding
 FORMED = dict(slats=('Slats', '#b9966b', .6, 1, 6), fluted=('Fluted panel', '#ddd0bb', .7, 1, 4), panels=('Panelling', '#e7e0d3', .6, 1, 10))
+OUT = dict(slats=23, fluted=12, panels=14)                 # mm that these stand in front of their backing, as viewer/scene.js draws them
 GLOW = 45                                                  # a finish with a glow stands this far off the wall, and the light is behind its ends
 BOARD = 30                                                 # one with round corners or an edge is a board this thick, so that a finish below it stays behind it
 CORNERS = ('top_left', 'top_right', 'bottom_left', 'bottom_right')          # as you look at the wall from the room
