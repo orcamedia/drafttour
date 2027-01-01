@@ -1016,6 +1016,7 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #decorFilter{margin-bottom:8px}
 #decorFilter label{display:flex;align-items:center;font-size:var(--text);white-space:nowrap}
 #decorSearch{width:min(290px,40vw);flex:1 1 auto}
+#decorStars{flex:none;width:auto}      /* as wide as the line and free to shrink, the box had no width at all in Safari's engine */
 #decorTray #catalogList{display:flex;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;gap:10px;padding-bottom:3px}
 #decorTray .catalogTile{flex:0 0 clamp(136px,16vw,190px);scroll-snap-align:start}
 #decorTray #catalogList [data-model]{cursor:pointer;font-size:var(--text)}
@@ -1150,6 +1151,7 @@ main #rail button,main #rail button[id]{min-height:44px}
 #decorDialog .decorPin{width:44px;height:44px}
 footer .zoom button,footer #showKeys,#wallUI button,#decorDialog :is(button,select,input[type=search]){min-width:44px}
 #designFilter,#costBody label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:44px}
+#designFilter>input,#costBody label>input[type=checkbox]{flex:none}      /* a long line of text does not squeeze its box */
 }
 </style>
 <div id="opening" role="status"><i class="turning"></i><span>Opening the project…</span></div><script>window.addEventListener("load",()=>{document.getElementById("opening").hidden=true})</script>

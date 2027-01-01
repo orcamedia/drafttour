@@ -7597,6 +7597,8 @@ class EditorBrowser(unittest.TestCase):
                         narrow = [q for q in found if q.split()[0] in ('#walk', '#elevation')]; found = [q for q in found if q not in narrow]
                         for q in narrow: w, h = map(int, q.split()[1].split('x')); self.assertGreaterEqual(w, 36, (where, q)); self.assertGreaterEqual(h, 44, (where, q))
                     self.assertEqual(found, [], (name, where)); self.assertFalse(wide, (name, where))
+                    squeezed = value("[...document.querySelectorAll('input[type=checkbox],input[type=radio]')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().width<12).map(e=>e.id||e.name)")
+                    self.assertEqual(squeezed, [], (name, where))          # and the taller line of a tick box has not squeezed the box itself
                 self.assertEqual(value("[matchMedia('(pointer:coarse)').matches, getComputedStyle(document.documentElement).getPropertyValue('--ctl-s').trim()]"), [True, '44px'])
                 check('start')
                 self.assertEqual(value("[hint.textContent.includes('Hold a finger still'),hint.scrollHeight<=hint.clientHeight+1&&hint.scrollWidth<=hint.clientWidth+1]"), [True, True], name)      # and what a finger does is said in full
