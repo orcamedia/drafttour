@@ -25,7 +25,7 @@
   const classic=walkGlass(T,{reflections:true},()=>null);
   assert.ok(classic.transparent&&classic.transmission===0);
   const plain=walkGlass(T,{glass:'clear'},()=>null,{isWebGLRenderer:true});          // clear glass lays its reflections over the picture, so that nothing is drawn twice
-  assert.ok(plain.transmission===0&&plain.transparent&&plain.color.getHex()===0&&plain.blending===T.CustomBlending);
+  assert.ok(plain.transmission===0&&plain.transparent&&plain.color.getHex()===0&&plain.side===T.FrontSide&&plain.blending===T.CustomBlending);
   const smoke=walkGlass(T,{glass:'smoke',ior:1.62,thickness:18},()=>null);
   assert.equal(smoke.ior,1.62);
   assert.equal(smoke.thickness,.018);

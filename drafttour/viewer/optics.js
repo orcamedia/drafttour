@@ -42,9 +42,8 @@ function eyeAdapt(from,to,seconds){
 function walkGlass(T,s,original,rend){
   if(!s?.glass&&!s?.reflections)return original();
   if(s.glass==='clear'){
-    const m=laidLight(T,new T.MeshPhysicalMaterial({color:0,roughness:.045,ior:s.ior??1.5,side:T.DoubleSide,
+    const m=laidLight(T,new T.MeshPhysicalMaterial({color:0,roughness:.045,ior:s.ior??1.5,   // a pane is a thin box: one side of it faces the eye
       transparent:true,blending:T.AdditiveBlending,depthWrite:false}),rend);
-    m.forceSinglePass=true;
     Object.assign(m.userData,{pane:true,transmit:false,alpha:1,physical:false});
     return m;
   }
