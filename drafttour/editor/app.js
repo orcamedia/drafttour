@@ -659,6 +659,7 @@ function sceneObjects(live){
     const turn=faces.indexOf(obj.face||'down');
     return {angle:0,above_floor:hangAt(obj,w,h),...obj,id:undefined,finishes:undefined,...(Array.isArray(obj.model)?runFinish(obj):{cloth:clothOf(obj)}),...(obj.parametric?.fronts?roundFinish(obj):{}),lampWatts:DATA.catalog[obj.model]?.lampWatts,past:typeof obj.model==='string'&&DATA.catalog[obj.model]?.past||undefined,lampAt:lampHeight(obj,w,h),...rowOf(obj,turn%2?h:w,turn%2?w:h),x:x+w/2,d:y+h/2,turn,w:turn%2?h:w,l:turn%2?w:h};
   });
+  hangInFront(items);
   const designs=designsOf(plan.windows||[]), corners=windowCorners(plan.windows||[]), free=(plan.windows||[]).some(o=>o.shape)&&curtainFree();
   const windows=(plan.windows||[]).map(o=>{const at=flat(o);return at?{...o,at}:upright(o);})
     .map((o,i)=>({...o,id:undefined,design:designs[i]||undefined,hatch:isHatch(o)?1:undefined,wall:corners[i]?.wall,arch:windowArch(o),form:windowForm(o,free),z0:o.sill??(o.glazed?100:900),z1:windowHeights(o)[1],v:!o.pose&&vertical(o.at)}));

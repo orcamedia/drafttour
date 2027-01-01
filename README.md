@@ -2468,7 +2468,8 @@ wall_finishes:
   or within 60 mm of it. Without a line the finish covers every wall of the room.
 - `kind` is one of the finishes from photos above, or `paint`, `wallpaper`, `tile`, `wood`, `marble`, `concrete`, `slats` (battens with a gap between them),
   `fluted` (a reeded panel) or `panels` (framed panelling). Left out, it is paint. Slats stand 29 mm off the wall, a reeded panel 16
-  and panelling 24: hang a picture or a mirror that much further into the room.
+  and panelling 24. A picture, a mirror or a wall light on that wall is drawn in front of it by itself, in Studio and in the tour. In the plan
+  it stays on the wall, so it follows when the finish changes.
 - `from` and `to` are heights in millimetres above the floor. Left out, the finish runs from the floor to the ceiling.
 - `color` tints it. `scale` is the width of one repeat of a pattern in metres and `rotation` turns it, as for the finish of a level.
 - Wallpaper takes a `pattern`: `stripes`, `lattice`, `grasscloth` or `leaves`. For a paper of your own, give `image` an

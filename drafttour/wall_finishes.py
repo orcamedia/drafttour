@@ -34,6 +34,7 @@ PATTERNS = dict(stripes=.24, lattice=.3, grasscloth=.6, leaves=.9)          # of
 TILES = dict(handmade=1.)                                  # of tiles: tall glazed ones that all differ a little, 16 across and 4 up in one repeat
 FACES = dict(up=(0, -1), down=(0, 1), left=(-1, 0), right=(1, 0))
 NEAR = 60                                                  # a line this close to the face of a wall is on it
+TALL = 300                                                 # what hangs on a wall is at least this tall
 INSIDE = 5                                                 # where the wall behind a face is looked for
 
 
@@ -276,6 +277,24 @@ def data(finishes):
         if f.boards: d['board'] = dict(corners=f.corners, spans=f.boards, **({'edge': EDGES[f.edge]} if f.edge else {}))
         out.append(d)
     return out
+
+
+
+def in_front(item, finishes):
+    """How far a tour moves a piece that hangs on a wall into the room, so that it is in front of the finish there, and which way.
+    It stays where it is in the plan. What goes in by a fifth of its depth or less stays, and by no more than 15 mm for
+    what is thin: tiles are fitted around a hood."""
+    a = math.radians(item['angle'] or 0); x, y = ((0, 1), (1, 0), (0, -1), (-1, 0))[item['turn']]
+    hx, hy = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+    foot, most = item['above_floor'] + item.get('lift', 0), 0
+    for f in finishes:
+        out = f['deep'] + OUT.get(f['kind'], 0)
+        for x0, y0, x1, y1, low, high in (r[:6] for r in f['runs']):
+            long = math.hypot(x1 - x0, y1 - y0); tx, ty = (x1 - x0) / long, (y1 - y0) / long; px, py = item['x'] - x0, item['d'] - y0
+            if hy * tx - hx * ty < .99: continue           # it hangs on another wall
+            u, gap = px * tx + py * ty, py * tx - px * ty - item['l'] / 2
+            if -NEAR < gap < out and u + item['w'] / 2 > 10 and u - item['w'] / 2 < long - 10 and low < foot + TALL and foot < high: most = max(most, out - gap)
+    return (most, hx, hy) if most > (item['l'] / 5 if item['l'] > 200 else min(15, item['l'] / 5)) else (0, hx, hy)
 
 
 def on_plan(f, door_height, inset=40):

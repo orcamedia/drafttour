@@ -66,7 +66,7 @@ def write(m, out, studio=None, home=None, profile=None, *, pwa=False):
     data['tilings'] = tilings.KINDS
     data['floorKeys'] = model.KEYS['floor'].split()
     data['railings'] = dict(types=railings.TYPES, words=railings.WORDS, width=railings.WIDTH, height=railings.HEIGHT, lowest=railings.LOWEST, highest=railings.HIGHEST, inset=railings.INSET, near=railings.NEAR, short=railings.SHORT)
-    data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
+    data['wallFinishes'] = dict(kinds=wall_finishes.KINDS, flat=list(wall_finishes.FLAT), patterns=wall_finishes.PATTERNS, tiles=wall_finishes.TILES, glow=wall_finishes.GLOW, board=wall_finishes.BOARD, corners=wall_finishes.CORNERS, radius=wall_finishes.ROUND, edges=wall_finishes.EDGES, out=wall_finishes.OUT, tall=wall_finishes.TALL, near=wall_finishes.NEAR, inside=wall_finishes.INSIDE)
     own = lightfiles.patterns()
     data['lightFiles'], data['lightPatterns'], data['lightRules'] = {k: q for k, q in m.light_files.items() if q is not own.get(k)}, own, dict(v=lightfiles.V, around=lightfiles.AROUND, most=lightfiles.MOST, takes=lightfiles.TAKES)
     data['shopfront'] = dict(kinds=shopfront.KINDS, lit=shopfront.LIT, weights=shopfront.WEIGHTS, sign=shopfront.SIGN, limits=shopfront.LIMITS, longest=shopfront.LONGEST, head=shopfront.HEAD, letters=shopfront.letters())
