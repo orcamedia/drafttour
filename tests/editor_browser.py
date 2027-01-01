@@ -1244,7 +1244,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
 
     def test_sky_and_the_mirror_of_the_water(self):
-        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, but not on Fast."""
+        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, also on Fast: a pool without it looks empty."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.LEVELS, home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
@@ -1252,7 +1252,7 @@ class EditorBrowser(unittest.TestCase):
             for name in ('tour.html', 'baked.html'):
                 with self.subTest(name):
                     visit(name); sky = lambda: page.evaluate('__view.sky()'); page.select_option('#quality', 'high'); self.assertFalse(sky()[0]); page.click('[data-m=out]'); page.wait_for_function('__view.sky()[0]'); day = sky()[1]
-                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[False, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
+                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
                     if name == 'tour.html': page.click('#viewNight'); page.wait_for_function('b=>__view.sky()[1][1]<b/4', arg=day[1])
             self.assertEqual(errors, []); browser.close()
 
