@@ -101,7 +101,7 @@ async function catalogThumbnail(gl,name){
     const size=box.getSize(new T.Vector3()),half=Math.max(size.y,size.x*.75)*.54;
     camera.left=-half*4/3;camera.right=-camera.left;camera.top=half;camera.bottom=-half;
     camera.updateProjectionMatrix();
-    gl.render(world,camera);
+    drawWorld(gl,world,camera);
     return gl.domElement.toDataURL('image/webp',.87);
   }finally{
     world.remove(group);

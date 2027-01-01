@@ -28,6 +28,8 @@ touchHandlers.pointerup(finger(2,220));
 $('fit').click();
 // A pinch in the 3D view cancels a pending object tap or move.
 canvas.addEventListener=(event,fn)=>touchHandlers[event]=fn;
+modelLevel=e=>[cx+(e.clientX-60)/zoom,cy];               // one mm for each pixel, seen from above
+viewArea=()=>[-1e6,-1e6,1e6,1e6];
 setupPinch(canvas);
 touchHandlers.pointerdown(finger(3,20));
 modelDrag={id:3,hit:'items-0'};
@@ -35,6 +37,11 @@ orbit={id:3};
 touchHandlers.pointerdown(finger(4,120));
 assert.equal(modelDrag,null);
 assert.equal(orbit,null);
+const pinched=modelLevel({clientX:70})[0];
+touchHandlers.pointermove(finger(4,220));
+assert.equal(zoom,2);
+assert.ok(Math.abs(modelLevel({clientX:120})[0]-pinched)<1e-6,'what was between the fingers stays between them');
+$('fit').click();
 touchHandlers.pointercancel(finger(3,20));
 touchHandlers.pointerup(finger(4,120));
 $('projectsDialog').close=()=>{};

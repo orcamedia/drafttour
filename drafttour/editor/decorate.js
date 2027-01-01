@@ -59,7 +59,7 @@ function decorCamera(aspect){
   const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
   const r=.59*Math.max((wide*c+deep*s)/aspect,(deep*c+wide*s)*.84+1.1)/zoom;
   const eye=new THREE.OrthographicCamera(-r*aspect,r*aspect,r,-r,.01,span/100);
-  const dist=span/500,i=(x+b)/2000,j=(y+d)/2000;
+  const dist=span/500,[i,j]=viewCentre().map(v=>v/1000);
   eye.position.set(i+dist*Math.sin(angle),dist*1.5+.5,j+dist*Math.cos(angle));
   eye.lookAt(i,.5,j);
   return eye;
@@ -204,7 +204,7 @@ function decorRoom(refit=true){
   const room=state.room=plan.rooms[Number($('decorRoom').value)];
   state.bounds=bounds(roomRings(room).flat());
   if(refit){
-    zoom=1;
+    zoom=1;viewShift=[0,0];
     $('decorUse').value=WET_ROOMS.test(room.name)?'Bathroom':inferUse(room.name)||'General';
   }
   pick([]);
@@ -301,6 +301,6 @@ function setupDecorate(){
     decorPins();
     decorChoose(state.layouts[state.index][0]);
   };
-  $('decorFit').onclick=()=>{zoom=1;angle=-.32;paint();};
-  $('decorScene').onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.1:1/1.1);};
+  $('decorFit').onclick=()=>{zoom=1;viewShift=[0,0];angle=-.32;paint();};
+  $('decorScene').onwheel=wheelZoom;
 }

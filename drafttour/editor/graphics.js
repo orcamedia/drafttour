@@ -1,3 +1,9 @@
+// Three prepares every object again for a camera it has not seen, and keeps what it made for the ones before.
+// So a scene is always drawn with the same camera, moved to where the new one is.
+function drawWorld(renderer,world,camera){
+  const kept=world.userData.cameras??={},eye=kept[camera.type]??=new camera.constructor();
+  renderer.render(world,eye.copy(camera));
+}
 // Studio renders on demand. Count at most one draw per display frame, and
 // sample a short stretch of idle frames to detect a throttled display.
 function setupPreviewGraphics(){

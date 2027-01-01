@@ -60,6 +60,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 #fields .row:has(#copyThis)>button{padding-inline:4px}#pickSeveral,#pasteHere{width:100%;margin:6px 0 10px}#pasteHere{margin-top:0;overflow-wrap:anywhere}
 #pickSeveral.active{background:var(--sand-11);color:var(--sand-100)}
+#opening,#viewBusy{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:600}
+#opening{position:fixed;inset:0;z-index:99;background:var(--sand-95)}
+#viewBusy{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:10px;background:var(--sand-100);color:var(--sand-11);box-shadow:0 4px 18px var(--sand-11-s25);pointer-events:none}
+#opening[hidden],#viewBusy[hidden]{display:none}
+.turning{width:20px;height:20px;border-radius:50%;border:3px solid var(--sand-85);border-top-color:var(--walnut-60);animation:turning .8s linear infinite}
+@keyframes turning{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.turning{animation-duration:3s}}
 #planMenu{position:fixed;z-index:60;min-width:190px;padding:5px;background:var(--sand-100);border:1px solid var(--sand-75);border-radius:8px;box-shadow:0 8px 28px var(--sand-11-s33);display:flex;flex-direction:column;gap:1px}
 #planMenu[hidden]{display:none}
 #planMenu button{display:flex;justify-content:space-between;gap:18px;align-items:center;min-height:32px;padding:4px 10px;border:0;border-radius:5px;background:none;text-align:left;font-weight:500}
@@ -1008,6 +1015,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 #capWork:has(#capLive:not([hidden])) #capPasses{display:none}
 }
 </style>
+<div id="opening" role="status"><i class="turning"></i><span>Opening the project…</span></div><script>window.addEventListener("load",()=>{document.getElementById("opening").hidden=true})</script>
 <header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="tourMenu" aria-expanded="false" aria-controls="tourActions">Tour ▾</button><div id="tourActions"><button id="buildFiles" hidden>Build files</button><button id="generateTour">Generate Tour</button><button id="downloadTour">Download Tour</button><button id="publishTour">Publish &amp; Share</button></div></header>
 <dialog id="captureDialog" aria-labelledby="capTitle">
@@ -1392,6 +1400,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide the panel" title="Hide the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="decorate" aria-haspopup="dialog">Decorate</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
 <button id="undo" title="Undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5h9a6 6 0 0 1 0 12H10"/></svg><span>Undo</span></button><button id="redo" title="Redo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 5 20 9.5 15.5 14M19.5 9.5h-9a6 6 0 0 0 0 12H14"/></svg><span>Redo</span></button></nav>
 <div id="stage" tabindex="0" role="group" aria-label="Plan workspace. Arrow keys move a selection. Escape cancels a drag or clears selection."><svg id="drawing" xmlns="http://www.w3.org/2000/svg" aria-label="Editable floor plan"></svg><canvas tabindex="0" aria-label="3D cutaway, drag to orbit" id="model" hidden></canvas>
+<div id="viewBusy" role="status" hidden><i class="turning"></i><span>Preparing the 3D view…</span></div>
 <svg id="modelInk" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none"></svg>
 <svg id="wallDrawing" xmlns="http://www.w3.org/2000/svg" aria-label="One wall from the front" style="display:none"></svg>
 <svg id="pieceGhost" hidden aria-hidden="true"></svg>

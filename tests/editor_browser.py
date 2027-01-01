@@ -340,6 +340,63 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_one_camera(self):
+        """Turning the model and looking around in Walk draw with the camera of the frame before. With a new one, three prepares the whole house again for each frame."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright, drawn=True); html = Path(folder) / 'edit.html'
+            editor.write(model.load(Path(__file__).resolve().parents[1] / 'projects/_starter/plan.yaml'), html)
+            page = browser.new_page(viewport=dict(width=1100, height=700)); page.goto(html.as_uri())
+            for button, move in (('#preview', 'angle+=.1'), ('#decorate', 'angle+=.1'), ('#walk', 'view.yaw+=.1')):
+                page.click(button); page.wait_for_function('scene&&renderer&&!canvas.hidden&&!walkTimer&&!viewWait', timeout=30000)     # the view before stays for a moment
+                seen = page.evaluate("""move => { const draw = renderer.render, eyes = new Set(), places = new Set();
+                    renderer.render = (world, eye) => { if (world === scene) { eyes.add(eye); places.add(eye.quaternion.toArray().join()); } };
+                    try { for (let i = 0; i < 3; i++) { eval(move); paint(); } } finally { renderer.render = draw; }
+                    return [eyes.size, places.size]; }""", move)
+                self.assertEqual(seen, [1, 3], button)
+                if button == '#decorate': page.get_by_role('button', name='Done').first.click()
+            browser.close()
+
+    def test_moving_in_3d(self):
+        """The 3D views zoom to the pointer and slide, a right-click there has a menu, a sign says that a view is being made, and Walk goes out into the garden."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            browser = launch(playwright, drawn=True); html, errors = Path(folder) / 'edit.html', []
+            editor.write(model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml'), html)
+            page = browser.new_page(viewport=dict(width=1100, height=800)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            expect(page.locator('#opening')).to_be_hidden()
+            ready = lambda: page.wait_for_function('scene&&!viewWait&&$("viewBusy").hidden', timeout=30000)
+            shown = page.evaluate("""() => new Promise(done => { new MutationObserver((_, me) => { me.disconnect(); done([$('viewBusy').hidden, scene ?? null]); }).observe($('viewBusy'), {attributes: true}); $('preview').click(); })""")
+            self.assertEqual(shown, [False, None]); ready()                    # the sign is there before the work starts
+
+            box = page.locator('#model').bounding_box(); far = [round(box['x'] + box['width'] * .75), round(box['y'] + box['height'] * .35)]
+            under = lambda level: page.evaluate('([x,y,z])=>modelLevel({clientX:x,clientY:y},z)', [*far, level])
+            for button, level, centre in ((None, 0, '[cx,cy]'), ('#fromOutside', 1000, 'viewShift'), ('#decorate', 500, 'viewShift')):
+                if button: page.click(button); ready()
+                if button == '#decorate': box = page.locator('#model').bounding_box(); far = [round(box['x'] + box['width'] * .6), round(box['y'] + box['height'] * .45)]
+                page.mouse.move(*far); before = under(level)
+                for _ in range(4): page.mouse.wheel(0, -100)
+                page.wait_for_function('zoom>1.4')
+                for a, b in zip(before, under(level)): self.assertAlmostEqual(a, b, delta=1)
+                was = page.evaluate(centre); page.mouse.down(button='right'); page.mouse.move(far[0] - 60, far[1] - 30, steps=4); page.mouse.up(button='right')
+                self.assertNotEqual(page.evaluate(centre), was); self.assertTrue(page.evaluate('$("planMenu").hidden'))     # a slide is not a click
+                if button == '#fromOutside': page.click('#justRooms'); ready()
+            does = lambda: page.evaluate("[...document.querySelectorAll('#planMenu [data-do]')].map(b=>b.dataset.do)")
+            page.click('#decorFit'); page.mouse.click(*far, button='right'); self.assertIn('zoomHere', does()); page.keyboard.press('Escape'); page.click('#decorDone'); ready()
+
+            page.click('#fit')
+            spot = page.evaluate("""() => { const room = plan.rooms.find(r => freeSpot(roomCentre(r), r)), [x, y] = freeSpot(roomCentre(room), room), r = canvas.getBoundingClientRect(), eye = cutawayCamera(r.width / r.height);
+                eye.updateMatrixWorld(); const v = new THREE.Vector3(x / 1000, 0, y / 1000).project(eye); return [r.left + (1 + v.x) * r.width / 2, r.top + (1 - v.y) * r.height / 2]; }""")
+            page.mouse.click(*spot, button='right'); self.assertLessEqual({'standHere', 'zoomHere', 'fitView', 'showPlan'}, set(does()))
+            page.click('#planMenu [data-do="standHere"]'); page.wait_for_function('walking&&scene&&!walkTimer&&!viewWait&&view', timeout=30000)
+            self.assertFalse(page.evaluate('inYard()'))
+
+            name = page.evaluate('outsideNames()[0]'); page.select_option('#jump', label=name)
+            page.wait_for_function('inYard()&&scene?.userData.yard===true&&!viewWait', timeout=30000)
+            door = page.evaluate("""() => { const [x, y, b, d] = upright(plan.doors.find(d => d.outside)).at, across = b - x > d - y, at = [(x + b) / 2, (y + d) / 2], step = k => across ? [at[0], at[1] + k] : [at[0] + k, at[1]];
+                const free = [-900, 900].map(k => canStray(...step(k))); return [free, canStray(...at), canStand(...at)]; }""")
+            self.assertEqual(door, [[True, True], True, False])                  # through the open door
+            page.evaluate('setView(freeSpot(roomCentre(plan.rooms[0])));paintWalk()'); page.wait_for_function('scene?.userData.yard===false&&!viewWait', timeout=30000)
+            self.assertEqual(errors, []); browser.close()
+
     def test_pool_types(self):
         """A pool of every type, with its steps where one wants them. What does not fit is said, and what is saved can be built and mirrored."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
@@ -1022,7 +1079,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#preset-Sunset')
             self.assertNotEqual(morning, canvas.screenshot())
             page.click('#walk')
-            page.wait_for_function('walking && scene.userData.daylight.sun.shadow.map !== null && !walkTimer')
+            page.wait_for_function('walking && !!scene && scene.userData.daylight.sun.shadow.map !== null && !walkTimer')
             page.locator('#light-exposure').press('ArrowRight')
             expect(page.locator('#read-exposure')).to_have_text('109%')
             page.click('#undo')
@@ -2299,7 +2356,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertAlmostEqual(page.evaluate('ceilingOver([5001,4000],0)'), 2700)
             self.assertAlmostEqual(page.evaluate('ceilingOver([4999,4000],0)'), 6600, delta=2)
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             while page.is_enabled('#undo'): page.click('#undo')
             self.assertEqual(page.evaluate('yaml()'), before)
             self.assertEqual(errors, [])
@@ -2406,7 +2463,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('[stairInput().up,stairInput().leave,stairInput().turn]'), ['left', 'down', 'right'])
             page.click('#closeLevels')
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertTrue(page.evaluate('setView(M.stairs[0].foot)'))
             page.evaluate('updateWalk()')
             page.click('#crossLevel')
@@ -2549,7 +2606,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['floors'], 2)
             page.click('#closeLevels')
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertTrue(page.evaluate('setView(liftsOn()[0].front)'))
             page.evaluate('updateWalk()')
             expect(page.locator('#crossLevel')).to_have_text('Take the lift to Middle')
@@ -2625,7 +2682,7 @@ class EditorBrowser(unittest.TestCase):
                 self.assertEqual([[round(h) for h in s] for s in a['steps']], [[round(g.h) for g in s.winders] for s in f.stairs])
             page.click('#closeLevels')
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertTrue(page.evaluate('setView([5500,3900])'))
             page.evaluate('updateWalk()')
             page.click('#crossLevel')                          # up in the lift, and out on the first side that opens there
@@ -7109,7 +7166,7 @@ class EditorBrowser(unittest.TestCase):
 
             page.set_default_timeout(30000)                    # Walk takes a while to start on a computer without a graphics card
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertEqual(page.evaluate('scene.userData.materials.filter(m=>m.userData.patterned).map(m=>!!m.map)'), [True])     # the leaves are on the walls
             page.click('#layer-wallfinish')                    # and Walk follows a finish that is changed meanwhile
             page.evaluate("edit(()=>{plan.wall_finishes[0]={...plan.wall_finishes[0],color:'#ff0000'};})")
@@ -7220,7 +7277,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#hint')).to_have_text('Railing 1 is deleted')
             page.set_default_timeout(30000)                    # the first picture of Walk takes a slow machine more than five seconds
             page.click('#walk')
-            page.wait_for_function('walking && !walkTimer')
+            page.wait_for_function('walking && !walkTimer && !!scene')
             self.assertEqual(errors, [])
             browser.close()
 
