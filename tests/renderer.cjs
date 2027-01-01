@@ -16,6 +16,7 @@ async function start(mode,options={}){
     constructor({canvas}){
       assert.equal(canvas,original);
       calls.push('webgl');
+      if(mode.includes('no webgl'))throw Error('no context');
       this.domElement=canvas;
       this.shadowMap={};
     }
@@ -29,15 +30,15 @@ async function start(mode,options={}){
     }
     async init(){
       original.hidden=true;
-      if(mode==='failed')throw Error('device unavailable');
-      this.backend={isWebGPUBackend:mode!=='internal'};
+      if(mode.includes('failed'))throw Error('device unavailable');
+      this.backend={isWebGPUBackend:!mode.includes('internal')};
     }
     dispose(){calls.push('dispose');}
   }
   const create=vm.runInNewContext(source+'\ncreateRenderer',{
-    THREE:{WebGLRenderer,WebGPURenderer},navigator:{gpu:mode!=='missing'},
-    URLSearchParams,location:{search:mode==='forced'?'?renderer=webgl':''},console:{warn(){}},
-    reflectionStudio(_,r){if(mode==='environment' && r.backend)throw Error('PMREM failed');return {texture:1};}
+    THREE:{WebGLRenderer,WebGPURenderer},navigator:{gpu:!mode.includes('missing')},
+    URLSearchParams,location:{search:mode.startsWith('?')?mode.split(' ')[0]:''},console:{warn(){}},
+    reflectionStudio(_,r){if(mode.includes('environment') && r.backend)throw Error('PMREM failed');return {texture:1};}
   });
   const {renderer,environment}=await create(original,options);
   assert.equal(renderer.domElement,original.next||original);
@@ -46,10 +47,18 @@ async function start(mode,options={}){
   return [renderer.domElement.dataset.renderer,...calls];
 }
 (async()=>{
-  assert.deepEqual(await start('ready',{studio:true}),['webgpu','webgpu']);
-  assert.deepEqual(await start('internal'),['webgl','webgpu']);
-  for(const mode of ['failed','environment'])
-    assert.deepEqual(await start(mode,{studio:true}),['webgl','webgpu','dispose','webgl']);
-  for(const mode of ['missing','forced'])assert.deepEqual(await start(mode),['webgl','webgl']);
-  assert.deepEqual(await start('ready',{webgl:true}),['webgl','webgl']);
+  const ask='?renderer=webgpu';
+  // WebGL 2 first, also where the browser has WebGPU
+  for(const mode of ['ready','missing','?renderer=webgl'])assert.deepEqual(await start(mode,{studio:true}),['webgl','webgl']);
+  // WebGPU where the address asks for it, and WebGL 2 where that fails
+  assert.deepEqual(await start(ask,{studio:true}),['webgpu','webgpu']);
+  assert.deepEqual(await start(ask+' internal'),['webgl','webgpu']);
+  for(const mode of [' failed',' environment'])
+    assert.deepEqual(await start(ask+mode,{studio:true}),['webgl','webgpu','dispose','webgl']);
+  assert.deepEqual(await start(ask+' missing'),['webgl','webgl']);
+  assert.deepEqual(await start(ask,{webgl:true}),['webgl','webgl']);
+  // WebGPU where WebGL 2 does not start, but not where only WebGL 2 will do
+  assert.deepEqual(await start('no webgl'),['webgpu','webgl','webgpu']);
+  for(const [mode,options] of [['no webgl missing'],['no webgl failed'],['?renderer=webgl no webgl'],['no webgl',{webgl:true}]])
+    await assert.rejects(start(mode,options),/no context/);
 })().catch(error=>{console.error(error);process.exitCode=1;});

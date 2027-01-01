@@ -44,6 +44,7 @@ class Quality(unittest.TestCase):
     def visit(self, g, page):
         g.goto((self.home / page).as_uri())
         g.wait_for_function("!!window.__kit && !document.getElementById('say').textContent.includes('Loading')")
+        g.evaluate('() => window.tourReady')
 
     state = staticmethod(lambda g: g.evaluate('__kit.quality()'))
     wide = staticmethod(lambda g: g.evaluate("document.getElementById('c').width / document.getElementById('c').clientWidth"))

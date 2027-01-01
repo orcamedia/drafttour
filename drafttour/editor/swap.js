@@ -59,7 +59,7 @@ function swapped(o,name,sameSize){
   const base=item.above_floor??hangAt(item,W,D),at={x,y,w:r,h:s,angle},now=modelFootprint(o,w,d,angle,'centre');
   const problem=modelFit(at,walkObstacles('wall',obj),base,tall,now);
   if(problem) return {error:base+tall>ceilingOver([x,y])+.01?'it is too high for this ceiling':'there is a wall, a door or a window in the way'};
-  const over=!(meta.hangs||meta.rests||item.type==='rug'||item.type==='decor'||item.walk_through)&&modelFit(at,walkObstacles(true,obj),base,tall,now);
+  const over=!(meta.hangs||meta.rests||item.type==='rug'||item.type==='decor'||hasTrunk(item)||item.walk_through)&&modelFit(at,walkObstacles(true,obj),base,tall,now);
   return {item,note:over?'It touches another piece. Drag one of them away.':''};
 }
 // What stands on a piece, and what stands on that: [index, height above the top it stands on]

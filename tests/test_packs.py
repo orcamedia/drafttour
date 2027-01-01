@@ -19,7 +19,7 @@ from unittest import mock
 
 import yaml
 
-from drafttour import editor, model, models, packs, places, studio, symbols, web
+from drafttour import editor, layoutcheck, model, models, packs, places, studio, symbols, web
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'projects/_starter/plan.yaml'
@@ -369,6 +369,20 @@ class Offered(unittest.TestCase):
                                          capture_output=True, text=True, encoding='utf-8', check=True).stdout)
         for want, ring in zip(spots, said):
             for k in (0, 1): self.assertAlmostEqual(sum(p[k] for p in ring) / len(ring), want[k], delta=1)
+
+    def test_visitors_walk_under_a_tree(self):
+        """A tree is a plant whose list says where its trunk stands. Only that is in the way: of a plant without one, all of it is."""
+        self.offer(stool=CHAIR, bush=CHAIR)
+        wide, _, deep = models.unpack(CHAIR)['size']; self.say('stool', type='plant', posts=[[wide / 4, 0, 30]]); self.say('bush', type='plant')
+        packs.download('kit'); self.plan('kit/stool', 'kit/bush'); file = self.home / 'plan.yaml'; file.write_text(re.sub('type: (chair|shelf)', 'type: plant', file.read_text(encoding='utf-8')), encoding='utf-8')
+        m = model.load(file); tree, bush = m.items; [trunk] = model.posts(tree)
+        self.assertEqual((tree.type, tree.solid, bush.type, bush.solid), ('plant', False, 'plant', True))
+        self.assertLess(trunk.difference(m.blocks).area, 1); self.assertAlmostEqual(tree.area.intersection(m.blocks).area, trunk.area, delta=1)
+        solid = layoutcheck.Floor(m).solid; self.assertAlmostEqual(tree.area.intersection(solid).area, trunk.area, delta=1); self.assertLess(bush.area.difference(solid).area, 1)
+        walk = (Path(model.__file__).parent / 'editor/walk.js').read_text(encoding='utf-8'); line = next(s for s in walk.splitlines() if s.startswith('const hasTrunk'))
+        ask = "[['plant','kit/stool'],['plant','kit/bush'],['chair','kit/stool'],['plant']].map(([type,model])=>hasTrunk({type,model}))"
+        said = subprocess.run(['node', '-e', f'const DATA={json.dumps(dict(catalog=packs.shown()))};{line}\nconsole.log(JSON.stringify({ask}))'], capture_output=True, text=True, encoding='utf-8', check=True).stdout
+        self.assertEqual(json.loads(said), [True, False, False, False])
 
     def test_a_lamp_of_a_collection_gives_light(self):
         """What the list says of a lamp reaches the plan, the tour and the editor, and its bulb and shade can glow."""

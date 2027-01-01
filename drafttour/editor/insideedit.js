@@ -108,7 +108,7 @@ function insideStart(o,hit,e){
   const z=walking?Math.min(hit.z,walkCamera(1).position.y*1000-200):hit.z;
   const at=modelLevel(e,z);
   if(!at||o.points)return;
-  const obj=o.obj,free=obj.walk_through||obj.type==='rug'||obj.type==='decor'||DATA.catalog[obj.model]?.hangs||DATA.catalog[obj.model]?.rests;
+  const obj=o.obj,free=obj.walk_through||obj.type==='rug'||obj.type==='decor'||hasTrunk(obj)||DATA.catalog[obj.model]?.hangs||DATA.catalog[obj.model]?.rests;
   const other=records().filter(q=>q.key==='items'&&q.i!==o.i&&!q.obj.walk_through&&q.obj.type!=='rug'&&!q.points);
   // Only straight, axis-aligned faces are magnetic. Slanted faces are
   // still checked for collisions using their actual polygon.

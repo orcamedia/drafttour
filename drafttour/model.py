@@ -120,7 +120,7 @@ def along(line):
 
 
 def posts(i):
-    """Where a piece that one walks under stands on the ground, such as the poles of a pergola, as its list says. Otherwise nothing."""
+    """Where a piece that one walks under stands on the ground, such as the poles of a pergola or the trunk of a tree, as its list says. Otherwise nothing."""
     meta = models.entry(i.model) if i.model else {}
     if not meta.get('posts') or (i.opts.get('above_floor') or 0) > 0 or i.through: return []
     kx, kz = i.w / meta['size'][0], i.l / meta['size'][2]; c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[i.turn]
@@ -965,7 +965,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
             behind = rotate(LineString([back[:2], back[2:]]), angle, mid).buffer(60)
             if any(win.sill < 900 + opts['splashback'] and shape_of(win).intersection(behind).length > 100 for win in m.windows): warn.append(f'{w} ({t}): its splashback covers part of a window. Give splashback a lower height')
         m.items.append(NS(type=t, at=at, x=(at[0] + at[2]) / 2, d=(at[1] + at[3]) / 2, w=b if r % 2 else a, l=a if r % 2 else b,
-                          turn=r, angle=angle, through=bool(o.get('walk_through')), hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor', 'wall_light') or got and hangs or o.get('walk_through'))))
+                          turn=r, angle=angle, through=bool(o.get('walk_through')), hang=tall if got and hangs == 'ceiling' and 'above_floor' not in o else None, model=str(o['model']) if got else None, files=files, area=rotate(area, angle, mid), opts=opts, added=added, solid=not (added or t in ('rug', 'decor', 'wall_light') or got and (hangs or t == 'plant' and models.entry(str(o['model'])).get('posts')) or o.get('walk_through'))))
 
     if bad: stop()
     doors.in_partitions(m, raw.get('doors') or [], unary_union(m.wall_boxes + slanted))
@@ -1414,7 +1414,7 @@ def load_floor(raw, path, title='', below=None, last=True, height=None, home=Non
                 if cell_at(r.stand) in seen and close(r.stand) in left:
                     warn.append(f'room "{r.name}": an open door closes off the way from the start. Turn the door to open the other way, or leave more room beside it')
     if m.uneven:
-        warn += [f'{i.type} near {i.x:.0f}, {i.d:.0f}: it stands on two heights of the floor. Move it to one of them' for i in m.items if i.type not in ('rug', 'decor') and not i.hang and not i.opts.get('above_floor') and floorlevels.lift(m, i)[1]]
+        warn += [f'{i.type} near {i.x:.0f}, {i.d:.0f}: it stands on two heights of the floor. Move it to one of them' for i in m.items if i.type not in ('rug', 'decor') and not posts(i) and not i.hang and not i.opts.get('above_floor') and floorlevels.lift(m, i)[1]]
         warn += [f'the floor drops {h} mm near {x}, {d}, and no railing stands there' for h, x, d in floorlevels.falls(m)]
     m.runs, last = [], False                                # run lengths, blocked first
     for c in cells:

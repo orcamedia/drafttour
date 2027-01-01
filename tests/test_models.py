@@ -280,5 +280,21 @@ class ModelTests(unittest.TestCase):
         self.load(type='table', at=[2000, 3000, 3600, 3800], model=None, seats=0)
 
 
+@unittest.skipUnless(shutil.which('node'), 'Node is needed to join the parts')
+class PlainParts(unittest.TestCase):
+    def test_parts_with_only_a_colour_are_one_thing_to_draw(self):
+        """They keep their colours, every corner keeps its own light, and what has a picture, a palette colour or another shine stays apart."""
+        js = """const T=require('./drafttour/vendor/three.min.js'),{joinPlain}=require('./drafttour/viewer/things.js');
+          const shape=(n,x)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3).fill(x),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*3).fill(1),3));g.setIndex(new T.BufferAttribute(Uint16Array.from({length:n},(_,i)=>i),1));return g;};
+          const one=new T.Matrix4(),two=new T.Matrix4(),parts=[[3,{c:'#ff0000'}],[6,{c:'#ffffff',map:'x'}],[3,{c:'#0000ff'}],[3,{c:'#00ff00',dye:'oak'}],[3,{c:'#00ff00',r:.2}],[6,{c:'#808080'}]].map(([n,p],k)=>({geo:shape(n,k),p:{n,r:.6,m:0,...p},k}));
+          const things=[one,two].flatMap(matrix=>parts.map(q=>({g:'base',name:'palm',matrix,...q}))),out=joinPlain(T,things,{}),light=things.flatMap((t,i)=>Array(t.p.n).fill(i));
+          console.log(JSON.stringify({many:out.length,shared:out[0].geo===out[4].geo,apart:out[0].matrix===one&&out[4].matrix===two,all:out.reduce((a,t)=>a+t.p.n,0)===light.length,
+            right:out.every(t=>t.runs.every(([from,to,n])=>Array.from({length:n},(_,i)=>things[light[from+i]].geo.attributes.position.getX(0)===t.geo.attributes.position.getX(to+i)).every(Boolean))),
+            colours:[0,3,6].map(i=>[0,1,2].map(k=>+out[0].geo.attributes.color.array[i*3+k].toFixed(2))),corners:Array.from(out[0].geo.index.array),tinted:out.map(t=>t.p.tinted||0)}))"""
+        r = subprocess.run(['node', '-e', js], capture_output=True, text=True, encoding='utf-8', cwd=ROOT); self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout), dict(many=8, shared=True, apart=True, all=True, right=True, colours=[[1, 0, 0], [0, 0, 1], [.22, .22, .22]], corners=list(range(12)), tinted=[1, 0, 0, 0] * 2))
+        page = (ROOT / 'drafttour/viewer/app.js').read_text(encoding='utf-8'); self.assertIn('joinPlain(T, f.TH', page); self.assertIn('p.tinted && { vertexColors: true }', page)
+
+
 if __name__ == '__main__':
     unittest.main()

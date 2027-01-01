@@ -623,7 +623,7 @@ class EditorBrowser(unittest.TestCase):
             for name in ('Roof', 'Outer walls', 'Ground', 'Pools', 'Fence', 'Pool on floor 2'): self.assertIn(name, names)
             tour = Path(folder) / 'tour.html'; tour.write_text(page.evaluate('offlineTour()'), encoding='utf-8')
             other = browser.new_page(viewport=dict(width=900, height=600)); other.on('pageerror', lambda e: errors.append(str(e))); other.goto(tour.as_uri())
-            other.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000)
+            other.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000); other.evaluate('window.tourReady')
             other.click('#mOut', timeout=30000); expect(other.locator('#mOut')).to_have_attribute('aria-pressed', 'true')
             self.assertEqual(other.evaluate('__kit.tour()')['bad'], [])
             pool = next(p for p in m.outside.data['pools'] if p.get('level') is None); ring = Polygon(pool['water'][0][0]); spot = ring.representative_point()
@@ -725,7 +725,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual((m.warnings, m.tour), ([], ['Room', 'Garden', 'Pool']))
             browser, errors = launch(runtime, drawn=True), []
             page = browser.new_page(viewport=dict(width=1000, height=700)); page.on('pageerror', lambda e: errors.append(str(e)))
-            page.goto(page_file.as_uri()); page.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000)
+            page.goto(page_file.as_uri()); page.wait_for_function("window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=30000); page.evaluate('window.tourReady')
             page.click('#mOut')
             expect(page.locator('#mOut')).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('#bMeas')).to_be_hidden()
@@ -1262,7 +1262,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('[data-m=out]'); self.assertEqual(errors, []); browser.close()
 
     def test_sky_and_the_mirror_of_the_water(self):
-        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, but not on Fast."""
+        """Whoever walks or looks at the outside sees a sky, darker at night. Water mirrors what is around it, with and without calculated light, also on Fast: a pool without it looks empty."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=800, height=600)); page.on('pageerror', lambda e: errors.append(str(e)))
             page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.LEVELS, home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
@@ -1270,7 +1270,7 @@ class EditorBrowser(unittest.TestCase):
             for name in ('tour.html', 'baked.html'):
                 with self.subTest(name):
                     visit(name); sky = lambda: page.evaluate('__view.sky()'); page.select_option('#quality', 'high'); self.assertFalse(sky()[0]); page.click('[data-m=out]'); page.wait_for_function('__view.sky()[0]'); day = sky()[1]
-                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[False, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
+                    self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'fast'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]]); page.select_option('#quality', 'high'); self.assertEqual(page.evaluate('__view.mirror()'), [[True, True]])
                     if name == 'tour.html': page.click('#viewNight'); page.wait_for_function('b=>__view.sky()[1][1]<b/4', arg=day[1])
             self.assertEqual(errors, []); browser.close()
 
@@ -1317,7 +1317,7 @@ class EditorBrowser(unittest.TestCase):
                     context = browser.new_context(viewport=dict(width=900, height=800))
                     page = context.new_page()
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    url = tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else '')
+                    url = tour.as_uri() + f'?renderer={renderer}'
                     page.goto(url)
                     page.evaluate('window.tourReady')
                     person = lambda: page.evaluate('__view.person()')
@@ -1790,7 +1790,7 @@ class EditorBrowser(unittest.TestCase):
                 with self.subTest(renderer=renderer):
                     page = browser.new_page(viewport=dict(width=900, height=800))
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.goto(tour.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else ''))
+                    page.goto(tour.as_uri() + f'?renderer={renderer}')
                     page.evaluate('window.tourReady')
                     self.assertEqual(page.evaluate('__view.mirrors()'), 0)      # plain in the overview
                     page.evaluate('__view.stand(2000,1300);__view.face(2000,150,0)')
@@ -1817,7 +1817,7 @@ class EditorBrowser(unittest.TestCase):
             for renderer in ('webgl', 'webgpu'):
                 page = browser.new_page(viewport=dict(width=1100, height=760))
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(html.as_uri() + ('?renderer=webgl' if renderer == 'webgl' else ''))
+                page.goto(html.as_uri() + f'?renderer={renderer}')
                 page.evaluate('window.tourReady')
 
                 def picture():
@@ -1895,11 +1895,13 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     @contextmanager
-    def tour_of(self, plan, query='?renderer=webgl', script=None):
-        """The tour of a plan, open in a browser. Nothing in it may fail."""
+    def tour_of(self, plan, query='?renderer=webgl', script=None, inner=None, long=None):
+        """The tour of a plan, open in a browser. Nothing in it may fail. long: from how many ms for one picture it prepares everything before it shows, 0 for a computer without a graphics card."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             html, errors = Path(folder) / 'tour.html', []
             web.write(plan, html)
+            if inner: text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
+            if long is not None: text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('byHand() ? 0 : 250'), 1); html.write_text(text.replace('byHand() ? 0 : 250', f'false ? 0 : {long}'), encoding='utf-8')
             browser = launch(runtime, drawn=True)
             page = browser.new_page(viewport=dict(width=900, height=600))
             page.set_default_timeout(20000)
@@ -1907,15 +1909,78 @@ class EditorBrowser(unittest.TestCase):
             if script: page.add_init_script(script)
             page.goto(html.as_uri() + query)
             page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)      # a computer without a graphics card draws the first picture slowly
+            page.evaluate('window.tourReady')      # the first view shows before the walk is ready
             yield page
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_lighter_plants_far_away(self):
+        """Who walks sees plants that are far away with fewer and wider leaves, and whole again from near by, in every other view and in their shadows."""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml'); plan.environment = dict(reflections=True, glass='clear')
+        with self.tour_of(plan, inner='plants, leafy, fewer: fewerLeaves, far: farPlants, T: THREE, cam, draw: () => draw(), rend,') as page:
+            self.assertGreater(page.evaluate('__view.leafy.length'), 0); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
+            got = page.evaluate("""() => { const { T, fewer, far } = __view, P = [], I = []; for (let i = 0; i < 1000; i++) { const x = i % 40, y = i / 40 | 0, n = P.length / 3; P.push(x, y, 0, x + .1, y, 0, x + .1, y + .8, 0, x, y + .8, 0); I.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+              const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); const half = fewer(T, g, 2), p = half.attributes.position, box = new T.BoxGeometry(1, 1, 1, 20, 20, 20);
+              const area = q => { let s = 0; const ix = q.index.array, v = [0, 1, 2].map(() => new T.Vector3()); for (let i = 0; i < ix.length; i += 3) { v.forEach((w, k) => w.fromBufferAttribute(q.attributes.position, ix[i + k])); s += v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).length() / 2; } return s; };
+              const m = new T.Mesh(g, new T.MeshStandardMaterial()), one = new T.Mesh(g, m.material); new T.Scene().add(m, one); const all = far(T, [m, one]), ahead = [all.next(), all.next(), all.next()], steps = [], r = 24; for (const d of [5, 17, 15, 13, 36, 34, 17]) { all.look(new T.Vector3(20, 12, d + r)); steps.push(g.index.count / m.geometry.index.count); }
+              const shared = m.geometry === one.geometry; all.look(null); return { part: half.index.count / g.index.count, area: area(half) / area(g), solid: fewer(T, box, 2), steps, ahead, shared, whole: m.geometry === g }; }""")
+            self.assertEqual([got[k] for k in ('part', 'solid', 'shared', 'whole')], [.5, None, True, True]); self.assertTrue(.8 < got['area'] < 1.2, got); self.assertEqual(got['steps'], [1, 2, 2, 1, 4, 4, 2]); self.assertEqual(got['ahead'], [True, True, False])
+            page.evaluate("() => { __view.leafy.forEach(m => { m.position.x += 60; m.matrix.elements[12] += 60; }); }")        # before the walk, which keeps where each plant stands
+            page.click('[data-m=walk]', timeout=30000)
+            page.evaluate("() => { __view.plants.look(null); __view.draw(); for (let i = 0; i < 80; i++) __view.plants.look(__view.cam.position); }")        # one picture only: each takes long without a graphics card
+            self.assertGreater(page.evaluate('__view.plants.count()'), 0)
+            page.click('[data-m=over]'); page.evaluate('__view.draw()'); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
+
+    def test_the_plan_while_loading(self):
+        """The floor plan of the building is there while the tour loads, and gone with its message when the tour is ready."""
+        seen = """new MutationObserver(() => { const q = document.querySelector('#opening'); if (q?.querySelector('.run path')) (window.__seen ||= { d: q.querySelector('path').getAttribute('d'), say: document.getElementById('say').textContent, run: getComputedStyle(q.querySelector('.run')).animationName }); }).observe(document, { childList: true, subtree: true });"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml')
+        with self.tour_of(plan, script=seen) as page:
+            got = page.evaluate('__seen'); self.assertRegex(got['d'], r'^M-?\d+ -?\d+L.*Z$'); self.assertEqual([got['say'], got['run']], ['Loading the 3D model', 'run']); expect(page.locator('#opening')).to_have_count(0)
+
+    def test_the_first_view_comes_before_the_walk_is_ready(self):
+        """A tour shows its first view before it has made ready for a walk. Someone who walks at once sees the floor plan until it is, and can turn back. Water mirrors the day, also when night
+        was chosen meanwhile, and nothing moves or changes its view while the tour makes ready."""
+        early = """window.__order = []; new MutationObserver(() => { const q = document.getElementById('opening'), now = !q || q.classList.contains('done'); if (now !== (__order.at(-1) ?? false)) __order.push(now);
+            if (now && window.tourReady && !window.__first) { window.__first = true; tourReady.then(() => { window.__ready = true; }); window.__then?.(); } }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+          window.__then = () => { window.__soon = !window.__ready; const press = m => document.querySelector(`[data-m=${m}]`).click(), frame = () => new Promise(requestAnimationFrame), at = () => [document.querySelector('[data-m][aria-pressed=true]').dataset.m, !document.getElementById('opening').classList.contains('done'), document.getElementById('say').textContent];
+            window.__told = (async () => { const all = []; await frame(); all.push(at()); press('walk'); await frame(); await frame(); all.push(at()); press('over'); await frame(); await frame(); all.push(at()); press('walk'); return all; })(); };"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml')
+        with self.tour_of(plan, script=early, inner='mode: () => mode, walkable: () => walkable,', long=1e9) as page:
+            self.assertTrue(page.evaluate('__soon')); first, walking, back = page.evaluate('__told'); self.assertEqual(first[:2], ['over', False]); self.assertEqual(walking, ['walk', True, 'Loading the 3D model']); self.assertEqual(back, ['over', False, ''])
+            self.assertEqual(page.evaluate('[__view.mode(), __view.walkable(), __order.at(-1)]'), ['walk', True, True]); expect(page.locator('#say')).to_contain_text('Drag to look around'); expect(page.locator('#opening')).to_have_count(0)
+
+    def test_a_slow_computer_prepares_everything_first(self):
+        """Where one picture takes long, as without a graphics card, the plan stays until the whole tour is ready. Then the page answers at once."""
+        seen = """window.__early = 0; new MutationObserver(() => { const q = document.getElementById('opening'); if (q?.classList.contains('done') && !window.__view.walkable()) __early++; }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml')
+        for long in (0, .0001):
+          with self.subTest(long=long), self.tour_of(plan, script=seen, inner='walkable: () => walkable, mode: () => mode,', long=long) as page:
+            self.assertEqual(page.evaluate('[__early, __view.walkable(), __view.mode()]'), [0, True, 'over']); page.click('[data-m=walk]', timeout=30000); expect(page.locator('#say')).to_contain_text('Drag to look around')
+
+    def test_a_first_visit_and_its_reflections(self):
+        """The graphics programs are made side by side, a group for each view, and not one for each thing that is drawn. Everything that is lit has a direction, or one lamp turns all
+        reflections black, and water keeps its own picture of what is around it."""
+        count = """{ const G = WebGL2RenderingContext.prototype, q = window.__made = { all: 0, run: 0, groups: [] };
+          const link = G.linkProgram; G.linkProgram = function (p) { q.all++; q.run++; return link.call(this, p); };
+          for (const k of ['drawElements', 'drawArrays']) { const draw = G[k]; G[k] = function (...a) { if (q.run) q.groups.push(q.run); q.run = 0; return draw.apply(this, a); }; } }"""
+        plan = model.load(Path(__file__).resolve().parents[1] / 'examples/garden-house.yaml'); plan.environment = dict(reflections=True, glass='clear')
+        with self.tour_of(plan, script=count, inner='scene, rooms: ROOMS,') as page:
+            made = page.evaluate('__made'); self.assertGreater(sum(n for n in made['groups'] if n > 2), made['all'] * .6, made)
+            self.assertEqual(page.evaluate("() => { const bad = []; __view.scene.traverse(m => { if (m.isMesh && m.material.isMeshStandardMaterial && !m.geometry.attributes.normal) bad.push(m.name || m.material.type); }); return bad; }"), [])
+            water = "() => { let m; __view.scene.traverse(q => { if (q.material?.userData.water) m = q.material; }); return m.envMap?.uuid; }"
+            before = page.evaluate(water); self.assertTrue(before); page.click('[data-m=walk]', timeout=30000)
+            shown = "() => { let n = 0; __view.scene.traverse(q => { if (q.material?.userData.room) n++; }); return n > 0; }"
+            page.wait_for_function(shown, timeout=60000); self.assertEqual(page.evaluate(water), before)
+            page.evaluate("() => { const i = __view.rooms.findIndex(r => r.out); __kit.enter(i); }"); page.wait_for_timeout(1500); self.assertEqual(page.evaluate(water), before)
+            page.select_option('#quality', 'fast'); page.wait_for_timeout(500)      # a pool without its mirror looks empty
+            self.assertEqual(page.evaluate("() => { const seen = []; __view.scene.traverse(q => { if (q.material?.userData.water) seen.push(q.visible); }); return seen.every(Boolean) && seen.length > 0; }"), True)
+
     def test_walls_hide_what_stands_behind_them(self):
         """What a tour leaves out of a picture does not show, with doors shut and open: the picture is the same as when all is drawn, and so are its shadows."""
-        inner = """rooms: ROOMS, rend, draw: () => draw(), sight, scene, nodes: () => nodes ? daylight.sun.shadow.autoUpdate : null, doorsTo: o => { for (const q of DOORS.doors) if (q.d.lift === undefined) { q.t = o ? .999 : .001; q.to = o; } DOORS.step(.1, F, null); redraw(true); draw(); },"""
+        inner = """rooms: ROOMS, rend, draw: () => draw(), sight, plants, scene, nodes: () => nodes ? daylight.sun.shadow.autoUpdate : null, doorsTo: o => { for (const q of DOORS.doors) if (q.d.lift === undefined) { q.t = o ? .999 : .001; q.to = o; } DOORS.step(.1, F, null); redraw(true); draw(); },"""
         look = """async () => { const v = __view, f = () => new Promise(requestAnimationFrame), cv = v.canvas(), size = [cv.width >> 1, cv.height >> 1], c = Object.assign(document.createElement('canvas'), { width: size[0], height: size[1] }), g = c.getContext('2d', { willReadFrequently: true }), without = v.sight.without;
-          const shot = async () => { v.draw(); g.drawImage(cv, 0, 0, ...size); return g.getImageData(0, 0, ...size).data; }; let left = 0, saved = 0, most = 0, views = 0, where = '';
+          const shot = async () => { v.draw(); g.drawImage(cv, 0, 0, ...size); return g.getImageData(0, 0, ...size).data; }; let left = 0, saved = 0, most = 0, views = 0, where = ''; while (v.plants.next()); /* or a plant far away changes between two pictures */
           for (const [n, r] of v.rooms.entries()) { const open = n % 2; if (!r.spot || n > 7) continue; if (v.floor().i !== r.f.i) v.setFloor(r.f.i); v.doorsTo(open); v.stand(...r.spot);
             for (let i = 0; i < 2; i++) { v.face(r.spot[0] + 3000 * Math.cos(i * 2.1 + open), r.spot[1] + 3000 * Math.sin(i * 2.1 + open)); await f(); await f(); await shot(); const calls = () => v.rend.info.render.triangles, a = await shot(), few = calls(); left += v.behind().length;
               v.sight.without = (list, show) => show(); const b = await shot(); saved += calls() - few; v.sight.without = without; views++;
@@ -1923,12 +1988,12 @@ class EditorBrowser(unittest.TestCase):
           return { saved: saved / views, left: left / views, most: most / size[0] / size[1], where, views, again: v.nodes() }; }"""
         with sync_playwright() as runtime, tempfile.TemporaryDirectory() as folder:
             browser = launch(runtime, drawn=True)
-            for plan, query in (('examples/garden-house.yaml', ''), ('tests/projects/reef-house/plan.yaml', '?renderer=webgl')):
+            for plan, query in (('examples/garden-house.yaml', '?renderer=webgpu'), ('tests/projects/reef-house/plan.yaml', '?renderer=webgl')):
                 with self.subTest(plan=plan, query=query):
                     html, errors = Path(folder) / 'tour.html', []; web.write(model.load(Path(__file__).resolve().parents[1] / plan), html)
                     text = html.read_text(encoding='utf-8'); self.assertEqual(text.count('window.__view = {'), 1); html.write_text(text.replace('window.__view = {', 'window.__view = { ' + inner), encoding='utf-8')
                     page = browser.new_page(viewport=dict(width=480, height=320)); page.set_default_timeout(60000); page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.goto(html.as_uri() + query); page.wait_for_function("window.__kit && document.getElementById('say').hidden"); page.click('[data-m=walk]'); page.evaluate("const q = document.getElementById('quality'); q.value = 'high'; q.dispatchEvent(new Event('change'))")        # auto may change how sharp it is between two pictures
+                    page.goto(html.as_uri() + query); page.wait_for_function("window.__kit && document.getElementById('say').hidden"); page.evaluate('window.tourReady'); page.click('[data-m=walk]'); page.evaluate("const q = document.getElementById('quality'); q.value = 'high'; q.dispatchEvent(new Event('change'))")        # auto may change how sharp it is between two pictures
                     got = page.evaluate(look); page.close()
                     self.assertEqual(errors, []); self.assertGreater(got['left'], 5); self.assertGreater(got['saved'], 1000, got); self.assertLess(got['most'], .0005, got)            # a hair of light beside a shut door is all that may differ
                     self.assertIsNot(got['again'], True)            # shadows are drawn when something moved, not for every picture
@@ -1949,7 +2014,7 @@ class EditorBrowser(unittest.TestCase):
                 self.assertEqual(now[4], names['tour'][english[4]])
                 self.assertEqual(now[6], plan.name)                     # nobody translates the name of a project
                 self.assertIn(plan.name, now[5])
-            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000)
+            page.reload(); page.wait_for_function("window.__kit && document.getElementById('say').hidden", timeout=90000); page.evaluate('window.tourReady')
             self.assertEqual(page.evaluate('document.documentElement.lang'), 'zh')      # remembered
             page.select_option('#language', 'en')
             self.assertEqual(page.evaluate(read), ['ltr', *english[1:]])
@@ -2136,7 +2201,7 @@ class EditorBrowser(unittest.TestCase):
             html = Path(folder) / 'tour.html'
             web.write(model.parse(ROOM, root / 'examples/room.yaml'), html)
             browser = launch(runtime, drawn=True)
-            for query in ('?renderer=webgl', ''):
+            for query in ('?renderer=webgl', '?renderer=webgpu'):
                 with self.subTest(query=query):
                     errors = []
                     page = browser.new_page(viewport=dict(width=1100, height=760))
@@ -2546,21 +2611,21 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
 
     def test_the_sea_moves(self):
-        """The sea goes on moving for someone who stands and looks at it, in a tour with calculated light, and not for one who chose Fast. Without that light the sea is a simpler one, which rests."""
+        """The sea goes on moving for someone who stands and looks at it, with and without calculated light, and not for one who chose Fast. With WebGPU the sea is a simpler one, which rests."""
         with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
             home, errors = Path(folder), []; browser = launch(runtime, drawn=True); page = browser.new_page(viewport=dict(width=500, height=360)); page.on('pageerror', lambda e: errors.append(str(e)))
-            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.shore('down'), home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name: (page.goto((home / name).as_uri()), page.evaluate('window.tourReady'))
+            page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None); m = model.parse(outside_shapes.shore('down'), home / 'plan.yaml'); web.write(m, home / 'tour.html'); visit = lambda name, query='': (page.goto((home / name).as_uri() + query), page.evaluate('window.tourReady'))
             visit('tour.html'); web.write(m, home / 'baked.html', even_light(page))
-            for name in ('tour.html', 'baked.html'):
-                with self.subTest(name):
-                    visit(name); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
+            for name, query in (('tour.html', ''), ('baked.html', ''), ('tour.html', '?renderer=webgpu')):
+                with self.subTest(name + query):
+                    visit(name, query); page.click('[data-m=walk]'); page.select_option('#quality', 'high'); page.evaluate('__view.stand(12000,17000);__view.face(12000,60000,-.08)'); page.wait_for_timeout(1500)
                     shot = lambda: page.locator('#c').screenshot()
                     def rests():                                       # a busy computer still draws the last of the view for a while
                         for _ in range(12):
                             a = shot(); page.wait_for_timeout(900)
                             if a == shot(): return True
                         return False
-                    self.assertEqual(rests(), name == 'tour.html')
+                    self.assertEqual(rests(), bool(query))
                     page.select_option('#quality', 'fast'); page.wait_for_timeout(1500); self.assertTrue(rests())
             self.assertEqual(errors, []); browser.close()
 
@@ -2734,7 +2799,10 @@ class EditorBrowser(unittest.TestCase):
         floors[0] |= dict(lifts=[dict(at=[5000, 5000, 6800, 6800], door='left', second_door='right', opens=['left', 'both', 'right'])],
                           stairs=[dict(at=[150, 150, 3150, 2850], up='up', shape='three', winders=True), dict(at=[5000, 150, 7100, 3150], up='up', shape='u', winders=True, color='#8a4a2b')])
         floors[1]['stairs'] = [dict(at=[150, 4900, 3050, 7800], up='down', shape='three')]
-        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src)) as page:
+        with self.tour_of(model.parse(dict(name='Turns', start=dict(at=[4000, 4000]), floors=floors), src), inner='STAIRS, me, keys, step: t => step(t), on: () => !!climb,') as page:
+            turned = page.evaluate("""() => { const v = __view, q = v.STAIRS[1], [a, b] = [q.foot, q.line[0]]; __kit.stand(...a, b); v.me.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); v.keys.add('f'); let n = 0; while (!v.on() && n++ < 200) v.step(.05); while (v.on() && n++ < 600) v.step(.05);
+              v.keys.clear(); const top = v.me.yaw; for (let i = 0; i < 60; i++) v.step(.05); return [n < 600, Math.abs(v.me.yaw - top)]; }""")      # who walks up the stairs is not turned to the room at the top
+            self.assertTrue(turned[0]); self.assertLess(turned[1], .01)
             for i in range(3):
                 for up in (True, False):
                     walked = page.evaluate('([i,up])=>__kit.climb(i,up)', [i, up])

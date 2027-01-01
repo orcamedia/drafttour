@@ -80,9 +80,21 @@ function landscapeMap(T,dusk){
 const mirrorsScenery=m=>!!m.isMeshStandardMaterial&&(m.metalness>=.5&&m.roughness<.6||m.roughness<.3&&(m.transmission>0||m.transparent||m.color.getHex()===0));
 function showScenery(m){
   if(m.userData.room)return;                             // it shows the room around it: see walkProbe
-  const s=m.userData.scenery,next=s?.map||null;
+  const s=m.userData.scenery,next=s?.map||m.userData.studio||null;
   if(m.envMap!==next){m.envMap=next;m.needsUpdate=true;}
   if(s){m.envMapRotation.y=s.angle;m.envMapIntensity=s.strength;}
+  else if(m.userData.studio)m.envMapIntensity=m.userData.share*m.userData.dusk;
+}
+// A material that wants only a share of the light of the studio has to hold the studio itself: with that of the scene, Three passes over its envMapIntensity
+// and everything gets all of it, which makes a tour pale.
+function takeShare(m,studio,dusk){
+  if(!m.isMeshStandardMaterial||m.userData.water)return;
+  if(m.userData.share===undefined){
+    if(m.envMap||m.envMapIntensity===1)return;
+    m.userData.share=m.envMapIntensity;
+  }
+  Object.assign(m.userData,{studio,dusk});
+  showScenery(m);
 }
 
 // Keep a single decoded image across editor rebuilds. Three prefilters it for PBR.
@@ -123,14 +135,15 @@ function panoramaView(T){
     const seen=new Set();
     scene.traverse(o=>{for(const m of [o.material].flat())if(m)seen.add(m);});
     for(const m of seen){
+      takeShare(m,studio,night ? .16:1);
       const was=m.userData.scenery;
-      if(ready&&(was||!m.envMap&&mirrorsScenery(m))){
-        m.userData.scenery={map,angle,strength:(night ? .06:.9)*(s.intensity??1),own:was?was.own:m.envMapIntensity}; // own: how strongly it shows the studio
+      if(ready&&(was||(!m.envMap||m.envMap===m.userData.studio)&&mirrorsScenery(m))){
+        m.userData.scenery={map,angle,strength:(night ? .06:.9)*(s.intensity??1),own:was?was.own:m.userData.share??m.envMapIntensity}; // own: how strongly it shows the studio
         showScenery(m);
       }else if(was){
         delete m.userData.scenery;
-        showScenery(m);
         m.envMapIntensity=was.own;
+        showScenery(m);
       }
     }
     if(ready&&visible){

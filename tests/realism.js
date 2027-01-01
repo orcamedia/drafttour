@@ -11,7 +11,7 @@
   const wall=shape({roughness:.9}),stone=shape({roughness:.1}),steel=shape({roughness:.3,metalness:1}),water=shape({roughness:.04,color:0}),pane=shape({roughness:.1,transparent:true});
   assert.ok(env.apply(world,studio,all.environment,true,false));
   assert.equal(world.environment,studio);                       // the scenery does not colour the light in a room
-  for(const m of [wall,stone])assert.deepEqual([m.envMap,m.envMapIntensity],[null,.55]);
+  for(const m of [wall,stone])assert.deepEqual([m.envMap,m.envMapIntensity],[studio,.55]); // the studio itself: with that of the scene, Three would give all of its light
   for(const m of [steel,water,pane])assert.equal(m.envMap,world.background);
   assert.equal(steel.envMapRotation.y,Math.PI/2);
   assert.ok(Math.abs(steel.envMapIntensity-.675)<1e-9);
@@ -20,10 +20,11 @@
   assert.equal(world.environmentIntensity,1);
   env.apply(world,studio,all.environment,true,true);
   assert.equal(world.environmentIntensity,.16);
+  assert.ok(Math.abs(wall.envMapIntensity-.088)<1e-9);
   assert.ok(Math.abs(steel.envMapIntensity-.045)<1e-9);
   env.apply(world,studio,{},false,false);
   assert.equal(world.environment,studio);
-  assert.deepEqual([steel.envMap,steel.envMapIntensity],[null,.55]);
+  assert.deepEqual([steel.envMap,steel.envMapIntensity],[studio,.55]);
 
   for(const preset of ['coast','hills']){
     assert.ok(env.apply(world,studio,{preset},true,false));

@@ -60,6 +60,7 @@ class ReviewPage(unittest.TestCase):
     def visit(self, g):
         g.goto((self.home / 'review.html').as_uri())
         g.wait_for_function("!!window.__kit && !document.getElementById('say').textContent.includes('Loading')", timeout=90000)      # a computer without a graphics card draws the first picture slowly
+        g.evaluate('() => window.tourReady')
 
     def load(self, g, q):
         data = q if isinstance(q, bytes) else json.dumps(q).encode()
