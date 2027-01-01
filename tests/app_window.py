@@ -107,8 +107,10 @@ class Window:
                 raise SystemExit(f'Waited {seconds} s in vain for: {what}. The app says: {self.state()}')
             time.sleep(0.2)
 
-    def click(self, name, word='js', seconds=60):
-        """Press a button once a person could: it is on the page, visible and not greyed out."""
+    def click(self, name, word='js', seconds=60, via=None):
+        """Press a button once a person could: it is on the page, visible and not greyed out. A button of the panel or of the Export menu can be out of sight, in a
+        menu of the bar at the top: via names that menu, and it is opened first then."""
+        if via and not self.js(f'const b=el("{name}");return !!b&&b.offsetParent!==null', word): self.click(via, word, seconds)
         self.until(f'the button {name}', lambda: self.js(f'const b=el("{name}");return !!b&&b.offsetParent!==null&&!b.disabled', word), seconds)
         self.js(f'setTimeout(()=>el("{name}").click(),30)', word)
 
@@ -194,7 +196,7 @@ def run(w, pictures):
         """Choose a picture as a texture, which also changes the plan."""
         w.answers(open=[str(ROOT / picture)])
         before = len(w.asked('open'))
-        w.click('browseMaterials')
+        w.click('browseMaterials', via='menuStyle')
         w.click('uploadTexture')
         w.until('the uploaded texture on the plan', lambda: w.js('return unsavedWork()'))
         assert len(w.asked('open')) > before, 'the page did not ask for a file'
@@ -271,11 +273,11 @@ def run(w, pictures):
 
     # downloads: a file the page makes, and files Studio built
     w.answers(save=str(w.saved))
-    w.click('export')
+    w.click('export', via='exportMenu')
     w.until('draft.yaml on disk', lambda: (w.saved / 'draft.yaml').exists() and (w.saved / 'draft.yaml').stat().st_size > 500, 15)
     w.click('save')
     w.until('the saved plan', lambda: w.js('return !unsavedWork()&&el("save").textContent==="Saved"'), 30)
-    w.click('buildFiles')
+    w.click('buildFiles', via='exportMenu')
     w.until('the built files', lambda: w.js('return !!document.querySelector(".built a[download]")'), 240)
     name = w.js('const a=document.querySelector(".built a[download]");a.click();return a.download')
     w.until(f'{name} on disk', lambda: (w.saved / name).exists() and (w.saved / name).stat().st_size > 1000, 30)
@@ -348,7 +350,7 @@ def run(w, pictures):
     said('a project file that is double-clicked shows what it is, and opens')
 
     # quitting in the middle of a job asks
-    w.click('roomImages')
+    w.click('roomImages', via='menuProject')
     w.until('the choice of pictures', lambda: w.js('return el("renderNow").offsetParent!==null'))
     w.js('const pick=(id,text)=>{const s=el(id);s.value=[...s.options].find(o=>o.textContent.trim()===text).value;s.dispatchEvent(new Event("change",{bubbles:true}));};'
          'pick("renderRoom","Every room");el("renderQuality").value="draft"')
@@ -398,7 +400,7 @@ def run(w, pictures):
     time.sleep(0.5)
     assert w.process.poll() is None
     (w.saved / 'draft.yaml').unlink()
-    w.click('export')
+    w.click('export', via='exportMenu')
     w.until('draft.yaml on disk', lambda: (w.saved / 'draft.yaml').exists() and (w.saved / 'draft.yaml').stat().st_size > 500, 15)
     w.post('close')                                        # the plan is exported: a question now would keep the app open
     w.gone()

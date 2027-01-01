@@ -104,7 +104,7 @@ def use(url, photo):
         page.click('#saveGo')
         page.wait_for_url('**/p/villa*/')
         if photo: assert page.evaluate('DATA.studio.photo')
-        page.click('#roomImages')
+        page.click('#menuProject'); page.click('#roomImages')
         slow = page.evaluate('!!DATA.studio.slow')           # Cycles on the processor: one room is enough, as small() drew them all
         if slow: expect(page.locator('#renderStatus')).to_contain_text('processor')
         else: page.select_option('#renderRoom', label='Every room')
@@ -118,7 +118,7 @@ def use(url, photo):
         page.click('#buildCheck')
         assert 'Everything works' in job(page)
         if photo:                                          # realistic light, without Blender
-            page.click('#browseLighting')
+            page.click('#menuStyle'); page.click('#browseLighting')
             page.click('#makeLight')
             if slow: expect(page.locator('#bakeStatus')).to_contain_text('processor')
             page.select_option('#bakeQuality', 'quick')
