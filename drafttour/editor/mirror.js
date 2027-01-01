@@ -205,7 +205,7 @@ function mirrorChosen(k){
   }
   pickedAs=null;
   remember(before);refresh();
-  $('hint').textContent=(list.length>1?countOf(list.length)+' mirrored ':list[0].name+' mirrored ')+mirrorWord(k);
+  sayDone((list.length>1?countOf(list.length)+' mirrored ':list[0].name+' mirrored ')+mirrorWord(k));
 }
 let mirroring=false;
 // This floor, or every floor about one line, so that stairs, lifts and walls stay above each other.
@@ -217,7 +217,7 @@ async function mirrorFloor(k,every=true){
   mirroring=true;
   try{
     const refs=await Promise.all(levels.map((l,i)=>touched(i)&&l.reference?mirroredReference(l.reference,m).catch(()=>null):l.reference));
-    if(all!==doc||models!==was||floor!==at) return $('hint').textContent='The plan changed meanwhile. Mirror it again';
+    if(all!==doc||models!==was||floor!==at) return sayWrong('The plan changed meanwhile. Mirror it again');
     const next=levels.map((l,i)=>{
       if(!touched(i)) return l;
       const out=mirroredPlan(l,m);
@@ -230,8 +230,8 @@ async function mirrorFloor(k,every=true){
     models=rebuilt;selected='';picked=[];pickedAs=null;tracing=false;firstPoint=null;
     show();
     const apart=one&&(levels.some(l=>l.lifts?.length)||levels[at].stairs?.length||levels[at-1]?.stairs?.length);
-    $('hint').textContent=(one||levels.length<2?'Floor':'All floors')+' mirrored '+mirrorWord(k)+(lost?' · The tracing image could not be mirrored and was taken off':'')+(apart?' · Check that stairs and lifts still meet the other floors':'');
-  }catch(error){$('hint').textContent=error.message;
+    sayDone((one||levels.length<2?'Floor':'All floors')+' mirrored '+mirrorWord(k)+(lost?' · The tracing image could not be mirrored and was taken off':'')+(apart?' · Check that stairs and lifts still meet the other floors':''));
+  }catch(error){sayWrong(error.message);
   }finally{mirroring=false;}
 }
 const mirrorButtons=()=>'<button id="mirrorAcross" title="Mirror left to right (Shift+H)" aria-label="Mirror left to right">Mirror ↔</button><button id="mirrorDown" title="Mirror top to bottom (Shift+V)" aria-label="Mirror top to bottom">Mirror ↕</button>';

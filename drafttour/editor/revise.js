@@ -338,11 +338,11 @@ function applyRevision(spec){
   const done=found.changed.filter(n=>!left.includes(n)), still=found.lost.filter(n=>!out.includes(n));
   if(lost.length){pick(lost.map(i=>'items-'+i),'items-'+lost[0]);refresh();}
   const pieces_=lost.map(i=>records().find(o=>o.id==='items-'+i).name);
-  $('hint').textContent=['Updated from '+spec.name,tally('walls',walls)||'walls as they were',walls.untaken?'walls at an angle are not taken from a drawing: draw the new '+(walls.untaken>1?'ones':'one')+' by hand':'',
+  sayDone(['Updated from '+spec.name,tally('walls',walls)||'walls as they were',walls.untaken?'walls at an angle are not taken from a drawing: draw the new '+(walls.untaken>1?'ones':'one')+' by hand':'',
     tally('glass walls',partitions),tally('doors',doors),tally('windows',windows),
     done.length?'rooms changed: '+list(done):'',renamed.length?'new rooms: '+list(renamed):'',out.length?'rooms removed, outside the new drawing: '+list(out):'',
     dropped.length?'rooms removed, another room is named in their place: '+list(dropped):'',
     still.length?'no space of their own found for: '+list(still):'',left.length?'left as they were, because of their ceiling: '+list(left):'',
     dims.gone?dims.gone+(dims.gone>1?' dimensions':' dimension')+' removed':'',dims.added?dims.added+(dims.added>1?' dimensions':' dimension')+' added':'',
-    lost.length?countOf(lost.length)+' no longer '+(lost.length>1?'fit':'fits')+' and '+(lost.length>1?'are':'is')+' selected: '+list(pieces_):''].filter(Boolean).join(' · ');
+    lost.length?countOf(lost.length)+' no longer '+(lost.length>1?'fit':'fits')+' and '+(lost.length>1?'are':'is')+' selected: '+list(pieces_):''].filter(Boolean).join(' · '));
 }

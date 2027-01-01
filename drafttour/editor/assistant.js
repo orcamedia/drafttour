@@ -202,6 +202,6 @@ function setupDesignAssistant(){
     if(pending.target!==plan||pending.original!==JSON.stringify(all)){clear();status.textContent='The draft changed. Preview again.';return;}
     pending.proposal.apply();
     clear();dialog.close();
-    $('hint').textContent='Design updated · Undo to restore the previous design';
+    sayDone('Design updated · Undo to restore the previous design');
   };
 }

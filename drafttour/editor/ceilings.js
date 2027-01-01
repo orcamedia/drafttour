@@ -218,7 +218,7 @@ function wireCeiling(o){
       const before=snapshot(), error=setCeiling(o.i,fn($(id)));
       if(!error) remember(before);
       refresh();
-      $('hint').textContent=error||plan.rooms[o.i].name+': '+(ceilingNote(plan.rooms[o.i])||'ceiling as the floor');
+      error?sayWrong(error):sayDone(plan.rooms[o.i].name+': '+(ceilingNote(plan.rooms[o.i])||'ceiling as the floor'));
     };
   };
   const now=o.room.ceiling, next=models[floor+1], most=next?next.y-M.y-60:Infinity, high=Math.max(Math.min(M.ceil+900,most),headRoom), low=Math.min(M.ceil,high-300,2400);

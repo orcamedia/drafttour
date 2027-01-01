@@ -235,7 +235,7 @@ function setupCapture(){
       const open=document.createElement('button'),del=document.createElement('button');
       open.textContent='Open';open.onclick=()=>{say('');resume(row);};
       del.textContent='Delete';del.onclick=()=>run(async()=>{
-        if(!confirm('Delete “'+row.name+'” and its '+row.photos.length+' photos from this device?'))return;
+        if(!await askFirst('Delete “'+row.name+'” and its '+row.photos.length+' photos from this device?',{yes:'Delete',danger:true}))return;
         await store('delete',row);await home();
       });
       line.append(open,del);shelf.append(line);
@@ -333,7 +333,7 @@ function setupCapture(){
   };
   $('capReturn').onclick=()=>switchPass(pass);
   $('capRemove').onclick=()=>run(async()=>{
-    if(!confirm('Remove this photograph from the session?'))return;
+    if(!await askFirst('Remove this photograph from the session?',{yes:'Remove',danger:true}))return;
     session=await store('remove',session,selectedPhoto);
     switchPass(pass);
   });

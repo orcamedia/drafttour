@@ -130,7 +130,7 @@ function swapRefresh(){
   refresh();
   swapCards();
 }
-function swapSay(text){$('swapNote').textContent=$('hint').textContent=text;}
+function swapSay(text){$('swapNote').textContent=text;}   // said at the tool itself
 function swapCards(){
   $('swapBack').disabled=!swap.name;
   for(const tile of $('catalogList').children) tile.children[0].setAttribute('aria-pressed',String(tile.children[0].dataset.model===(swap.name||swap.was)));
@@ -182,7 +182,7 @@ function cancelSwap(){
   swapUndo();
   swapRefresh();
   showFurniture(false);
-  $('hint').textContent='Nothing was swapped';
+  sayDone('Nothing was swapped');
 }
 function setupSwap(){
   $('swapBack').onclick=()=>{swapUndo();swapRefresh();swapSay('The old piece is back.');};

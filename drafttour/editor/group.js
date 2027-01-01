@@ -49,11 +49,11 @@ function shiftGroup(list,by,original){
 }
 function moveEach(g,by,done,none){
   const moves=new Map(g.map(o=>[o.id,by(o)]));
-  if([...moves.values()].every(([dx,dy])=>!dx&&!dy)){$('hint').textContent=none;return;}
+  if([...moves.values()].every(([dx,dy])=>!dx&&!dy)){sayDone(none);return;}
   const before=snapshot();
   shiftGroup(g,o=>moves.get(o.id),planIn(before));
   remember(before);refresh();
-  $('hint').textContent=done;
+  sayDone(done);
 }
 function lineUp(how){
   const g=group(), k=['left','centre','right'].includes(how)?0:1, part=['left','top'].includes(how)?0:['right','bottom'].includes(how)?1:.5;
@@ -84,14 +84,14 @@ function duplicateChosen(){
   if(!d||!d[0]&&!d[1]) d=x1+w<=X?[w,0]:y1+h<=Y?[0,h]:x0-w>=0?[-w,0]:[300,300];
   edit(()=>pick(addCopies(list.map(o=>({key:o.key,obj:o.obj})),...d)));
   repeat={ids:chosen().map(o=>o.id),from:[first.x,first.y]};
-  $('hint').textContent=(list.length>1?countOf(list.length)+' duplicated':'Duplicated')+' · Duplicate again to repeat the same step';
+  sayDone((list.length>1?countOf(list.length)+' duplicated':'Duplicated')+' · Duplicate again to repeat the same step');
 }
 function copyChosen(){
   const list=chosen();
   if(!list.length) return false;
   const parts=list.map(o=>({key:o.key,obj:structuredClone(o.obj)}));
   keepCopy('objects',{parts,box:spanOf(list),models:carriedModels(parts),lights:Object.fromEntries(parts.filter(q=>lightFile(q.obj.light_file)).map(q=>[q.obj.light_file,lightFile(q.obj.light_file)]))}); // for every project, see copying.js
-  $('hint').textContent=countOf(list.length)+' copied · Paste here, on another floor or in another project';
+  sayDone(countOf(list.length)+' copied · Paste here, on another floor or in another project');
   return true;
 }
 // Under the pointer, or in the middle of the view. Also on another floor.
@@ -100,14 +100,14 @@ function pasteCopied(){
   const from=copied, onto=plan, to=pointerAt||[cx,cy], missing=missingModels(from);
   if(!missing.length){placeCopied(from,to);return true;}
   $('hint').textContent='Loading '+(missing.length===1?pieceLabel(missing[0]):missing.length+' models')+'…';
-  fetchModels(missing).then(()=>{if(plan===onto&&layer==='objects'&&!drag) placeCopied(from,to);},e=>{$('hint').textContent=e.message;});
+  fetchModels(missing).then(()=>{if(plan===onto&&layer==='objects'&&!drag) placeCopied(from,to);},e=>{sayWrong(e.message);});
   return true;
 }
 function placeCopied(from,to){
   const [x0,y0,x1,y1]=from.box, step=+$('snap').value, d=[to[0]-(x0+x1)/2,to[1]-(y0+y1)/2].map(v=>Math.round(v/step)*step), parts=copiedParts(from);
   let ids;
   edit(()=>{for(const q of parts) if(from.lights?.[q.obj.light_file]) q.obj={...q.obj,light_file:keepLight(q.obj.light_file,from.lights[q.obj.light_file])};ids=addCopies(parts,...d);pick(ids);});
-  $('hint').textContent=countOf(parts.length)+' pasted'+copySource(from)+aboveCeiling(ids);
+  sayDone(countOf(parts.length)+' pasted'+copySource(from)+aboveCeiling(ids));
 }
 // An object turned a quarter about a point: counter-clockwise on the screen, as Rotate turns one object.
 function turnedObject(key,was,[px,py]){
@@ -145,13 +145,13 @@ function rotateGroup(){
   pickedAs=null;
   remember(before);refresh();
   turnedAs={pivot,as:JSON.stringify(group().map(o=>o.obj))};
-  $('hint').textContent=countOf(g.length)+' turned a quarter · Rotate again to go on';
+  sayDone(countOf(g.length)+' turned a quarter · Rotate again to go on');
 }
 function deleteChosen(){
   const g=group();
   if(!g.length) return;
   edit(()=>{for(const o of g.toSorted((a,b)=>b.i-a.i)) plan[o.key].splice(o.i,1);picked=[];selected='';});
-  $('hint').textContent=countOf(g.length)+' deleted';
+  sayDone(countOf(g.length)+' deleted');
 }
 function groupFields(g){
   const button=(id,text)=>'<button id="'+id+'">'+text+'</button>', row=(...list)=>'<div class="row">'+list.join('')+'</div>';

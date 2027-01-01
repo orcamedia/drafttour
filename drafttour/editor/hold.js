@@ -18,15 +18,15 @@ function setHold(kind,what){
   now[kind]=!now[kind];
   letGoHeld();
   refresh();
-  $('hint').textContent=what==='lock'?(now[kind]?name+' locked · Clicks and selection boxes pass over '+it:name+' unlocked'):
-    now[kind]?name+' hidden on the floor plan · The 3D views and the tour still show '+it:name+' shown again';
+  sayDone(what==='lock'?(now[kind]?name+' locked · Clicks and selection boxes pass over '+it:name+' unlocked'):
+    now[kind]?name+' hidden on the floor plan · The 3D views and the tour still show '+it:name+' shown again');
 }
 // Something that was just added is selected for placing it: that shows and unlocks its kind.
 function settleHolds(){
   if(layer!=='objects') return;
   const kinds=[...new Set([selected,...picked].filter(Boolean).map(id=>holdOf(id.split('-')[0])))].filter(k=>k&&(lockedKinds[k]||hiddenKinds[k]));
   if(!kinds.length) return;
-  $('hint').textContent=kinds.map(k=>HOLDS[k][0]+(hiddenKinds[k]?' shown again':' unlocked')).join(' · ')+' for what was added';
+  sayDone(kinds.map(k=>HOLDS[k][0]+(hiddenKinds[k]?' shown again':' unlocked')).join(' · ')+' for what was added');
   for(const k of kinds) lockedKinds[k]=hiddenKinds[k]=false;
 }
 const holdStore=()=>'drafttour.hold.'+(DATA.studio?.folder||all.name);
@@ -39,7 +39,7 @@ function setupHolds(){
   for(const k of Object.keys(HOLDS)){lockedKinds[k]=was.includes('lock-'+k);hiddenKinds[k]=was.includes('hide-'+k);}
   const gone=Object.keys(HOLDS).filter(k=>hiddenKinds[k]);
   if(gone.length||Object.values(lockedKinds).some(Boolean)) refresh();
-  if(gone.length) $('hint').textContent=gone.map(k=>HOLDS[k][0]).join(' and ')+' still hidden on the floor plan · Show them under Lock and hide';
+  if(gone.length) sayDone(gone.map(k=>HOLDS[k][0]).join(' and ')+' still hidden on the floor plan · Show them under Lock and hide');
 }
 function holdButtons(){
   const held=heldNow();

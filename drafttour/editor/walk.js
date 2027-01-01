@@ -323,7 +323,7 @@ function arrived(){                                           // after a jump th
 function standOnMap(e){
   const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse()),at=[p.x,p.y],room=roomAtView(...at);
   if(room?setView(at,null,room):setView(at)) arrived();      // the free floor nearest to the click, in the room that was clicked
-  else $('hint').textContent='No clear standing space there';
+  else sayWrong('No clear standing space there');
   canvas.focus({preventScroll:true});
 }
 function togglePlacement(on){
@@ -384,13 +384,13 @@ function setupWalk(){
     if(to.startsWith('out ')){
       const place=yardData()?.places.find(p=>p.name===to.slice(4));
       if(place&&setView(place.spot,place.look)){togglePlacement(false);arrived();}
-      else $('hint').textContent='No clear standing space there';
+      else sayWrong('No clear standing space there');
       return canvas.focus({preventScroll:true});
     }
     if(!room) return;
     if(setView(tourStand(room),tourLook(room),room)){
       togglePlacement(false);arrived();
-    }else $('hint').textContent='No clear standing space in '+room.name;
+    }else sayWrong('No clear standing space in '+room.name);
     canvas.focus({preventScroll:true});
   };
   window.addEventListener('keydown',e=>{

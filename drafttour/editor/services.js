@@ -137,7 +137,7 @@ function serviceFields(o){
   const update=changes=>edit(()=>{serviceList(o.key)[o.i]={...o.obj,...changes};});
   o.coords.forEach((n,i)=>$('svc'+i).onchange=()=>{
     const c=o.coords.slice();c[i]=$('svc'+i).valueAsNumber;
-    if(!validService(o.obj.type,c,o.obj)){syncService(o);$('hint').textContent=measureError(o);return;}
+    if(!validService(o.obj.type,c,o.obj)){syncService(o);sayWrong(measureError(o));return;}
     update({[o.field]:c});
   });
   if(o.key==='services'){
@@ -155,7 +155,7 @@ function serviceFields(o){
       const v=input.valueAsNumber,{[k]:gone,...rest}=o.obj;
       const fewer=()=>{const q=serviceList(o.key)[o.i];if(k==='count'&&q.lights)q.lights=q.lights.slice(0,q.count||1);}; // a button that is gone works nothing
       if(input.value===''){edit(()=>{serviceList(o.key)[o.i]=rest;fewer();});return;}
-      if(!(v>=low&&v<=most)||k==='count'&&v%1){fields();$('hint').textContent='Use '+(k==='count'?'a whole number':'a number')+' from '+low+' to '+most+(k==='height'?' mm.':'.');return;}
+      if(!(v>=low&&v<=most)||k==='count'&&v%1){fields();sayWrong('Use '+(k==='count'?'a whole number':'a number')+' from '+low+' to '+most+(k==='height'?' mm.':'.'));return;}
       edit(()=>{serviceList(o.key)[o.i]={...o.obj,[k]:v};fewer();});
     };
   }
@@ -166,7 +166,7 @@ function serviceFields(o){
       input.onchange=()=>{
         const v=input.valueAsNumber;
         if(!(v>10&&Number.isFinite(v))||(k==='height'&&v>ceilingOver(o.coords)-150)){
-          fields();$('hint').textContent='Use positive dimensions and leave 150 mm below the ceiling.';return;
+          fields();sayWrong('Use positive dimensions and leave 150 mm below the ceiling.');return;
         }
         update({[k]:v});
       };
@@ -174,7 +174,7 @@ function serviceFields(o){
   }
   if(led||floats)for(const k of ['form','shine','tone'])if($('svc'+title(k)))$('svc'+title(k)).onchange=()=>{
     const {width,...rest}=o.obj,v=$('svc'+title(k)).value,small=Math.min(o.coords[2]-o.coords[0],o.coords[3]-o.coords[1]);
-    if(k==='form'&&v==='border'&&small<400+DATA.led.middle){fields();$('hint').textContent='A border needs at least '+(400+DATA.led.middle)+' mm each way.';return;}
+    if(k==='form'&&v==='border'&&small<400+DATA.led.middle){fields();sayWrong('A border needs at least '+(400+DATA.led.middle)+' mm each way.');return;}
     edit(()=>{serviceList(o.key)[o.i]=k!=='form'?{...o.obj,[k]:v}:v==='panel'?{...rest,form:v}:{...rest,form:v,width:Math.max(200,Math.min(DATA.led.width,Math.floor((small-DATA.led.middle)/2)))};});
   };
   const small=led?Math.min(o.coords[2]-o.coords[0],o.coords[3]-o.coords[1]):0;
@@ -187,7 +187,7 @@ function serviceFields(o){
         const {[k]:gone,...rest}=o.obj;
         edit(()=>{serviceList(o.key)[o.i]=rest;});return;
       }
-      if(!(v>=low&&v<=most)){fields();$('hint').textContent='Use a size from '+low+' to '+most+' mm.';return;}
+      if(!(v>=low&&v<=most)){fields();sayWrong('Use a size from '+low+' to '+most+' mm.');return;}
       update({[k]:v});
     };
   }

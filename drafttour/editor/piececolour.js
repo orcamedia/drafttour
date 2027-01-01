@@ -102,16 +102,16 @@ function wireColours(list){
       const {[key]:was,...rest}=plan.items[o.i].finishes||{},finishes=kind?{...rest,[key]:kind}:rest;
       if(Object.keys(finishes).length) plan.items[o.i].finishes=finishes;else delete plan.items[o.i].finishes;
     }pickedAs=null;});
-    $('hint').textContent=what+' · '+name+(kind?' in '+DATA.photos[kind].name.toLowerCase():' as it comes');
+    sayDone(what+' · '+name+(kind?' in '+DATA.photos[kind].name.toLowerCase():' as it comes'));
   };
   for(const [key,name] of parts) $('pc-'+key).onchange=()=>{
     const colour=$('pc-'+key).value;
     edit(()=>{for(const o of pieces()) plan.items[o.i].colors={...plan.items[o.i].colors,[key]:colour};pickedAs=null;});
-    $('hint').textContent=what+' · '+name+' in a colour of its own';
+    sayDone(what+' · '+name+' in a colour of its own');
   };
   if($('pieceColoursOff')) $('pieceColoursOff').onclick=()=>{
     edit(()=>{for(const o of pieces()){delete plan.items[o.i].colors;delete plan.items[o.i].finishes;}pickedAs=null;});
-    $('hint').textContent=what+' · Back to the usual look';
+    sayDone(what+' · Back to the usual look');
   };
 }
 // The colours, or the cloths, that a new model can take over from the piece it replaces: those of the same material.

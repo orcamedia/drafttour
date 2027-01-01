@@ -210,7 +210,7 @@ function setupOptions(){
         manageDesign(action,+select.value,name.value);
         if(action==='delete'||action==='rename')open();
         else dialog.close();
-        $('hint').textContent='Editing '+designName;
+        sayDone('Editing '+designName);
       }catch(error){$('designError').textContent=error.message;}
     };
   }

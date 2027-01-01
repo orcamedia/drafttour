@@ -130,7 +130,7 @@ function useReview(next,said){
   for(const c of next.comments) if(done.has([c.floor,c.x,c.d,c.text].join('|'))) c.done=true;
   review=next;reviewShown=-1;
   keepReview();listComments();draw();
-  if(said) $('hint').textContent=said;
+  if(said) sayDone(said);
 }
 function setupComments(){
   $('loadComments').onclick=()=>$('commentsFile').click();
@@ -144,14 +144,14 @@ function setupComments(){
       useReview(next,(next.comments.length===1?'1 comment':next.comments.length+' comments')+' pinned on the plan · Tap a pin to read it'+(next.lost?' · '+next.lost+' could not be read':''));
     }catch(error){
       $('commentsPanel').open=true;
-      $('hint').textContent=$('commentsState').textContent=error instanceof SyntaxError?'This file is not a review.':error.message;
+      sayWrong($('commentsState').textContent=error instanceof SyntaxError?'This file is not a review.':error.message);
     }finally{e.target.value='';}
   };
-  $('clearComments').onclick=()=>{
-    if(!confirm('Take the client comments off this editor? The review file itself is not changed.')) return;
+  $('clearComments').onclick=async()=>{
+    if(!await askFirst('Take the client comments off this editor? The review file itself is not changed.',{yes:'Take them off'})) return;
     review=null;reviewShown=-1;
     keepReview();listComments();draw();
-    $('hint').textContent='Comments cleared';
+    sayDone('Comments cleared');
   };
   try{
     const kept=localStorage.getItem(reviewStore());

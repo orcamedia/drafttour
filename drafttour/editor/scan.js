@@ -209,7 +209,7 @@ function applyScan({doc,model}){
   all=plan=doc;sheetModel=model;models=[model];floor=0;
   selected='';layer='objects';tracing=false;firstPoint=null;
   show();$('fit').click();
-  $('hint').textContent='Room imported · Check dimensions and door swings · Undo restores the previous draft';
+  sayDone('Room imported · Check dimensions and door swings · Undo restores the previous draft');
 }
 
 function setupRoomScan(){

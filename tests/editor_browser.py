@@ -63,6 +63,17 @@ def launch(runtime, drawn=False, autosave=False):
     return browser
 
 
+def last_said(page):
+    """What the editor said last: at the field whose value was not taken, or else in the notice over the plan."""
+    return page.locator('#fieldWrong, #noticeText').last
+
+
+def told(page, text, whole=True):
+    """The editor says this, wherever that belongs: in the line under the plan, in a notice over it, or at a field."""
+    page.wait_for_function("""([text, whole]) => ['hint', 'fieldWrong', 'noticeText'].some(id => { const said = document.getElementById(id)?.textContent.replace(/\\s+/g, ' ').trim();
+        return said !== undefined && (whole ? said === text : said.includes(text)); })""", arg=[' '.join(text.split()), whole], timeout=10000)
+
+
 def export(page, click=None):
     """Asks for the plan as a file. On a small screen, and with Studio, its button is in the Export menu."""
     click = click or page.click
@@ -140,7 +151,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#wl-metal', 'black')
             page.select_option('#wl-shine', 'both')
             page.fill('#wl-height', '5000'); page.press('#wl-height', 'Tab')
-            expect(page.locator('#hint')).to_contain_text('Height must be between 150 and 2400')
+            expect(last_said(page)).to_contain_text('Height must be between 150 and 2400')
             expect(page.locator('#wl-height')).to_have_value('650')
             page.fill('#wl-height', '900'); page.press('#wl-height', 'Tab')
             item = page.evaluate('plan.items.at(-1)')
@@ -670,8 +681,7 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate('mirrorFloor(0)')
             made.write_text(page.evaluate('yaml()'), encoding='utf-8'); turned = model.load(made).outside.data
             self.assertAlmostEqual(turned['roof']['dormers'][0]['at'][0], 10000 - got['roof']['dormers'][0]['at'][0], delta=1)
-            page.once('dialog', lambda d: d.accept())
-            page.select_option('#floor', index=1); page.evaluate("$('removeLevel').click()")       # the pool on the terrace goes with its floor
+            page.select_option('#floor', index=1); page.evaluate("$('removeLevel').click()"); page.click('#askYes')       # the pool on the terrace goes with its floor
             self.assertEqual([p.get('floor') for p in page.evaluate('all.outside.pools')], [None])
             self.assertEqual(errors, [])
             browser.close()
@@ -758,7 +768,7 @@ class EditorBrowser(unittest.TestCase):
             page.goto(html.as_uri())
             spot = lambda x, d: page.evaluate('([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}', [x, d])
             wall = lambda: page.evaluate('plan.walls[4]')
-            hint = lambda words: expect(page.locator('#hint')).to_contain_text(words)
+            hint = lambda words: told(page, words, whole=False)
             def type_in(field, text):
                 page.fill(field, text); page.press(field, 'Tab')
             before = page.evaluate('yaml()')
@@ -832,10 +842,10 @@ class EditorBrowser(unittest.TestCase):
             page.click('#st-tool-steps'); tap(3000, 1500); tap(3600, 2500)
             self.assertEqual(bare('level_steps')[0]['up'], 'right')
             page.select_option('#st-up', 'left')                 # there is no higher floor on that side
-            self.assertEqual(bare('level_steps')[0]['up'], 'right'); expect(page.locator('#hint')).to_contain_text('not higher')
+            self.assertEqual(bare('level_steps')[0]['up'], 'right'); expect(last_said(page)).to_contain_text('not higher')
             page.click('#layer-rooms'); page.evaluate("selected=entries().find(o=>o.name.startsWith('Bath')).id;refresh()")
             type_in('#r-level', '-9000')
-            expect(page.locator('#hint')).to_contain_text('A level is from -1500 to 1500'); self.assertNotIn('level', page.evaluate('plan.rooms[1]'))
+            expect(last_said(page)).to_contain_text('A level is from -1500 to 1500'); self.assertNotIn('level', page.evaluate('plan.rooms[1]'))
             type_in('#r-level', '-150'); self.assertEqual(page.evaluate('plan.rooms[1].level'), -150)
             made = model.parse(yaml.safe_load(page.evaluate('yaml()')), plan)     # what it saves builds as it is
             self.assertEqual((sorted(h for h, _ in made.floors[0].uneven), len(made.floors[0].flights), made.warnings), ([-450, -150], 1, []))
@@ -898,7 +908,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#undo')
             kept = page.evaluate('yaml()')
             type_in('#st-width', '10')
-            expect(page.locator('#hint')).to_contain_text('from 50 to 5000 mm')
+            expect(last_said(page)).to_contain_text('from 50 to 5000 mm')
             self.assertEqual([page.evaluate('yaml()') == kept, page.evaluate("$('st-width').valueAsNumber")], [True, 400])
             self.assertTrue(page.evaluate('walkObstacles().some(b=>b.length===4&&b[2]-b[0]===400)'))
             self.assertEqual(page.evaluate('[tourData().floors[0].columns.length,floorColumns().length]'), [3, 3])
@@ -927,7 +937,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#st-tool-sign'); tap((window[0] + window[2]) / 2, (window[1] + window[3]) / 2)
             type_in('#st-text', 'Bread & tea'); page.select_option('#st-lit', 'front'); page.check('#st-hasBoard')
             type_in('#st-text', 'ކެފޭ')
-            expect(page.locator('#hint')).to_contain_text('There is no letter for')
+            expect(last_said(page)).to_contain_text('There is no letter for')
             self.assertEqual(page.evaluate("[plan.signs[0].text,plan.signs[0].lit,plan.signs[0].board,$('st-text').value]"), ['Bread & tea', 'front', '#20322a', 'Bread & tea'])
             self.assertEqual(page.evaluate("[tourData().floors[0].canopies.length,tourData().floors[0].signs[0].text]"), [1, 'Bread & tea'])
 
@@ -940,7 +950,7 @@ class EditorBrowser(unittest.TestCase):
             type_in('#st-rise', '200'); type_in('#st-high', '2100')
             self.assertEqual(page.evaluate("(({arch,rise,shelves,light,lining,head,sill})=>[arch,rise,shelves,light,lining.kind,head,sill??null])(plan.niches[0])"), ['round', 200, 2, 'shelves', 'petal_tiles', 2100, None])
             type_in('#st-deep', '900')                           # deeper than the wall
-            expect(page.locator('#hint')).to_contain_text('wall')
+            expect(last_said(page)).to_contain_text('wall')
             self.assertLess(page.evaluate('nicheDeep(plan.niches[0])'), 900)
             self.assertEqual(page.evaluate("[tourData().floors[0].niches.length,tourData().floors[0].wallFinishes.at(-1).kind]"), [1, 'petal_tiles'])
 
@@ -1018,7 +1028,7 @@ class EditorBrowser(unittest.TestCase):
             type_in('#w', '900 mm')
             self.assertEqual(page.evaluate('yaml()'), before)
             type_in('#w', 'wide')
-            expect(page.locator('#hint')).to_contain_text('That is not a length')
+            expect(last_said(page)).to_contain_text('That is not a length')
             self.assertEqual([page.evaluate('yaml()') == before, seen('#w')], [True, "2' 11 7/16\""])
             page.focus('#w')
             page.press('#w', 'ArrowUp')                          # an inch
@@ -1028,7 +1038,7 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate("selected=records().find(o=>o.key==='walls').id;refresh()")
             self.assertEqual(page.get_attribute('#s-angle', 'type'), 'number')      # an angle is no length
             type_in('#s-thick', "9'")
-            expect(page.locator('#hint')).to_have_text("Use 13/16\" to 6' 6 3/4\".")
+            expect(last_said(page)).to_have_text("Use 13/16\" to 6' 6 3/4\".")
             page.click('#layer-rooms')
             page.evaluate("selected=entries()[0].id;refresh()")
             type_in('#m-width', "15'")
@@ -1418,11 +1428,11 @@ class EditorBrowser(unittest.TestCase):
             change('#winSill', '2390')
             expect(page.locator('#openingWrong')).to_contain_text('less than 100')
             change('#winSill', '500')
-            change('#winSill', '-50'); expect(page.locator('#hint')).to_have_text('The sill cannot be below the floor'); self.assertEqual(window()['sill'], 500)
-            change('#winHead', '400'); expect(page.locator('#hint')).to_have_text('The top has to be above the sill at 500 mm'); self.assertEqual(window()['head'], 2400)
+            change('#winSill', '-50'); expect(last_said(page)).to_have_text('The sill cannot be below the floor'); self.assertEqual(window()['sill'], 500)
+            change('#winHead', '400'); expect(last_said(page)).to_have_text('The top has to be above the sill at 500 mm'); self.assertEqual(window()['head'], 2400)
             page.evaluate("selected='doors-0';refresh()")
             page.select_option('#doorPanels', '4'); page.select_option('#doorTracks', '2'); page.select_option('#doorGlass', 'tinted'); change('#doorHigh', '2100')
-            change('#doorHigh', '9000'); expect(page.locator('#hint')).to_have_text('The height must be from 1800 mm to the ceiling at 2900 mm')      # refused at once, not when the plan is saved
+            change('#doorHigh', '9000'); expect(last_said(page)).to_have_text('The height must be from 1800 mm to the ceiling at 2900 mm')      # refused at once, not when the plan is saved
             self.assertEqual(page.evaluate("(({at,id,...o})=>o)(plan.doors[0])"), dict(swing='up', hinge='left', slide='panel', panels=4, tracks=2, glass='tinted'))
             page.evaluate("selected='doors-2';refresh()")
             page.select_option('#doorGlass', 'wood')
@@ -2359,7 +2369,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#c-kind', 'flat')
             page.fill('#c-flat', '3400')
             page.locator('#c-flat').press('Enter')
-            expect(page.locator('#hint')).to_contain_text('reaches into the floor above')
+            expect(last_said(page)).to_contain_text('reaches into the floor above')
             page.select_option('#c-kind', 'open')
             page.select_option('#floor', '1')
             page.click('#layer-rooms')
@@ -2434,7 +2444,7 @@ class EditorBrowser(unittest.TestCase):
             page.click('#ouCancel')
             page.click('#layer-rooms'); page.select_option('#objects', label='Studio')
             page.select_option('#c-kind', 'floor')
-            expect(page.locator('#hint')).to_contain_text('The roof comes down to')
+            expect(last_said(page)).to_contain_text('The roof comes down to')
             page.evaluate("()=>edit(()=>{all.windows=[];all.outside={...all.outside,roof:{type:'hip',pitch:40,eaves:1200}};})"); same()
             page.evaluate("()=>edit(()=>{all.outside={...all.outside,roof:{type:'shed',pitch:12,rise:'right',eaves:1300}};})"); same()
             page.click('#walk')
@@ -2576,8 +2586,8 @@ class EditorBrowser(unittest.TestCase):
             page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.outline')), sorted(ring)); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls)); self.assertEqual(built().rooms[0].area, round(8.6 * 4.6 + 4.6 * 4, 2))
             at = page.evaluate('plan.outline').index([5000, 5000]); radius(at, 1500); m = built(); self.assertEqual(m.warnings, []); self.assertAlmostEqual(Polygon(page.evaluate('plan.outline')).area / 1e6 - 65, lost(1500, 0), 1)       # the inward one
             page.click('#o-square'); self.assertEqual(sorted(page.evaluate('plan.walls')), sorted(walls))
-            at = page.evaluate('plan.outline').index([0, 0]); was = page.evaluate('plan.outline'); radius(at, 3500); expect(page.locator('#hint')).to_contain_text('Door 1 is in the way'); self.assertEqual(page.evaluate('plan.outline'), was)
-            radius(at, 9500); expect(page.locator('#hint')).to_contain_text('9000 mm or less here'); self.assertEqual(page.evaluate('plan.outline'), was); self.assertEqual(errors, [])
+            at = page.evaluate('plan.outline').index([0, 0]); was = page.evaluate('plan.outline'); radius(at, 3500); expect(last_said(page)).to_contain_text('Door 1 is in the way'); self.assertEqual(page.evaluate('plan.outline'), was)
+            radius(at, 9500); expect(last_said(page)).to_contain_text('9000 mm or less here'); self.assertEqual(page.evaluate('plan.outline'), was); self.assertEqual(errors, [])
             browser.close()
 
     def test_lifts(self):
@@ -2711,7 +2721,7 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate('mode(false)')
             page.click('#browseLevels')                        # without its top floor, the lift says nothing of it
             page.on('dialog', lambda d: d.accept())
-            page.click('#removeLevel')
+            page.click('#removeLevel'); page.click('#askYes')
             self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['floors'][0]['lifts'][0]['opens'], ['left', 'both'])
             self.assertEqual(errors, [])
             browser.close()
@@ -2848,7 +2858,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(built.floors[0].doors[3].screen)
             page.fill('#s-long', '2000')                                  # too short for it
             page.press('#s-long', 'Tab')
-            expect(page.locator('#hint')).to_contain_text('would no longer fit')
+            expect(last_said(page)).to_contain_text('would no longer fit')
             self.assertEqual(build()[0]['doors'][3], raw['doors'][3])
             page.fill('#s-angle', '0')
             page.press('#s-angle', 'Tab')
@@ -2873,7 +2883,7 @@ class EditorBrowser(unittest.TestCase):
             for v, w in zip(page.evaluate('plan.windows.find(w=>w.line).line'), line): self.assertAlmostEqual(v, w, delta=1)
             page.fill('#s-long', '800')                                   # the window needs more
             page.press('#s-long', 'Tab')
-            expect(page.locator('#hint')).to_contain_text('no longer fit')
+            expect(last_said(page)).to_contain_text('no longer fit')
             page.click('#undo')
             page.select_option('#floor', '1')
             page.click('#layer-outline')
@@ -3287,9 +3297,9 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#studioNote')).to_have_text('Saved for every project.')
             expect(card('reading_pouf')).to_contain_text('Wool pouf')
             page.mouse.click(*spot(3300, 1900))
-            expect(page.locator('#hint')).to_contain_text('Wool pouf added')
+            expect(last_said(page)).to_contain_text('Wool pouf added')
             page.click('#save')
-            expect(page.locator('#hint')).to_contain_text('Saved to first/plan.yaml')
+            expect(last_said(page)).to_contain_text('Saved to first/plan.yaml')
             self.assertEqual((shelf.own / 'first/models/reading_pouf.glb').read_bytes(), pouf)
             placed = model.load(shelf.own / 'first/plan.yaml').items[-1]
             self.assertEqual((list(placed.files), placed.x, placed.d), (['models/reading_pouf.glb'], 3300, 1900))
@@ -3307,7 +3317,7 @@ class EditorBrowser(unittest.TestCase):
             card('tall_cactus').click()
             expect(card('tall_cactus')).to_have_attribute('aria-pressed', 'true')
             page.mouse.click(*spot(3300, 1900))
-            expect(page.locator('#hint')).to_contain_text('Tall cactus added')
+            expect(last_said(page)).to_contain_text('Tall cactus added')
 
             # taken out of the library while this plan, not saved yet, uses it: the project keeps its copy
             page.click('#browseFurniture')
@@ -3316,13 +3326,13 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#studioRemove')).to_have_text('Remove for all projects')
             expect(page.locator('#studioNote')).to_contain_text('This plan keeps its own copy')
             page.click('#studioRemove')
-            expect(page.locator('#hint')).to_have_text('Removed from the studio library')
+            expect(last_said(page)).to_have_text('Removed from the studio library')
             expect(card('tall_cactus')).to_have_count(0)
             self.assertEqual(sorted(p.name for p in (shelf.library / 'models').iterdir()), ['reading_pouf.glb'])
             self.assertEqual((shelf.own / 'second/models/tall_cactus.glb').read_bytes(), cactus)
             page.click('#closeCatalog')
             page.click('#save')
-            expect(page.locator('#hint')).to_contain_text('Saved to second/plan.yaml')
+            expect(last_said(page)).to_contain_text('Saved to second/plan.yaml')
             page.reload()
             page.click('#preview')
             self.assertTrue(page.evaluate("yaml().includes('model: models/tall_cactus.glb')&&!!library['models/tall_cactus.glb']"))
@@ -3397,9 +3407,9 @@ class EditorBrowser(unittest.TestCase):
             expect(card('arm_chair')).to_have_attribute('aria-pressed', 'true')
             self.assertEqual(page.evaluate("Math.round(library['models/arm_chair.glb'].size[0])"), 900)
             page.mouse.click(*page.locator('#drawing').evaluate("svg=>{const p=new DOMPoint(3300,1900).matrixTransform(svg.getScreenCTM());return [p.x,p.y];}"))
-            expect(page.locator('#hint')).to_contain_text('Arm chair added')
+            expect(last_said(page)).to_contain_text('Arm chair added')
             page.click('#save')
-            expect(page.locator('#hint')).to_contain_text('Saved to first/plan.yaml')
+            expect(last_said(page)).to_contain_text('Saved to first/plan.yaml')
             self.assertEqual(models.read(shelf.own / 'first/models/arm_chair.glb')['size'][0], 900)
 
             # after that, 1000: the copy of this project follows too, and so does the piece that stands in the plan
@@ -3490,9 +3500,9 @@ class EditorBrowser(unittest.TestCase):
             expect(card('pouf')).to_have_attribute('aria-pressed', 'true')
             expect(page.locator('#studioPiece')).to_be_hidden()            # not the studio's own, so nothing to rename here
             page.mouse.click(*spot(3300, 1900))
-            expect(page.locator('#hint')).to_contain_text('Garden pouf added')
+            expect(last_said(page)).to_contain_text('Garden pouf added')
             page.click('#save')
-            expect(page.locator('#hint')).to_contain_text('Saved to first/plan.yaml')
+            expect(last_said(page)).to_contain_text('Saved to first/plan.yaml')
             placed = model.load(shelf.own / 'first/plan.yaml').items[-1]
             self.assertEqual((placed.files, placed.x, placed.d), ({'kit/pouf': base / 'kept/kit/models/pouf.glb'}, 3300, 1900))
             self.assertFalse((shelf.own / 'first/models').exists())         # no copy in the project
@@ -3837,7 +3847,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#summary')).to_contain_text('1 staircase · 1 lift')
             expect(page.locator('#cadChecks')).to_contain_text('1 lift(s) were read. Lifts need several floors, so add a floor first')
             page.click('#importNow')
-            expect(page.locator('#hint')).to_contain_text('All layers imported')
+            expect(last_said(page)).to_contain_text('All layers imported')
             waiting = page.evaluate('yaml()')
             for words in '# stairs:', '"leave":"right"', '# lifts:', '"door":"down"': self.assertIn(words, waiting)
             turned = page.evaluate('[0,1].map(k=>mirroredModel(M,mirrorOf(k?M.Y:M.X,k)).found.map(s=>[s.up,s.leave,s.turn,s.door].map(v=>v??null)))')
@@ -4037,7 +4047,7 @@ class EditorBrowser(unittest.TestCase):
             errors, asked = [], []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('dialog', lambda dialog: (asked.append(dialog.type), dialog.accept()))
-            save, hint, saved = page.locator('#save'), page.locator('#hint'), lambda: len(yaml.safe_load(file.read_text(encoding='utf-8'))['items'])
+            save, hint, saved = page.locator('#save'), last_said(page), lambda: len(yaml.safe_load(file.read_text(encoding='utf-8'))['items'])
             page.goto(f'http://{server.host}/p/flat/')
             expect(save).to_have_text('Saved')
             before, count = file.read_text(encoding='utf-8'), saved()
@@ -5260,7 +5270,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(draft['rooms'][0]['shape'], ring)
             page.click('#fitPlan')                          # fitting again keeps the shape
             self.assertEqual(len(page.evaluate('all.outline')), 6)
-            expect(page.locator('#hint')).to_contain_text('with the shape of its walls')
+            expect(last_said(page)).to_contain_text('with the shape of its walls')
             browser.close()
 
     def test_picture_scale_points(self):
@@ -5315,7 +5325,7 @@ class EditorBrowser(unittest.TestCase):
             page.evaluate("selected='walls-0';refresh()")
             page.fill('#trueLength', '8200')                # as if the scale had been set from the wrong size
             page.click('#correctScale')
-            expect(page.locator('#hint')).to_contain_text('Scale corrected by +2.')
+            expect(last_said(page)).to_contain_text('Scale corrected by +2.')
             with page.expect_download() as download:
                 page.click('#export')
             draft = ids.plain(yaml.safe_load(download.value.path().read_text(encoding='utf-8')))
@@ -5431,7 +5441,7 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#matchCount')).to_contain_text('5 walls')
             found = page.evaluate("selectedGeometry(pendingFile.matches).walls.find(w=>w[0]>5000&&w[2]<9000)")
             page.click('#importNow')
-            expect(page.locator('#hint')).to_contain_text('fitted to 5 written sizes · 6 dimensions drawn')
+            expect(last_said(page)).to_contain_text('fitted to 5 written sizes · 6 dimensions drawn')
             self.assertEqual(page.evaluate('all.outline')[2], [10000, 6000])
             drawn = page.evaluate('all.dimensions')
             wanted = [('across', 0, 10000, -1500, 0, ''), ('across', 0, 5970, -800, 0, ''), ('across', 5970, 10000, -800, 0, ''), ('down', 0, 6000, 11200, 10000, ''),
@@ -5504,7 +5514,7 @@ class EditorBrowser(unittest.TestCase):
             page.set_input_files('#file', base / 'flat.png')
             expect(page.locator('#matchCount')).to_contain_text('2 doors')
             page.click('#importNow')
-            expect(page.locator('#hint')).to_contain_text('4 rooms')
+            expect(last_said(page)).to_contain_text('4 rooms')
             with page.expect_download() as download:
                 page.click('#export')
             draft = yaml.safe_load(download.value.path().read_text(encoding='utf-8'))
@@ -5565,12 +5575,12 @@ class EditorBrowser(unittest.TestCase):
             expect(b.locator('#pasteHere')).to_be_hidden()
             a.evaluate("pick(['items-0','items-1','items-2']);refresh()")
             a.click('#copyThis')
-            expect(a.locator('#hint')).to_contain_text('3 objects copied')
+            expect(last_said(a)).to_contain_text('3 objects copied')
             expect(a.locator('#pasteHere')).to_have_text('Paste 3 objects')
             expect(b.locator('#pasteHere')).to_have_text('Paste 3 objects from Reef house')      # the other tab knows at once
             self.assertFalse(b.evaluate("'models/pouf.glb' in library"))
             b.click('#pasteHere')
-            expect(b.locator('#hint')).to_contain_text('3 objects pasted from Reef house · Reaches 2600 mm, above the ceiling at 2500 mm')
+            expect(last_said(b)).to_contain_text('3 objects pasted from Reef house · Reaches 2600 mm, above the ceiling at 2500 mm')
             items = b.evaluate('plan.items')
             self.assertEqual([o['model'] for o in items][1:], ['custom_reading', 'models/pouf.glb'])
             self.assertEqual((items[0]['fronts'], items[0]['model'][1]), ({'base': '#59645d'}, {'unit': 'tall_unit', 'height': 2600}))
@@ -5603,7 +5613,7 @@ class EditorBrowser(unittest.TestCase):
             c.wait_for_function('copied')
             c.evaluate("DATA.catalog['models/gone.glb']={at:'/library/gone'};copied={...copied,parts:[{key:'items',obj:{type:'box',at:[0,0,500,500],model:'models/gone.glb'}}]}")
             c.evaluate('pasteCopied()')
-            expect(c.locator('#hint')).to_contain_text('Not pasted · Gone is not on this computer')
+            expect(last_said(c)).to_contain_text('Not pasted · Gone is not on this computer')
             self.assertEqual(c.evaluate('plan.items.length'), 2)
             self.assertEqual(errors, [])
 
@@ -5675,10 +5685,10 @@ class EditorBrowser(unittest.TestCase):
             page.keyboard.press('ArrowRight')
             self.assertEqual([at(0), at(2)], [[550, 300, 1450, 2300], [3750, 4600, 5000, 5230]])
             page.click('#line-top')
-            expect(page.locator('#hint')).to_have_text('Lined up on the top')
+            expect(last_said(page)).to_have_text('Lined up on the top')
             self.assertEqual([at(0), at(2)], [[550, 300, 1450, 2300], [3750, 300, 5000, 930]])
             page.click('#line-top')
-            expect(page.locator('#hint')).to_have_text('Already lined up')
+            expect(last_said(page)).to_have_text('Already lined up')
             page.click('#undo')                             # the group comes back with the step
             self.assertEqual(at(2), [3750, 4600, 5000, 5230])
             self.assertEqual(state(), ['items-2', ['items-0', 'items-2'], 2])
@@ -5717,7 +5727,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('[plan.walls[4],plan.doors[0].at,plan.doors[1].at,plan.items[0].at,plan.rooms]'),
                              [[4950, 150, 5050, 5850], [4950, 1200, 5050, 2000], [4950, 3000, 5050, 3800], [600, 300, 1500, 2300], before[2]])
             page.keyboard.press('Backspace')
-            expect(page.locator('#hint')).to_have_text('2 objects deleted')
+            expect(last_said(page)).to_have_text('2 objects deleted')
             self.assertEqual(page.evaluate('[plan.walls.length,plan.items.length,selected,picked]'), [before[0] - 1, before[1] - 1, '', []])
             page.click('#undo')
             self.assertEqual(page.evaluate('[plan.walls.length,plan.items.length,picked]'), [before[0], before[1], ['walls-4', 'items-0']])
@@ -5739,14 +5749,14 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('[plan.partitions.length,plan.items.length]'), [0, count - 1])
             page.mouse.move(*spot(3000, 4000))
             page.keyboard.press('Control+v')
-            expect(page.locator('#hint')).to_have_text('2 objects pasted')
+            expect(last_said(page)).to_have_text('2 objects pasted')
             self.assertEqual(bare(page.evaluate('[plan.partitions,plan.items.at(-1).at]')), [[dict(line=[2950, 5200, 4650, 5200], gaps=[[2950, 3750]])], [1350, 2800, 1850, 3700]])     # their middle under the pointer
             press(600, 1000)
             press(4100, 4900, shift=True)
             press(5550, 350, shift=True)                    # three: the same gap between them
             expect(page.locator('#selection')).to_have_text('3 objects selected')
             page.click('#space-across')
-            expect(page.locator('#hint')).to_contain_text('Spaced evenly')
+            expect(last_said(page)).to_contain_text('Spaced evenly')
             gaps = page.evaluate('(()=>{const g=group().sort((a,b)=>a.x-b.x);return [g[1].x-g[0].x-g[0].w,g[2].x-g[1].x-g[1].w]})()')
             self.assertAlmostEqual(gaps[0], gaps[1], delta=1)
             page.keyboard.press('Control+a')
@@ -5794,11 +5804,11 @@ class EditorBrowser(unittest.TestCase):
             page = opened()
             before = page.evaluate('planYaml()')
             update(page, 'same')                            # the same drawing again: nothing changes
-            expect(page.locator('#hint')).to_have_text('Updated from same · walls as they were')
+            expect(last_said(page)).to_have_text('Updated from same · walls as they were')
             self.assertEqual([page.evaluate('planYaml()'), page.evaluate('past.length')], [before, 1])
             page.click('#undo')
             update(page, 'revised')
-            expect(page.locator('#hint')).to_have_text('Updated from revised · walls: 5 kept, 2 new, 1 removed · doors: 2 kept, 1 moved · '
+            expect(last_said(page)).to_have_text('Updated from revised · walls: 5 kept, 2 new, 1 removed · doors: 2 kept, 1 moved · '
                                                        'rooms changed: Bathroom, Bedroom · 1 object no longer fits and is selected: Box 10')
             draft, warnings = saved(page)
             self.assertEqual(warnings, [])
@@ -5824,7 +5834,7 @@ class EditorBrowser(unittest.TestCase):
             picture = dict(image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', mm_per_px=10, origin_px=[0, 0])
             def drawn(name, walls, **more):
                 spec = dict(dict(fresh=True, update=True, name=name, left=0, top=0, shape=None, walls=walls, labels=[]), **more)
-                return page.evaluate('s=>{try{applyImport(s);return $("hint").textContent}catch(e){return "Error: "+e.message}}', spec)
+                return page.evaluate('s=>{try{applyImport(s);return $("noticeText").textContent}catch(e){return "Error: "+e.message}}', spec)
             def along(o, dx=1000):
                 key = 'at' if 'at' in o else 'line'
                 return {**o, key: [o[key][0] + dx, o[key][1], o[key][2] + dx, o[key][3]]}
@@ -5913,7 +5923,7 @@ class EditorBrowser(unittest.TestCase):
                         page.select_option('#floor', str(index))
                     before = page.evaluate('planYaml()')
                     update(page, f'{name}-{index}')
-                    expect(page.locator('#hint')).to_have_text(f'Updated from {name}-{index} · walls as they were')
+                    expect(last_said(page)).to_have_text(f'Updated from {name}-{index} · walls as they were')
                     self.assertEqual(page.evaluate('planYaml()'), before)
                     page.close()
             # a straight wall moves on a floor with walls at an angle: those stay, with the door and the window in them
@@ -5925,7 +5935,7 @@ class EditorBrowser(unittest.TestCase):
             cad.draw(model.parse(revised, project).floors[0], base, 'moved')
             page = opened('reef-house')
             update(page, 'moved')
-            expect(page.locator('#hint')).to_have_text('Updated from moved · walls: 7 kept, 3 new, 2 removed')
+            expect(last_said(page)).to_have_text('Updated from moved · walls: 7 kept, 3 new, 2 removed')
             draft = yaml.safe_load(page.evaluate('planYaml()'))
             self.assertEqual(model.parse(copy.deepcopy(draft), project).warnings, [])
             draft = ids.plain(draft)
@@ -5941,7 +5951,7 @@ class EditorBrowser(unittest.TestCase):
                 page = opened('reef-house')
                 before = page.evaluate('planYaml()')
                 update(page, name)
-                expect(page.locator('#hint')).to_have_text(f'Updated from {name} · {said}')
+                expect(last_said(page)).to_have_text(f'Updated from {name} · {said}')
                 self.assertEqual(page.evaluate('planYaml()'), before)
                 page.close()
             angled('added', lambda ground: ground['walls'].append({'path': [[4000, 4200], [5600, 5800]], 'thickness': 100}),
@@ -5985,7 +5995,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(state(), ['walls-2', 0, 0])
             self.assertEqual([pressed('lock-structure'), pressed('hide-structure')], ['false', 'false'])
             page.click('#lock-structure')                   # locked: let go of, faded, and not in the list
-            expect(page.locator('#hint')).to_have_text('Walls locked · Clicks and selection boxes pass over them')
+            expect(last_said(page)).to_have_text('Walls locked · Clicks and selection boxes pass over them')
             self.assertEqual([state(), pressed('lock-structure'), drawn('walls'), drawn('partitions'), drawn('doors')], [['', 0, 0], 'true', 0, 0, counts['doors']])
             self.assertEqual(sorted(set(listed())), ['doors', 'items', 'windows'])
             self.assertEqual(page.locator('#drawing g[opacity=".5"]').count(), counts['walls'] + counts['partitions'])
@@ -6007,11 +6017,11 @@ class EditorBrowser(unittest.TestCase):
             expect(page.locator('#selection')).to_have_text(f"{counts['doors'] + counts['windows']} objects selected")
             self.assertTrue(page.evaluate('picked.every(id=>/^(doors|windows)-/.test(id))&&picked.includes(selected)'))
             page.click('#hide-openings')                    # hidden: gone from the floor plan and the selection
-            expect(page.locator('#hint')).to_have_text('Doors and windows hidden on the floor plan · The 3D views and the tour still show them')
+            expect(last_said(page)).to_have_text('Doors and windows hidden on the floor plan · The 3D views and the tour still show them')
             self.assertEqual([state(), drawn('doors'), drawn('windows'), drawn('items'), listed()], [['', 0, 0], 0, 0, 0, []])
             self.assertEqual(page.locator('#drawing g[opacity=".5"]').count(), counts['walls'] + counts['partitions'] + counts['items'])
             page.click('#add')                              # what is added can be placed: its kind is unlocked
-            expect(page.locator('#hint')).to_have_text('Furniture unlocked for what was added')
+            expect(last_said(page)).to_have_text('Furniture unlocked for what was added')
             self.assertEqual([state(), pressed('lock-furniture'), drawn('items')], [[f"items-{counts['items']}", 0, 1], 'false', counts['items'] + 1])
             page.click('#undo')
             page.mouse.click(*spot(600, 1000))              # the sofa moves, then furniture is locked: undo does not select it again
@@ -6022,7 +6032,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([state(), page.evaluate('planYaml()')], [['', 0, 0], before])
             page.click('#lock-furniture')
             page.click('#lock-structure')                   # a locked door still goes along with its wall
-            expect(page.locator('#hint')).to_have_text('Walls unlocked')
+            expect(last_said(page)).to_have_text('Walls unlocked')
             page.click('#hide-openings')
             page.click('#lock-openings')
             doors = page.evaluate('JSON.stringify(plan.doors)')
@@ -6057,7 +6067,7 @@ class EditorBrowser(unittest.TestCase):
             page.on('pageerror', errors.append)
             page.set_content((base / 'editor.html').read_text(encoding='utf-8'))
             page.set_default_timeout(5000)
-            hint = page.locator('#hint')
+            hint = last_said(page)
             def typed(field, text):
                 page.fill(field, text)
                 page.press(field, 'Tab')
@@ -6149,7 +6159,7 @@ class EditorBrowser(unittest.TestCase):
                 page.mouse.down()
                 page.mouse.move(*at(*b), steps=4)
                 page.mouse.up()
-            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            hint = lambda text: told(page, text)
             # T takes the text tool from any layer; Escape puts it down
             page.focus('#stage')
             page.keyboard.press('t')
@@ -6273,7 +6283,7 @@ class EditorBrowser(unittest.TestCase):
             at = lambda x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
             middle = lambda ident: page.evaluate('id=>{const o=records().find(o=>o.id===id);return [o.x+o.w/2,o.y+o.h/2]}', ident)
             box = lambda ident: page.evaluate('id=>{const o=records().find(o=>o.id===id);return [o.x,o.y,o.x+o.w,o.y+o.h]}', ident)
-            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            hint = lambda text: told(page, text)
             menu = lambda: page.evaluate('$("planMenu").hidden?null:[...$("planMenu").querySelectorAll("button")].map(b=>b.textContent+(b.disabled?" (off)":""))')
             before = page.evaluate('planYaml()')
             # ---- several turned together: each keeps its place among the others, and four turns end where they began
@@ -6475,6 +6485,116 @@ class EditorBrowser(unittest.TestCase):
                         self.assertLessEqual(cards[0][1], cards[1][0])
                     self.assertEqual(errors, [])
                     page.close()
+            browser.close()
+
+    def test_what_the_editor_says_and_where(self):
+        """The line under the plan says what the tool in hand does. What was done is a notice over the plan that goes away. A value that was not taken is said at its field.
+        A question before something is lost is asked in the editor's own dialog, and the keys are listed behind the ? under the plan."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html, errors, boxes = Path(folder) / 'editor.html', [], []
+            editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            browser = launch(runtime)
+            page = browser.new_page(viewport=dict(width=1440, height=900))
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.on('dialog', lambda box: (boxes.append(box.message), box.dismiss()))      # a box of the browser: there is to be none
+            page.goto(html.as_uri())
+            value = page.evaluate
+            box = lambda s: value("s=>{const b=document.querySelector(s).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom].map(Math.round)}", s)
+            notice, words, note, hint = page.locator('#notice'), page.locator('#noticeText'), page.locator('#fieldWrong'), page.locator('#hint')
+            rest = 'Drag an object to move · Shift-click to select several · Drag empty space to pan'
+            expect(notice).to_be_hidden()
+            self.assertEqual(value('[readingTime("Done"),readingTime("a".repeat(100)),readingTime("a".repeat(400))]'), [4000, 7500, 12000])    # long enough to read it
+            piece = value("records().find(o=>o.key==='items'&&canTilt(o))")
+            page.select_option('#objects', piece['id'])
+
+            # what was done: a notice over the plan, in the stage, and the line under the plan goes on saying what the tool does
+            page.fill('#bs-angle', '90'); page.press('#bs-angle', 'Enter')
+            expect(notice).to_be_visible(); expect(words).to_have_text(piece['name'] + ' at 90°')
+            self.assertEqual([notice.get_attribute('data-kind'), words.get_attribute('role'), words.get_attribute('aria-live')], ['done', 'status', 'polite'])
+            expect(hint).to_have_text(rest)
+            stage, at = box('#stage'), box('#notice')
+            self.assertTrue(stage[0] < at[0] and at[2] < stage[2] and 0 < stage[3] - at[3] <= 16 and abs((at[0] + at[2]) - (stage[0] + stage[2])) <= 2, [stage, at])
+            self.assertGreaterEqual(value("parseFloat(getComputedStyle(noticeText).fontSize)"), 14)
+            # it waits while the pointer is on it, and goes away by itself after that
+            page.hover('#noticeText'); page.wait_for_timeout(4400); expect(notice).to_be_visible()
+            page.mouse.move(stage[0] + 40, stage[1] + 40); expect(notice).to_be_hidden(timeout=6000)
+            expect(words).to_have_text(piece['name'] + ' at 90°')                          # what it said can still be read by a test
+            value("sayDone('Done')"); expect(notice).to_be_visible(); page.click('#noticeClose'); expect(notice).to_be_hidden()
+
+            # a value that was not taken: said at the field, which is marked and has the value it had. No notice says it a second time
+            page.fill('#bs-angle', '999'); page.press('#bs-angle', 'Enter')
+            expect(note).to_be_visible(); expect(note).to_have_text('Enter an angle between −360° and 360°.')
+            expect(notice).to_be_hidden()
+            self.assertEqual([note.get_attribute('role'), page.get_attribute('#bs-angle', 'aria-invalid'), page.get_attribute('#bs-angle', 'aria-describedby'), page.input_value('#bs-angle')],
+                             ['alert', 'true', 'fieldWrong', '90'])
+            field, tip = box('#bs-angle'), box('#fieldWrong')
+            self.assertTrue(0 < tip[1] - field[3] <= 12 or 0 < field[1] - tip[3] <= 12, [field, tip])                 # right under it, or over it
+            self.assertTrue(tip[0] >= 0 and tip[2] <= 1440 and tip[1] >= 0 and tip[3] <= 900, tip)
+            self.assertEqual(last_said(page).inner_text(), 'Enter an angle between −360° and 360°.')
+            expect(hint).to_have_text(rest)
+            page.fill('#bs-angle', '45')                                                   # typing puts it right: the mark goes
+            expect(note).to_have_count(0); self.assertIsNone(page.get_attribute('#bs-angle', 'aria-invalid'))
+            page.press('#bs-angle', 'Enter'); expect(words).to_have_text(piece['name'] + ' at 45°')
+            # a length that is no length is said at its field too, and something done takes an old mark away
+            page.select_option('#rulerUnits', 'ft')
+            page.fill('#x', 'wide'); page.press('#x', 'Enter')
+            expect(note).to_contain_text('That is not a length'); self.assertEqual(page.get_attribute('#x', 'aria-invalid'), 'true')
+            value("sayDone('Done')"); expect(note).to_have_count(0); self.assertIsNone(page.get_attribute('#x', 'aria-invalid'))
+            page.select_option('#rulerUnits', 'mm')
+            # what went wrong where there is no field: a notice that says so with a mark, not with its colour alone, and stays twice as long
+            value("sayWrong('Not saved · The folder cannot be written to')")
+            expect(notice).to_be_visible()
+            self.assertEqual([notice.get_attribute('data-kind'), words.get_attribute('aria-live'), value("getComputedStyle(noticeMark,':before').content"), value('noticeLeft')],
+                             ['wrong', 'assertive', '"!"', 8160])
+            value('hideNotice()')
+
+            # a tool in hand: the line under the plan says what it does, and no notice
+            page.focus('#stage'); page.keyboard.press('w')
+            expect(hint).to_have_text('Tap where the wall starts'); expect(notice).to_be_hidden()
+            page.keyboard.press('Escape'); expect(hint).to_have_text(rest)
+
+            # the list of keys: behind the ? under the plan, and the ? key
+            page.click('#showKeys'); expect(page.locator('#keysDialog')).to_be_visible()
+            self.assertGreaterEqual(page.locator('#keysDialog kbd').count(), 40)
+            expect(page.locator('#keysDialog')).to_contain_text('Paste under the pointer')
+            page.keyboard.press('w'); self.assertIsNone(value('directTool'))               # the keys are for the list while it is open
+            page.click('#keysClose'); expect(page.locator('#keysDialog')).to_be_hidden()
+            page.focus('#stage'); page.keyboard.press('?'); expect(page.locator('#keysDialog')).to_be_visible()
+            page.keyboard.press('Escape'); expect(page.locator('#keysDialog')).to_be_hidden()
+            page.select_option('#objects', piece['id'])
+            page.focus('#bs-angle'); page.keyboard.press('?'); expect(page.locator('#keysDialog')).to_be_hidden()      # typed into a field, it is a character
+
+            # a question before something is lost: the editor's own dialog. The safe answer has the keyboard, and Escape is no
+            floors = lambda: value('all.floors.length')
+            page.click('#browseLevels'); page.select_option('#floor', index=1)
+            page.click('#removeLevel')
+            ask = page.locator('#askDialog'); expect(ask).to_be_visible()
+            expect(page.locator('#askText')).to_have_text('Remove this floor and the stairs leading to it? Lifts then stop one floor lower.')
+            self.assertEqual([value('document.activeElement.id'), page.inner_text('#askYes'), ask.get_attribute('role'), 'danger' in page.get_attribute('#askYes', 'class')],
+                             ['askNo', 'Remove the floor', 'alertdialog', True])
+            page.keyboard.press('Escape'); expect(ask).to_be_hidden(); self.assertEqual(floors(), 2)
+            page.click('#removeLevel'); page.click('#askNo'); expect(ask).to_be_hidden(); self.assertEqual(floors(), 2)
+            page.click('#removeLevel'); page.click('#askYes'); expect(ask).to_be_hidden()
+            page.wait_for_function('!all.floors||all.floors.length===1')
+            self.assertEqual([boxes, errors], [[], []])
+            page.close()
+
+            # a phone: the notice keeps inside the plan, the note inside the window, and there is no list of keys where there are no keys
+            phone = browser.new_page(viewport=dict(width=390, height=844), has_touch=True, is_mobile=True)
+            phone.on('pageerror', lambda e: errors.append(str(e)))
+            phone.goto(html.as_uri())
+            page, value = phone, phone.evaluate
+            expect(page.locator('#showKeys')).to_be_hidden()
+            value("sayDone('Updated from ground-floor.dxf · 3 walls moved · 2 doors added · rooms changed: Kitchen, Hall · Check doors, windows and room names by eye')")
+            stage, at = box('#stage'), box('#notice')
+            self.assertTrue(stage[0] <= at[0] and at[2] <= stage[2] and stage[1] <= at[1] and at[3] <= stage[3], [stage, at])
+            self.assertGreaterEqual(value("document.querySelector('#noticeClose').getBoundingClientRect().height"), 44)
+            page.select_option('#objects', piece['id'])
+            page.fill('#bs-angle', '999'); page.press('#bs-angle', 'Enter')
+            tip = box('#fieldWrong'); self.assertTrue(tip[0] >= 0 and tip[2] <= 390 and tip[1] >= 0 and tip[3] <= 844, tip)
+            self.assertEqual(value('document.documentElement.scrollWidth<=innerWidth'), True)
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_walk_has_the_stage_and_the_plan_is_a_map(self):
@@ -6797,7 +6917,7 @@ class EditorBrowser(unittest.TestCase):
                 if how.get('shift'): page.keyboard.down('Shift')
                 page.mouse.click(*at(x, y))
                 if how.get('shift'): page.keyboard.up('Shift')
-            hint = lambda text: expect(page.locator('#hint')).to_have_text(text)
+            hint = lambda text: told(page, text)
             state = lambda: page.evaluate('[directTool&&directTool.kind,directTool?directTool.points:null,past.length]')
             walls = lambda n=None: page.evaluate('n=>plan.walls.slice(n).map(w=>Array.isArray(w)?w:(({id,...o})=>o)(w))', -n if n else 6)
             def built():
@@ -6990,7 +7110,7 @@ class EditorBrowser(unittest.TestCase):
                 about(f'item-0-{sofa}', 'Softer', (100, 200), thing='sofa'), about('door-0-0', 'Wider', thing='door'), about(f'wall-0-{wall}', 'Paint it', (0, 700), thing='wall'), about('room-0-0', 'Too dark'),
                 dict(about('item-0-0', 'Bad id'), id='<b>'), dict(about('item-0-0', 'Never there'), id='item-zz', thing='<b>rug</b>')])), encoding='utf-8')
             page.set_input_files('#commentsFile', str(Path(folder) / 'r.json'))
-            expect(page.locator('#hint')).to_have_text('6 comments pinned on the plan · Tap a pin to read it')
+            expect(last_said(page)).to_have_text('6 comments pinned on the plan · Tap a pin to read it')
             spots = lambda: page.evaluate('review.comments.map(c=>{const s=commentSpot(c);return [s.x,s.d,s.gone]})')
             pin = lambda i: page.evaluate('i=>{const c=document.querySelector(`#drawing [data-comment="${i}"] circle`);return [+c.getAttribute("cx"),+c.getAttribute("cy"),c.hasAttribute("stroke-dasharray")]}', i)
             rows = lambda: page.locator('#commentsList small').all_text_contents()
@@ -7043,7 +7163,7 @@ class EditorBrowser(unittest.TestCase):
                 (base / name).write_text(review if isinstance(review, str) else json.dumps(review), encoding='utf-8')
                 page.set_input_files('#commentsFile', str(base / name))
             at = lambda page, x, y: page.evaluate('([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(drawing.getScreenCTM());return [p.x,p.y]}', [x, y])
-            hint = lambda page, text: expect(page.locator('#hint')).to_have_text(text)
+            hint = lambda page, text: told(page, text)
             pins = lambda page: page.locator('#drawing [data-comment]').count()
             rows = lambda page: page.locator('#commentsList li').all_text_contents()
             page = opened('_starter')
@@ -7110,11 +7230,9 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([page.get_attribute('#menuProject', a) for a in ('data-note', 'title', 'aria-label')], ['', '', 'Project'])
             # Clear takes them off, here and for the next time
             sent(page, review)
-            page.once('dialog', lambda d: d.dismiss())
-            page.click('#clearComments')
+            page.click('#clearComments'); page.click('#askNo')
             self.assertEqual(pins(page), 3)
-            page.once('dialog', lambda d: d.accept())
-            page.click('#clearComments')
+            page.click('#clearComments'); page.click('#askYes')
             hint(page, 'Comments cleared')
             self.assertEqual([pins(page), page.text_content('#commentsBadge'), page.evaluate('review'), page.evaluate('localStorage.getItem(reviewStore())')], [0, '', None, None])
             page.close()
@@ -7146,7 +7264,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertTrue(page.is_checked('[data-corner=top_right]')); self.assertEqual(page.input_value('#wfRadius'), '200')
             page.check('[data-corner=bottom_right]'); self.assertEqual(own()['corners'], ['top_right', 'bottom_right'])
             page.fill('#wfRadius', '350'); page.press('#wfRadius', 'Tab'); self.assertEqual(own()['radius'], 350)
-            page.fill('#wfRadius', '5'); page.press('#wfRadius', 'Tab'); expect(page.locator('#hint')).to_contain_text('radius from 20'); self.assertEqual(own()['radius'], 350)
+            page.fill('#wfRadius', '5'); page.press('#wfRadius', 'Tab'); expect(last_said(page)).to_contain_text('radius from 20'); self.assertEqual(own()['radius'], 350)
             page.select_option('#wfEdge', 'black'); self.assertEqual(own()['edge'], 'black')
             page.select_option('#wfKind', 'panels')              # its frames are square
             self.assertFalse(page.query_selector('#wfCorners')); self.assertNotIn('corners', own()); self.assertNotIn('radius', own())
@@ -7235,7 +7353,7 @@ class EditorBrowser(unittest.TestCase):
             door = value('plan.doors.findIndex(d=>d.swing&&!d.passage&&!d.slide)'); self.assertEqual(look(f'doors-{door}'), 'doorGlass')
             page.select_option('#doorGlass', 'walnut_veneer'); self.assertEqual(value('i=>plan.doors[i].finish', door), 'walnut_veneer'); saved()
             self.assertEqual(look('windows-0'), 'winFrame'); colour('winFrame', '#aa5533'); self.assertEqual(value('plan.windows[0].frame'), '#aa5533'); saved()
-            self.assertEqual(look('windows-1'), 'winDesign'); expect(page.locator('#hint')).to_contain_text('My own design')
+            self.assertEqual(look('windows-1'), 'winDesign'); expect(last_said(page)).to_contain_text('My own design')
             for _ in range(4): page.click('#undo')
             self.assertEqual([value('planYaml()'), errors], [before, []]); browser.close()
 
@@ -7258,7 +7376,7 @@ class EditorBrowser(unittest.TestCase):
                 got = page.evaluate('({files:lightFileData()||null,hung:hangFittings().map(f=>[f.type,f.light_file,f.light_turn||0,f.beam].map(v=>v??null))})')
                 self.assertEqual(got['hung'], [[f['type'], f.get('light_file'), f.get('light_turn', 0), f.get('beam')] for f in m.fittings])
                 self.assertEqual(got['files'], made.get('lightFiles'))
-            choose('fittings-0'); page.set_input_files('#lightFilePick', base / 'broken.ies'); expect(page.locator('#hint')).to_contain_text('it stops too early')
+            choose('fittings-0'); page.set_input_files('#lightFilePick', base / 'broken.ies'); expect(last_said(page)).to_contain_text('it stops too early')
             self.assertEqual(page.evaluate('yaml()'), before)
             page.set_input_files('#lightFilePick', base / 'Leans.ies'); expect(page.locator('#lightFileNote')).to_contain_text('188 lumens')
             self.assertEqual(page.evaluate('(({id,...f})=>f)(plan.fittings[0])'), dict(type='downlight', at=[2000, 2000], light_file='Leans')); self.assertEqual(page.locator('#svcBeam').count(), 0)
@@ -7358,10 +7476,10 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('past.length'), 4)
 
             page.select_option('#wfKind', 'slats')
-            expect(page.locator('#hint')).to_have_text('WF1 is slats')
+            expect(last_said(page)).to_have_text('WF1 is slats')
             page.fill('#wfTo', '2000'); page.press('#wfTo', 'Enter')
             page.fill('#wfFrom', '2500'); page.press('#wfFrom', 'Enter')
-            expect(page.locator('#hint')).to_have_text('Heights are above the floor, from 0 to the ceiling at 2700 mm, with the first below the second')
+            expect(last_said(page)).to_have_text('Heights are above the floor, from 0 to the ceiling at 2700 mm, with the first below the second')
             expect(page.locator('#wfFrom')).to_have_value('0')
             page.check('#wfGlow')
             page.click('#wfWhole')
@@ -7369,7 +7487,7 @@ class EditorBrowser(unittest.TestCase):
 
             page.click('#wf-room')
             page.mouse.click(*at(2000, 2000))
-            expect(page.locator('#hint')).to_have_text('Every wall of Living room has slats · Choose another finish in the panel')     # the kind that was chosen last
+            expect(last_said(page)).to_have_text('Every wall of Living room has slats · Choose another finish in the panel')     # the kind that was chosen last
             page.select_option('#wfKind', 'wallpaper')
             page.select_option('#wfPattern', 'leaves')
             page.evaluate("$('wfColor').value='#9fb8a0';$('wfColor').onchange()")
@@ -7455,18 +7573,18 @@ class EditorBrowser(unittest.TestCase):
             page.click('#rl-deck')
             page.mouse.click(*at(1500, 7500))
             self.assertEqual(room(1), dict(name='Front', rects=[[100, 6000, 2950, 8900]], balcony='glass'))
-            expect(page.locator('#hint')).to_have_text('Front is a balcony · Choose its railing in the panel')
+            expect(last_said(page)).to_have_text('Front is a balcony · Choose its railing in the panel')
             expect(page.locator('#selection')).to_have_text('5830 mm of railing along its open sides')      # it stops 100 mm short of the edge, and its railing turns the corner
             expect(page.locator('#objects option:checked')).to_have_text('Front · Glass')
             self.assertEqual(page.evaluate('railingData()'), [dict(type='glass', height=1100, path=[[2950, 8940], [60, 8940], [60, 6000]])])
 
             page.select_option('#rlType', 'bars')
-            expect(page.locator('#hint')).to_have_text('Front has a railing of upright bars')
+            expect(last_said(page)).to_have_text('Front has a railing of upright bars')
             page.fill('#rlHeight', '2000'); page.press('#rlHeight', 'Enter')
-            expect(page.locator('#hint')).to_have_text('A railing is from 300 to 1500 mm high')
+            expect(last_said(page)).to_have_text('A railing is from 300 to 1500 mm high')
             page.fill('#rlHeight', '1000'); page.press('#rlHeight', 'Enter')
             page.check('#rlSky')
-            expect(page.locator('#hint')).to_have_text('Front is open to the sky')
+            expect(last_said(page)).to_have_text('Front is open to the sky')
             self.assertEqual(room(1), dict(name='Front', rects=[[100, 6000, 2950, 8900]], balcony='bars', railing_height=1000, ceiling='sky'))
             self.assertLess(page.evaluate('M.roof.flat().reduce((n,ring)=>n+ringArea(ring),0)'), page.evaluate('ringArea(M.outline)') - 8)       # the roof is open over it, out to the edge
             page.click('#undo')
@@ -7476,11 +7594,11 @@ class EditorBrowser(unittest.TestCase):
 
             page.click('#rl-deck')
             page.mouse.click(*at(10000, 3000))               # the nook has walls all around
-            expect(page.locator('#hint')).to_have_text('Nook is a balcony, but none of its sides is open at the edge of the building · Draw a railing along it')
+            expect(last_said(page)).to_have_text('Nook is a balcony, but none of its sides is open at the edge of the building · Draw a railing along it')
             expect(page.locator('#selection')).to_have_text('None of its sides is open at the edge of the building · Draw a railing along it')
             self.assertEqual(room(3)['balcony'], 'bars')      # the railing that was chosen last
             page.click('#remove')
-            expect(page.locator('#hint')).to_have_text('Nook is a room indoors again')
+            expect(last_said(page)).to_have_text('Nook is a room indoors again')
             self.assertEqual(room(3), dict(name='Nook', rects=[[8100, 150, 11850, 5850]]))
             page.click('#rl-deck')
             page.mouse.click(*at(6000, 7500))
@@ -7504,7 +7622,7 @@ class EditorBrowser(unittest.TestCase):
             page.fill('#rl0', '1000'); page.press('#rl0', 'Enter')
             page.fill('#rl3', '2500'); page.press('#rl3', 'Enter')
             page.fill('#rl2', '20000'); page.press('#rl2', 'Enter')
-            expect(page.locator('#hint')).to_have_text('Keep the railing inside the building')
+            expect(last_said(page)).to_have_text('Keep the railing inside the building')
             page.select_option('#rlType', 'rails')
             page.fill('#rlHeight', '900'); page.press('#rlHeight', 'Enter')
             self.assertEqual(bare(page.evaluate('plan.railings')), [dict(line=[1000, 2500, 4000, 2500], type='rails', height=900)])
@@ -7523,7 +7641,7 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#objects', 'rail-0')
             page.keyboard.press('Delete')
             self.assertEqual(page.evaluate('plan.railings'), [])
-            expect(page.locator('#hint')).to_have_text('Railing 1 is deleted')
+            expect(last_said(page)).to_have_text('Railing 1 is deleted')
             page.set_default_timeout(30000)                    # the first picture of Walk takes a slow machine more than five seconds
             page.click('#walk')
             page.wait_for_function('walking && !walkTimer && !!scene')
@@ -7553,7 +7671,7 @@ class EditorBrowser(unittest.TestCase):
                 text = page.evaluate('planYaml()')
                 return text, model.parse(copy.deepcopy(yaml.safe_load(text)), plans.of(name))  # it still builds
             page = opened('_starter')
-            hint, first = page.locator('#hint'), [800, 0, 2000, 150]
+            hint, first = last_said(page), [800, 0, 2000, 150]
             # one window: its heights have their fields already, and glass from floor to ceiling is a tick
             chose('windows-0')
             self.assertEqual(page.evaluate('[$("winSill").value,$("winHead").value,$("o-glazed").checked,!!$("o-sill"),!!$("o-double"),!!$("o-doorHeight")]'), ['900', '2100', False, False, False, False])
@@ -7698,7 +7816,7 @@ class EditorBrowser(unittest.TestCase):
             page.close()
 
             page = opened('reef-house')                     # two floors: the usual height is that of the doors on one of them
-            hint = page.locator('#hint')
+            hint = last_said(page)
             chose('windows-0')                              # glass on a wall at an angle
             self.assertEqual(page.evaluate('[$("winSill").value,$("winHead").value,$("o-glazed").checked]'), ['100', '2500', True])
             chose('doors-1')
@@ -7873,7 +7991,7 @@ class EditorBrowser(unittest.TestCase):
             page.check('#bs-ends')
             fill('height', 900)
             fill('height', 2000)                            # refused
-            expect(page.locator('#hint')).to_contain_text('must be from 500 mm to 950 mm')
+            expect(last_said(page)).to_contain_text('must be from 500 mm to 950 mm')
             expect(page.locator('#bs-height')).to_have_value('900')
             self.assertEqual(item(2), dict(chairs='dining', ends=True, height=900))
             page.uncheck('#bs-ends')
@@ -7940,37 +8058,37 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#objects', label='Bedroom')
             self.assertEqual(page.evaluate('[$("r-name").value,$("r-short").value,$("r-floor").value]'), ['Bedroom', 'Bed', ''])
             named(page, '  Guest   room ')                  # spaces tidied; the short name was for the old one
-            expect(page.locator('#hint')).to_have_text('Renamed to Guest room · Its short name for the old name is removed')
+            expect(last_said(page)).to_have_text('Renamed to Guest room · Its short name for the old name is removed')
             self.assertEqual(page.evaluate('[plan.rooms[2].name,"short" in plan.rooms[2],plan.rooms[2].brightness,all.tour,past.length]'),
                              ['Guest room', False, 1.35, ['Living room', 'Bathroom', 'Guest room'], 1])
             expect(page.locator('#objects option:checked')).to_have_text('Guest room')
             self.assertIn('Guest room', page.locator('#drawing').text_content())
             for text, said in (('Bathroom', 'Another room is called Bathroom · Each room needs its own name'), ('', 'Give the room a name')):
                 named(page, text, 'Tab')
-                expect(page.locator('#hint')).to_have_text(said)
+                expect(last_said(page)).to_have_text(said)
                 self.assertEqual(page.evaluate('[plan.rooms[2].name,$("r-name").value,past.length]'), ['Guest room', 'Guest room', 1])
             named(page, 'Guest room')                       # the same name is no step to undo
             self.assertEqual(page.evaluate('past.length'), 1)
             page.fill('#r-short', 'Guest')
             page.press('#r-short', 'Tab')
-            expect(page.locator('#hint')).to_have_text('Guest room is Guest where space is tight')
+            expect(last_said(page)).to_have_text('Guest room is Guest where space is tight')
             page.select_option('#r-floor', 'tile')
-            expect(page.locator('#hint')).to_have_text('Guest room has tiles')
+            expect(last_said(page)).to_have_text('Guest room has tiles')
             page.click('#r-name')                           # typing a name leaves the plan alone
             for key in ('End', 'Backspace', 'r', 'f', 'Delete'):
                 page.keyboard.press(key)
             self.assertEqual(page.evaluate('[$("r-name").value,plan.rooms.length,past.length]'), ['Guest roorf', 3, 3])
             page.keyboard.press('Enter')
-            expect(page.locator('#hint')).to_have_text('Renamed to Guest roorf · Its short name for the old name is removed')
+            expect(last_said(page)).to_have_text('Renamed to Guest roorf · Its short name for the old name is removed')
             named(page, "Director's office: 2")
-            expect(page.locator('#hint')).to_have_text("Renamed to Director's office: 2")
+            expect(last_said(page)).to_have_text("Renamed to Director's office: 2")
             draft = saved(page, '_starter')
             self.assertEqual([(r['name'], r.get('short'), r.get('floor')) for r in draft['rooms']],
                              [('Living room', None, None), ('Bathroom', None, 'tile'), ("Director's office: 2", None, 'tile')])
             self.assertEqual(draft['tour'], ['Living room', 'Bathroom', "Director's office: 2"])
             page.select_option('#objects', label='Bathroom')
             page.select_option('#r-floor', '')
-            expect(page.locator('#hint')).to_have_text('Bathroom has the floor of the rest')
+            expect(last_said(page)).to_have_text('Bathroom has the floor of the rest')
             self.assertNotIn('floor', saved(page, '_starter')['rooms'][1])
             for _ in range(6):
                 page.click('#undo')
@@ -7981,17 +8099,17 @@ class EditorBrowser(unittest.TestCase):
             page = opened('reef-house')                     # a name on another floor is taken too, and the visiting order follows
             page.select_option('#objects', label='Living room')
             named(page, 'Landing')
-            expect(page.locator('#hint')).to_have_text('Another room is called Landing · Each room needs its own name')
+            expect(last_said(page)).to_have_text('Another room is called Landing · Each room needs its own name')
             at = page.evaluate('roomCentre(plan.rooms[0])')
             named(page, 'Great room')
             self.assertEqual(page.evaluate('[all.tour.indexOf("Great room"),all.tour.includes("Living room"),roomCentre(plan.rooms[0])]'), [1, False, at])
             page.evaluate("()=>{edit(()=>{plan.rooms[0]={...plan.rooms[0],label:'GREAT ROOM',short:'Great'};plan.rooms[1]={...plan.rooms[1],label:''};});}")
             page.select_option('#objects', label='Great room')
             named(page, 'Lounge')                           # a label written for the old name goes with it
-            expect(page.locator('#hint')).to_have_text('Renamed to Lounge · Its short name and drawing label for the old name are removed')
+            expect(last_said(page)).to_have_text('Renamed to Lounge · Its short name and drawing label for the old name are removed')
             page.select_option('#objects', label='Kitchen and dining')
             named(page, 'Kitchen')                          # an empty one keeps the name off the drawing
-            expect(page.locator('#hint')).to_have_text('Renamed to Kitchen · Its short name for the old name is removed')
+            expect(last_said(page)).to_have_text('Renamed to Kitchen · Its short name for the old name is removed')
             draft = saved(page, 'reef-house')
             self.assertEqual([(r['name'], r.get('label'), r.get('short')) for r in draft['floors'][0]['rooms'][:2]], [('Lounge', None, None), ('Kitchen', '', None)])
             self.assertEqual(draft['tour'][1], 'Lounge')
@@ -8017,7 +8135,7 @@ class EditorBrowser(unittest.TestCase):
                 page.fill(field, text)
                 page.press(field, 'Tab')
             def said(text):
-                expect(page.locator('#hint')).to_have_text(text)
+                told(page, text)
             def held(handle):                               # the middle of a mark on the plan, pressed
                 box = page.locator(f'[data-handle={handle}]').bounding_box()
                 x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
@@ -8267,7 +8385,7 @@ class EditorBrowser(unittest.TestCase):
             before = page.evaluate('plan.rooms')
             page.click('#findRooms')
             page.click('#useRooms')                        # nothing to do, and nothing to undo
-            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            expect(last_said(page)).to_have_text('The rooms already match the walls')
             self.assertEqual(page.evaluate('[plan.rooms,past.length]'), [before, 0])
 
             # The wall between the bathroom and the bedroom moves, and a closet with a door is built.
@@ -8303,7 +8421,7 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(page.evaluate('[planYaml(),past.length]'), original)
             page = opened(starter)
             found, draft = rooms(page, closet)
-            expect(page.locator('#hint')).to_have_text('Changed: Bathroom, Bedroom · New: Room 1')
+            expect(last_said(page)).to_have_text('Changed: Bathroom, Bedroom · New: Room 1')
             self.assertEqual(bare(found['Living room']), bare(before[0]))
             bath = found['Bathroom']
             self.assertEqual((bath['rects'], bath['size'], bath['floor']), ([[5000, 150, 7850, 2700]], [2850, '~2550'], 'tile'))
@@ -8327,16 +8445,16 @@ class EditorBrowser(unittest.TestCase):
             page.select_option('#roomPartitions', 'ignore')
             expect(page.locator('#roomMap text')).to_have_count(3)
             page.click('#useRooms')
-            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            expect(last_said(page)).to_have_text('The rooms already match the walls')
 
             page = opened(root / 'tests/projects/reef-house/plan.yaml')       # slanted walls, stairs and two floors
             page.click('#findRooms')
             page.click('#useRooms')
-            expect(page.locator('#hint')).to_have_text('The rooms already match the walls')
+            expect(last_said(page)).to_have_text('The rooms already match the walls')
             page.evaluate("()=>{edit(()=>{const w=plan.walls.find(w=>w.path&&w.thickness===200);w.path=w.path.map(p=>p.map(v=>v-212));});}")
             page.click('#findRooms')
             page.click('#useRooms')
-            expect(page.locator('#hint')).to_have_text('Changed: Living room, Hall')
+            expect(last_said(page)).to_have_text('Changed: Living room, Hall')
             living = page.evaluate("plan.rooms[0].shape")
             slope = [(p, q) for p, q in zip(living, living[1:] + living[:1]) if abs(p[0] - q[0]) > 2000 and abs(p[1] - q[1]) > 2000]
             self.assertEqual(len(slope), 1)                 # one straight side along the wall, not steps
@@ -8714,7 +8832,7 @@ class EditorBrowser(unittest.TestCase):
                 page.click('#undo')
             page.click('#addLevel')
             page.evaluate("floor=0;show();edit(()=>{plan.rooms[0].ceiling='open';});floor=1;show()")
-            page.click('#removeLevel')
+            page.click('#removeLevel'); page.click('#askYes')
             self.assertEqual(page.evaluate('models.length'), 1)
             built(page)
             browser.close()
@@ -9563,7 +9681,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             page.evaluate("plan.finishes={floor:{kind:'wood',color:'#cb9b68',scale:2,rotation:0}};refresh()")
             with page.expect_download(timeout=60000) as download:
                 page.click('#exportModel')
-            expect(page.locator('#hint')).to_contain_text('3D model exported')
+            expect(last_said(page)).to_contain_text('3D model exported')
             expect(page.locator('#exportModel')).to_be_enabled()
             self.assertEqual(download.value.suggested_filename, 'rooms-with-a-curved-wall-model.glb')
             doc, body = glb.read(download.value.path().read_bytes())
@@ -9666,7 +9784,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             self.assertTrue(page.is_visible('#mirrorEveryRow'))
             page.click('#mirrorFloorAcross')
             page.wait_for_function('!mirroring')
-            self.assertIn('All floors mirrored left to right', page.inner_text('#hint'))
+            self.assertIn('All floors mirrored left to right', last_said(page).inner_text())
             stairs = page.evaluate('all.floors[0].stairs[0]')
             self.assertEqual((stairs['at'], stairs['up'], stairs.get('turn', 'right')), ([200, 200, 2300, 3400], 'up', 'left'))
             self.assertEqual(len(model.parse(yaml.safe_load(text()), root / 'tests/projects/reef-house/plan.yaml').floors), 2)
@@ -9677,7 +9795,7 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             self.assertEqual(page.evaluate('floor'), 0)
             page.click('#mirrorFloorDown')
             page.wait_for_function('!mirroring')
-            self.assertIn('Check that stairs and lifts still meet', page.inner_text('#hint'))
+            self.assertIn('Check that stairs and lifts still meet', last_said(page).inner_text())
             self.assertEqual(page.evaluate('JSON.stringify(all.floors[1])'), other)
             self.assertEqual(errors, [])
             browser.close()

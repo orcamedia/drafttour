@@ -214,7 +214,7 @@ function decorRoom(refit=true){
 function enterDecorate(){
   if(decorating||drag||orbit)return;
   if(!plan.rooms.length||isHeld('items')){
-    $('hint').textContent=!plan.rooms.length?'Draw a room or use Find rooms first.':'Show and unlock Furniture before decorating.';
+    sayWrong(!plan.rooms.length?'Draw a room or use Find rooms first.':'Show and unlock Furniture before decorating.');
     return;
   }
   if(insideEdit)insideMode(false,true);

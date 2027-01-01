@@ -142,14 +142,14 @@ function wireOpenings(){
   const size=(id,k,usual)=>on(id,el=>{if(Number.isFinite(el.valueAsNumber)) set(k,el.valueAsNumber,usual?.());else refresh();});
   const within=(id,k,usual,wrong)=>on(id,el=>{ // a height that cannot be built is refused here, not when the plan is saved
     const v=el.valueAsNumber, no=Number.isFinite(v)?wrong(v):'Use a number';
-    if(no){refresh();$('hint').textContent=no;}else set(k,v,usual?.());
+    if(no){refresh();sayWrong(no);}else set(k,v,usual?.());
   });
   for(const [id,k] of [['winSill','sill'],['winHead','head']]) within(id,k,null,v=>heightProblem({...current().obj,[k]:v},k));
   on('winOver',el=>{
     const v=el.valueAsNumber, next={...current().obj,over:v};delete next.head;
     if(!(v>=0)){refresh();return;}
     if(!v){edit(()=>{delete current().obj.over;});return;}
-    const wrong=overProblem(next,current().i);if(wrong){refresh();$('hint').textContent=wrong;return;}
+    const wrong=overProblem(next,current().i);if(wrong){refresh();sayWrong(wrong);return;}
     edit(()=>{const a=current().obj;delete a.head;a.over=v;});
   });
   size('winWide','frame_width',()=>usualLook(current().obj,'frame_width')??45);
@@ -157,7 +157,7 @@ function wireOpenings(){
   on('winDesign',el=>edit(()=>{const a=current().obj, look=windowStyleOf(a)?styledWindow(a):{};delete a.style;for(const k of WINDOW_KEYS) delete a[k];if(el.value==='own'){a.columns=2;for(const k of WINDOW_KEYS) if(k in look) a[k]=look[k];}if(el.value==='none'){for(const k of ['glazed','joints','curtains']) delete a[k];delete a.over;a.glass='none';}}));
   for(const [id,k] of [['winCols','columns'],['winRows','rows']]) on(id,el=>{
     const v=el.value.split(/[,;\s]+/).filter(Boolean).map(Number), good=v.length&&v.length<=12&&v.every(n=>n>0&&Number.isFinite(n))&&(v.length>1||Number.isInteger(v[0])&&v[0]<=12);
-    if(!good){refresh();$('hint').textContent='Use a number from 1 to 12, or sizes such as 1, 2, 1';return;}
+    if(!good){refresh();sayWrong('Use a number from 1 to 12, or sizes such as 1, 2, 1');return;}
     edit(()=>{const a=current().obj, was=paneGrid(a);a[k]=v.length>1?v:v[0];keepPanes(a,paneShares(a.rows).map((_,j)=>paneShares(a.columns).map((_,i)=>was[j]?.[i]||'fixed')));});
   });
   if($('winPanes')) $('winPanes').onchange=({target:el})=>edit(()=>{const a=current().obj,[j,i]=el.dataset.pane.split(',').map(Number),q=paneGrid(a).map(r=>[...r]);q[j][i]=el.value;keepPanes(a,q);});

@@ -43,8 +43,8 @@ function wireOpeningSets(){
   const windows=chose[0].key==='windows', several=chose.length>1, pair=!windows&&!chose.some(o=>o.obj.passage);
   for(const id of [...(windows?['o-glazed']:pair?['o-double']:[])]) if($(id).dataset?.mixed) $(id).indeterminate=true; // half set: they differ
   const said=list=>list.length>1?list.length+(windows?' windows':' doors'):list[0].name;
-  const change=(fn,text)=>{const list=openingsChosen();edit(()=>{for(const o of list)fn(o.obj);pickedAs=null;});$('hint').textContent=text(list);}; // they stay chosen as they now are
-  const refuse=text=>{fields();$('hint').textContent=text;};
+  const change=(fn,text)=>{const list=openingsChosen();edit(()=>{for(const o of list)fn(o.obj);pickedAs=null;});sayDone(text(list));}; // they stay chosen as they now are
+  const refuse=text=>{fields();sayWrong(text);};
   if($('o-allLook')) $('o-allLook').onclick=showOpeningStyles;
   if($('o-allWindows')) $('o-allWindows').onchange=()=>{$('osWindows').value=$('o-allWindows').value;$('osWindows').onchange({target:$('osWindows')});};
   if($('o-style')) $('o-style').onchange=()=>{const key=$('o-style').value;change(a=>dressWindow(a,key),list=>said(list)+' · '+(OPENING_STYLES.styles[key]?.name||'as the whole plan'));};
@@ -102,12 +102,12 @@ function wireOpeningSets(){
     if(low) return refuse('Window '+(plan.windows.indexOf(low)+1)+' has its sill at '+(low.sill??900)+' mm and no top height. Give it one first');
     if(value===M.doorH) return;
     edit(()=>{plan.door_height=value;});
-    $('hint').textContent='The doors'+(all.floors?' on this floor':'')+' are now '+value+' mm high'+(own?', but for '+own+' with a height of '+(own>1?'their':'its')+' own':'')+
-      (follow.length?' · '+(follow.length>1?follow.length+' windows reach':'1 window reaches')+' as high':'');
+    sayDone('The doors'+(all.floors?' on this floor':'')+' are now '+value+' mm high'+(own?', but for '+own+' with a height of '+(own>1?'their':'its')+' own':'')+
+      (follow.length?' · '+(follow.length>1?follow.length+' windows reach':'1 window reaches')+' as high':''));
   };
   $('o-doorsOpen').onchange=()=>{
     const on=$('o-doorsOpen').checked;
     edit(()=>{if(on)all.doors_open=true;else delete all.doors_open;});
-    $('hint').textContent=on?'In the tour the doors start open':'In the tour the doors start closed';
+    sayDone(on?'In the tour the doors start open':'In the tour the doors start closed');
   };
 }

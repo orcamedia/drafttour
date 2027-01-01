@@ -26,7 +26,7 @@ function wireWallLight(){
   for(const k of ['height','above_floor'])$('wl-'+k).onchange=()=>{
     const o=current(),v=$('wl-'+k).valueAsNumber,side=['left','right'].includes(o.obj.face);
     const problem=wallLightProblem({...o.obj,[k]:v},side?o.h:o.w,side?o.w:o.h,M.ceil);
-    if(problem){$('wl-'+k).value=o.obj[k]??usual[k];$('hint').textContent=problem;return;}
+    if(problem){$('wl-'+k).value=o.obj[k]??usual[k];sayWrong(problem);return;}
     set(k,v);
   };
 }

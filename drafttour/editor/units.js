@@ -111,7 +111,7 @@ function watchLengths(){
     e.target.settle?.();wrong=Number.isNaN(+e.target.value);
   },true);
   window.addEventListener('change',e=>{                                          // and after it, to say what was wrong
-    if(ours(e)&&wrong&&$('hint'))$('hint').textContent='That is not a length. Type one such as '+unitExample[units];
+    if(ours(e)&&wrong) sayWrong('That is not a length. Type one such as '+unitExample[units],e.target);
   });
   window.addEventListener('keydown',e=>{                                         // the arrows step, as they do in a number field
     const way={ArrowUp:1,ArrowDown:-1}[e.key],field=way&&ours(e);

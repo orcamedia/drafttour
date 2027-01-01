@@ -228,7 +228,7 @@ function wireShape(){
       const error=event==='onchange'&&!Number.isFinite(value)?'Use a number':fn(o,value,planIn(before));
       if(!error) remember(before);
       refresh();
-      $('hint').textContent=error||o.name+' updated';
+      error?sayWrong(error):sayDone(o.name+' updated');
     };
   };
   const turnTo=(o,long,angle,original)=>{

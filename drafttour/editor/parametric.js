@@ -172,7 +172,7 @@ function setupParametric(){
       const items=plan.items??=[],i=target?target.i:items.length;
       items[i]=item;selected='items-'+i;
     });
-    $('hint').textContent=occupied?'No clear spot nearby · Drag the piece into free space':'Furniture saved · Drag to move or rotate in the inspector';
+    sayDone(occupied?'No clear spot nearby · Drag the piece into free space':'Furniture saved · Drag to move or rotate in the inspector');
   };
   return open;
 }

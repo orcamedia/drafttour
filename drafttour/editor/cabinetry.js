@@ -458,7 +458,7 @@ function setupCabinetry(){
       const items=plan.items??=[],index=target?target.i:items.length;
       items[index]=obj;selected='items-'+index;
     });
-    $('hint').textContent=occupied?'No clear spot nearby · Drag the run to clear space before exporting':'Cabinetry saved · Drag into place or rotate to face the room';
+    sayDone(occupied?'No clear spot nearby · Drag the run to clear space before exporting':'Cabinetry saved · Drag into place or rotate to face the room');
   };
   function open(o){
     target=o;

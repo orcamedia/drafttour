@@ -42,7 +42,7 @@ function basicFields(list){
   return rows.length?'<div id="basicSettings">'+(list.length>1?'<small>Settings of all '+list.length+'</small>':'')+rows.join('')+'</div>':'';
 }
 function wireBasics(list){
-  const ids=list.map(o=>o.id),pieces=()=>records().filter(o=>ids.includes(o.id)),refuse=text=>{refresh();$('hint').textContent=text;};
+  const ids=list.map(o=>o.id),pieces=()=>records().filter(o=>ids.includes(o.id)),refuse=text=>{refresh();sayWrong(text);};
   for(const q of sameBasics(list)) $('bs-'+q.key).onchange=()=>{
     const field=$('bs-'+q.key);
     let value=q.kind==='tick'?field.checked:q.kind==='pick'?(q.options.find(([k])=>String(k)===field.value)||[''])[0]:field.valueAsNumber;
@@ -56,7 +56,7 @@ function wireBasics(list){
       if(q.per) value/=q.per;
     }
     edit(()=>{for(const o of pieces()){const a=plan.items[o.i];if(value===(q.usual??'')||value==='') delete a[q.key];else a[q.key]=value;}});
-    $('hint').textContent=(list.length>1?countOf(list.length):title(list[0].obj.type))+' updated';
+    sayDone((list.length>1?countOf(list.length):title(list[0].obj.type))+' updated');
   };
   if(list.length===1&&canTilt(list[0])) $('bs-angle').onchange=()=>setAngle($('bs-angle').valueAsNumber);
 }
@@ -64,8 +64,8 @@ function wireBasics(list){
 function setAngle(value){
   const o=current();
   if(!o||!canTilt(o)) return;
-  if(!Number.isFinite(value)||Math.abs(value)>360){refresh();$('hint').textContent='Enter an angle between −360° and 360°.';return;}
+  if(!Number.isFinite(value)||Math.abs(value)>360){refresh();sayWrong('Enter an angle between −360° and 360°.');return;}
   const angle=tenth(((value+180)%360+360)%360-180);
   edit(()=>{const a=plan.items[o.i];if(angle) a.angle=angle;else delete a.angle;});
-  $('hint').textContent=o.name+' at '+angle+'°';
+  sayDone(o.name+' at '+angle+'°');
 }

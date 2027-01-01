@@ -116,12 +116,12 @@ function wireLightFile(get,put){
       const q=parseLight(await file.text());
       if(selected!==here) return;
       edit(()=>{const name=keepLight(file.name.replace(/\.(ies|ldt)$/i,''),q), {light_file,light_turn,beam,...rest}=get();put({...rest,light_file:name});});
-      $('hint').textContent=file.name+' · '+q.lumens+' lumens';
-    }catch(error){$('hint').textContent='Not loaded · '+file.name+': '+error.message;}
+      sayDone(file.name+' · '+q.lumens+' lumens');
+    }catch(error){sayWrong('Not loaded · '+file.name+': '+error.message);}
   };
   if($('lightTurn')) $('lightTurn').onchange=()=>{
     const v=$('lightTurn').valueAsNumber, {light_turn,...rest}=get();
-    if(!(v>=0&&v<360)){$('lightTurn').value=light_turn||0;$('hint').textContent='Use 0 to 359 degrees.';return;}
+    if(!(v>=0&&v<360)){$('lightTurn').value=light_turn||0;sayWrong('Use 0 to 359 degrees.');return;}
     edit(()=>put(v?{...rest,light_turn:v}:rest));
   };
 }

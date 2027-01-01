@@ -304,7 +304,7 @@ function drawWall(){
   if(!wallRoom()) wallView=wallFirst()||wallView;             // another floor, or the room is gone
   const state=wallState(),svg=$('wallDrawing');
   wallChoices(state);
-  if(!state){svg.innerHTML='';$('hint').textContent='No walls to look at in this room';return;}
+  if(!state){svg.innerHTML='';sayWrong('No walls to look at in this room');return;}
   const {w,high}=state,things=wallThings(w);
   const b=wallView.box=wallFrame(w,high);
   svg.setAttribute('viewBox',[b.u,-b.z,b.wide,b.tall].join(' '));
@@ -363,7 +363,7 @@ function wallFirst(){
   return {room:String(room.name),side:sides.map((s,i)=>[score(s),i]).sort((a,b)=>a[0]-b[0])[0][1],pan:[0,0]};
 }
 function showWall(first=wallFirst()){
-  if(!first){$('hint').textContent='Draw a room with walls first. Its walls can then be seen from the front.';return;}
+  if(!first){sayWrong('Draw a room with walls first. Its walls can then be seen from the front.');return;}
   const keep=first.keep||selected;
   mode(false,false,first);
   if(keep){wallSelect(keep);refresh();}
@@ -385,7 +385,7 @@ function wireHeight(){
   $('aboveFloor').onchange=()=>{
     const o=current(),low=$('aboveFloor').valueAsNumber,item=sceneObjects(false).items[o.i],tall=pieceTall(item),high=ceilingOver([o.x+o.w/2,o.y+o.h/2]);
     if(!Number.isFinite(low)||low<0||low+tall.z1>high+1){
-      $('aboveFloor').value=tenth(item.above_floor||0);$('hint').textContent='It must fit between the floor and the ceiling.';return;
+      $('aboveFloor').value=tenth(item.above_floor||0);sayWrong('It must fit between the floor and the ceiling.');return;
     }
     edit(()=>{liftItem(current().obj,low,o);});
   };

@@ -231,7 +231,7 @@ function setupFurnishing(){
   rooms.onchange=()=>{use.value=inferUse(room().name);suggest();};
   use.onchange=suggest;
   $('autoFurnish').onclick=()=>{
-    if(!plan.rooms.length){$('hint').textContent='Draw a room first';return;}
+    if(!plan.rooms.length){sayWrong('Draw a room first');return;}
     rooms.replaceChildren(...plan.rooms.map((r,i)=>new Option(r.name,i)));
     rooms.value=String(current()?.room?current().i:0);
     rooms.onchange();
@@ -244,7 +244,7 @@ function setupFurnishing(){
     if(!pieces?.length)return;
     dialog.close();
     if(target!==room()||!furnishingOptions(target,use.value).some(o=>JSON.stringify(o)===JSON.stringify(pieces))){
-      $('hint').textContent='Plan changed · Open Auto-furnish again';
+      sayWrong('Plan changed · Open Auto-furnish again');
       return;
     }
     edit(()=>{
@@ -253,6 +253,6 @@ function setupFurnishing(){
       selected='items-'+list.length;
       list.push(...pieces.map(p=>p.item));
     });
-    $('hint').textContent='Added '+pieces.length+' pieces · Undo removes this layout';
+    sayDone('Added '+pieces.length+' pieces · Undo removes this layout');
   };
 }

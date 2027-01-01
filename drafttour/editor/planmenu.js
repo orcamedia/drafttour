@@ -40,7 +40,7 @@ function addInWall(kind,at){
   if(!fit) return;
   lockedKinds[hold]=hiddenKinds[hold]=false;               // what is added has to show
   edit(()=>{const list=plan[key]??=[];picked=[];selected=key+'-'+list.length;list.push(fit.obj);});
-  $('hint').textContent=DIRECT[kind].name+' added · Drag it along the wall, or set its width in the panel';
+  sayDone(DIRECT[kind].name+' added · Drag it along the wall, or set its width in the panel');
 }
 // The side of a wall that is nearest to a place, as the wall view wants it
 function sideAt(at){
@@ -69,7 +69,7 @@ function duplicateService(o){
     selected=o.key+'-'+list.length;
     list.push({...rest,[o.field]:o.coords.map((v,i)=>v+d[i%2])});
   });
-  $('hint').textContent='Duplicated · Drag the copy into place';
+  sayDone('Duplicated · Drag the copy into place');
 }
 function addLamp(type,at){
   const step=+$('snap').value||1;
@@ -89,7 +89,7 @@ function roomRows(at){
 function lookRow(){
   const text='Colour and material…', field=$('pieceColours')?.querySelector('input,select')?.id||['doorGlass','o-made','winFrame','wl-metal','tintKind'].find(id=>$(id));
   if(field) return [['look',text,'',false,()=>showField(field)]];
-  if($('winDesign')) return [['look',text,'',false,()=>{showField('winDesign');$('hint').textContent='Choose My own design to set the colour of the frame and the glass';}]];
+  if($('winDesign')) return [['look',text,'',false,()=>{showField('winDesign');sayDone('Choose My own design to set the colour of the frame and the glass');}]];
   const dialog=['cabEdit','pfEdit'].find(id=>$(id));
   return dialog?[[dialog,text,'']]:[];
 }
