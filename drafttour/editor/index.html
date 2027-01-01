@@ -14,7 +14,8 @@ try{var k=window.draftTourPanel;try{k=k||localStorage.getItem("drafttour-panel")
    Text: small for labels and notes, text for the controls of a panel, body, title, big. Controls: small in a bar, the usual one, large where a finger presses.
    Corners: small for marks, the usual one for controls, large for surfaces. Sans is for what is read and pressed, mono for labels of fields and for measurements */
 :root{--small:12px;--text:13px;--body:14px;--title:16px;--big:20px;--ctl-s:32px;--ctl:36px;--ctl-l:44px;--round-s:4px;--round:8px;--round-l:12px;
---sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+--dlg-s:min(440px,96vw);--dlg-m:min(600px,96vw);--dlg-l:min(920px,96vw);--dlg-xl:min(1120px,97vw)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--sand-95);color:var(--sand-11);font:var(--body) var(--sans);display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
@@ -92,13 +93,17 @@ summary{cursor:pointer;font-weight:600}
 nav button{font-size:var(--text)}
 #floor{width:auto;margin:0;font-size:var(--text)}
 #undo{margin-left:auto}
-footer,small,label{font:var(--small)/1.5 var(--mono);color:var(--sand-40)}
+/* two typefaces: what is read as a sentence is in sans; the names of fields and the sizes are in mono, as on a drawing */
+label{font:var(--small)/1.5 var(--mono);color:var(--sand-40)}
+footer,small{font:var(--small)/1.5 var(--sans);color:var(--sand-40)}
+label:where(:has(>input:is([type=checkbox],[type=radio]))){font:var(--text)/1.4 var(--sans);color:var(--sand-15)}
+#scale,#pieceColours>small{font-family:var(--mono)}
 footer{justify-content:space-between}#hint{flex:1;min-width:0}.footChoice{display:flex;align-items:center;gap:6px}.footChoice[hidden]{display:none}.footChoice select{width:auto;max-width:130px;margin:0;padding:3px 6px;font-size:var(--small)}
 [data-right] :is(p,label,button,h1,h2,h3,h4,span,small,li,b,strong,summary,option,td,th,legend,figcaption,div){unicode-bidi:plaintext}
 [data-right] #fields:empty:before{unicode-bidi:plaintext;text-align:right}
 /* letters that join cannot be spaced, and the letters of a typewriter font pull them apart */
 [data-right] *{letter-spacing:0!important}[data-right] :is(small,label,legend,h2,h3,text,summary,span,p),[data-right] footer,[data-right] :before{font-family:var(--sans)!important}
-@media(max-width:750px){#hint{line-height:1.25}.footChoice span{display:none}.footChoice select{min-height:0;height:30px;padding:2px 4px}#talk{max-width:84px}}
+@media(max-width:750px){#hint{line-height:1.25}.footChoice span{display:none}.footChoice select{min-height:0;height:var(--ctl-s);padding:2px 4px}#talk{max-width:84px}}
 aside{background:var(--sand-100);border-left:1px solid var(--sand-88);padding:20px;overflow:auto}
 h2{font:600 var(--title) var(--sans);margin:0 0 14px}
 hr{border:0;border-top:1px solid var(--sand-91);margin:22px 0}
@@ -177,8 +182,7 @@ footer{min-height:0;font-size:var(--small)}aside{padding:10px}}
 #askYes.danger{background:#a8332a;border-color:#a8332a;color:#fff}
 #askYes:hover:not(:disabled){background:var(--sand-20);color:var(--sand-100)}
 #askYes.danger:hover:not(:disabled){background:#8c2a21;color:#fff}
-#keysDialog{width:min(960px,96vw)}
-.keysHead{display:flex;align-items:center;justify-content:space-between;gap:12px}.keysHead h2{margin:0}
+#keysDialog{width:var(--dlg-l)}
 .keysCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:2px 32px}
 .keysCols h3{margin:16px 0 7px;font-size:var(--small);letter-spacing:.04em;text-transform:uppercase;color:var(--sand-35)}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;align-items:baseline}
@@ -204,7 +208,7 @@ footer #showKeys{flex:none;min-width:32px;min-height:var(--ctl-s);padding:2px 8p
 #movieDialog .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 #movieDialog .row>*{flex:1 1 128px;min-width:0;margin:0}
 #movieDialog select{width:100%}
-#movieDialog #movieStart,#movieSave{background:var(--sand-11);color:var(--sand-100);padding:10px 14px;border-radius:var(--round);text-align:center}
+#movieDialog #movieStart,#movieSave{background:var(--sand-11);color:var(--sand-100);padding:7px 14px;border-radius:var(--round);text-align:center}
 #movieSave{display:block;text-decoration:none}
 #movieNotice{font-size:var(--text)}
 #movieBar{display:flex;align-items:center;gap:10px;width:fit-content;background:#211e1bee;color:white;padding:5px 6px 5px 12px;border-radius:var(--round);font-variant-numeric:tabular-nums}
@@ -240,9 +244,22 @@ header>#export{background:var(--walnut-67);color:var(--sand-11);border:none;flex
 #saveAs{margin-left:-12px}@media(max-width:700px){#saveAs{margin-left:0}}
 @media(max-width:1560px){#saveAs{padding:8px}#saveAs span{display:none}#saveAs::after{content:'▾'}}
 #dropShade{position:fixed;inset:10px;z-index:10;pointer-events:none;background:var(--sand-95-aef);display:grid;place-items:center;border:3px dashed var(--sand-15);color:var(--sand-11);font-size:var(--big)}
-dialog{--pad:22px;width:min(560px,96vw);max-height:92dvh;overflow:auto;background:var(--sand-100);color:var(--sand-11);border:0;padding:var(--pad);border-radius:var(--round-l);box-shadow:0 20px 90px var(--sand-11-s70)}
+/* one frame for every dialog: one of three widths, the title at the left of its head and a cross at the right that closes it, and the main button last in its row */
+dialog{--pad:clamp(14px,3vw,22px);--edge:var(--pad);width:var(--dlg-m);max-height:92dvh;overflow:auto;background:var(--sand-100);color:var(--sand-11);border:0;padding:0 var(--edge) var(--edge);border-radius:var(--round-l);box-shadow:0 20px 90px var(--sand-11-s70)}
 dialog::backdrop{background:var(--sand-11-a99)}
 dialog p{margin:8px 0 12px}
+dialog h2{margin:0;font:600 var(--title)/1.3 var(--sans)}
+dialog h3{margin:14px 0 6px;font:600 var(--body)/1.3 var(--sans)}
+#askDialog,#seatDialog{padding-top:var(--edge)}
+.dialogHead{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;position:sticky;top:0;z-index:5;margin:0 calc(-1*var(--edge)) 8px;padding:calc(var(--pad) - 8px) calc(var(--pad) - 10px) 8px var(--pad);background:var(--sand-100)}
+@media(max-height:500px){.dialogHead{position:static}}
+.dialogHead h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.dialogX{flex:none;margin:0 0 0 auto;width:var(--ctl);min-height:var(--ctl);padding:0;display:grid;place-items:center;border-color:transparent;background:none;color:var(--sand-35)}
+.dialogX svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.dialogX:hover:not(:disabled){background:var(--sand-93);color:var(--sand-11);border-color:transparent}
+@media(pointer:coarse){.dialogX{width:var(--ctl-l);min-height:var(--ctl-l)}}
+/* the main button of a dialog is the one dark one, and it comes last */
+#saveSampleName,#spSave,#ouSave,#wallMake:enabled{background:var(--sand-11);color:var(--sand-100)}
 #paper{width:100%;height:clamp(110px,30vh,300px);display:block;overflow:hidden;background:var(--sand-95);cursor:crosshair}
 #reviewDetection{padding:10px;background:var(--sand-95);border-radius:var(--round)}
 #reviewDetection b{border-left:9px solid var(--sand-15);padding-left:5px}
@@ -283,7 +300,6 @@ header{position:relative}
 #panelMenus button:hover:not(:disabled){background:var(--sand-15);color:var(--sand-100);border-color:transparent}
 #panelMenus button[aria-expanded=true]{background:var(--sand-30);color:var(--sand-100)}
 #menuProject[data-note=yes]:after{content:"";display:inline-block;width:7px;height:7px;margin-inline-start:6px;border-radius:50%;background:var(--walnut-67);vertical-align:1px}
-#tourDialog h2{margin:0 0 12px}
 #tourDialog p{line-height:1.5;overflow-wrap:anywhere;white-space:pre-line}
 #tourDialog .row{flex-wrap:wrap;margin-top:14px}
 #jobGallery a,#tourReady a,#wallReady a{padding:10px 14px;border-radius:var(--round);font-weight:600;color:var(--sand-11);background:var(--sand-93);text-decoration:none}
@@ -340,8 +356,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #catalogShelves [hidden]{display:none}#catalogList [aria-busy]{opacity:.55}
 @media(max-height:500px) and (min-width:751px){#catalogList{grid-template-columns:1fr 1fr}#catalogList small{font-size:var(--small)}.pieceArt{height:66px}}
 #browseFurniture{margin-bottom:6px}
-#pfDialog{width:min(540px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad);font-variant-numeric:tabular-nums}
-#pfDialog h2{margin:0 0 12px}
+#pfDialog{width:var(--dlg-m);font-variant-numeric:tabular-nums}
 #pfDialog h3{font-size:var(--body);margin:12px 0}
 #pfDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:center}
 #pfDialog input,#pfDialog select{margin:4px 0;width:100%;min-height:var(--ctl)}
@@ -354,7 +369,7 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #pfActions{position:sticky;bottom:0;background:var(--sand-100);padding:12px 0 4px}
 #pfActions button{min-height:var(--ctl-l)}
 #configureModel,#pfNew,#pfEdit,#cabNew,#cabEdit,#tvNew{width:100%;margin-bottom:8px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-85)}
-#tvDialog{width:min(640px,96vw);--pad:clamp(14px,4vw,24px);padding:var(--pad)}#tvDialog h2{margin:0 0 12px}#tvDialog [hidden]{display:none}
+#tvDialog{width:var(--dlg-m);}#tvDialog [hidden]{display:none}
 #tvDialog .pfGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;align-items:end}#tvDialog input,#tvDialog select{margin:4px 0;width:100%;min-height:var(--ctl)}
 #tvView{margin:8px 0;border-radius:var(--round-l);overflow:hidden;background:var(--hue-f5f6ef)}#tvView svg{display:block;width:100%;height:clamp(120px,30dvh,280px)}
 #tvDialog .check{display:flex;align-items:center;gap:8px}#tvDialog input[type=checkbox]{width:18px;min-height:18px;height:18px;accent-color:var(--sand-11)}#tvColours{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#tvColours input{padding:3px}#tvColours label{min-width:0}#tvColours select{width:100%;margin-top:4px}@media(max-width:520px){#tvColours{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -365,10 +380,10 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #layoutList small,#layoutList p,#layoutList .aside{grid-column:2;margin:0;font-size:var(--small);line-height:1.4;color:var(--sand-35)}#layoutPanel .aside{justify-self:start;min-height:24px;padding:0;border:0;background:none;text-decoration:underline;font-weight:500;font-size:var(--small);color:var(--sand-35)}
 #layoutPanel details{margin:12px 0}#layoutFine li,#layoutAside li{padding:6px 0;border-top:1px solid var(--sand-91);font-size:var(--text);line-height:1.4}#layoutAside .aside{display:block}#layoutSizes{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin:8px 0;font-size:var(--text)}#layoutSizes dd{margin:0;font-weight:600}
 #layoutLegend{display:grid;gap:4px;margin:0 0 12px;font-size:var(--small)}#layoutLegend[hidden]{display:none}#layoutLegend i{display:inline-block;width:14px;height:14px;margin-right:8px;border-radius:var(--round-s);vertical-align:-2px}#layoutLegend b{font-weight:500}
-#versionsDialog{width:min(620px,96vw)}#versionsDialog h2{margin:0 0 8px}#versionsList{list-style:none;margin:0;padding:0}#versionsList li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--sand-91)}
+#versionsDialog{width:var(--dlg-m)}#versionsList{list-style:none;margin:0;padding:0}#versionsList li{display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--sand-91)}
 #versionsList svg{display:block;width:112px;height:80px;padding:6px;border-radius:var(--round);background:var(--sand-95);color-scheme:light}#versionsList b,#versionsList small{display:block}#versionsList small{margin-top:3px;color:var(--sand-35);line-height:1.4}
 #versionsActions{position:sticky;bottom:0;background:var(--sand-100);padding-top:12px}#versionsActions button{min-height:var(--ctl-l);width:100%}@media(max-width:520px){#versionsList li{grid-template-columns:84px minmax(0,1fr)}#versionsList svg{width:84px;height:64px}#versionsList li button{grid-column:1/-1}}
-#cabDialog{width:min(590px,96vw);--pad:clamp(12px,4vw,24px);padding:var(--pad)}
+#cabDialog{width:var(--dlg-m);}
 #cabView{background:var(--sand-95);border-radius:var(--round-l);padding:10px}
 #cabView{display:flex;gap:12px}#cabView svg+svg{flex:0 0 32%}#cabView svg{display:block;flex:1;min-width:0;height:clamp(98px,20dvh,180px)}
 #cabSides{display:flex;gap:5px;margin:10px 0}#cabSides[hidden],#cabJoin[hidden],#cabFreeRow[hidden],#cabTopRow[hidden],#cabWallRow[hidden],#cabDialog label[hidden],#cabColours label[hidden]{display:none}#cabSides button{flex:1;margin:0;padding:8px 4px}#cabSides button[aria-selected=true]{background:var(--sand-11);color:var(--sand-100)}
@@ -386,21 +401,20 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #cabActions{position:sticky;bottom:0;background:var(--sand-100);padding:8px 0}
 #cabDialog .row{display:flex;gap:8px}
 #openDetails span,#openPhotos span,#openSales span,#openOutside span{font-weight:500;font-size:var(--small)}#openCosts,#openSales,#openOutside,#openDetails,#openPhotos:not([hidden]){width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;background:var(--sand-95);color:var(--sand-11);min-height:var(--ctl-l);margin-bottom:8px}
-.liveCost{display:block;font:600 var(--small)/1.45 var(--sans);color:#15564b;padding:4px 0;overflow-wrap:anywhere}
+.liveCost{display:block;font:600 var(--small)/1.45 var(--sans);color:var(--sand-25);padding:4px 0;overflow-wrap:anywhere}
 .liveCost[hidden]{display:none}.liveCost.over{color:#a33d32}
 .liveCost progress{vertical-align:middle;width:72px;height:9px;margin-inline-end:7px;accent-color:currentColor}
 #styleCost{margin:0 16px}
 #costBadge{font-weight:500;font-size:var(--small)}
-#salesDialog{width:min(640px,96vw)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
+#salesDialog{width:var(--dlg-m)}#salesDialog h3{margin:16px 0 6px}#salesDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#salesDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}#spNorthRow{display:flex;align-items:center;gap:16px}#spNorthRow[hidden],#spKey[hidden]{display:none}#spDial{width:84px;height:84px;flex:none;cursor:grab;touch-action:none}
 #spBoard{display:block;width:100%;height:min(300px,42dvh);background:var(--sand-98);border:1px solid var(--sand-85);border-radius:var(--round);touch-action:none;margin:8px 0}#spTools,#spMore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#spTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#spPrompt{color:var(--sand-11);font-weight:600}#spWrong{color:var(--hue-9b3d00);min-height:1.3em}
-#outsideDialog{width:min(900px,96vw)}#ouNameRow,#ouNewNameRow,#ouBedPlantRow,#ouHedgePlantRow{grid-column:span 2}#outsideDialog h3{margin:16px 0 6px}#outsideDialog [hidden]{display:none!important}#outsideDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#outsideDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--ink)}#outsideDialog input[type=color]{padding:3px;height:38px}
+#outsideDialog{width:var(--dlg-l)}#ouNameRow,#ouNewNameRow,#ouBedPlantRow,#ouHedgePlantRow{grid-column:span 2}#outsideDialog h3{margin:16px 0 6px}#outsideDialog [hidden]{display:none!important}#outsideDialog .check{display:flex;align-items:center;gap:8px;margin:4px 0 8px}#outsideDialog input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--ink)}#outsideDialog input[type=color]{padding:3px;height:38px}
 .ouGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;align-items:end}#ouBoard{display:block;width:100%;height:min(420px,48dvh);background:#f6f4ef;border:1px solid var(--sand-85);border-radius:var(--round);touch-action:none;margin:8px 0;color-scheme:light}#ouTools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}#ouMore{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#ouTools button[aria-pressed=true]{background:var(--sand-93);border-color:var(--sand-11)}#ouPrompt{color:var(--sand-11);font-weight:600}#ouWrong{color:var(--hue-9b3d00);min-height:1.3em}@media(max-width:560px){#ouTools{grid-template-columns:repeat(3,minmax(0,1fr))}}
-#costDialog{width:min(670px,96vw);padding:0;font-variant-numeric:tabular-nums}
-#costHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:var(--sand-11);color:var(--sand-100);padding:16px}
-#costHead h2{margin:0;font-size:var(--title)}
+#costDialog{--edge:0px;--pad:16px;width:var(--dlg-m);font-variant-numeric:tabular-nums}
+#costHead{margin-bottom:0;border-bottom:1px solid var(--sand-88)}#costHead>div:first-child{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}#costHead h2{flex:none}
 #costAmount{font-size:var(--big)}
 #costStatus,#costBalance{font-size:var(--text)}
-#costStatus.partial,#costBalance.over{color:var(--hue-ffda91)}
+#costStatus.partial,#costBalance.over{color:var(--hue-9b3d00)}
 #costBody{padding:16px}
 #costBody label{font:var(--text) var(--sans);color:var(--sand-15);overflow-wrap:anywhere}
 #costBody small{display:block}
@@ -431,8 +445,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #commentsList small{grid-column:2;color:var(--hue-8a6a55)}
 #commentsPanel .row button{flex:1}
 #generatePlan{width:100%;min-height:var(--ctl-l);color:var(--sand-11);background:var(--sand-93);border-color:var(--sand-85);margin-bottom:8px}
-#generateDialog{width:min(800px,96vw);padding:clamp(14px,3vw,24px)}
-#generateDialog h2{font-size:var(--big);letter-spacing:-.5px;text-transform:none;margin:0 0 12px}
+#generateDialog{width:var(--dlg-l);}
 #generateDialog p{font-size:var(--text);line-height:1.45;color:var(--sand-30);margin:7px 0}
 #generateDialog textarea,#generateDialog select{width:100%;display:block;margin:5px 0 9px;padding:9px;font:inherit;border:1px solid var(--sand-80);border-radius:var(--round);color:var(--sand-11);resize:vertical}
 #generateDialog label{font-size:var(--text)}
@@ -497,7 +510,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #materials #libraryNotice,#storageInfo,#materialEmpty{font-size:var(--small);overflow-wrap:anywhere}
 #materials #libraryNotice:empty,#materials #storageInfo:empty{display:none}
 #materialSearch,#materialCollection{margin:0 0 8px}
-#sampleDialog{max-width:410px}
+#sampleDialog{width:var(--dlg-s)}
 #removeSample{color:var(--hue-a3291c)}
 #sampleError{color:var(--hue-ac341d)}
 #saveSample{width:100%;margin:6px 0 10px;background:var(--sand-15);color:var(--sand-100)}
@@ -552,7 +565,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #drawing.directing,#drawing.directing *,#stage.directing>#model{cursor:crosshair}
 #directTools button,#drawTools button,#drawStairArea,#addAndDraw{min-height:var(--ctl-l);font-size:var(--text);padding:6px 3px;background:var(--sand-95);color:var(--sand-11);border-color:var(--sand-80)}
 #drawStairArea,#addAndDraw{width:100%;margin-bottom:8px}
-#sketchDialog{width:min(940px,97vw);max-height:97dvh;padding:16px}
+#sketchDialog{width:var(--dlg-l);max-height:97dvh;}
 #sketchMap{display:block;width:100%;height:clamp(185px,52dvh,610px);background:var(--sand-93);touch-action:none;cursor:crosshair;border-radius:var(--round-l)}
 #sketchInk circle{cursor:grab}
 #sketchDialog .row{flex-wrap:wrap}
@@ -566,7 +579,6 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #sketchDialog input[type=checkbox]{width:auto}
 #sketchDialog #sketchApply:enabled{background:var(--sand-11);color:var(--sand-100)}
 #sketchNote{color:var(--sand-11);font-weight:600;margin:8px 0}
-#sketchDialog h2{margin-bottom:6px}
 #floorNote{color:var(--hue-92400e)}
 #levelTitle,#stairStats{color:var(--sand-11);overflow-wrap:anywhere}
 #crossLevel{background:var(--sand-11);color:var(--sand-100);pointer-events:auto}
@@ -582,8 +594,7 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #scanView{overflow:auto;height:clamp(200px,42dvh,420px);margin:8px 0;border-radius:var(--round);background:var(--sand-95)}
 #scanImage{cursor:crosshair;touch-action:manipulation;height:100%;margin:0}#scanView.near #scanImage{width:400%;height:400%}
 #scanMessage{color:var(--sand-11)}
-#renderDialog{width:min(460px,95vw)}
-#renderDialog h2{margin-top:0}
+#renderDialog{width:var(--dlg-s)}
 #renderDialog p{line-height:1.45;overflow-wrap:anywhere}
 #renderDialog .row{margin-top:16px;flex-wrap:wrap}
 #renderDialog select{display:block;width:100%;margin:5px 0 12px}
@@ -611,45 +622,43 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 #renderNow{color:var(--sand-100);background:var(--sand-11)}
 #openMood,#openDesigns{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-bottom:7px;text-align:left}
 #designBadge{color:var(--sand-11);overflow-wrap:anywhere;font-size:var(--small)}
-#optionsDialog{width:min(1080px,97vw);padding:clamp(12px,2vw,24px)}
+#optionsDialog{width:var(--dlg-xl);}
 #optionsDialog h2,#optionsDialog input,#optionsDialog select,#optionsDialog p{margin:0}
 #optionsDialog .designBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
-#optionsDialog .designBar h2{flex:1}
-#moodDialog{width:min(1140px,97vw);max-height:94dvh;padding:0;border:0;border-radius:var(--round-l);background:#faf8f3;color:#233830;overscroll-behavior:contain}
+#moodDialog{--edge:0px;width:var(--dlg-xl);max-height:94dvh;background:var(--sand-98);overscroll-behavior:contain}
 #moodDialog [hidden]{display:none!important}
-#moodDialog::backdrop{background:#10292077}
 #moodControls{border:0;padding:0;margin:0;min-width:0}
-#moodDialog :is(button,input,select,textarea){margin:0;min-height:var(--ctl);font:500 var(--body)/1.25 var(--sans);color:#233830;padding:8px}
+#moodDialog :is(button,input,select,textarea){margin:0;min-height:var(--ctl);font:500 var(--body)/1.25 var(--sans);color:var(--sand-11);padding:6px 8px}
 #moodDialog button{width:auto;white-space:normal}
-#moodDialog :is(#moodSave,#moodAddPhoto){background:#164f47;color:white;padding-inline:15px}
+#moodDialog :is(#moodSave,#moodAddPhoto){background:var(--sand-11);color:var(--sand-100);padding-inline:15px}
 #moodDialog input[type=color]{padding:3px;width:58px}
 #moodDialog .moodRow{display:flex;align-items:center;gap:7px}
 #moodDialog .moodRow :is(select,input[type=text]){flex:1;width:0}
-#moodBar{padding:12px 18px;background:#faf8f3;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;flex-wrap:wrap}
+#moodBar{padding:12px 18px;background:var(--sand-98);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;flex-wrap:wrap}
 #moodDialog #moodList{min-width:120px;max-width:300px;margin-inline-end:auto}
 #moodWork{display:grid;grid-template-columns:255px minmax(0,1fr)}
-#moodTools{background:#f1efe7;padding:18px;display:grid;align-content:start;gap:12px}
+#moodTools{background:var(--sand-95);padding:18px;display:grid;align-content:start;gap:12px}
 #moodTools label{display:grid;font-size:var(--text);gap:5px;margin:0}
 #moodTools small,#moodStatus{font:var(--text)/1.5 var(--sans)}
-#moodStatus{display:block;margin:0;padding:0 18px;color:#164f47;overflow-wrap:anywhere}
+#moodStatus{display:block;margin:0;padding:0 18px;color:var(--sand-25);overflow-wrap:anywhere}
 #moodStatus:not(:empty){padding-block:8px}
 #moodPaper{padding:24px;min-width:0}
 #moodDialog #moodTitle,#moodDialog #moodNote{display:block;width:100%;background:transparent;border:1px solid transparent;padding:3px}
 #moodDialog #moodTitle{font:normal clamp(27px,4vw,48px)/1.1 Georgia,serif;letter-spacing:-.035em}
 #moodDialog #moodNote{resize:vertical;min-height:48px}
-#moodDialog :is(#moodTitle,#moodNote):hover{border-color:#d0cec4}
+#moodDialog :is(#moodTitle,#moodNote):hover{border-color:var(--sand-80)}
 #moodGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:15px}
 #moodGrid button{border:2px solid transparent;background:none;display:block;text-align:start;padding:3px;align-self:start}
-#moodGrid button[aria-pressed=true]{border-color:#166456}
-#moodGrid button:hover{background:#e9e7de}
+#moodGrid button[aria-pressed=true]{border-color:var(--sand-11)}
+#moodGrid button:hover{background:var(--sand-91)}
 #moodGrid button:has(.photo){grid-column:span 2}
 #moodGrid figure{margin:0}
-#moodGrid :is(img,figure div){display:block;aspect-ratio:4/3;width:100%;background:#efede7;object-fit:contain}
+#moodGrid :is(img,figure div){display:block;aspect-ratio:4/3;width:100%;background:var(--sand-93);object-fit:contain}
 #moodGrid img.photo{aspect-ratio:8/3;object-fit:cover}
 #moodGrid figcaption{padding:6px 3px;font-size:var(--text);overflow-wrap:anywhere}
 #moodGrid small{display:block;font:var(--small) var(--sans);letter-spacing:.08em}
-#moodEmpty{padding:55px 14px;text-align:center;border:1px dashed #aaa99d;border-radius:var(--round)}
-#moodEdit{position:sticky;bottom:0;padding:12px;background:#e9e7de;flex-wrap:wrap}
+#moodEmpty{padding:55px 14px;text-align:center;border:1px dashed var(--sand-75);border-radius:var(--round)}
+#moodEdit{position:sticky;bottom:0;padding:12px;background:var(--sand-91);flex-wrap:wrap}
 #moodDialog #moodCaption{min-width:110px}
 @media(max-width:800px){
 #moodWork{grid-template-columns:1fr}
@@ -688,17 +697,17 @@ body[data-shows=ft] #cabRows>div,body[data-shows=ft] .cabLabels{grid-template-co
 .designColors i{display:inline-block;border:1px solid var(--sand-11-a33);width:14px;height:14px;border-radius:50%;vertical-align:middle;margin-right:4px}
 .designStats{margin:10px 0 5px}
 @media(max-width:600px){#designPair{gap:6px}#designPair article{padding:7px}#designPair h3{font-size:var(--body)}#designPair svg{height:26vw}#designPair li,.designStats{font-size:var(--small)}}
-#modelDialog{width:min(510px,96vw);padding:clamp(14px,4vw,22px);font-variant-numeric:tabular-nums}
-#modelDialog h2{margin:0;font-size:var(--title);overflow-wrap:anywhere}
+#modelDialog{width:var(--dlg-m);font-variant-numeric:tabular-nums}
+#modelDialog h2{overflow-wrap:anywhere}
 #modelDialog p{margin:6px 0;font-size:var(--text);color:var(--sand-30)}
 #modelDialog .modelGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
 #modelDialog label{font-size:var(--small);min-width:0;display:block}
 #modelDialog input[type=number],#modelDialog input[data-mm],#modelDialog select{display:block;width:100%;font-size:var(--body);margin:4px 0 0;padding:8px 6px;height:41px}
 #modelDialog input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 5px 0 0;accent-color:var(--sand-11)}
-#modelDialog .modelBar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #modelPreview{background:linear-gradient(150deg,var(--sand-95),var(--sand-91));border-radius:var(--round-l);margin:12px 0;padding:8px}
 #modelPreview canvas,#modelPreview svg{width:100%;display:block;height:clamp(100px,23dvh,210px);object-fit:contain}
 #modelDialog #modelError{color:var(--hue-a7352b)}
+#modelDialog .modelBar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #modelDialog .modelActions{display:flex;gap:8px;position:sticky;bottom:0;background:var(--sand-100);padding-top:10px}
 #modelDialog button{font-size:var(--text);padding:8px 10px}
 #modelDialog #modelApply{background:var(--sand-11);color:var(--sand-100);flex:1}
@@ -711,7 +720,7 @@ header,#stage{color-scheme:light}
 /* so do pictures of furniture and drawn previews, which are made for paper */
 .pieceArt,#cabView,#pfView,#tvView,#spBoard{color-scheme:light}#spDial text{fill:var(--ink)}#salesDialog input[type=checkbox]{accent-color:var(--ink)}
 /* and the head of the estimate, whose warnings are written in amber on dark */
-#costHead{color-scheme:light}
+
 /* a tick, a dot and a slider are ink */
 input:is([type=checkbox],[type=radio],[type=range]){accent-color:var(--ink)}
 /* the buttons of a long window stay at its foot, with nothing of the form below them */
@@ -879,7 +888,7 @@ main #rail button{width:100%}
 #panel,#inspector{padding:8px 10px 12px}
 }
 @media(prefers-reduced-motion:no-preference){main #rail button,main #properties .group>button,nav .seg button{transition:background-color .15s,color .15s}}
-#roomFinder{width:min(880px,96vw)}
+#roomFinder{width:var(--dlg-l)}
 #roomFinder .roomTools,#roomFinder .roomActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #roomFinder .roomTools{margin:16px 0}
 #roomFinder .roomTools label{flex:1 1 130px}
@@ -929,8 +938,7 @@ main:has(>#dock.folded){grid-template-rows:minmax(0,1fr) auto;grid-template-area
 main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage"}
 }
 @media(max-width:365px){header .logo{display:none}header button,header #importFile{padding:5px;font-size:var(--small)}}
-#roomStyling{width:min(580px,96vw);max-height:94dvh;padding:0;border:0;border-radius:var(--round-l);background:var(--sand-100);color:inherit;overscroll-behavior:contain}
-#roomStyling::backdrop{background:#13282277}
+#roomStyling{--edge:0px;--pad:16px;max-height:94dvh;overscroll-behavior:contain}
 #roomStyling :is(.styleHead,.styleFoot){position:sticky;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--sand-100);padding:12px 16px;flex-wrap:wrap;height:auto}
 #roomStyling .styleHead{top:0;border-bottom:1px solid var(--line)}
 #roomStyling .styleFoot{bottom:0;border-top:1px solid var(--line)}
@@ -940,8 +948,8 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #lookSource .lookBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 #lookSource small{flex:1;min-width:125px}
 #lookSource button[hidden],#lookSource [hidden]{display:none}
-#roomStyling #lookChoose{background:#164f47;color:white;padding-inline:14px}
-#lookStatus{display:block;font-size:var(--text);font-weight:600;color:#164f47}
+#roomStyling #lookChoose{background:var(--sand-11);color:var(--sand-100);padding-inline:14px}
+#lookStatus{display:block;font-size:var(--text);font-weight:600;color:var(--sand-25)}
 #lookStatus:not(:empty){margin-top:8px}
 #lookPair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 #lookPair canvas,#lookArt svg{display:block;width:100%;height:clamp(84px,16dvh,155px);object-fit:contain;border-radius:var(--round)}
@@ -956,16 +964,16 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #styleChoices{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px}
 #styleChoices button{padding:3px 3px 6px;min-width:0;font-size:var(--small);border:2px solid transparent}
 #styleChoices svg{display:block;border-radius:var(--round);margin-bottom:5px;width:100%}
-#styleChoices button[aria-pressed=true]{border-color:#166456;background:#e2eee8;color:#164f47}
-#styleProgress{display:block;padding:0 16px;color:#164f47}
+#styleChoices button[aria-pressed=true]{border-color:var(--sand-11);background:var(--sand-93);color:var(--sand-11)}
+#styleProgress{display:block;padding:0 16px;color:var(--sand-25)}
 #styleRows{margin:8px 16px 0;padding:0}
 #styleRows li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:var(--body)}
-#styleRows strong{padding:0 16px;color:#166456}
+#styleRows strong{padding:0 16px;color:var(--sand-25)}
 #styleRows button{white-space:nowrap;flex:none}
 @media(max-height:480px){#roomStyling .styleFoot{position:static}}
 #roomStyling label{display:flex;align-items:center;gap:8px;font-size:var(--text);margin:0}
 #roomStyling #styleSurfaces{width:20px;height:20px;min-height:0;margin:0;flex:none}
-#roomStyling #styleApply{flex:auto;background:#164f47;color:white}
+#roomStyling #styleApply{flex:auto;background:var(--sand-11);color:var(--sand-100)}
 #decorTools button{flex:none}
 @media(max-width:470px){
 #styleChoices{display:flex;overflow-x:auto;scroll-snap-type:x proximity}
@@ -980,14 +988,14 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #decorDialog :is(button,select,input[type=search]){margin:0;min-width:0;min-height:var(--ctl);font-size:var(--body)}
 #decorDialog select{width:auto;max-width:32%;text-overflow:ellipsis}
 #decorDialog #decorUndo{margin-left:auto}
-#decorDialog #decorDone{background:#164f47;color:white;padding-inline:20px}
+#decorDialog #decorDone{background:var(--sand-11);color:var(--sand-100);padding-inline:20px}
 #decorScene{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse,#faf9f4,#dfded5)}
 #decorScene #model,#decorPins{position:absolute;left:0;top:54px;width:100%;height:calc(100% - 54px);touch-action:none}
 #decorPins{pointer-events:none}
-#decorDialog .decorPin{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;padding:0;width:42px;height:42px;font-size:var(--big);line-height:1;color:white;background:#166456;box-shadow:0 2px 8px #13282255;touch-action:manipulation}
-#decorDialog .decorPin.replace{background:#fffef7;color:#193d39;border-color:#193d39}
+#decorDialog .decorPin{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;padding:0;width:42px;height:42px;font-size:var(--big);line-height:1;color:var(--sand-100);background:var(--sand-11);box-shadow:0 2px 8px var(--sand-11-s33);touch-action:manipulation}
+#decorDialog .decorPin.replace{background:var(--sand-100);color:var(--sand-11);border-color:var(--sand-11)}
 #decorDialog .decorPin[aria-pressed=true]{outline:4px solid #ffbe5f;outline-offset:2px}
-#decorDialog .decorPin.add:is(:hover,:focus-visible,[aria-pressed=true])::after{content:attr(data-label);position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 6px);border-radius:var(--round);padding:5px 9px;white-space:nowrap;font-size:var(--small);background:#163c36;color:white;pointer-events:none}
+#decorDialog .decorPin.add:is(:hover,:focus-visible,[aria-pressed=true])::after{content:attr(data-label);position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 6px);border-radius:var(--round);padding:5px 9px;white-space:nowrap;font-size:var(--small);background:var(--sand-15);color:var(--sand-100);pointer-events:none}
 #decorTools{position:absolute;top:10px;left:10px;right:10px;pointer-events:none}
 #decorTools>*{pointer-events:auto;box-shadow:0 1px 6px #0001;background:var(--sand-100)}
 #decorDialog #decorExisting{margin-left:auto;max-width:40%}
@@ -1037,7 +1045,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 #stage.insideWalk #model,#stage.insideWalk #walkUI{inset:0;width:100%;height:100%}
 #stage.insideWalk #placeView,#stage.insideWalk #viewFor{display:none}
 #stage.insideWalk .pad{bottom:auto;top:60px;left:auto;right:8px}
-#stage>#insideDock,#decorDialog>#insideDock{box-sizing:border-box;width:min(540px,calc(100% - 16px));height:auto;max-height:48%;overflow:auto;touch-action:auto;background:var(--sand-100);color:var(--sand-11);padding:9px 12px;border:1px solid var(--line);border-radius:var(--round-l);box-shadow:0 6px 26px #152d282b}
+#stage>#insideDock,#decorDialog>#insideDock{box-sizing:border-box;width:min(540px,calc(100% - 16px));height:auto;max-height:48%;overflow:auto;touch-action:auto;background:var(--sand-100);color:var(--sand-11);padding:9px 12px;border:1px solid var(--line);border-radius:var(--round-l);box-shadow:0 6px 26px var(--sand-11-s25)}
 #stage>#insideDock{z-index:5;bottom:9px;left:50%;transform:translateX(-50%)}
 #decorDialog>#insideDock{justify-self:center;max-height:39dvh;margin:6px 0}
 #insideDock .insideRow,#insideChoices{display:flex;gap:6px;align-items:center;overflow-x:auto;overscroll-behavior:contain}
@@ -1046,18 +1054,18 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 #insideDock :is(button,select,label){flex:none;margin:0;font-size:var(--text);min-height:var(--ctl);white-space:nowrap;width:auto}
 #insideDock label{display:flex;align-items:center;gap:5px}
 #insideDock input{margin:0}
-#insideDock #insideClose,#stage :is(#walkEdit,#cutEdit)[aria-pressed=true],#decorDialog #decorEdit[aria-pressed=true]{background:#175d51;color:white}
+#insideDock #insideClose,#stage :is(#walkEdit,#cutEdit)[aria-pressed=true],#decorDialog #decorEdit[aria-pressed=true]{background:var(--sand-11);color:var(--sand-100)}
 #insideDock #insideDelete{color:#a43b25}
 #insideChoices{padding-block:4px}
 #insideChoices button{display:grid;justify-items:center;gap:3px;padding:4px;max-width:122px;overflow:hidden;text-overflow:ellipsis}
 #insideChoices canvas{width:75px;height:44px;border-radius:var(--round);object-fit:cover}
-#insideChoices [aria-pressed=true]{outline:2px solid #166456;outline-offset:-2px}
+#insideChoices [aria-pressed=true]{outline:2px solid var(--sand-11);outline-offset:-2px}
 #insideChoices label{padding:4px 8px;background:var(--sand-95);border-radius:var(--round)}
 #insideChoices input[type=color]{width:38px;height:36px;padding:1px}
 @media(max-height:520px) and (orientation:landscape){#decorDialog>#insideDock{grid-column:2;max-height:100%}#stage.insideWalk .pad{top:48px}}
-#captureDialog{width:min(540px,96vw);padding:16px;overflow-wrap:anywhere}
+#captureDialog{width:var(--dlg-m);overflow-wrap:anywhere}
 #captureDialog [hidden]{display:none!important}
-#captureDialog h2{margin:0;min-width:0}
+#captureDialog h2{min-width:0}
 #captureDialog input,#captureDialog select{font-size:var(--title);min-height:var(--ctl-l)}
 #captureDialog summary{padding:12px 0;cursor:pointer}
 #captureDialog button{min-height:var(--ctl-l);padding:8px 10px}
@@ -1084,7 +1092,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 #capStrip [aria-pressed=true]{outline:2px solid var(--ink)}
 #capWork>p:last-child,#capHome>p:last-child{font-size:var(--small);color:var(--soft)}
 @media(max-width:560px){
-#captureDialog{max-height:96dvh;padding:12px}
+#captureDialog{max-height:96dvh;}
 #capWork:has(#capLive:not([hidden])) #capPasses{display:none}
 }
 </style>
@@ -1092,7 +1100,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <header><strong class="logo"><!--logo--></strong><a id="home" href="/" hidden>Projects</a><div id="title" translate="no"></div><button id="deviceProjects" hidden aria-haspopup="dialog">Projects</button><div id="panelMenus"><button id="menuTrace" data-shows="referenceTools" aria-expanded="false" aria-controls="panel" hidden>Tracing image</button><button id="menuBuild" data-shows="groupBuild" aria-expanded="false" aria-controls="panel">Build</button><button id="menuFurnish" data-shows="groupFurnish" aria-expanded="false" aria-controls="panel">Furnish</button><button id="menuStyle" data-shows="groupStyle" aria-expanded="false" aria-controls="panel">Style</button><button id="menuProject" data-shows="groupProject" aria-expanded="false" aria-controls="panel">Project</button></div><button id="importFile">Import</button><button id="save" hidden>Save</button><button id="saveAs" hidden title="A copy under another name, or one file to send. Shift + Ctrl or ⌘ + S" aria-label="Save as…"><span>Save as…</span></button><button id="export">Export YAML ↓</button><button id="exportMenu" aria-expanded="false" aria-controls="exportActions" hidden>Export</button><div id="exportActions"><button id="buildFiles" hidden>Build files</button><button id="exportModel" title="The finished model as a GLB file, for Blender, SketchUp and other 3D programs">Export 3D ↓</button></div>
 <button id="jobPill" hidden></button><button id="headsetPill" hidden>Headset on</button><button id="seatPill" hidden></button><button id="generateTour" aria-haspopup="dialog">Tour</button></header>
 <dialog id="captureDialog" aria-labelledby="capTitle">
-<div class="capBar"><h2 id="capTitle">Capture</h2><button id="capClose">Done</button></div>
+<div class="dialogHead"><h2 id="capTitle">Capture</h2><button type="button" id="capClose" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="capMessage" role="status"></p>
 <section id="capHome">
 <p id="capProject" translate="no"></p>
@@ -1133,7 +1141,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </section>
 </dialog>
 <dialog id="movieDialog" aria-labelledby="movieTitle">
-<h2 id="movieTitle">Walkthrough video</h2>
+<div class="dialogHead"><h2 id="movieTitle">Walkthrough video</h2><button type="button" id="movieClose" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>Record the 3D view only. No sound, controls or floor plan. Up to two minutes per clip.</p>
 <label>Camera movement<select id="movieMove">
 <option value="walk">Walk freely</option><option value="pan">Slow pan · 60°</option><option value="path">Saved camera path</option></select></label>
@@ -1149,10 +1157,10 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="moviePreview">Preview</button><button id="movieStart">Record video</button></div>
 <p id="movieNotice" role="status"></p>
 <div id="movieResult" hidden><video id="moviePlayer" controls playsinline muted></video><a id="movieSave" download>Download video</a></div>
-<button id="movieClose">Back to Walk</button>
+
 </dialog>
 <dialog id="projectsDialog" aria-labelledby="projectsTitle">
-<h2 id="projectsTitle">Device projects</h2>
+<div class="dialogHead"><h2 id="projectsTitle">Device projects</h2><button type="button" id="closeProjects" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="deviceStatus" role="status"></p>
 <p id="installHelp"></p><button id="installApp" hidden>Install DraftTour</button>
 <label>Project copy name<input id="projectName" maxlength="80" autocomplete="off"></label>
@@ -1164,14 +1172,14 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <button id="blankProject">Create blank plan</button></details>
 <p id="projectError" role="alert"></p>
 <h3>Saved copies</h3><ul id="projectList" aria-live="polite"></ul>
-<button id="closeProjects">Close</button>
+
 </dialog>
 <dialog id="moodDialog" aria-label="Design mood boards">
 <fieldset id="moodControls">
 <div id="moodBar" class="moodRow"><b>Mood boards</b><select id="moodList" aria-label="Current board"></select>
 <button id="moodNew">New</button><button id="moodOpen">Open board</button>
 <input type="file" accept=".html,text/html" id="moodFile" hidden>
-<button id="moodSave">Save HTML</button><button id="moodDone">Done</button></div>
+<button id="moodSave">Save HTML</button><button type="button" id="moodDone" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="moodStatus" role="status"></p>
 <div id="moodWork">
 <div id="moodTools">
@@ -1195,7 +1203,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </div>
 </fieldset></dialog>
 <dialog id="roomStyling" aria-label="Style room">
-<div class="styleHead"><div><b>Style room</b><small id="styleHeading"></small></div><button id="styleClose">Close</button></div>
+<div class="styleHead"><div><b>Style room</b><small id="styleHeading"></small></div><button type="button" id="styleClose" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <section id="lookSource" aria-label="Reference photo">
 <div class="lookBar"><input id="lookFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <button id="lookChoose">Match a photo</button><small>Pick a room photo to match its colours on this device. The photo stays out of your project.</small></div>
@@ -1237,7 +1245,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </dialog>
 <dialog id="modelDialog" aria-labelledby="modelTitle">
 <form id="modelForm" novalidate>
-<div class="modelBar"><h2 id="modelTitle">Configure furniture</h2><button type="button" id="modelReset">Original size</button></div>
+<div class="dialogHead"><h2 id="modelTitle">Configure furniture</h2><button type="button" id="modelReset">Original size</button><button type="button" class="dialogX" data-closes="modelCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="modelOriginal"></p>
 <div id="modelPreview"><canvas width="320" height="240" id="modelImage" aria-label="Scaled model preview"></canvas><div id="modelDiagram" hidden></div></div>
 <div class="modelBar">
@@ -1260,7 +1268,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </dialog>
 <dialog id="pfDialog" aria-labelledby="pfTitle">
 <form id="pfForm" novalidate>
-<h2 id="pfTitle">Custom furniture</h2>
+<div class="dialogHead"><h2 id="pfTitle">Custom furniture</h2><button type="button" class="dialogX" data-closes="pfCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div class="pfGrid">
 <label>Start with<select id="pfPreset">
 <option disabled value="">Current piece</option><option value="grid">Cube storage</option><option value="bookcase">Bookcase</option>
@@ -1308,7 +1316,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 </form>
 </dialog>
 <dialog id="tvDialog" aria-labelledby="tvTitle"><form id="tvForm" novalidate>
-<h2 id="tvTitle">TV wall</h2>
+<div class="dialogHead"><h2 id="tvTitle">TV wall</h2><button type="button" class="dialogX" data-closes="tvCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div class="pfGrid"><label>Room<select id="tv-room"></select></label><label>Wall<select id="tv-wall"></select></label></div>
 <div id="tvCopies" class="pfGrid"><button type="button" id="tvCopy">Copy this TV wall</button><button type="button" id="tvPaste">Use the copied TV wall</button></div>
 <div id="tvView"></div><p id="tvInfo" aria-live="polite"></p><p id="tvError" role="alert"></p>
@@ -1329,7 +1337,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="pfGrid" id="tvActions"><button id="tvCancel" type="button">Cancel</button><button id="tvApply" type="submit">Add TV wall</button></div>
 </form></dialog>
 <dialog id="cabDialog" aria-labelledby="cabTitle"><form id="cabForm">
-<h2 id="cabTitle">Cabinetry designer</h2>
+<div class="dialogHead"><h2 id="cabTitle">Cabinetry designer</h2><button type="button" class="dialogX" data-closes="cabCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <label>Start with a layout · changing this resets the run<select id="cabKind"><option value="kitchen">Kitchen</option><option value="cabinet">Bathroom vanity</option><option value="wardrobe">Wardrobe or dressing room</option></select></label>
 <label>Shape<select id="cabShape"><option value="">Straight</option><option value="left">L · corner on the left</option><option value="right">L · corner on the right</option><option value="both">U · two corners</option><option value="island">Island</option><option value="island2">Island · cabinets on both sides</option></select></label>
 <div id="cabView"></div><small id="cabSize" aria-live="polite"></small>
@@ -1348,10 +1356,10 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><label>Fronts<select id="cabHandles"><option value="">Black bars</option><option value="channel">Plain</option><option value="brass">Brass bars</option></select></label><label>Surface<select id="cabWood"><option value="">Painted</option><option value="on">Wood grain</option></select></label><label>Plinth height (mm)<input id="cabPlinth" type="number" data-mm step="any" placeholder="100"></label><label id="cabBoardLabel">Board above (mm)<input id="cabPanel" type="number" data-mm step="any" placeholder="None"></label></div>
 <div id="cabColours"></div>
 <p id="cabError" role="alert"></p>
-<div id="cabActions" class="row"><button id="cabApply">Add to plan</button><button type="button" id="cabCancel">Cancel</button></div>
+<div id="cabActions" class="row"><button type="button" id="cabCancel">Cancel</button><button id="cabApply">Add to plan</button></div>
 </form></dialog>
 <dialog id="optionsDialog" aria-labelledby="designHeading">
-<div class="designBar"><h2 id="designHeading">Design options</h2><button id="designClose">Done</button></div>
+<div class="dialogHead"><h2 id="designHeading">Design options</h2><button type="button" id="designClose" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>Editing <strong id="designCurrent" translate="no" dir="auto"></strong>. Save or export YAML to keep all options. Tours use only the active design.</p>
 <div class="designBar"><input id="designName" type="text" aria-label="New option name" maxlength="48" placeholder="New option name">
 <button id="designDuplicate">Duplicate &amp; edit</button><button id="designRename">Rename active</button></div>
@@ -1369,13 +1377,13 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <label id="designFilter"><input type="checkbox" id="optionsChanges"> Dim matching walls, openings, partitions and furniture</label>
 </dialog>
 <dialog id="saveDialog" aria-labelledby="saveHeading"><form id="saveForm">
-<h2 id="saveHeading">Save</h2><p id="saveText"></p>
+<div class="dialogHead"><h2 id="saveHeading">Save</h2><button type="button" id="closeSave" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div><p id="saveText"></p>
 <label id="saveNameField">Project name<input id="saveName" maxlength="80"></label>
 <p id="saveFileNote" hidden>Or keep the whole project in one file, with its pictures, models and light. Send it to someone, or open it on another computer from the Projects screen.</p>
 <div id="savePictureRow" hidden><label class="magnet"><input type="checkbox" id="savePicture" checked style="width:auto;flex:none;margin:0">Show a picture of the home on the Projects screen and in the file</label></div>
-<div class="row"><button id="saveGo">Save</button><button type="button" id="saveFile" hidden>Save as one file ↓</button><button type="button" id="closeSave">Close</button></div></form></dialog>
+<div class="row"><button id="saveGo">Save</button><button type="button" id="saveFile" hidden>Save as one file ↓</button></div></form></dialog>
 <dialog id="detailsDialog" aria-labelledby="detailsHeading"><form id="detailsForm">
-<h2 id="detailsHeading">Project details</h2>
+<div class="dialogHead"><h2 id="detailsHeading">Project details</h2><button type="button" class="dialogX" data-closes="detailCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <label>Project name<input id="detailName" maxlength="80"></label>
 <label>Date on the drawings<input id="detailDate" maxlength="40" placeholder="For example 20 December 2026"></label>
 <label>Language of the drawings and lists<select id="detailLanguage"></select></label>
@@ -1390,43 +1398,42 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <label><input type="checkbox" id="detailCheck">Print “Check all sizes on site before building or ordering.” on the sheets</label>
 </div>
 <p id="detailError" role="alert"></p>
-<div class="row"><button id="detailSave">Apply</button><button type="button" id="detailCancel">Cancel</button></div></form></dialog>
+<div class="row"><button type="button" id="detailCancel">Cancel</button><button id="detailSave">Apply</button></div></form></dialog>
 <dialog id="photosDialog" aria-labelledby="photosHeading">
-<h2 id="photosHeading">Client photos</h2>
+<div class="dialogHead"><h2 id="photosHeading">Client photos</h2><button type="button" id="closePhotos" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>Your own photo or render of a room, shown in the client packet instead of a view of the 3D model. It is not part of the tours.</p>
 <input id="photoFile" type="file" accept="image/*" hidden>
 <p id="photosStatus" role="status"></p>
-<div id="photosList"></div>
-<div class="row"><button id="closePhotos">Close</button></div></dialog>
+<div id="photosList"></div></dialog>
 <dialog id="jobDialog" aria-labelledby="jobHeading">
-<h2 id="jobHeading"></h2>
+<div class="dialogHead"><h2 id="jobHeading"></h2><button type="button" class="dialogX" data-closes="closeJob" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <progress id="jobBar" max="1" value="0" aria-label="Progress"></progress>
 <p id="jobText" role="status"></p>
 <p id="jobKeep">You can go on editing and saving. Changes made from now on are not part of it. Keep Studio open and the computer awake.</p>
 <ul id="jobProblems" hidden></ul>
 <div id="jobGallery" class="row" hidden><a id="openGallery" target="_blank" rel="noopener">Open gallery ↗</a><a id="saveGallery" download="room-views.html">Save gallery</a><button id="sharePano" hidden>Publish &amp; share</button></div>
 <div class="row"><button id="jobBuild" hidden>Build files</button><button id="closeJob">Close</button><button id="jobStop" hidden>Stop</button></div></dialog>
-<dialog id="versionsDialog" aria-labelledby="versionsTitle"><h2 id="versionsTitle">Earlier versions</h2>
+<dialog id="versionsDialog" aria-labelledby="versionsTitle"><div class="dialogHead"><h2 id="versionsTitle">Earlier versions</h2><button type="button" id="closeVersions" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="versionsStatus" role="status"></p><ul id="versionsList"></ul>
-<div id="versionsActions"><button type="button" id="closeVersions">Close</button></div></dialog>
+<div id="versionsActions"></div></dialog>
 <dialog id="seatDialog" aria-labelledby="seatHeading">
 <h2 id="seatHeading"></h2><p id="seatText"></p>
 <div class="row"><button id="closeSeat">Just look</button><button id="seatTake">Take over</button><button id="seatReload">Reload</button></div></dialog>
 <dialog id="headsetDialog" aria-labelledby="headsetHeading">
-<h2 id="headsetHeading">View on headset</h2>
+<div class="dialogHead"><h2 id="headsetHeading">View on headset</h2><button type="button" id="closeHeadset" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div id="headsetHow"><ol><li>Connect the headset to the same Wi-Fi as this computer.</li><li>Open its browser and go to:<b id="headsetUrl"></b></li>
 <li>It warns about the certificate, because this computer made it. Choose Advanced, then Proceed.</li><li>Press View in VR.</li></ol>
 <p>If it cannot connect, allow incoming connections for Python in this computer's firewall. Phones and tablets can open the address too. Anyone on this network can, until you stop.</p></div>
 <p id="headsetStatus" role="status"></p>
-<div class="row"><button id="closeHeadset">Close</button><button id="stopHeadset">Stop showing</button></div></dialog>
+<div class="row"><button id="stopHeadset">Stop showing</button></div></dialog>
 <dialog id="bakeDialog" aria-labelledby="bakeHeading">
-<h2 id="bakeHeading">Make realistic light</h2>
+<div class="dialogHead"><h2 id="bakeHeading">Make realistic light</h2><button type="button" class="dialogX" data-closes="closeBake" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>This works out how daylight and lamps spread through the rooms. The tours then look more natural and run better on phones. Make it when the layout is final: moving walls or furniture needs new light.</p>
 <label>Quality<select id="bakeQuality"><option value="normal">Normal · for clients</option><option value="quick">Quick look · less than half the time</option></select></label>
 <p id="bakeStatus" role="status"></p>
-<div class="row"><button id="bakeNow">Start</button><button id="closeBake">Cancel</button></div></dialog>
+<div class="row"><button id="closeBake">Cancel</button><button id="bakeNow">Start</button></div></dialog>
 <dialog id="buildDialog" aria-labelledby="buildHeading">
-<h2 id="buildHeading">Build files</h2>
+<div class="dialogHead"><h2 id="buildHeading">Build files</h2><button type="button" id="closeBuild" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="buildStatus" role="status"></p>
 <div id="buildAround" hidden><label><input type="checkbox" id="aroundToo"> Also make the 360° tour</label>
 <select id="aroundQuality" aria-label="Quality"><option value="draft">Preview</option><option value="standard" selected>Standard</option><option value="high">High</option></select>
@@ -1435,28 +1442,27 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div id="buildTests" class="row" hidden><button id="buildCheck">Check every room</button><button id="buildHeadset">View on headset</button></div>
 <div id="buildChecks" hidden><h3>Worth checking</h3><ul></ul></div>
 <div id="buildList"></div>
-<p id="buildFolder"></p>
-<div class="row"><button id="closeBuild">Close</button></div></dialog>
+<p id="buildFolder"></p></dialog>
 <dialog id="renderDialog" aria-labelledby="renderHeading">
-<h2 id="renderHeading">Room renders</h2>
+<div class="dialogHead"><h2 id="renderHeading">Room renders</h2><button type="button" id="closeRender" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div id="renderOptions">
 <label>Room<select id="renderRoom"></select></label>
 <label>Format<select id="renderKind"><option value="still">Perspective · PNG</option><option value="pano">360° panorama · JPEG</option><option value="both">Both views</option><option value="tour">360° tour · one page with every room</option></select></label>
 <label>Quality<select id="renderQuality"><option value="draft">Preview</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
 </div>
 <p id="renderStatus" role="status"></p>
-<div class="row"><button id="renderNow">Start</button><button id="closeRender">Close</button></div>
+<div class="row"><button id="renderNow">Start</button></div>
 </dialog>
 <dialog id="wallDialog" aria-labelledby="wallHeading">
-<h2 id="wallHeading">Wall drawings</h2>
+<div class="dialogHead"><h2 id="wallHeading">Wall drawings</h2><button type="button" id="wallClose" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="wallStatus" role="status"></p>
 <div class="row"><button id="wallRoomAll">Whole room</button><button id="wallAll">All rooms</button></div>
 <div id="wallList"></div>
 <label>Scale<select id="wallScale"><option value="">Largest that fits</option><option value="10">1:10</option><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option><option value="75">1:75</option><option value="100">1:100</option></select></label>
 <div id="wallReady" class="row" hidden><a id="wallOpen" target="_blank" rel="noopener">Open PDF ↗</a><a id="wallPdf" download>Download PDF</a><a id="wallDxf" download>Download for CAD</a></div>
-<div class="row"><button id="wallClose">Close</button><button id="wallMake">Draw wall</button></div></dialog>
+<div class="row"><button id="wallMake">Draw wall</button></div></dialog>
 <dialog id="tourDialog" aria-labelledby="tourHeading">
-<h2 id="tourHeading">Tour</h2>
+<div class="dialogHead"><h2 id="tourHeading">Tour</h2><button type="button" id="closeTour" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p id="tourStatus" role="status"></p>
 <button id="clientPacket" hidden>Download client packet</button>
 <div id="tourReady" class="row" hidden><a id="previewTour" target="_blank" rel="noopener">Open tour ↗</a><a id="saveTour" download>Download HTML</a><button id="tourCheck">Check every room</button><button id="tourHeadset">View on headset</button><button id="publishTour">Publish &amp; Share</button></div>
@@ -1467,7 +1473,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <code>.venv/bin/python build.py PROJECT --studio --draft ~/Downloads/draft.yaml</code>
 <p>You can also send the downloaded HTML directly.</p></div>
 <div id="sharedTour" hidden><a id="publicLink" target="_blank" rel="noopener"></a> <button id="copyTour">Copy link</button></div>
-<div class="row"><button id="closeTour">Close</button><button id="confirmPublish" hidden>Publish publicly</button></div>
+<div class="row"><button id="confirmPublish" hidden>Publish publicly</button></div>
 </dialog>
 <main><article>
 <nav aria-label="View and edit"><button id="panelToggle" aria-controls="panel" aria-expanded="false" aria-label="Show the panel" title="Show the panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17v15h-17zM9.5 4.5v15M6 8.5h1M6 11.5h1"/></svg></button><select id="floor" aria-label="Floor" hidden></select><span class="seg" role="group" aria-label="View"><button id="plan" class="active" aria-pressed="true">Floor plan</button><button id="preview" aria-pressed="false">3D model</button><button id="decorate" aria-haspopup="dialog">Decorate</button><button id="walk" aria-pressed="false">Walk</button><button id="elevation" aria-pressed="false" title="One wall seen from the front, to set heights">Wall</button></span>
@@ -1869,11 +1875,11 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div id="dropShade" hidden>Drop a floor plan or 3D model</div>
 <dialog id="askDialog" role="alertdialog" aria-labelledby="askText"><p id="askText"></p><div class="askRow"><button id="askNo">Cancel</button><button id="askYes">OK</button></div></dialog>
 <dialog id="keysDialog" aria-labelledby="keysTitle">
-<div class="keysHead"><h2 id="keysTitle">Keys</h2><button id="keysClose">Close</button></div>
+<div class="dialogHead"><h2 id="keysTitle">Keys</h2><button type="button" id="keysClose" class="dialogX" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div class="keysCols"><section><h3>Select and move</h3><dl class="keys"><dt translate="no"><kbd>← ↑ ↓ →</kbd></dt><dd>Move the selection</dd><dt translate="no"><kbd>Shift</kbd> + <kbd>← ↑ ↓ →</kbd></dt><dd>Move it by 1 mm</dd><dt translate="no"><kbd>R</kbd></dt><dd>Turn it a quarter</dd><dt translate="no"><kbd>Shift</kbd> + <kbd>R</kbd></dt><dd>Turn a piece by 15 degrees</dd><dt translate="no"><kbd>Shift</kbd> + <kbd>H</kbd></dt><dd>Mirror it across</dd><dt translate="no"><kbd>Shift</kbd> + <kbd>V</kbd></dt><dd>Mirror it down</dd><dt translate="no"><kbd>Delete</kbd></dt><dd>Remove it</dd><dt translate="no"><kbd>Esc</kbd></dt><dd>Cancel a drag or a tool, or select nothing</dd></dl></section><section><h3>Copy, undo and save</h3><dl class="keys"><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>Z</kbd></dt><dd>Undo</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Redo</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>D</kbd></dt><dd>Duplicate</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd></dt><dd>Copy</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>X</kbd></dt><dd>Cut</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>V</kbd></dt><dd>Paste under the pointer</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>A</kbd></dt><dd>Select everything on the floor</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>S</kbd></dt><dd>Save</dd><dt translate="no"><kbd>Ctrl / ⌘</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></dt><dd>Save as</dd></dl></section><section><h3>Draw and measure</h3><dl class="keys"><dt translate="no"><kbd>W</kbd></dt><dd>Wall</dd><dt translate="no"><kbd>P</kbd></dt><dd>Partition</dd><dt translate="no"><kbd>D</kbd></dt><dd>Door</dd><dt translate="no"><kbd>N</kbd></dt><dd>Window</dd><dt translate="no"><kbd>Enter</kbd></dt><dd>End the wall</dd><dt translate="no"><kbd>Backspace</kbd></dt><dd>Take the last corner back</dd><dt translate="no"><kbd>M</kbd></dt><dd>Measure</dd><dt translate="no"><kbd>T</kbd></dt><dd>Text note</dd></dl></section><section><h3>With the pointer</h3><dl class="keys"><dt translate="no"><kbd>Shift</kbd> + <kbd>click</kbd></dt><dd>Select several</dd><dt translate="no"><kbd>Shift</kbd> + <kbd>drag</kbd></dt><dd>Select with a box</dd><dt translate="no"><kbd>Alt</kbd></dt><dd>Hold while dragging to move without snapping</dd><dt translate="no"><kbd>Right-click</kbd></dt><dd>A menu for what is under the pointer</dd></dl></section><section><h3>View</h3><dl class="keys"><dt translate="no"><kbd>F</kbd></dt><dd>Fit the plan in the window</dd><dt translate="no"><kbd>+</kbd></dt><dd>Zoom in</dd><dt translate="no"><kbd>−</kbd></dt><dd>Zoom out</dd><dt translate="no"><kbd>?</kbd></dt><dd>This list</dd></dl></section><section><h3>Walk</h3><dl class="keys"><dt translate="no"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk forward, left, back and right</dd></dl></section></div>
 </dialog>
 <dialog id="roomFinder" aria-labelledby="roomFinderTitle">
-<h2 id="roomFinderTitle">Find rooms</h2>
+<div class="dialogHead"><h2 id="roomFinderTitle">Find rooms</h2><button type="button" class="dialogX" data-closes="cancelRooms" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>Review this floor before applying changes. Uncheck a room to leave it out of the plan.</p>
 <div class="roomTools">
 <label>Partitions<select id="roomPartitions"><option value="auto">Automatic</option><option value="include">Include partitions</option><option value="ignore">Ignore partitions</option></select></label>
@@ -1884,7 +1890,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="roomActions"><strong id="roomCount" aria-live="polite"></strong><button id="cancelRooms">Cancel</button><button id="useRooms">Apply changes</button></div>
 </dialog>
 <dialog id="salesDialog" aria-labelledby="salesTitle">
-<h2 id="salesTitle">Sales plan</h2>
+<div class="dialogHead"><h2 id="salesTitle">Sales plan</h2><button type="button" class="dialogX" data-closes="spCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>The sheet for your client, in colour. <b>Build files</b> makes it with these settings.</p>
 <label>Line under the name<input id="spSubtitle" maxlength="120" placeholder="Type B · Level 4"></label>
 <label>Sizes and areas<select id="spUnits"><option value="both">Metric and imperial</option><option value="metric">Metric only</option><option value="imperial">Imperial only</option></select></label>
@@ -1905,7 +1911,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="spCancel" type="button">Cancel</button><button id="spSave" type="button">Save settings</button></div>
 </dialog>
 <dialog id="outsideDialog" aria-labelledby="outsideTitle">
-<h2 id="outsideTitle">Outside</h2>
+<div class="dialogHead"><h2 id="outsideTitle">Outside</h2><button type="button" class="dialogX" data-closes="ouCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>The roof, the garden and the pools around the building. The tour gets an <b>Outside</b> view, and visitors can walk into the garden.</p>
 <label class="check"><input id="ouOn" type="checkbox"> Show the building from outside</label>
 <div id="ouBody">
@@ -2003,8 +2009,8 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="ouCancel" type="button">Cancel</button><button id="ouSave" type="button">Save settings</button></div>
 </dialog>
 <dialog id="costDialog" aria-labelledby="costTitle">
-<div id="costHead" aria-live="polite"><div><h2 id="costTitle">Project estimate</h2><strong id="costAmount"></strong></div>
-<div><div id="costStatus"></div><div id="costBalance"></div></div></div>
+<div class="dialogHead" id="costHead" aria-live="polite"><div><h2 id="costTitle">Project estimate</h2><strong id="costAmount"></strong></div>
+<div><div id="costStatus"></div><div id="costBalance"></div></div><button type="button" class="dialogX" data-closes="costCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div id="costBody">
 <div id="costFields">
 <label>Currency<input id="costCurrency" maxlength="3" placeholder="USD"></label>
@@ -2032,7 +2038,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="costCancel">Cancel</button><button id="costDownload">Download CSV</button><button id="costSave">Apply prices</button></div></div>
 </dialog>
 <dialog id="generateDialog" aria-labelledby="generateTitle">
-<h2 id="generateTitle">Generate floor plan</h2>
+<div class="dialogHead"><h2 id="generateTitle">Generate floor plan</h2><button type="button" class="dialogX" data-closes="generateCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <label>Describe a single-storey home<textarea id="generateBrief" rows="2" maxlength="600" placeholder="12 × 9 m, three bedrooms, two bathrooms and an open kitchen"></textarea></label>
 <div class="row" id="generateExamples"><button id="generateFamily">12 × 9 m, 3 bedrooms, 2 bathrooms, open kitchen</button><button id="generateCompact">90 m², 2 bedrooms, study, separate kitchen</button></div>
 <label>Read the brief with<select id="generateSource">
@@ -2055,7 +2061,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row" id="generateActions"><button id="generateCancel">Cancel</button><button id="generatePreview">Generate layouts</button><button id="generateApply" disabled>Add as new option</button></div>
 </dialog>
 <dialog id="designDialog" aria-labelledby="designTitle">
-<h2 id="designTitle">Design assistant</h2>
+<div class="dialogHead"><h2 id="designTitle">Design assistant</h2><button type="button" class="dialogX" data-closes="designCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <label for="designText">Describe your changes</label>
 <textarea id="designText" maxlength="600" placeholder="Use Japandi, paint the walls sage and make it brighter"></textarea>
 <div id="designExamples">
@@ -2073,14 +2079,14 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="designCancel">Cancel</button><button id="designPreview">Preview edits</button><button id="designApply" disabled>Apply edits</button></div>
 </dialog>
 <dialog id="sampleDialog" aria-labelledby="sampleTitle">
-<h2 id="sampleTitle">Save a copy</h2>
+<div class="dialogHead"><h2 id="sampleTitle">Save a copy</h2><button type="button" class="dialogX" data-closes="sampleCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <label>Material name<input id="sampleName" maxlength="60" autocomplete="off"></label>
 <p id="sampleError" role="alert"></p>
 <p>Saved samples stay in this browser. Removing a sample leaves the finish on your plan.</p>
 <div class="row"><button id="removeSample" hidden>Remove</button><button id="sampleCancel">Cancel</button><button id="saveSampleName">Save</button></div>
 </dialog>
 <dialog id="furnishDialog" aria-labelledby="furnishTitle">
-<h2 id="furnishTitle">Auto-furnish room</h2>
+<div class="dialogHead"><h2 id="furnishTitle">Auto-furnish room</h2><button type="button" class="dialogX" data-closes="cancelLayout" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <div class="row">
 <label>Room<select id="furnishRoom"></select></label>
 <label>Room use<select id="furnishUse"></select></label>
@@ -2091,7 +2097,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="cancelLayout">Cancel</button><button id="nextLayout">Next option</button><button id="applyLayout">Apply layout</button></div>
 </dialog>
 <dialog id="sketchDialog" aria-labelledby="sketchTitle">
-<h2 id="sketchTitle">Draw on plan</h2>
+<div class="dialogHead"><h2 id="sketchTitle">Draw on plan</h2><button type="button" class="dialogX" data-closes="sketchCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>Drag a point to adjust it, or select it and enter coordinates in mm. The yellow point is selected.</p>
 <svg id="sketchMap" aria-label="Plan drawing area"><g id="sketchBase" opacity=".8" pointer-events="none"></g><g id="sketchInk"></g></svg>
 <p id="sketchNote" role="status"></p>
@@ -2115,7 +2121,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="sketchCancel">Cancel</button><button id="sketchBack">Undo point</button><button id="sketchApply">Apply</button></div>
 </dialog>
 <dialog id="scanDialog" aria-labelledby="scanTitle">
-<h2 id="scanTitle">Scan a room</h2>
+<div class="dialogHead"><h2 id="scanTitle">Scan a room</h2><button type="button" class="dialogX" data-closes="scanCancel" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <p>Import a LiDAR scan from DraftTour Scan, or measure a photo with a known rectangle on the floor. Everything stays on this device.</p>
 <div class="row">
 <label class="scanPick">LiDAR JSON<input id="scanJSON" type="file" accept=".json,application/json"></label>
@@ -2139,7 +2145,7 @@ main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto}
 <div class="row"><button id="scanCancel">Cancel</button><button id="scanApply" disabled>Create new draft</button></div>
 </dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
-<h2 id="importTitle">Import floor plan</h2>
+<div class="dialogHead"><h2 id="importTitle">Import floor plan</h2><button type="button" class="dialogX" data-closes="cancelImport" aria-label="Close" title="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button></div>
 <input type="file" id="planCamera" accept="image/*" capture="environment" hidden>
 <button id="cameraButton">Photograph a plan</button>
 <button id="scanStart">Scan a room · Camera or LiDAR</button>

@@ -124,6 +124,15 @@ function setupNotices(){
   const box=$('notice');
   if(!onPage()) return;
   $('noticeClose').onclick=hideNotice;
+  // a dialog opens with its first field or button in hand, as it did before it had a cross in its head
+  const open=HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal=function(...how){
+    open.apply(this,how);
+    if(!document.activeElement?.matches?.('.dialogX')||!this.contains(document.activeElement)) return;
+    [...this.querySelectorAll('input,select,textarea,button,a[href],summary')].find(e=>!e.matches('.dialogX,[type=hidden]')&&!e.disabled&&e.tabIndex>=0&&e.getClientRects().length)?.focus();
+  };
+  // the cross in the head of a dialog that can be cancelled does what its Cancel does
+  document.addEventListener('click',e=>{const cross=e.target.closest?.('.dialogX[data-closes]');if(cross) $(cross.dataset.closes)?.click();});
   box.onpointerenter=box.onfocusin=holdNotice;
   box.onpointerleave=box.onfocusout=()=>{if(!box.hidden) runNotice();};
   // the field whose change is being dealt with: what goes wrong meanwhile is about that field
