@@ -1908,7 +1908,8 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual([got[k] for k in ('part', 'solid', 'shared', 'whole')], [.5, None, True, True]); self.assertTrue(.8 < got['area'] < 1.2, got); self.assertEqual(got['steps'], [1, 2, 2, 1, 4, 4, 2]); self.assertEqual(got['ahead'], [True, True, False])
             page.evaluate("() => { __view.leafy.forEach(m => { m.position.x += 60; m.matrix.elements[12] += 60; }); }")        # before the walk, which keeps where each plant stands
             page.click('[data-m=walk]', timeout=30000)
-            page.evaluate("() => { __view.plants.look(null); for (let i = 0; i < 80; i++) __view.draw(); }"); self.assertGreater(page.evaluate('__view.plants.count()'), 0)
+            page.evaluate("() => { __view.plants.look(null); __view.draw(); for (let i = 0; i < 80; i++) __view.plants.look(__view.cam.position); }")        # one picture only: each takes long without a graphics card
+            self.assertGreater(page.evaluate('__view.plants.count()'), 0)
             page.click('[data-m=over]'); page.evaluate('__view.draw()'); self.assertEqual(page.evaluate('__view.plants.count()'), 0)
 
     def test_the_plan_while_loading(self):
