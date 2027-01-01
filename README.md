@@ -1355,7 +1355,9 @@ height: it takes the top of what is under it. A wall takes its doors and windows
 longer or shorter, to move a corner, to bend a curved wall, or to change a gap in a partition. The **Wall**, **Partition**, **Door**, **Window** and
 **Opening** tools draw in the model as well: tap the floor for the corners of a wall, or a wall for a door in it, and drag to turn the model in
 between. The model shows walls up to 1050 mm, whatever their height is. Things selected together on
-the plan move together. A drag of anything else turns the model. The arrow keys move the selection the way you see it.
+the plan move together. A drag of anything else turns the model. Scroll or pinch to zoom: what is
+under the pointer stays there, so point at a corner of the house to look closer at it. Drag with the right or the middle mouse button, or
+with two fingers, to slide the picture, and choose **Fit** to see everything again. The arrow keys move the selection the way you see it.
 The cutaway leaves the ceiling open to show how sunlight moves across the floor.
 
 The editor is laid out like a drawing program, around the plan:
@@ -1408,7 +1410,7 @@ The drawings show a corner sofa as an L, with its long seat on the side it has i
 On a touch screen, choose **Select several** under the object list. Each tap then adds an object or takes it out, and a drag
 over open floor draws the box. Choose **Done selecting** to move them.
 
-A right-click on the plan opens a menu for what is under the pointer. The arrow keys and Enter work in it, and Escape closes it.
+A right-click on the plan or in a 3D view opens a menu for what is under the pointer. The arrow keys and Enter work in it, and Escape closes it.
 
 | Right-click on | What it offers |
 |---|---|
@@ -1417,6 +1419,7 @@ A right-click on the plan opens a menu for what is under the pointer. The arrow 
 | A door | Open to the other side, hinge at the other end, how it opens, its colour and material, and its wall from the front |
 | A window | The colour of its frame and its glass, and its wall from the front |
 | Open floor | For the room there: rename, floor finish, skirting, ceiling, and walk from that place. For the plan: Paste here, Select all, Mirror the floor and Fit plan |
+| Anything in **3D model**, **Decorate** or **Walk** | What fits there from the rows above, and for the view: change this finish, walk from here, zoom in here, show everything, and show on the floor plan |
 | A lamp, socket or pipe, under **Building services** | Its light pattern and its switch, Duplicate and Delete. On open floor: add a downlight or a pendant there |
 
 Everything in the menu is also in a panel or on a button, for a tablet or a phone.
@@ -1826,7 +1829,7 @@ or **Apply palette**, then use **Undo** to reverse the whole change.
 ### Decorate a room in 3D
 
 Choose a floor, then **Decorate** in the view bar. Pick a room and check its suggested use.
-Drag to turn the cutaway, pinch to zoom and use **Fit room** to reset the view.
+Drag to turn the cutaway, scroll or pinch to zoom in where you point, drag with the right mouse button to slide, and use **Fit room** to reset the view.
 
 - Open **Style room** to see a checklist for the selected room use. Choose from eight collections
   including Japandi, Scandinavian and Tropical. Studio suggests a collection from furniture
@@ -3001,7 +3004,8 @@ image when a reference is present.
 
 Choose **Walk** to keep the editable plan and an eye-level view open together. Drag in the
 3D view to look around. Use **W A S D** or hold the on-screen arrows to move. The blue marker
-shows your position and direction. Use **Go to room** to jump to a room, or choose **Set position**
+shows your position and direction. When the house has an **Outside**, walk through an outside door on the ground
+floor into the garden, or choose one of its places under **Go to room**. There you see every floor and the roof. Use **Go to room** to jump to a room, or choose **Set position**
 and click clear floor on the plan. Press Escape to cancel placement.
 
 **Use this view** keeps what is on screen. **As the tour's stop in this room** makes the tour stop where you stand in

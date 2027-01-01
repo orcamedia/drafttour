@@ -130,7 +130,7 @@ function addGarden(scene,live){
   scene.add(group);
 }
 // The house as one sees it from the garden: every floor with its walls up to the ceiling, the roof and the garden
-function outsideScene(){
+function outsideScene(shut=true){                            // shut: with every door closed. For somebody who walks there they are open
   const data=outsideParts();
   if(!data) return null;
   const T=THREE, scene=new T.Scene(), saved={floor,M,plan,obstacles}, materials=[], rest=[];
@@ -138,7 +138,7 @@ function outsideScene(){
   try{
     (all.floors||[all]).forEach((level,i)=>{
       floor=i;M=models[i];plan=level;
-      const one=makeModel(true,null,true), up=M.y/1000;
+      const one=makeModel(true,null,shut,true), up=M.y/1000;
       materials.push(...one.userData.materials);rest.push(one.userData.daylight);
       for(const mesh of one.children.filter(o=>o.isMesh&&o.material!==one.userData.halo)){
         mesh.position.y+=up;scene.add(mesh);
@@ -179,7 +179,7 @@ function outerFaces(mesh,open,facade){
 // Seen from outside the camera stands lower, and the whole plot is in view
 function outsideCamera(aspect){
   const b=outsideParts()?.bounds||[0,0,X,Y], wide=Math.hypot(b[2]-b[0],b[3]-b[1])/1000, range=wide*.36/zoom*Math.max(1,1.35/aspect), dist=wide*2;
-  const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,dist*4), x=(b[0]+b[2])/2000, z=(b[1]+b[3])/2000;
+  const camera=new THREE.OrthographicCamera(-range*aspect,range*aspect,range,-range,.01,dist*4), [x,z]=viewCentre().map(v=>v/1000);
   camera.position.set(x+dist*Math.sin(angle),dist*.52,z+dist*Math.cos(angle));
   camera.lookAt(x,1,z);
   return camera;
@@ -196,7 +196,7 @@ function lookFromOutside(on){
   if(on===fromOutside) return;
   if(insideEdit)insideMode(false);
   if(on){modelUp(true);if(directTool){directTool=null;directUI();}if(libraryOpen) showFurniture(false);cancelPiece();}
-  fromOutside=on;zoom=1;
+  fromOutside=on;zoom=1;viewShift=[0,0];
   $('hint').textContent=on?'Drag to turn the house · Choose Rooms to move things':modelHint;
   outsideButtons();
   if(modelView()) renderModel();

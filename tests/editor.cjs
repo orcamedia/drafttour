@@ -16,6 +16,7 @@ if(process.argv[3]==='device-loss'){
   vm.runInContext(`(async()=>{
     const starts=[],frames=[],draft=plan,position={x:200,y:350,yaw:.3};
     walking=true;view=position;
+    nextPicture=async()=>{};viewBusy=()=>{};               // nothing is drawn here to wait for
     const next={dataset:{renderer:'webgpu'},hidden:false};
     canvas.hidden=false;canvas.dataset={};
     canvas.cloneNode=()=>next;
