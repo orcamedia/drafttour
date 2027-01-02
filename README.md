@@ -1559,7 +1559,7 @@ the building rules of your country. To compare layouts, or to have new ones prop
 editor file opened from disk. It is a help while you draw, not an approval: check with the authority before you build.
 
 - A guideline is a text file. **Add a guideline** reads one and keeps it on this computer, beside your projects. DraftTour comes
-  without any. **Get an example** saves a small one to begin with, and **Save a copy** gives back a file that you added, to change it.
+  without any; people share theirs in [drafttour-guidelines](https://github.com/drafttour/drafttour-guidelines). **Get an example** saves a small one to begin with, and **Save a copy** gives back a file that you added, to change it.
 - Tick the guidelines that the plan follows. Some rules need what no drawing says, such as the front of the plot or the zone. These
   are asked once. The answers, and the rules that you tick off as checked, are in the plan, so they go along with the project.
 - Each rule **does not fit**, **needs an answer**, is one to **check yourself**, **fits**, or is **not about this plan**. What does not
