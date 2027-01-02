@@ -7,7 +7,7 @@ description: Furnish rooms in an existing DraftTour plan.yaml or exported draft 
 
 Interpret the brief and choose the layout yourself. The helper supplies model dimensions, checks your placements and writes a new YAML draft. Run commands from the DraftTour checkout containing build.py. Use the environment described in the README installation section.
 
-When the brief leaves the design to you, or asks for a room that looks good, read the [design skill](../drafttour-design/SKILL.md) first.
+When the brief leaves the design to you, or asks for a room that looks good, read the [design skill](../drafttour-design/SKILL.md) first, and for a garden the [landscape skill](../drafttour-landscape/SKILL.md).
 
 ## Read the space
 

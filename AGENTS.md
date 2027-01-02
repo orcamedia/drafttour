@@ -94,6 +94,7 @@ Read the file when the task fits. They work for any agent.
 | Import a PDF, DXF or DWG, and correct it | [import](.agents/skills/drafttour-import/SKILL.md) |
 | Furnish rooms from a brief | [layout](.agents/skills/drafttour-layout/SKILL.md) |
 | Design a room or a home well | [design](.agents/skills/drafttour-design/SKILL.md) |
+| Design a garden, a terrace or a pool area | [landscape](.agents/skills/drafttour-landscape/SKILL.md) |
 | Kitchens, wardrobes and furniture to size | [cabinetry](.agents/skills/drafttour-cabinetry/SKILL.md) |
 | Check and improve a layout | [review](.agents/skills/drafttour-review/SKILL.md) |
 | Add, move or find 3D models | [assets](.agents/skills/drafttour-assets/SKILL.md) |

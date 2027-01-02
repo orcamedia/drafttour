@@ -23,6 +23,9 @@ It covers L and U shapes, bars, finishes and how to match a supplier's drawing, 
 To design a kitchen, a living room, a bedroom with wardrobes, a bathroom or a whole home well, start with the [design skill](.agents/skills/drafttour-design/SKILL.md).
 It helps to choose the arrangement, cabinets, light, colours and materials, and its helper checks the result.
 
+To design a garden, a terrace, a pool area or what grows around the building, follow the [landscape skill](.agents/skills/drafttour-landscape/SKILL.md).
+It helps to arrange outdoor places, levels, trees, shade and light, and its helper checks the result.
+
 To check whether a layout is good, improve it or compare layouts, follow the [review skill](.agents/skills/drafttour-review/SKILL.md).
 Its helper measures routes, seats, doors, daylight and the way out.
 
