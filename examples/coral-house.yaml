@@ -1,0 +1,34 @@
+# A small island house of coral stone in lime, with a tiled roof and a terrace in front. Inside, one wall shows the stone. In mm.
+schema: 49
+name: Coral house
+ceiling: 2800
+outline: [[0, 0], [7600, 0], [7600, 5000], [0, 5000]]
+walls:
+  - [0, 0, 7600, 250]
+  - [0, 4750, 7600, 5000]
+  - [0, 250, 250, 4750]
+  - [7350, 250, 7600, 4750]
+  - [4600, 250, 4750, 4750]
+doors:
+  - {at: [2900, 4750, 3800, 5000], swing: up, hinge: right, outside: true}
+  - {at: [4600, 3400, 4750, 4250], swing: right, hinge: bottom}
+windows:
+  - {at: [900, 4750, 2300, 5000], sill: 900, head: 2200}
+  - {at: [5400, 4750, 6700, 5000], sill: 900, head: 2200}
+  - {at: [0, 1500, 250, 2900], sill: 900, head: 2200}
+  - {at: [7350, 1500, 7600, 2900], sill: 900, head: 2200}
+rooms:
+  - {name: Living room, rects: [[250, 250, 4600, 4750]], stand: [3400, 4100], look: [1500, 250], floor: {kind: concrete, color: "#b9ab94", scale: 2, rotation: 0}}
+  - {name: Bedroom, rects: [[4750, 250, 7350, 4750]], stand: [5300, 3900], look: [6200, 250], floor: {kind: concrete, color: "#b9ab94", scale: 2, rotation: 0}}
+wall_finishes:
+  - {room: Living room, line: [4600, 250, 250, 250], kind: coral_stone}
+outside:
+  drop: 300
+  roof: {type: gable, ridge: across, pitch: 26, overhang: 700, color: "#a5482f"}
+  walls: {kind: coral_stone, color: "#e9e2d3"}
+  ground: gravel
+  areas:
+    - {type: paving, at: [0, 5000, 7600, 7400], level: 300, name: Terrace}
+  plants:
+    - {type: palm, at: [12200, 2600]}
+    - {type: shrub, at: [-1500, 6200]}

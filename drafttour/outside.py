@@ -14,7 +14,7 @@ from shapely.affinity import rotate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import polylabel, unary_union
-from . import ceilings, levels, pools, railings
+from . import ceilings, levels, photofinish, pools, railings
 from .ceilings import flat, under
 
 KEYS = dict(
@@ -53,7 +53,8 @@ STEPS = {'straight': 'Straight', 'curved': 'Half round'}
 DORMERS = {'gable': 'Gable', 'flat': 'Flat'}
 SIDES = {'right': (1, 0), 'left': (-1, 0), 'down': (0, 1), 'up': (0, -1)}
 MARGIN, WATER, CELL, BODY = 6000, 100, 100, 190             # garden around a building when no plot is given, how far the water lies under the edge of a pool
-WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble')
+WALLS = ('paint', 'tile', 'wood', 'concrete', 'marble', *(kind for kind, q in photofinish.KINDS.items() if q['like'] != 'carpet' and kind != 'herringbone'))
+WALL_SIZES = {kind: photofinish.KINDS[kind]['size'] for kind in WALLS if kind in photofinish.KINDS}      # metres of one repeat
 WADE = 600                                                 # how far steps into the water go down under its surface
 LIMITS = dict(post_width=(60, 1000), post_height=(300, 12000), post_foot=(0, 3000), frame_height=(60, 500), frame_spacing=(200, 3000), drop=(0, 1500), water_below=(200, 6000), water_depth=(500, 20000), eaves=(200, 30000), pitch=(2, 60), overhang=(0, 2000), overhang_ends=(0, 6000), overhang_ridge=(0, 6000), thickness=(50, 1000), parapet=(0, 2000), depth=(100, 10000), shallow=(0, 10000), pool_steps=(600, 20000), shelf_width=(600, 20000), shelf_depth=(100, 3000), edge=(0, 2000), fence=(200, 5000), gate=(600, 12000), plant=(200, 25000), light=(100, 3000),
               dormer_width=(800, 8000), dormer_height=(600, 3000), window_width=(300, 3000), window_length=(300, 3000), raised=(100, 2000), level=(-2000, 3000), low_wall=(100, 3000), beach=(1000, 40000), shore_below=(100, 3000), spacing=(100, 3000))
@@ -600,7 +601,7 @@ def read(o, m):
         except Wrong as e: bad.append(f'roof: {e}')
     walls = o.get('walls')
     if walls is not None and known(walls, 'walls', 'walls', dict(scale=(.1, 10), rotation=(0, 360)), dict(kind=(*WALLS, 'custom'))):
-        walls = dict(dict(kind='paint', scale=1, rotation=0), **walls)
+        walls = dict(dict(kind='paint', scale=WALL_SIZES.get(walls.get('kind'), 1), rotation=0), **walls)
         if 'color' not in walls: bad.append('walls: needs a colour such as "#c2a37d"')
         picture = walls.get('image')
         if walls['kind'] == 'custom' and (not isinstance(picture, str) or len(picture) > 2_000_000 or not re.fullmatch(r'data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}', picture)): bad.append('walls: needs an embedded JPEG texture')

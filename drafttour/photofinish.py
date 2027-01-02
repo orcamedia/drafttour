@@ -1,4 +1,4 @@
-"""Finishes from photos: herringbone, terrazzo, linen and others, and zellige, which tools/zellige.py draws. viewer/photos has their pictures, which
+"""Finishes from photos: herringbone, terrazzo, linen and others, and zellige and coral stone, which tools/zellige.py and tools/coral.py draw. viewer/photos has their pictures, which
 tools/photofinish.py made, and photos.json says of each
 
     name    what people call it
@@ -68,7 +68,7 @@ def door(d):
     return dict(paint=d.color) if d.color else {}
 
 
-def used(floors):
-    """The kinds that these floors show, as web.data has the floors: only their pictures go into a tour."""
-    specs = [s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []), *(s for i in f.get('items') or [] for s in (i.get('cloth') or {}).values()), *(d.get('cloth') for d in f.get('doors') or []))]
+def used(floors, outside=None):
+    """The kinds that these floors and the outer walls show, as web.data has them: only their pictures go into a tour."""
+    specs = [(outside or {}).get('walls'), *[s for f in floors for s in (*(f.get('finishes') or {}).values(), *(r.get('finish') for r in f['rooms']), *(w.get('finish') for w in f.get('wallFinishes') or []), *(s for i in f.get('items') or [] for s in (i.get('cloth') or {}).values()), *(d.get('cloth') for d in f.get('doors') or []))]]
     return {s['kind'] for s in specs if s and (s.get('kind') in KINDS or tilings.family(s.get('kind')))}

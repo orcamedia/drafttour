@@ -33,7 +33,7 @@
   const file=name=>({name,type:'image/png',size:100});
   let textureIndex=0;
   // the finishes from photos: a swatch each, and a plan carries only the photos that it shows
-  assert.ok(Object.keys(DATA.photos).length===13&&Object.keys(DATA.photos).every(kind=>finishPresets[kind]));
+  assert.ok(Object.keys(DATA.photos).length===14&&Object.keys(DATA.photos).every(kind=>finishPresets[kind]));
   assert.deepEqual(presetFinish('herringbone'),{kind:'herringbone',color:DATA.photos.herringbone.color,scale:3.4,rotation:0});
   assert.deepEqual(photosOf(tourData().floors),{});
   const kept=structuredClone(plan.finishes), keptRoom=structuredClone(plan.rooms[0].floor);

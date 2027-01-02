@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import coral
 import zellige
 
 OUT = Path(__file__).resolve().parent.parent / 'drafttour/viewer/photos'
@@ -27,8 +28,9 @@ KINDS = dict(
     terrazzo=('Terrazzo', 'marble', '#d9d6d0', 1, .2, 0, 1024, 72, TEXTURES + '2019/07/03/terrazzo-001/', 'Katsukagi'),
     wicker=('Rattan', 'carpet', '#ab9070', .5, .6, 0, 1024, 58, TEXTURES + '2025/10/30/wood-wicker-012/', 'Katsukagi'),
     loop_rug=('Loop wool', 'carpet', '#a39c90', .4, 1, .4, 1024, 58, TEXTURES + '2019/08/22/rug-005/', 'Katsukagi'),
-    zellige=('Zellige', 'tile', '#e6dfd0', 1, .1, 0, 1024, 72, 'tools/zellige.py', 'DraftTour'))
-DRAWN = dict(zellige=zellige.draw)
+    zellige=('Zellige', 'tile', '#e6dfd0', 1, .1, 0, 1024, 72, 'tools/zellige.py', 'DraftTour'),
+    coral_stone=('Coral stone', 'concrete', '#e9e2d3', 1.6, .95, 0, 1024, 72, 'tools/coral.py', 'DraftTour'))
+DRAWN = dict(zellige=zellige.draw, coral_stone=coral.draw)
 
 
 def light(v): return np.where(v <= .04045, v / 12.92, ((v + .055) / 1.055) ** 2.4)

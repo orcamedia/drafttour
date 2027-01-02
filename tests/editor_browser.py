@@ -570,11 +570,12 @@ class EditorBrowser(unittest.TestCase):
             page.fill('#ouHigh', '5000'); self.assertTrue(page.is_disabled('#ouSave')); page.fill('#ouHigh', '300'); page.press('#ouHigh', 'Tab')
             page.click('#ouDraw-light'); tap(2000, 2000); expect(page.locator('#ouWrong')).to_contain_text('A light stands in the building'); page.click('#ouUndo')
             page.select_option('#ouRoof', 'gable'); page.fill('#ouPitch', '30'); page.press('#ouPitch', 'Tab')
-            page.check('#ouWallsOn'); page.select_option('#ouWallsKind', 'wood')
+            page.check('#ouWallsOn'); page.select_option('#ouWallsKind', label='Coral stone')
             drag((2500, deep + 2700), (2500, deep + 3200))               # the pool as a whole
             page.click('#ouSave')
             o = page.evaluate('all.outside')
-            self.assertEqual(({k: o['roof'][k] for k in ('type', 'pitch')}, o['walls']['kind'], o['fence']['type'], len(o['fence']['gates'])), (dict(type='gable', pitch=30), 'wood', 'timber', 1))
+            self.assertEqual(({k: o['roof'][k] for k in ('type', 'pitch')}, o['walls']['kind'], o['fence']['type'], len(o['fence']['gates'])), (dict(type='gable', pitch=30), 'coral_stone', 'timber', 1))
+            self.assertIn('coral_stone', page.evaluate('(d=>Object.keys(photosOf(d.floors,d.outside)))(tourData())'))      # a tour made here brings its picture
             pool = o['pools'][0]
             self.assertEqual({k: pool[k] for k in ('name', 'form', 'depth', 'shallow')}, dict(name='Plunge pool', form='kidney', depth=1800, shallow=900))
             self.assertTrue(abs(pool['at'][1] - deep - 2000) <= 200 and abs(pool['at'][0] - 500) <= 200, pool)

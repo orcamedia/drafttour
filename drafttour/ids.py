@@ -59,6 +59,7 @@ VERSIONS = {
     46: 'curved ceilings',
     47: 'one style for all windows and one for all doors, and handles and more looks for doors',
     48: 'the building guidelines that the plan follows',
+    49: 'coral stone, and finishes from photos on the outer walls',
 }
 SCHEMA = max(VERSIONS)
 NAMES = dict(walls='wall', doors='door', windows='window', partitions='partition', items='item', rooms='room', stairs='stair', fittings='fitting', lifts='lift', columns='column', hoods='hood', canopies='canopy', signs='sign', cladding='cladding',

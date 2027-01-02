@@ -254,7 +254,7 @@ def write(m, out, light=None, review=False):
         page = page.replace('{{' + k + '}}', v)
     said = whole(m)
     pieces = models.used(m.floors)
-    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors']) | ({'woven_linen'} if plain_cloth(pieces) else set()))
+    plan, shown = json.dumps(said, separators=(',', ':')), photofinish.pictures(photofinish.used(said['floors'], said.get('outside')) | ({'woven_linen'} if plain_cloth(pieces) else set()))
     shapes = models.script(pieces)
     plain = {k: re.sub(r'<span data-say="[^"]*" data-put="[^"]*">(.*?)</span>', r'\1', v).replace(' translate="no"', '') for k, v in words.items()} | {'AREA': html.escape(area)}     # as these were before the tour had languages, so that an approval given then still counts
     version = hashlib.sha256(json.dumps([plan, plain, shapes]).encode()).hexdigest()[:12]   # an approval belongs to exactly this plan, with its notes, the firm's name and the models

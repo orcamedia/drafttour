@@ -103,15 +103,15 @@ function groundsOf(o){
   const kinds=[o.ground.type,...o.areas.map(q=>q.type),...(o.pools.some(p=>p.over)?['gravel']:[]),...(o.pools.length||o.levels||o.low_walls?['paving']:[]),...(o.roof?.type==='flat'?['gravel']:[]),...(lush?['plants','bark',...(hedge?['hedge']:[])]:[])];
   return Object.fromEntries(Object.entries(DATA.ground).filter(([kind])=>kinds.includes(kind)));
 }
-// Only the photos of the finishes that these floors show, as used in photofinish.py
-function photosOf(floors){
-  const shown=new Set(floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish),...f.items.flatMap(i=>Object.values(i.cloth||{}))]).map(s=>s?.kind));
+// Only the photos of the finishes that these floors and the outer walls show, as used in photofinish.py
+function photosOf(floors,outside){
+  const shown=new Set([{kind:outside?.walls?.kind},...floors.flatMap(f=>[...Object.values(f.finishes||{}),...f.rooms.map(r=>r.finish),...(f.wallFinishes||[]).map(w=>w.finish),...f.items.flatMap(i=>Object.values(i.cloth||{}))])].map(s=>s?.kind));
   return Object.fromEntries(Object.entries(finishPhotos).filter(([kind])=>shown.has(kind)));
 }
 // A sentence that the tour can say in another language, as says() in web.py
 const tourSays=(text,put={})=>`<span data-say="${escapeText(text)}" data-put="${escapeText(JSON.stringify(put))}">${escapeText(text.replace(/\{(\w+)\}/g,(_,k)=>put[k]))}</span>`;
 function offlineTour(){
-  const data=tourData(), modelsUsed={}, shownPhotos=photosOf(data.floors);
+  const data=tourData(), modelsUsed={}, shownPhotos=photosOf(data.floors,data.outside);
   for(const f of data.floors) for(const i of f.items) for(const n of modelNames(i)) modelsUsed[n]=library[n];
   const code={...DATA.viewer.scripts,'plan-data.js':'const PLAN='+JSON.stringify(data)+';const REVIEW=null;'+(data.outside?'const GROUND='+JSON.stringify(groundsOf(data.outside))+';':'')+(Object.keys(shownPhotos).length?'const PHOTOS='+JSON.stringify(shownPhotos)+';':''),
     'models.js':'const MODELS='+modelScript(modelsUsed)+';','light.js':'const LIGHT=null;'};

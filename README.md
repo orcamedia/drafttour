@@ -1089,6 +1089,8 @@ plan has negative numbers. `outside: {}` is enough to start with: a flat roof, a
   `overhang`. `cover: thatch` lays reed on it, 300 mm thick, in place of tiles. It follows every corner of the top floor, also of an L or a T. `ridge: across` or `down` turns a gable roof,
   `rise` says which side of a shed roof is high (`up`, the top of the plan, unless you say otherwise), and `parapet` is the height of the edge of a flat one. `thickness`, `color`
   and `underside` are there too. A storey that is wider than the one above it is closed with a flat roof.
+- `walls` takes `paint`, `tile`, `wood`, `concrete`, `marble`, or a [finish from a photo](#edit-surface-materials) such as `coral_stone` or `limewash`, but no fabric and no
+  parquet. It needs a `color`. `scale` is the size of one repeat in metres.
 - A room with `ceiling: sky` has no roof over it, and neither have the walls around it that are lower than the ceiling, such as the wall of a yard.
 - `eaves` is where a sloped roof meets the outer walls, in mm above the floor of the top storey. Without it, that is the top of the walls.
   With `ridge`, `overhang_ends: [600, 3500]` lets a gable roof reach further past its two end walls than past the others: first the left or top one, then the right or
@@ -1693,7 +1695,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, version 46 a `curve` in a ceiling, version 47 `window_style`, `door_style`, and handles and more looks for doors, and version 48 `guidelines`. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, version 46 a `curve` in a ceiling, version 47 `window_style`, `door_style`, and handles and more looks for doors, version 48 `guidelines`, and version 49 the finish `coral_stone`, and finishes from photos on the outer walls. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 
@@ -2488,7 +2490,7 @@ export, the sales plan and the room schedule all show it.
 Use the colour picker for paint or tint, and adjust pattern repeat size in metres and
 rotation in degrees. Undo and redo include material changes.
 
-**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave, and one is drawn to match them:
+**Finishes from photos.** Twelve more kinds come from photographs, so they show real grain, chips and weave, and two are drawn to match them:
 
 | `kind` | What it is |
 |---|---|
@@ -2496,6 +2498,7 @@ rotation in degrees. Undo and redo include material changes.
 | `white_marble`, `green_marble`, `terrazzo` | Polished stone |
 | `limewash` | Brushed plaster |
 | `zellige` | Small glazed tiles with a handmade look, for kitchens and bathrooms |
+| `coral_stone` | Rough coral stone in lime, as in old houses on the Maldives |
 | `woven_linen`, `boucle`, `saddle_leather`, `wicker`, `loop_rug` | Linen, bouclé, leather, rattan, thick wool |
 
 They work on floors, walls, ceilings and as wall finishes (below), in the tour, the room images and the 3D export. Most of them also go on [furniture](#realistic-furniture). They take any colour: the photo
@@ -2526,7 +2529,11 @@ They work where the finishes from photos do, but not on furniture, worktops or t
 **Wall finishes**, and then its **Second colour**. `scale` makes the tiles larger or smaller. All six are drawn for DraftTour by `tools/tilings.py`.
 See the [tiled café](examples/tiled-cafe.yaml).
 
-The **Material library** includes 40 swatches. Search by name or type, such as
+**Coral stone** is a wall of rough lumps about 100 mm wide, laid in uneven courses. Lime lies deep between them and leaves dark holes. Use it
+inside as a [wall finish](#finish-one-room-one-wall-or-part-of-a-wall), or on the whole house with `outside: {walls: {kind: coral_stone, color: "#e9e2d3"}}`.
+See the [coral house](examples/coral-house.yaml).
+
+The **Material library** includes 41 swatches. Search by name or type, such as
 wood, paint or tile. **Used in this project** lists finishes from every level.
 Select a swatch to copy that finish onto the current target. After adjusting
 the tint, repeat width or rotation, choose **Save a copy** and give it a name.

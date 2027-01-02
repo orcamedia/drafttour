@@ -154,5 +154,17 @@
   "source": "tools/zellige.py",
   "by": "DraftTour",
   "licence": "CC0"
+ },
+ "coral_stone": {
+  "name": "Coral stone",
+  "like": "concrete",
+  "color": "#e9e2d3",
+  "size": 1.6,
+  "gain": 1.502,
+  "rough": 0.95,
+  "sheen": 0,
+  "source": "tools/coral.py",
+  "by": "DraftTour",
+  "licence": "CC0"
  }
 }

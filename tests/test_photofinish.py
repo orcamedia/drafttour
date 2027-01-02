@@ -18,6 +18,7 @@ from drafttour.render import looks
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+import coral  # noqa: E402
 import zellige  # noqa: E402
 opened = lambda src: Image.open(io.BytesIO(base64.b64decode(src.split(',', 1)[1])))
 
@@ -77,6 +78,26 @@ class PhotoFinishes(unittest.TestCase):
         self.assertEqual(web.data(m := run(worktop='zellige'), m.floors)['items'][0]['cloth']['splashback']['kind'], 'zellige')      # it goes with the worktop
         for part in ('base', 'plinth'):
             with self.subTest(part=part), self.assertRaisesRegex(model.PlanError, f'{part} must be one of oak_planks'): run(**{part: 'zellige'})
+
+    def test_coral_stone_repeats(self):
+        colour, normal = coral.draw(512)
+        self.assertTrue((coral.draw(512)[0] == colour).all())                        # the same stones each time
+        for picture in (colour, normal):
+            for a in (0, 1):
+                lines = np.moveaxis(picture, a, 0); seam = np.abs(lines[0] - lines[-1]).mean()
+                self.assertLess(seam, 1.6 * max(np.abs(lines[k] - lines[k - 1]).mean() for k in range(8, 512, 8)))
+        parts = colour.mean(2).reshape(4, 128, 4, 128).mean((1, 3))
+        self.assertLess(np.abs(parts / parts.mean() - 1).max(), .06)                 # no light or dark patch that shows where it repeats
+        self.assertGreater((normal[..., :2] * 2 - 1).std(), .2)                      # and it is rough
+
+    def test_photos_on_the_outer_walls(self):
+        house = lambda **walls: plan(outside=dict(walls=walls))
+        m = house(kind='coral_stone', color='#e9e2d3'); data = dict(floors=[web.data(m, m.floors)], outside=m.outside.data)
+        self.assertEqual(data['outside']['walls'], dict(kind='coral_stone', color='#e9e2d3', scale=photofinish.KINDS['coral_stone']['size'], rotation=0))
+        self.assertEqual(photofinish.used(data['floors'], data['outside']), {'coral_stone'})       # else the tour shows a plain wall
+        self.assertEqual(house(kind='wood', color='#aa8855').outside.data['walls']['scale'], 1)
+        for kind in ('boucle', 'herringbone'):
+            with self.subTest(kind=kind), self.assertRaises(model.PlanError): house(kind=kind, color='#aa8855')
 
     def test_a_tour_has_only_the_photos_it_shows(self):
         with tempfile.TemporaryDirectory() as d:

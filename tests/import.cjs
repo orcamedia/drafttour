@@ -39,7 +39,7 @@ vm.runInContext(`(async()=>{
     createImageData(w,h){return {data:new Uint8ClampedArray(4*w*h)};},putImageData(){}});
   mockCanvas.toDataURL=()=>'data:image/png;base64,tiles';
   buildSwatches();
-  assert.equal($('swatches').children.length,40);
+  assert.equal($('swatches').children.length,41);
   scene=new THREE.Scene();
   const testPlane=new THREE.Mesh(new THREE.PlaneGeometry(30,30).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial());
   testPlane.material.userData.surface='floor';
