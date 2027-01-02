@@ -1997,7 +1997,9 @@ Drag to turn the cutaway, scroll or pinch to zoom in where you point, drag with 
   **Make over room** adds all the suggestions that fit. Existing pieces stay in place. Clear
   **Match floor and wall paint** to keep the current finishes. Individual accent walls stay on top.
   **Undo** reverses the entire makeover in one step. The suggestions run offline.
-- Tap **＋** for a suggested position. Swipe through the tray and tap a model to place it.
+- Tap **＋** for a suggested position. Go through the furniture and tap a model to place it. In a window that
+  is wider than it is high the furniture is a column beside the room, so the room keeps the whole height. On an
+  upright screen it is a row under the room, which slides sideways.
   **Next layout** cycles through other arrangements where available. Pins do not change the plan.
 - Choose a furniture type to search the room for a free position. Studio checks the footprint,
   ceiling, approaches to doors and walking routes. It can suggest nightstands beside a bed
@@ -2036,7 +2038,10 @@ room first. The search does not know about plumbing or power points.
 Open **3D furniture** in the panel. Choose **Originals** for 368 models: 46 kinds
 of furniture in 11 categories, each kind in all eight styles. Try searching for `tropical lounger`,
 or combine **Outdoor** and **Luxury resort**. **All** includes the existing library
-and imported models. **Reset** clears the filters. See the furnished
+and imported models. **Reset** clears the filters. **Wide** gives the list three to five columns in place of
+two, as the window has room, and stays for the next visit; the plan keeps its room beside it. The search stays
+at the top while the list goes by. On a phone the search and **Done** come first, so that a row of models shows
+at once, and **Filters** opens the shelves, the categories, the styles and the count. See the furnished
 [garden suite](examples/original-furniture.yaml) for a working example.
 
 To furnish a whole home in one style, start from the [styled home](examples/styled-home.yaml). It has a living room, kitchen,

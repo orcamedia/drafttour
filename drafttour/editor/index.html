@@ -328,17 +328,19 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 #closeCatalog{padding:6px 10px}
 #modelStatus{font-size:var(--small);overflow-wrap:anywhere;margin:5px 0}#modelStatus:empty{display:none}
 .unitQuestion{display:block;margin:6px 0}.unitQuestion button{margin:4px 6px 0 0;padding:5px 9px;min-height:var(--ctl-s);font-size:var(--small)}.unitQuestion button[aria-pressed=true]{background:var(--sand-15);border-color:var(--sand-15);color:var(--sand-100)}
-#catalogHead{position:sticky;top:0;z-index:2;background:var(--sand-100);padding:4px 0;box-shadow:0 -20px var(--sand-100)}
+#catalogHead{position:sticky;top:0;z-index:2;background:var(--sand-100);padding:4px 0;box-shadow:0 -20px var(--sand-100);flex-wrap:wrap}      /* its name and buttons, and the search under them: both stay while the list goes by */
 #catalogHead button{font-size:var(--small);padding:5px 8px;min-height:var(--ctl-s)}
 #catalogHead h2{font-size:var(--body);letter-spacing:0;text-transform:none}
 #catalogShelves{display:flex;flex-wrap:wrap;padding:3px;gap:2px;background:var(--sand-93);border-radius:var(--round);margin:0 0 8px}
 #catalogShelves button{flex:auto;border:none;background:transparent;font-size:var(--small);padding:5px 6px;min-height:31px;color:var(--sand-25);white-space:nowrap}
 #catalogShelves [aria-pressed=true]{background:var(--sand-15);color:var(--sand-100)}
-#catalogSearch{margin:0;width:100%;padding:8px 10px}
-#catalogMenus{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+#catalogSearch{margin:0;flex:1 0 100%;width:auto;min-width:0;padding:8px 10px}
+#catalogMore,#catalogWide{display:none}
+#catalogMenus{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 #catalogMenus select{width:100%;font-size:var(--small);padding:7px 3px;margin:0;min-height:var(--ctl-s)}
-#catalogSummary{display:flex;justify-content:space-between;align-items:center;color:var(--sand-30);font-size:var(--small);font-weight:600}
-#catalogReset{border:none;font-size:var(--small);color:var(--sand-11);padding:5px;min-height:var(--ctl-s)}
+#catalogSummary{display:flex;align-items:center;gap:4px;color:var(--sand-30);font-size:var(--small);font-weight:600}#catalogCount{margin-right:auto}
+#catalogReset,#catalogWide{border:none;font-size:var(--small);color:var(--sand-11);padding:5px;min-height:var(--ctl-s)}
+#catalogWide{align-items:center;justify-content:center}#catalogWide[aria-pressed=true]{background:var(--sand-15);color:var(--sand-100)}
 #catalogList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,108px),1fr));gap:8px}
 .catalogTile{position:relative;min-width:0}
 #catalogList [data-model]{display:flex;flex-direction:column;width:100%;height:100%;text-align:left;padding:4px 5px 9px;gap:4px;font-size:var(--small);overflow-wrap:anywhere;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:var(--round-l)}
@@ -351,7 +353,30 @@ header{flex-wrap:wrap;gap:6px;padding:7px 10px}
 .pieceArt>*{grid-area:1/1;min-width:0;width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}
 #catalogHelp{font-size:var(--small);margin:0 0 8px;color:var(--sand-30)}
 #catalogEmpty{font-size:var(--text);padding:14px;background:var(--sand-95);border-radius:var(--round)}
-@media(max-width:750px){#catalogHelp{display:none}#catalogHead{margin-bottom:4px}#catalogShelves{margin-bottom:4px}#catalogMenus{margin-top:4px}#catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+@media(max-width:750px){#catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}#catalogList .pieceArt{height:88px}}
+/* On a phone the panel is short, so the models come first: the search, Done, and one button for the shelves, the two lists and the count, which open under it.
+   The button has a dot while one of them is narrowing the list. */
+@media(max-width:750px),(max-height:500px){
+#catalogHelp,#catalogTitle{display:none}
+#catalogHead{justify-content:flex-start;margin-bottom:4px;padding:0 0 4px}
+#catalogSearch{order:-1;flex:1 1 72px}
+#catalogMore{display:inline-flex;align-items:center;gap:5px}
+#catalogMore[aria-expanded=true]{background:var(--sand-93)}
+#catalogMore.on:after{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#catalog:not(.more) :is(#importModel,#catalogShelves,#catalogMenus,#catalogSummary){display:none}
+#catalogShelves{margin-bottom:6px}
+}
+/* Beside the plan the list can be wide: three columns or more in place of two, as the window has room. The plan keeps 560 px where the list has a column
+   of its own at the left, and 420 where it is in the column at the right. */
+@media(min-width:751px) and (min-height:501px){#catalogWide{display:inline-flex}}
+@media(min-width:1180px){
+:root[data-furniture=wide] main:has(#catalog:not([hidden])){grid-template-columns:auto clamp(365px,calc(100vw - 906px),597px) minmax(0,1fr) 272px}
+:root[data-furniture=wide] #panel #catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+}
+@media(min-width:751px) and (max-width:1179px) and (min-height:501px){
+:root[data-furniture=wide] main:has(#catalog:not([hidden])){grid-template-columns:auto minmax(0,1fr) clamp(365px,calc(100vw - 494px),481px)}
+:root[data-furniture=wide] #catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+}
 #stage>#pieceGhost{inset:0;pointer-events:none;z-index:3;overflow:hidden}
 #swapBar{padding:10px;margin-bottom:10px;border-radius:var(--round);background:var(--sand-93)}#swapBar p,#swapFoot p{margin:0 0 6px;font-size:var(--text);line-height:1.4}#swapBar label{display:flex;min-height:0;align-items:flex-start;gap:8px;margin:6px 0 0;font-size:var(--text)}#swapBar input{flex:none;width:16px;height:16px;margin:1px 0 0}
 #swapFoot{position:sticky;bottom:-20px;z-index:1;background:var(--sand-100);padding:8px 0 20px}#swapFoot button,#swapPiece{width:100%}#catalogHelp[hidden],#swapBar[hidden],#swapFoot[hidden],#swapAllRow[hidden]{display:none}
@@ -1018,7 +1043,7 @@ main:has(>#dock.folded){grid-template-columns:auto minmax(0,1fr);grid-template-r
 #decorNote{flex:1}
 #decorMessage{justify-content:space-between;font-size:var(--body);font-weight:600;margin-bottom:6px}
 #decorFilter{margin-bottom:8px}
-#decorFilter label{display:flex;align-items:center;font-size:var(--text);white-space:nowrap}
+#decorFilter label{display:flex;align-items:center;gap:6px;font-size:var(--text);white-space:nowrap}
 #decorSearch{width:min(290px,40vw);flex:1 1 auto}
 #decorStars{flex:none;width:auto}      /* as wide as the line and free to shrink, the box had no width at all in Safari's engine */
 #decorTray #catalogList{display:flex;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;gap:10px;padding-bottom:3px}
@@ -1041,11 +1066,25 @@ main>article>nav{overflow-x:auto}
 nav .seg{gap:0}
 #decorDialog #decorSearch{font-size:var(--title)}
 }
-@media(max-height:520px) and (orientation:landscape){
-#decorDialog[open]{grid-template-columns:1fr 38%;grid-template-rows:auto minmax(0,1fr)}
+/* A screen that is wider than it is high has the furniture in a column at the side: the room keeps the whole height, and the models are a grid that a wheel
+   or a finger moves down, in place of one row that slides sideways. A screen held upright keeps the row under the room. */
+@media(min-width:900px) and (orientation:landscape),(max-height:520px) and (orientation:landscape){
+#decorDialog[open]{grid-template-columns:minmax(0,1fr) clamp(300px,30vw,440px);grid-template-rows:auto minmax(0,1fr)}
 #decorBar{grid-column:1/-1}
-#decorTray{max-height:none;grid-column:2;padding:6px}
+#decorTray{max-height:none;grid-column:2;border-top:0;border-left:1px solid var(--line);padding:12px 12px 16px}
+#decorTray #catalogList{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));overflow:visible;padding:0}
+#decorTray .pieceArt{height:104px}
 #decorFilter{flex-wrap:wrap}
+#decorDialog #decorSearch{order:-1;flex:1 0 100%;width:auto}
+#decorDialog #decorType{flex:1 1 auto;max-width:none}
+}
+@media(min-width:900px) and (min-height:521px) and (orientation:landscape){
+#decorDialog:has(>#insideDock) #decorScene,#decorDialog>#insideDock{grid-column:1/-1}      /* while the room is edited the column is away, and the panel for it is under the room as before */
+}
+@media(max-height:520px) and (orientation:landscape){
+#decorTray{padding:6px}
+#decorTray #catalogList{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
+#decorTray .pieceArt{height:72px}
 #decorTools{top:4px;left:4px;right:4px}
 #decorDialog #decorTools>*{font-size:var(--small);padding-inline:5px}
 }
@@ -1059,6 +1098,13 @@ main>article>nav:has(#floor:not([hidden])){flex-wrap:wrap}
 main>article>nav #floor{flex:1 1 0;min-width:110px}
 main>article>nav #floor:not([hidden])~.seg{order:3;flex:1 1 100%;display:flex}
 main>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto;min-width:44px}
+}
+/* and beside a wide list of furniture, which leaves the plan such a column in a wider window too */
+@media(min-width:1001px) and (max-width:1600px) and (min-height:501px){
+:root[data-furniture=wide] main:has(#catalog:not([hidden]))>article>nav:has(#floor:not([hidden])){flex-wrap:wrap}
+:root[data-furniture=wide] main:has(#catalog:not([hidden]))>article>nav #floor{flex:1 1 0;min-width:110px}
+:root[data-furniture=wide] main:has(#catalog:not([hidden]))>article>nav #floor:not([hidden])~.seg{order:3;flex:1 1 100%;display:flex}
+:root[data-furniture=wide] main:has(#catalog:not([hidden]))>article>nav #floor:not([hidden])~.seg button{flex:1 1 auto;min-width:44px}
 }
 #stage.insideWalk #drawing{visibility:hidden;pointer-events:none}
 #stage.insideWalk #model,#stage.insideWalk #walkUI{inset:0;width:100%;height:100%}
@@ -1586,7 +1632,8 @@ footer .zoom button,footer #showKeys,#wallUI button,#decorDialog :is(button,sele
 </div>
 <div id="dock" class="bare"><button id="dockHeight" type="button" aria-pressed="false" aria-label="Tall panel" title="Drag for the height of the panel, or tap for tall and back"></button><aside id="panel" aria-label="Add to the plan, and the project">
 <section id="catalog" hidden aria-label="3D furniture library">
-<div id="catalogHead"><h2 id="catalogTitle">3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="closeCatalog">Done</button></div>
+<div id="catalogHead"><h2 id="catalogTitle">3D furniture</h2><button id="importModel" title="Import GLB or glTF">+ Import</button><button id="catalogMore" type="button" aria-expanded="false" aria-controls="catalogShelves catalogMenus catalogSummary">Filters</button><button id="closeCatalog">Done</button>
+<input id="catalogSearch" type="search" placeholder="Search furniture, styles…" aria-label="Search furniture"></div>
 <input hidden id="modelFiles" type="file" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp">
 <p id="modelStatus" role="status"></p>
 <div id="swapBar" hidden><p>In place of <b id="swapWhat"></b></p>
@@ -1594,12 +1641,11 @@ footer .zoom button,footer #showKeys,#wallUI button,#decorDialog :is(button,sele
 <label class="magnet" id="swapAllRow" hidden><input type="checkbox" id="swapAll"><span id="swapAllText"></span></label>
 </div>
 <div id="catalogShelves" role="group" aria-label="Furniture collection"><button>All</button><button>Originals</button><button hidden>Studio</button><button hidden>Collections</button><button>Favourites</button><button>Recent</button></div>
-<input id="catalogSearch" type="search" placeholder="Search furniture, styles…" aria-label="Search furniture">
 <div id="catalogMenus">
 <select id="catalogFilters" aria-label="Furniture category"><option value="All">All categories</option></select>
 <select id="catalogStyle" aria-label="Furniture style"><option value="">All styles</option></select>
 </div>
-<div id="catalogSummary"><span id="catalogCount" role="status"></span><button id="catalogReset">Reset</button></div>
+<div id="catalogSummary"><span id="catalogCount" role="status"></span><button id="catalogWide" type="button" aria-pressed="false" title="A wider list, with more models in a row">Wide</button><button id="catalogReset">Reset</button></div>
 <p id="catalogHelp">Drag to the floor or tap a model, then the floor.</p>
 <div id="catalogList"></div><p id="catalogEmpty" hidden>No matching models. Try another search or category.</p>
 <div id="swapFoot" hidden><p id="swapNote" role="status"></p><button id="swapBack" disabled>Put the old one back</button></div>
