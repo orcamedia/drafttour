@@ -15,6 +15,7 @@ Read the page of the room you design, and always the last one:
 | Living room, dining, study corner, hall | [living and dining](references/living.md) |
 | Bedroom, wardrobes, dressing room | [bedrooms and wardrobes](references/bedroom.md) |
 | Bathroom, guest toilet | [bathroom](references/bathroom.md) |
+| Garden, terrace, pool | the [landscape skill](../drafttour-landscape/SKILL.md) |
 | Everything | [light, colour and materials](references/look.md) |
 
 ## 1. The brief

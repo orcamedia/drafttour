@@ -1,0 +1,4 @@
+interface:
+  display_name: "DraftTour Landscape"
+  short_description: "Design gardens, terraces, pools, courtyards and planting well"
+  default_prompt: "Use $drafttour-landscape to design this garden, check it and show me the result."
