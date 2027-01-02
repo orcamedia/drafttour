@@ -1814,6 +1814,13 @@ worktop beside a hob, a rug under a sofa, a lamp over a table and both sides of 
 
     .venv/bin/python .agents/skills/drafttour-design/scripts/check.py projects/NAME/plan.yaml
 
+For what lies around the house, use [the landscape skill](.agents/skills/drafttour-landscape/SKILL.md):
+“Use `$drafttour-landscape` to design a garden with a pool behind this house, by the sea.” It has pages for places such as a front garden,
+a terrace, a pool, a courtyard and a beach, for planting with a list for the Maldives, and for materials, shade and light at night. Its helper
+checks the way from the gate to the door, space around tables, trees too near the house, shade, dry ground beside the pool and lights:
+
+    .venv/bin/python .agents/skills/drafttour-landscape/scripts/check.py projects/NAME/plan.yaml
+
 To find out how well a layout works, use [the review skill](.agents/skills/drafttour-review/SKILL.md):
 “Use `$drafttour-review` to review this office and propose better layouts.” Its helper also runs by itself:
 
