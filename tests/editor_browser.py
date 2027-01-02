@@ -10119,6 +10119,22 @@ items: [{type: rug, at: [500,500,1500,1500]}]
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_pictures_for_an_assistant(self):
+        """What an AI assistant sees over build.py --mcp: the tour without its buttons, by day and by night."""
+        from drafttour import mcp
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            tools = mcp.Tools(places.Shelf(Path(folder), root / 'projects'))
+            try:
+                see = lambda *views, **how: [Image.open(io.BytesIO(base64.b64decode(q['data']))) for q in tools.picture('reef-house', list(views), **how) if q['type'] == 'image']
+                over, out, room, stand = see('overview', 'outside', model.load(root / 'projects/reef-house/plan.yaml').floors[1].rooms[0].name, dict(stand=[3000, 3000], look=[6000, 3000], floor=2))
+                night, = see('outside', night=True)
+                light = lambda im: sum(im.convert('L').resize((1, 1)).getpixel((0, 0)) for _ in range(1))
+                for im in (over, out, room, stand, night): self.assertGreater(im.width, 900); self.assertGreater(len(im.convert('RGB').resize((90, 60)).getcolors(5400)), 300)
+                self.assertLess(light(night), light(out) - 50)
+                with self.assertRaisesRegex(mcp.Problem, 'no view "Cellar"'): see('Cellar')
+            finally: tools.folder.cleanup()
+
     def test_mirror(self):
         """A selection and a whole building turned around: the doors go along, a corner kitchen and a corner sofa change hands, and undo brings all of it back."""
         root = Path(__file__).resolve().parents[1]

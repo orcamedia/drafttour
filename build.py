@@ -57,6 +57,7 @@ def main():
     ap.add_argument('--vr', action='store_true', help='show the built tour to a headset in the same Wi-Fi')
     ap.add_argument('--projects', metavar='DIR', type=Path, help='folder that holds the projects, instead of the usual one')
     ap.add_argument('--serve', metavar='PORT', type=int, nargs='?', const=8080, help='run Studio for a team on this port of a server. The password comes from DRAFTTOUR_PASSWORD')
+    ap.add_argument('--mcp', action='store_true', help='let an AI assistant work on the projects. Its app runs this by itself: see "Connect an AI assistant" in the README')
     ap.add_argument('--app', action='store_true', help=argparse.SUPPRESS)      # used by the Mac app with --studio
     a = ap.parse_args()
     if a.pwa and (a.studio or a.serve or a.vr):
@@ -70,6 +71,9 @@ def main():
         shelf.check()
     except places.NoAccess as error:
         sys.exit(str(error))
+    if a.mcp:
+        from drafttour import mcp
+        return mcp.run(shelf)
     if a.serve:
         from drafttour import studio, team
         try:
