@@ -686,6 +686,45 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_furniture_goes_into_the_garden(self):
+        """A piece from the list can stand on the plot, clear of the house, the pool and other furniture. A tree needs room for its trunk only. Fit shows the plot when the house is in view already, and then the house again."""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            source, html = Path(folder) / 'plan.yaml', Path(folder) / 'editor.html'
+            plan = copy.deepcopy(outside_shapes.TERRACE); plan['outside']['plot'] = [-8000, -6000, 18000, 24000]; source.write_text(json.dumps(plan), encoding='utf-8')
+            editor.write(model.load(source), html)
+            browser, errors = launch(runtime, drawn=True), []
+            page = browser.new_page(viewport=dict(width=1280, height=900)); page.on('pageerror', lambda e: errors.append(str(e))); page.goto(html.as_uri())
+            expect(page.locator('#gardenInk polygon')).to_have_count(2)                  # the plot and the pool on the ground
+            seen = lambda x, d: page.evaluate("([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM()),r=drawing.getBoundingClientRect();return p.x>r.left&&p.x<r.right&&p.y>r.top&&p.y<r.bottom;}", [x, d])
+            self.assertFalse(seen(0, 23900)); page.click('#fit')
+            self.assertTrue(all(seen(x, d) for x in (-7900, 17900) for d in (-5900, 23900)))
+            page.click('#fit'); self.assertFalse(seen(0, 23900)); page.click('#fit')
+            # the tree has its trunk off the middle, as a leaning palm
+            page.evaluate("""()=>{const k=Object.keys(library).find(n=>DATA.catalog[n].type==='chair'&&!DATA.catalog[n].hangs);window.seat=k;
+              library.leaning={...library[k],size:[8000,9000,8000]};DATA.catalog.leaning={...DATA.catalog[k],name:'Leaning',type:'plant',size:[8000,9000,8000],posts:[[-3000,0,200]]};furnitureTypes.leaning='plant';}""")
+            clear = lambda name, x, d, turn=0: page.evaluate("([n,x,d,t])=>{piece={name:n,turn:t,yard:gardenPlaces(),blocks:walkObstacles(true)};const got=piecePosition(x,d).clear;piece=null;return got;}", [name, x, d, turn])
+            seat = page.evaluate('seat')
+            self.assertEqual([clear(seat, *at) for at in ((-4000, 15000), (5000, 11000), (1000, 9500), (5000, 7000), (-7900, 15000), (30000, 15000), (5000, 4000))], [True, False, True, False, False, False, True])
+            self.assertEqual([clear('leaning', 5000, 16000), clear('leaning', 7000, 11000), clear('leaning', 12000, 11000)], [True, False, True])      # its leaves may hang over the pool
+            self.assertEqual([clear('leaning', -5500, 15000), clear('leaning', -5500, 15000, 2)], [False, True])                                # the trunk turns with it
+            page.evaluate('()=>{delete furnitureTypes.leaning;showFurniture(true);}'); page.click(f'#catalogList [data-model="{seat}"]'); page.click('#fit')
+            if not seen(-7900, 23900): page.click('#fit')
+            tap = lambda x, d: page.mouse.click(*page.evaluate("([x,d])=>{const p=new DOMPoint(x,d).matrixTransform(drawing.getScreenCTM());return [p.x,p.y];}", [x, d]))
+            tap(5000, 11000); expect(page.locator('#hint')).to_contain_text('in the garden'); self.assertEqual(page.evaluate('(plan.items||[]).length'), 0)
+            tap(-4000, 15000); self.assertEqual(page.evaluate('plan.items[0].at'), [-4000, 15000])
+            self.assertFalse(clear(seat, -4000, 15000))                                  # taken now
+            source.write_text(page.evaluate('yaml()'), encoding='utf-8'); got = model.load(source).floors[0].items[-1]; self.assertEqual((got.x, got.d), (-4000, 15000))
+            page.click('#preview'); page.wait_for_function('scene&&!walkTimer&&!viewWait')      # in the 3D view a piece lands under the pointer, on ground 300 mm lower
+            got = page.evaluate("""()=>{const r=canvas.getBoundingClientRect(),out=[];piece={name:seat,turn:0,yard:gardenPlaces(),blocks:walkObstacles(true)};
+              for(let i=1;i<20;i++) for(let j=1;j<20;j++){const e={clientX:r.left+r.width*i/20,clientY:r.top+r.height*j/20},t=pieceTarget(e);if(!t?.low||!t.clear)continue;
+                const p=t.project(t.at,-t.low),q=t.project([t.at[0]+50,t.at[1]+50],-t.low);out.push([t.low,Math.hypot(p.x-e.clientX,p.y-e.clientY),Math.hypot(p.x-q.x,p.y-q.y),...t.at,i,j]);}
+              piece=null;return out;}""")
+            self.assertGreater(len(got), 5); self.assertEqual({low for low, *_ in got}, {300}); self.assertTrue(all(off <= step + 1 for _, off, step, *_ in got), [q for q in got if q[1] > q[2] + 1])
+            page.click('#plan')
+            page.select_option('#floor', '1')
+            expect(page.locator('#gardenInk')).to_have_count(0); self.assertFalse(clear(seat, -4000, 18000))
+            self.assertEqual(errors, []); browser.close()
+
     def test_outside_as_the_build_has_it(self):
         """The dialog says which side of a one-slope roof is high, and stops what the build would refuse."""
         root = Path(__file__).resolve().parents[1]; plan = root / 'projects/_starter/plan.yaml'; raw = model.read_yaml(plan.read_text(encoding='utf-8'))
