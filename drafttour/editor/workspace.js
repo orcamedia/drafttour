@@ -5,13 +5,14 @@
 // until something in it is chosen. A list still opens as a column beside the plan, and goes when it is closed. The button at the left of the views keeps the
 // panel open as a column instead, which is remembered. A page that has no storage can ask for that with window.draftTourPanel='kept', as the tests do.
 let panelKept=false,flown=null,flownByHover=false;
-const anyList=()=>libraryOpen||materialsOpen||lightingOpen||floorsOpen||checkOpen;
+const anyList=()=>libraryOpen||materialsOpen||lightingOpen||floorsOpen||checkOpen||guidesOpen;
 function closeLists(){
   if(libraryOpen) showFurniture(false);
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
   if(floorsOpen) showLevels(false);
   if(checkOpen) showLayoutCheck(false);
+  if(guidesOpen) showGuidelines(false);
 }
 // A list opened or closed: the panel is there while one is open
 function panelTop(){
@@ -62,7 +63,7 @@ function keepPanel(on){
 // With the panel away its badges are out of sight, so what waits in the Project menu is said on the name of the menu: problems that the layout check
 // found, and comments of the client that are not done. A dot shows it, and the words are in the tip and for a screen reader.
 function menuNotes(){
-  const menu=$('menuProject'),waits=['layoutBadge','commentsBadge'].map(id=>$(id).textContent).filter(t=>/\d/.test(t));   // a number of things, in any language, not "All done"
+  const menu=$('menuProject'),waits=['layoutBadge','guideBadge','commentsBadge'].map(id=>$(id).textContent).filter(t=>/\d/.test(t));   // a number of things, in any language, not "All done"
   if(!menu?.dataset) return;                                   // a page without a bar, as the tests of the scripts alone have
   menu.dataset.note=waits.length?'yes':'';
   menu.title=waits.join(' · ');

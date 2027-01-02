@@ -222,7 +222,8 @@ function enterDecorate(){
   if(libraryOpen)showFurniture(false);
   if(lightingOpen)showLighting(false);
   if(materialsOpen)showMaterials(false);
-  if(checkOpen)showLayoutCheck(false);
+  if(checkOpen) showLayoutCheck(false);
+  if(guidesOpen) showGuidelines(false);
   if(!$('catalogList').children.length)buildCatalog();
   const state={zoom,angle,fromOutside,preview:modelView(),walk:walking,wall:wallView,
     prior:new Set(past),pins:[],layouts:[],models:new Set()};

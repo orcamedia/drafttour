@@ -208,7 +208,7 @@ def messages():
                     if re.search(r'[A-Za-z]{2} [a-z]', text) and (f.stem not in RAW or re.match(r'room "|plot: |The |This |There ', text)): yield from ((f.name, t) for t in shown(text))
 
 
-ALL = {'layoutcheck', 'check'}                                                  # what these find is shown in Studio, wherever it stands in them
+ALL = {'layoutcheck', 'check', 'guidelines'}                                                  # what these find is shown in Studio, wherever it stands in them
 QUIET = {'packs', 'cli', 'sheetwords'}                                 # say nothing in Studio, or in words of their own
 RAW = {'model', 'levels', 'pricing', 'ceilings', 'cabinets', 'parametric', 'openings', 'wall_finishes', 'railings', 'pools', 'outside', 'lights', 'walllights', 'curtains', 'curves', 'stairs', 'lifts'}    # speak of the keys in plan.yaml, which are English
 
