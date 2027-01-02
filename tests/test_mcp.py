@@ -41,7 +41,7 @@ class Assistant(unittest.TestCase):
 
     def wrong(self, words, name, /, **given):
         bad, text = self.call(name, **given); self.assertTrue(bad, text); self.assertIn(words, text)
-        if self.folder.name not in json.dumps(given): self.assertNotIn(self.folder.name, text)
+        if not any(self.folder.name in str(v) for v in given.values()): self.assertNotIn(self.folder.name, text)
 
     def version(self, project):
         return self.good('read_plan', project=project).split()[1]
