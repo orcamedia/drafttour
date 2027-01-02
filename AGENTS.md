@@ -36,6 +36,7 @@ On Windows use `.venv\Scripts\python`, and follow "Install" in the README instea
 | Roof, garden, pools, sea | `outside.py`, `levels.py`, `pools.py`, `viewer/outside.js` | `tests.test_outside` |
 | Kitchens and fitted furniture | `cabinets.py`, `parametric.py`, `joinery.py`, `editor/cabinetry.js` | `tests.test_cabinets`, `tests.test_cabinetry`, `tests.test_parametric` |
 | Studio: the server | `studio.py`, `workspace.py`, `jobs.py`, `team.py` | `tests.test_studio`, `tests.test_workspace`, `tests.test_jobs`, `tests.test_team` |
+| What an AI assistant can do with projects | `mcp.py` | `tests.test_mcp` |
 | Project files and their picture | `workspace.py`, `editor/picture.js`, `editor/home.html` | `tests.test_project_files` |
 | Studio: the editor | `editor/`, one file for each tool; `editor/app.js` is the frame | `tests.test_editor`, `editor_browser` |
 | Calculated light and pictures | `bake/`, `render/` | `tests.test_lighting`, `tests.test_render` |

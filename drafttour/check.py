@@ -46,28 +46,29 @@ figure{{margin:0;background:white;border-radius:10px;overflow:hidden}}img{{displ
 <h1>Tour check</h1>{found}<main>{figures}</main></html>"""
 
 
+def launch(p):
+    """A hidden browser with 3D graphics."""
+    from playwright.sync_api import Error
+    gl = ['--use-angle=metal'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+    for channel in (None, 'chrome', 'msedge'):             # every Windows has Edge
+        try:
+            return p.chromium.launch(channel=channel, args=[*gl, '--ignore-gpu-blocklist'])
+        except Error:
+            pass
+    raise CheckError('The tour check needs a browser. Install Google Chrome, or run .venv/bin/playwright install chromium')
+
+
 def look(page, shots, bad, views, job):
     try:
-        from playwright.sync_api import Error, sync_playwright
+        from playwright.sync_api import sync_playwright
     except ImportError:
         raise CheckError('The tour check needs Playwright: uv pip install --python .venv/bin/python playwright, then .venv/bin/playwright install chromium')
     shots.mkdir(parents=True, exist_ok=True)
     job.at(0, 'Opening the tour')
     for old in shots.glob('*.png'):
         old.unlink()
-    gl = ['--use-angle=metal'] if sys.platform == 'darwin' else ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     with sync_playwright() as p:
-        try:
-            b = p.chromium.launch(args=[*gl, '--ignore-gpu-blocklist'])
-        except Error:
-            for installed in ('chrome', 'msedge'):         # every Windows has Edge
-                try:
-                    b = p.chromium.launch(channel=installed, args=[*gl, '--ignore-gpu-blocklist'])
-                    break
-                except Error:
-                    pass
-            else:
-                raise CheckError('The tour check needs a browser. Install Google Chrome, or run .venv/bin/playwright install chromium')
+        b = launch(p)
 
         def open_page(**how):
             g = b.new_context(**how).new_page()

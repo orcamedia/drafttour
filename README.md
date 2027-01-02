@@ -101,6 +101,44 @@ This folder is also a Claude Code skill: [SKILL.md](SKILL.md) teaches Claude to 
 project file, build it and check the result. Clone it to `~/.claude/skills/drafttour`, install it as above, then
 give Claude a floor plan and ask for a 3D tour. Without Claude, write the project file yourself as described below.
 
+### Connect an AI assistant
+
+With `build.py --mcp` an assistant can work on your projects from its own window: Claude, Codex, Cursor or any other app that speaks the
+[Model Context Protocol](https://modelcontextprotocol.io). Ask, for example, "Put a dining table for six in the living room of Reef House copy, and
+show me." It reads the plan, looks up how to write a part, makes the change, measures it and looks at pictures of the result.
+
+It needs DraftTour in a folder, [installed for the command line](#install). The Mac and Windows apps do not have it yet. The assistant's app starts it by itself, so
+there is nothing to keep open. Put in the full path of your folder. For Claude Code:
+
+    claude mcp add drafttour -- /path/to/drafttour/.venv/bin/python /path/to/drafttour/build.py --mcp
+
+For the Claude app, choose **Settings → Developer → Edit Config**, add this and start the app again. Other apps take the same two lines in settings of their own:
+
+```json
+{"mcpServers": {"drafttour": {
+  "command": "/path/to/drafttour/.venv/bin/python",
+  "args": ["/path/to/drafttour/build.py", "--mcp"]}}}
+```
+
+On Windows the program is `.venv\\Scripts\\python.exe`, with each `\` written twice. For projects in another folder, add `"--projects", "/path/to/projects"`.
+
+| It can | With |
+|---|---|
+| List your projects, and read a plan or one part of it | `projects`, `read_plan` |
+| Read how plans are written and rooms are designed | `guide` |
+| Find furniture on this computer | `find_models` |
+| Start a project: empty, from a plan, as a copy, or from a DXF, DWG or PDF | `new_project` |
+| Change a plan | `change_plan` |
+| Measure it, and say what to correct | `check_plan` |
+| See the floor plan, the site plan, a room, the garden, or the view from any place, also at night | `picture` |
+| Make the tour, sheets and schedules | `build` |
+
+- It cannot delete or publish anything, and it reaches only the projects that Studio lists. To start from a drawing it opens the DXF, DWG or PDF file it is given.
+- A change that DraftTour would refuse is not saved. Before each change the plan goes into the project's `backups` folder, and **Earlier versions** in Studio brings it back.
+- With the project open in Studio, save there first and load the page again after the assistant's change. Neither writes over the other without saying so.
+- **What the assistant reads goes to the AI service behind it**: the plans it opens, with their notes and prices, and the pictures it asks for. Use it
+  only for projects that may be shared with that service. DraftTour itself opens no port for it and sends nothing.
+
 **To let an AI work on the code**, such as Claude, Codex, Cursor, Copilot or Gemini, give it this repository. [AGENTS.md](AGENTS.md) tells
 it where things are, which test to run and what to leave alone; `CLAUDE.md` and `GEMINI.md` only load that file. `tools/setup.sh` installs what the
 work needs on a Mac or Linux. In Claude's web sessions it runs by itself, from `.claude/settings.json`, which also keeps Claude
@@ -3670,6 +3708,7 @@ It warns when a room cannot be reached on foot or overlaps a wall, and when stai
   - `library/` has the models of our own that come with the app. The 34 from Poly Haven that come with it too, and models
     beyond this starter set, are kept in [drafttour-assets](https://github.com/drafttour/drafttour-assets) with their credits.
     The [assets skill](.agents/skills/drafttour-assets/SKILL.md) tells an AI agent which model goes where
+  - `mcp.py` lets an AI assistant work on the projects, over the Model Context Protocol. Its tools use what Studio and `build.py` use
   - `packs.py` keeps the models of a collection once on a computer, for every project there. `library/collections.json` names each
     of them with its size and checksum. See [Models that are kept once](#models-that-are-kept-once)
 
