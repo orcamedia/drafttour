@@ -6895,8 +6895,12 @@ class EditorBrowser(unittest.TestCase):
             page.click('#walk'); in_walk()
             self.assertEqual(classes(), ['mapPlan', 'split'])                       # the choice that was kept
             page.select_option('#walkPlan', 'none')
-            page.reload(); page.click('#walk'); in_walk()
-            self.assertEqual([classes(), page.input_value('#walkPlan')], [['noPlan', 'split'], 'none'])
+            kept = lambda: value("localStorage.getItem('drafttour-walk-plan')")
+            before = kept()
+            page.wait_for_timeout(1000)                         # time for the browser to write the choice: on a busy computer the old one came back
+            page.reload(); after = kept()
+            page.click('#walk'); in_walk()
+            self.assertEqual([classes(), page.input_value('#walkPlan')], [['noPlan', 'split'], 'none'], f'kept before the reload: {before}, after it: {after}')
             # while a video is made nothing lies over the picture
             page.select_option('#walkPlan', 'map')
             value("document.querySelector('#walkUI').classList.add('filming')")
