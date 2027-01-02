@@ -3160,13 +3160,13 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual((items(), page.evaluate('past.length')), (before, steps))
 
             # one panel at a time, also when a swap starts while another is open
-            for other_panel, start in (('layoutPanel', 'showLayoutCheck'), ('lightingPanel', 'showLighting'), ('materials', 'showMaterials'), ('floorPanel', 'showLevels')):
+            for other_panel, start in (('layoutPanel', 'showLayoutCheck'), ('guidePanel', 'showGuidelines'), ('lightingPanel', 'showLighting'), ('materials', 'showMaterials'), ('floorPanel', 'showLevels')):
                 page.evaluate(f'{start}(true)')
                 choose('items-0')
                 page.click('#swapPiece')
-                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['catalog'], other_panel)
+                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','guidePanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['catalog'], other_panel)
                 page.click('#closeCatalog')
-                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['properties'], other_panel)
+                self.assertEqual(page.evaluate("['properties','catalog','layoutPanel','guidePanel','lightingPanel','materials','floorPanel'].filter(i=>!$(i).hidden)"), ['properties'], other_panel)
             self.assertEqual(items(), before)
 
             # every chair like it
@@ -4283,6 +4283,51 @@ class EditorBrowser(unittest.TestCase):
             expect(save).to_have_text('Save a copy')
             self.assertEqual((projects / '_starter/plan.yaml').read_text(encoding='utf-8'), example)
             self.assertEqual((asked, errors), ([], []))
+            browser.close()
+
+    def test_building_guidelines(self):
+        """A guideline is added, asks what the plan does not say, shows on the plan what does not fit, and the answers are saved with the plan."""
+        plan = dict(name='Flat', ceiling=2700, outline=[[0, 0], [8000, 0], [8000, 5000], [0, 5000]], walls=[[0, 0, 8000, 100], [0, 4900, 8000, 5000], [0, 100, 100, 4900], [7900, 100, 8000, 4900]],
+                    doors=[dict(at=[0, 2000, 100, 3000], swing='right', hinge='top')], rooms=[dict(name='Bedroom', rects=[[100, 100, 7900, 4900]])], outside=dict(plot=[-1000, -1000, 9000, 6000]))
+        rules = dict(format=1, id='town', name='Town homes', edition=3, status='draft', ask=dict(zone=dict(text='Which zone', choices=['a', 'b'])), rules=[
+            dict(id='front', title='Front setback', article='4', text='Stay back.', measure='setback', at='front', limits=[dict(when=dict(zone='a'), min=900), dict(min=3000)]),
+            dict(id='size', title='Bedrooms', text='Large enough.', measure='room_area', only=['bedroom'], limits=dict(min=9)), dict(id='trees', title='Old trees', text='<b>They stay.</b>')])
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            projects = Path(folder) / 'projects'
+            (projects / 'flat').mkdir(parents=True); (projects / 'flat/plan.yaml').write_text(yaml.safe_dump(plan, sort_keys=False), encoding='utf-8')
+            file = Path(folder) / 'town.yaml'; file.write_text(json.dumps(rules), encoding='utf-8')
+            server = ThreadingHTTPServer(('127.0.0.1', 0), studio.Handler)
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+            server.desk = studio.Desk(projects, None)
+            server.host = f'127.0.0.1:{server.server_port}'
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = launch(runtime)
+            page = browser.new_page()
+            page.set_default_timeout(20000)
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(f'http://{server.host}/p/flat/')
+            page.click('#browseGuides')
+            state = page.locator('#guideState'); expect(state).to_have_text('Add a guideline to begin.')
+            page.set_input_files('#guideFile', dict(name='bad.yaml', mimeType='text/yaml', buffer=b'rules: 1')); expect(page.locator('#guideNotes')).to_contain_text('not a guideline file')
+            page.set_input_files('#guideFile', str(file)); expect(state).to_have_text('1 rule needs an answer')
+            page.select_option('#guide-ask-town-zone', label='b'); page.select_option('#guide-ask-town-front', label='Bottom')
+            expect(state).to_have_text('1 rule does not fit'); expect(page.locator('#drawing [data-guide]')).to_have_count(1); expect(page.locator('.guide-fails')).to_contain_text('1000 mm')
+            page.click('.guidePlace'); expect(page.locator('.guidePlace[aria-current]')).to_have_count(1)
+            page.locator('.guide-self > summary').click(); expect(page.locator('.guide-self')).to_contain_text('<b>They stay.</b>'); page.locator('.guide-self input').check()
+            expect(page.locator('.guide-self > summary')).to_have_text('Check yourself (1 of 1 done)')
+            want = [dict(id='town', edition='3', answers=dict(zone='b', front='bottom'), checked=['trees'])]; self.assertEqual(page.evaluate('all.guidelines'), want); self.assertEqual(yaml.safe_load(page.evaluate('yaml()'))['guidelines'], want)
+            page.select_option('#guide-ask-town-zone', label='a'); expect(state).to_contain_text('fits the measured rules'); expect(page.locator('#drawing [data-guide]')).to_have_count(0)
+            page.click('#undo'); expect(state).to_have_text('1 rule does not fit')
+
+            # one panel at a time, and gone from this computer only after a second click
+            page.evaluate('closeLists()'); expect(page.locator('#guidePanel')).to_be_hidden(); page.evaluate('showLayoutCheck(true)'); page.evaluate('showMaterials(true)'); page.evaluate("$('browseGuides').onclick()")
+            self.assertEqual(page.evaluate("['layoutPanel','materials','guidePanel'].filter(i=>!$(i).hidden)"), ['guidePanel'])
+            away = page.locator('#guideKnown button', has_text='Remove'); away.click(); self.assertTrue((Path(folder) / 'projects/.guidelines/town.yaml').is_file()); away.click()
+            expect(page.locator('#guideNotes')).to_contain_text('not on this computer'); self.assertFalse((Path(folder) / 'projects/.guidelines/town.yaml').is_file())
+            page.keyboard.press('Escape'); expect(page.locator('#guidePanel')).to_be_hidden()
+            self.assertEqual(errors, [])
             browser.close()
 
     def test_check_the_layout(self):

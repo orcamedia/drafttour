@@ -261,6 +261,7 @@ function refresh(){
   if(materialsOpen) syncMaterials();
   if(lightingOpen) syncLighting();
   if(checkOpen) checkSoon();
+  if(guidesOpen) guidesSoon();
   historyButtons();
   swapStays();
   $('referenceTools').hidden=$('menuTrace').hidden=!isRaster(plan.reference?.image);
@@ -367,6 +368,7 @@ function draw(){
     (measuring?measureOverlay():label(X/2,-span*.034,lengthText(X))+label(-span*.059,Y/2,lengthText(Y)))+
     (o?`<rect pointer-events="none" transform="rotate(${o.obj.angle||0} ${o.x+o.w/2} ${o.y+o.h/2})" x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" fill="#c97f4e33" stroke="#96532c" stroke-width="3" vector-effect="non-scaling-stroke"/>`+shapeHandles(o):'')+groupInk(together)+reviewPins();
   if(checkOpen) drawing.insertAdjacentHTML('beforeend',layoutInk());
+  if(guidesOpen) drawing.insertAdjacentHTML('beforeend',guideInk());
   if(ruler){
     drawing.insertAdjacentHTML('beforeend','<g id="rulerInk" pointer-events="none"></g>');
     rulerPaint();
@@ -404,6 +406,8 @@ drawing.onpointerdown=e=>{
   if(directTool) return directPick(e);
   const spot=checkOpen&&e.target.closest?.('[data-finding]');
   if(spot) return showFinding(+spot.dataset.finding,false);
+  const rule=guidesOpen&&e.target.closest?.('[data-guide]');
+  if(rule) return showGuidePlace(+rule.dataset.guide,false);
   const pin=review&&e.target.closest?.('[data-comment]');
   if(pin) return showComment(+pin.dataset.comment);
   const handle=e.target.dataset?.handle, hit=handle?'':e.target.closest('[data-id]')?.dataset.id||'';
@@ -582,7 +586,7 @@ function planYaml(){
     if(all[key]) fields[key]=key+': '+JSON.stringify(all[key])+'\n';
     else delete fields[key];
   }
-  for(const key of ['name','language','date','brand','notes','tour','doors_open','window_style','door_style','north','sales_plan','outside','skirting','light_files','sections','schema']){
+  for(const key of ['name','language','date','brand','notes','tour','doors_open','window_style','door_style','north','sales_plan','outside','skirting','light_files','sections','guidelines','schema']){
     if(JSON.stringify(raw[key])===JSON.stringify(all[key])) continue;
     if(all[key]===undefined) delete fields[key];
     else fields[key]=key+':'+(key==='notes'?'\n'+all.notes.map(n=>'  - '+JSON.stringify(n)).join('\n'):' '+JSON.stringify(all[key]))+'\n';
@@ -1052,6 +1056,7 @@ window.addEventListener('keydown',e=>{
   if(insideEdit&&e.key==='Escape'&&!libraryOpen&&!$('modelDialog').open){if(insideEdit.pointer)insideUp(null,true);else insideMode(false);return;}
   if(floorsOpen&&e.key==='Escape'){showLevels(false);return;}
   if(checkOpen&&e.key==='Escape'&&!drag&&!selected){showLayoutCheck(false);return;}
+  if(guidesOpen&&e.key==='Escape'&&!drag&&!selected){showGuidelines(false);return;}
   if(lightingOpen&&e.key==='Escape'){showLighting(false);return;}
   if(materialsOpen&&e.key==='Escape'){showMaterials(false);return;}
   if(libraryOpen){
@@ -1149,6 +1154,7 @@ setupMirror();
 setupSave();
 setupVersions();
 setupLayoutCheck();
+setupGuidelines();
 setupBuild();
 setupExports();
 setupDetails();

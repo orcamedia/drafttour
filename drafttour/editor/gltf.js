@@ -201,6 +201,7 @@ async function keepModels(files){
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
   if(checkOpen) showLayoutCheck(false);
+  if(guidesOpen) showGuidelines(false);
   if($('importDialog').open) $('importDialog').close();
   showFurniture(true);
   if(!chosen.length){status.textContent='Choose a model: a GLB, glTF, FBX, OBJ, STL, PLY or USD file, together with the pictures it uses.';return;}
@@ -249,6 +250,7 @@ async function importFurniture(files){
   if(materialsOpen) showMaterials(false);
   if(lightingOpen) showLighting(false);
   if(checkOpen) showLayoutCheck(false);
+  if(guidesOpen) showGuidelines(false);
   if($('importDialog').open) $('importDialog').close(); // the model would be hidden behind it
   button.disabled=true;
   status.textContent='Reading model…';

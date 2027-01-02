@@ -1,5 +1,5 @@
 {
- "schema": 47,
+ "schema": 48,
  "known": {
   "arches": [
    "corners",
@@ -1006,6 +1006,7 @@
    "finishes",
    "fittings",
    "floors",
+   "guidelines",
    "hoods",
    "items",
    "labels",

@@ -1553,6 +1553,69 @@ in Studio, not in an editor file opened from disk.
 What you choose here is remembered on this computer for each project. It is not in the plan. The targets are planning guidance, not
 the building rules of your country. To compare layouts, or to have new ones proposed, use [the review skill](#ask-an-ai-assistant-to-lay-out-rooms).
 
+### Building guidelines
+
+**Building guidelines**, under **Project**, puts the rules of a place beside what the plan measures. It is there in Studio, not in an
+editor file opened from disk. It is a help while you draw, not an approval: check with the authority before you build.
+
+- A guideline is a text file. **Add a guideline** reads one and keeps it on this computer, beside your projects. DraftTour comes
+  without any. **Get an example** saves a small one to begin with, and **Save a copy** gives back a file that you added, to change it.
+- Tick the guidelines that the plan follows. Some rules need what no drawing says, such as the front of the plot or the zone. These
+  are asked once. The answers, and the rules that you tick off as checked, are in the plan, so they go along with the project.
+- Each rule **does not fit**, **needs an answer**, is one to **check yourself**, **fits**, or is **not about this plan**. What does not
+  fit has a pin on the plan. The list is measured again after each change.
+- Rules about the edges of the plot need `plot` under [outside](#outside-roof-garden-and-pools).
+- The plan also keeps the edition of each guideline, and says when this computer has another one.
+
+```yaml
+guidelines:
+  - {id: my-town-homes, edition: "1", answers: {front: bottom, zone: centre}, checked: [trees]}
+```
+
+#### Write a guideline
+
+A file has `format: 1`, an `id`, a `name` and `rules`. It can also have `edition`, `status`, `country`, `covers`, `language`, `source` (with `number`,
+`title`, `issued_by`, `date` and `link`), `areas` (`sq m` or `sq ft`) and `ask`. It holds words and sizes only, never code.
+
+```yaml
+ask:
+  zone: {text: Zone on the town map, choices: [centre, outskirts]}    # or number: true
+rules:
+  - id: height
+    title: Height
+    article: "6"
+    text: At most 15 m in the centre, and 9 m elsewhere.
+    measure: building_height
+    limits:                                   # the first one that holds counts
+      - {when: {zone: centre}, max: 15000}
+      - {max: 9000}
+```
+
+A rule has an `id`, a `title` and a `text`, and can have an `article`, a `page`, a `question` or `note` of whoever wrote it down, and the `original` text in
+its own language. Without `measure` people check it themselves. `when` says for which plans a rule or a limit counts: a choice, a list
+of them, or `{from: , to: }` for a number. It can ask for your own questions, and for `plot_area`, `pavement`, `front`, `building_height` and `floor_count`.
+
+| `measure` | What it measures | It can have |
+|---|---|---|
+| `setback` | mm from the edge of the plot to the building and its balconies, for each floor. Less than 0 is over the edge | `at`: `front`, `rear`, `one side` (the widest) or `both sides`; `floors`, `height` |
+| `eaves` | mm that the roof goes further out than the building | `at` |
+| `coverage` | % of the plot under the building | |
+| `floor_ratio` | the area of all floors, divided by the plot. Without lift shafts, openings in a floor and roof terraces | |
+| `building_height` | mm from the pavement to the top of the roof slab, of a pitched roof, or to the floor of a roof terrace | |
+| `floor_count` | floors, without a roof terrace | |
+| `lift` | the height in mm of a building without a lift | |
+| `fence` | mm, the fence around the plot | |
+| `ceiling` | mm, the lowest place in each room | `floors`, `only`, `except` |
+| `room_area`, `room_width` | the area in the unit of `areas`, and the widest circle that fits in mm | `floors`, `only`, `except`; `room_area` also `total: true` |
+| `openings` | % of the floor that opens to the air. Rooms without a wall between them count as one | `floors`, `only`, `except` |
+| `sill` | mm, windows that open, but not onto a balcony | `floors`, `height` |
+| `no_window_on_edge` | windows in a wall on the edge of the plot, except at the front. It has no limits | `floors` |
+| `door_width` | mm, the opening in the wall | `floors`, `only`, `except` |
+| `railing` | mm, railings of balconies and drawn ones, not those of stairs | `floors` |
+
+`floors` is `all`, `ground` or `upper`. `only` and `except` are words in the names of rooms, such as `[bedroom]`. `height: {from: 3000}` takes only the floors or
+windows that start so many mm above the pavement. Write the rules in your own words, and name the official text as the source.
+
 ### Ids of objects
 
 Every object in a plan has an `id`, such as `door-4k9x2m`: walls, doors, windows, furniture and rooms, but also lifts, columns, railings, wall finishes, sockets,
@@ -1592,7 +1655,7 @@ copy without an id of its own. The build says which one, and Studio gives it an 
 windows, version 3 for partitions, furniture and rooms too, version 4 can have a roof, a garden
 and pools under `outside`, version 5 has ids for stairs, ceiling lights, floors and pools, version 6 for everything else,
 version 7 can have dormers, roof windows and pools on a floor, version 8 the `beam` of lamps, version 9 realistic `planting` in the garden,
-version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, version 46 a `curve` in a ceiling, and version 47 `window_style`, `door_style`, and handles and more looks for doors. A plan
+version 10 finishes from photos, version 11 the `finishes` of a piece of furniture, version 12 wood and stone among them, version 13 `lights` in the garden and in a pool, version 14 wood and stone for cabinets and worktops, version 15 the `name` of a plant, version 16 wood and stone for cabinets with round ends, version 17 the `finish` and `color` of a door, version 18 rooms under a sloped roof, version 19 `level`, `steps` and `low_walls` in the garden, version 20 the `plant` and `spacing` of a hedge and a flowerbed, version 21 sunken ground, version 22 curved steps in the garden, version 23 more forms of pools, with steps, a ladder, a bench and a shelf in them, version 24 a building and its decks over water, and a thatched roof, and version 25 the sea along one side of the plot, a roof over a lower floor with longer ends, timber railings, and low walls up to 3 m, version 26 bathtubs, clear coloured glass, a round platform at the steps of a pool, climbing plants and carved doors, version 27 a gable that comes to a point, low walls with boards, and trees beyond the plot, version 28 posts in the garden and a timber frame under a floor that reaches out, version 29 floors that lie higher or lower and the steps between them, version 30 windows with a shape of their own, frames for glass doors, openings in ceilings and roofs, glass that goes on into the ceiling or around a corner, and stairs of timber, version 31 the language of the drawings and lists, version 32 a fence along the top of a beach and gates with leaves, version 33 `skirting`, version 34 `light_files`, version 35 the light patterns that come with DraftTour, version 36 stairs with `winders` or three flights and lifts with a `second_door`, version 37 `zellige` tiles, version 38 `canopies` and `signs`, version 39 tiles in two colours and `ribbed` glass, version 40 the `environment` and the surface properties of finishes, version 41 room reflections, walkthrough cameras and glass, version 42 `sections`, version 43 sun shafts, atmospheric haze, wind and moving water, version 44 indirect light, woven fabrics and window casings, version 45 `niches`, version 46 a `curve` in a ceiling, version 47 `window_style`, `door_style`, and handles and more looks for doors, and version 48 `guidelines`. A plan
 saved by a newer DraftTour than yours says so instead of opening wrongly: update DraftTour to read it. Studio writes the newest
 version it knows, so people who share a project should update together.
 

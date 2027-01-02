@@ -34,6 +34,7 @@ On Windows use `.venv\Scripts\python`, and follow "Install" in the README instea
 | Lists and schedules | `schedule.py`, `openinglist.py`, `cabinetlist.py`, `gardenlist.py` | the test of the same name |
 | The tour: data, page, 3D | `web.py`, `viewer/app.js`, `viewer/scene.js`, `viewer/things.js` | `tests.test_walkthrough`, `editor_browser` |
 | Roof, garden, pools, sea | `outside.py`, `levels.py`, `pools.py`, `viewer/outside.js` | `tests.test_outside` |
+| Building guidelines | `guidelines.py`, `editor/guidelines.js` | `tests.test_guidelines` |
 | Kitchens and fitted furniture | `cabinets.py`, `parametric.py`, `joinery.py`, `editor/cabinetry.js` | `tests.test_cabinets`, `tests.test_cabinetry`, `tests.test_parametric` |
 | Studio: the server | `studio.py`, `workspace.py`, `jobs.py`, `team.py` | `tests.test_studio`, `tests.test_workspace`, `tests.test_jobs`, `tests.test_team` |
 | Project files and their picture | `workspace.py`, `editor/picture.js`, `editor/home.html` | `tests.test_project_files` |

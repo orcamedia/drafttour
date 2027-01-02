@@ -245,7 +245,8 @@ function insideMode(on,leaving=false){
     if(libraryOpen)showFurniture(false);
     if(materialsOpen)showMaterials(false);
     if(lightingOpen)showLighting(false);
-    if(checkOpen)showLayoutCheck(false);
+    if(checkOpen) showLayoutCheck(false);
+    if(guidesOpen) showGuidelines(false);
     if(placing)togglePlacement(false);
     if(directTool){directTool=null;directUI();}
     if(layer!=='objects')chooseLayer('objects');

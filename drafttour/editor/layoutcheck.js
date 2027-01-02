@@ -141,7 +141,7 @@ function setupLayoutCheck(){
     layoutPrefs={judge:['home','work'].includes(kept.judge)?kept.judge:'',visitors:typeof kept.visitors==='string'?kept.visitors:'',aside:Array.isArray(kept.aside)?kept.aside.filter(k=>typeof k==='string').slice(0,500):[],floor:kept.floor!==false};
   }catch{}
   $('layoutJudge').value=layoutPrefs.judge;$('layoutFloor').checked=layoutPrefs.floor;
-  $('browseLayout').onclick=()=>showLayoutCheck(true);
+  $('browseLayout').onclick=()=>{if(guidesOpen) showGuidelines(false);showLayoutCheck(true);};
   $('closeLayout').onclick=()=>showLayoutCheck(false);
   $('layoutFloor').onchange=()=>{layoutPrefs.floor=$('layoutFloor').checked;keepLayoutPrefs();listFindings();draw();};
   $('layoutJudge').onchange=()=>{layoutPrefs.judge=$('layoutJudge').value;keepLayoutPrefs();checkLayout(true);};

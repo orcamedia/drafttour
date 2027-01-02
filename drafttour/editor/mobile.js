@@ -122,7 +122,8 @@ function loadProject(state){
   if(floorsOpen)showLevels(false);
   if(lightingOpen)showLighting(false);
   if(materialsOpen)showMaterials(false);
-  if(checkOpen)showLayoutCheck(false);
+  if(checkOpen) showLayoutCheck(false);
+  if(guidesOpen) showGuidelines(false);
   if(tourResult){URL.revokeObjectURL(tourResult.url);tourResult=null;}
   mode(false);
   directTool=null;directUI();setSeveral(false);picked=[];pickedAs=null;

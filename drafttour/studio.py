@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import yaml
 
-from . import bake, brand, check, chooser, collection, design, dxf, editor, firm, jobs, languages, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
+from . import bake, brand, check, chooser, collection, design, dxf, editor, firm, guidelines, jobs, languages, layoutcheck, model, models, output, packs, pdf, pdf_lines, photos, places, render, serve, sizes, team, wallsheets, web, workspace
 from .render import pano
 
 
@@ -318,6 +318,21 @@ class Studio:
                 return layoutcheck.view(m, [visitors] if isinstance(visitors, str) and visitors else None, {'home': True, 'work': False}.get(judge))
             except layoutcheck.TooLarge as error:
                 raise StudioError(str(error))
+
+    def guidelines(self, body):
+        """The building guidelines on this computer, and how the draft stands against those it follows. add: the text of a new one, remove: the id of one, copy: the id of one whose file is asked for."""
+        job, folder = json.loads(body), self.firm_folder and self.firm_folder.with_name('.guidelines' if self.firm_folder.name.startswith('.') else 'guidelines')
+        if folder is None: raise StudioError('Building guidelines need a folder for projects.')
+        added = None
+        try:
+            if job.get('copy') is not None: return guidelines.copy(folder, job['copy'])
+            if job.get('add') is not None: added = guidelines.add(folder, str(job['add']))
+            if job.get('remove') is not None: guidelines.remove(folder, job['remove'])
+        except OSError as error: raise StudioError(f'Cannot write to {short(folder)}: {error.strerror or error}.')
+        except ValueError as error: raise StudioError(str(error))
+        m = model.parse(model.read_yaml(job['draft']), Path('draft.yaml'), self.project)
+        with MEASURING:
+            return dict(guidelines.view(m, folder), added=added)
 
     def stock(self, body):
         return stock(self.library, json.loads(body), self.project)
@@ -1034,7 +1049,7 @@ class Handler(BaseHTTPRequestHandler):
         studio = desk.holder(token)
         if not self.own_page() or not (start or studio):
             return self.respond(403, b'This page is out of date. Choose Export YAML to keep your changes, then reload it.' if name else b'Reopen the editor from your local Studio session.')
-        if self.path not in (('/new', '/bring', '/firm', '/library', '/duplicate', '/pack', '/open', '/open-file', '/look-file', '/offered') if start else ('/pack', '/picture', '/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
+        if self.path not in (('/new', '/bring', '/firm', '/library', '/duplicate', '/pack', '/open', '/open-file', '/look-file', '/offered') if start else ('/pack', '/picture', '/generate', '/publish', '/render', '/import', '/page', '/sizes', '/design', '/save', '/layout', '/guidelines', '/walls', '/versions', '/restore', '/copy', '/drawing', '/build', '/photo', '/light', '/light-check', '/job', '/stop', '/gallery', '/check', '/headset', '/headset-state', '/headset-stop', '/seat', '/seat-leave', '/library')):
             return self.respond(404, b'Not found')
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -1062,6 +1077,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, json.dumps(result).encode(), 'application/json')
             if self.path == '/walls':
                 return self.respond(200, json.dumps(studio.walls(body)).encode(), 'application/json')
+            if self.path == '/guidelines':
+                return self.respond(200, json.dumps(studio.guidelines(body), allow_nan=False).encode(), 'application/json')
             if self.path == '/layout':
                 return self.respond(200, json.dumps(studio.layout(body), allow_nan=False).encode(), 'application/json')
             if self.path in ('/versions', '/restore'):
