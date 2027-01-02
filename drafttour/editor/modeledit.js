@@ -178,7 +178,7 @@ function modelSays(){
   const o=current();
   $('hint').textContent=o?o.name+' · Drag it to move it'+(thingBox(o)?.up?', drag the arrow to lift it':isWall(o.key)?', drag a handle to change its shape':''):modelHint;
 }
-const modelHint='Click a thing or a wall to select it · Drag to orbit · Drag with the right button to slide · Doors shown as openings';
+const modelHint='Click a thing or a wall to select it · Drag to orbit · '+(globalThis.matchMedia?.('(pointer:coarse)').matches?'Two fingers to zoom and slide':'Drag with the right button to slide')+' · Doors shown as openings';
 
 // The outline of what is selected, over the picture.
 function modelInk(){

@@ -52,6 +52,61 @@ function setupPinch(surface){
   surface.addEventListener('pointerleave',end);
 }
 
+// A finger held still opens the menu that a right-click opens, on the plan and in the 3D views. An iPhone or an iPad sends nothing for such a press, and other
+// touch screens send their contextmenu while the press still holds what it touched, so the press is timed here and the browser's own is left out.
+// ready says whether this press may open a menu: not where a tool draws, a handle is held or a piece is set down. open ends what the press began and shows the menu.
+const PRESS_MS=500, PRESS_SLOP=8;
+function setupLongPress(surface,ready,open){
+  if(!surface.addEventListener)return;
+  let held=null;
+  const drop=()=>{if(held)clearTimeout(held.timer);held=null;};
+  // The fingers on the screen are counted here, and a finger that comes while another is down is the second one of a pinch. The browser's own word for it is
+  // not enough: an iPhone has called a lone finger the second one, from a touch that began while the page was still loading until the page was opened again.
+  // Its word that a finger is the first one is taken, so a finger whose lifting never arrived is not counted for ever
+  const fingers=new Set(), off=e=>fingers.delete(e.pointerId);
+  for(const type of ['pointerup','pointercancel'])globalThis.addEventListener?.(type,off,true);
+  surface.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'){drop();return;}
+    if(e.isPrimary)fingers.clear();
+    const second=fingers.size>0&&!fingers.has(e.pointerId);
+    fingers.add(e.pointerId);
+    drop();
+    if(second||e.button!==0)return;
+    const press=held={id:e.pointerId,x:e.clientX,y:e.clientY,shown:false};
+    press.timer=setTimeout(()=>{
+      if(held!==press)return;
+      const at={clientX:press.x,clientY:press.y,pointerType:e.pointerType,preventDefault(){},get target(){return document.elementFromPoint(press.x,press.y)||surface;}};
+      if(!ready(press.id,at))return drop();
+      open(at);
+      press.shown=!$('planMenu').hidden;
+      if(!press.shown)drop();
+    },PRESS_MS);
+  },true);
+  surface.addEventListener('pointermove',e=>{
+    if(held?.id!==e.pointerId)return;
+    if(held.shown)e.stopImmediatePropagation();            // the finger that opened the menu moves nothing more
+    else if(Math.hypot(e.clientX-held.x,e.clientY-held.y)>PRESS_SLOP)drop();
+  },true);
+  const lift=e=>{
+    if(held?.id!==e.pointerId)return;
+    const {shown}=held;
+    drop();
+    if(!shown)return;
+    e.stopImmediatePropagation();
+    // the mouse press and the click that a browser makes up as the finger lifts belong to the press: they would take the keyboard from the menu,
+    // and press the plan or the row of the menu under the finger. A click from the keyboard or from the page itself is not one of them
+    const made=['mousedown','mouseup','click'], eat=k=>{if(k.isTrusted&&!(k.type==='click'&&!k.detail)){k.stopPropagation();k.preventDefault();}};
+    for(const type of made)document.addEventListener(type,eat,true);
+    setTimeout(()=>{for(const type of made)document.removeEventListener(type,eat,true);},120);
+  };
+  for(const type of ['pointerup','pointercancel'])surface.addEventListener(type,lift,true);
+  surface.addEventListener('lostpointercapture',e=>{if(held?.id===e.pointerId&&!held.shown)drop();},true);
+  surface.addEventListener('contextmenu',e=>{
+    if(!held&&e.pointerType!=='touch')return;              // a mouse, and the side button of a pen, open the menu as before
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+}
+
 // The structured clone made by IndexedDB keeps sheetModel and its floor
 // together. Save the imported meshes too, never the renderer or the undo stack.
 function projectState(){
@@ -272,10 +327,58 @@ function setupMobile(){
     }catch{if(ticket===importTicket&&$('importDialog').open)loadImport([file]);}
   };
 
+  if(byFinger())$('hint').textContent=layerHint();         // the line under the plan speaks of a finger from the start
+  // where the line under the plan is short it is for the hint and the zoom: Language and Units go to the plan's settings in the panel, and come back when it is long
+  // (the width is that of the plan's column: the line itself is not there while the panel is tall)
+  const foot=$('hint').parentElement, column=foot.parentElement, choices=[$('talkChoice'),$('unitChoice')].filter(Boolean);
+  const placeChoices=()=>{
+    const width=column.clientWidth, home=width<560?$('footChoices'):foot;
+    if(!width||!choices.length||choices[0].parentElement===home)return;
+    if(home===foot)$('scale').before(...choices);else home.append(...choices);
+  };
+  if(globalThis.ResizeObserver&&$('footChoices'))new ResizeObserver(placeChoices).observe(column);
+  setupDockHeight();
   setupPinch(drawing);
+  setupLongPress(drawing,id=>drag?.id===id&&!drag.handle&&planMenuOpens(),at=>{finishDrag(true);planMenu(at);});
   if(DATA.pwa){setupProjects();setupCapture();}
 }
 function foldDock(folded){
   $('dock').classList.toggle('folded',folded);
   $('dockToggle').setAttribute('aria-expanded',String(!folded));
+}
+// On a phone held upright the panel has three heights: folded away (the Panel button), half the screen, and tall, with a strip of the plan left above it.
+// The handle on its top edge is tapped for tall and back, or dragged: the panel follows the finger and stays at the nearest of the three. The height is remembered
+function setupDockHeight(){
+  const handle=$('dockHeight'), dock=$('dock'), main=dock.parentElement;
+  if(!handle)return;
+  const tall=on=>{
+    dock.classList.toggle('tall',on);handle.setAttribute('aria-pressed',String(on));
+    try{if(on)localStorage.setItem('drafttour-dock','tall');else localStorage.removeItem('drafttour-dock');}catch{}
+  };
+  let pull=null, pulled=-Infinity;
+  try{if(localStorage.getItem('drafttour-dock')==='tall')tall(true);}catch{}
+  handle.onclick=()=>{if(performance.now()-pulled>400)tall(!dock.classList.contains('tall'));};    // the click that ends a drag is not a tap
+  handle.onpointerdown=e=>{
+    if(e.button)return;
+    try{handle.setPointerCapture(e.pointerId);}catch{}
+    pull={id:e.pointerId,y:e.clientY,grip:e.clientY-handle.getBoundingClientRect().top,share:null};
+  };
+  handle.onpointermove=e=>{
+    if(pull?.id!==e.pointerId)return;
+    if(pull.share===null&&Math.abs(e.clientY-pull.y)<=PRESS_SLOP)return;
+    const box=main.getBoundingClientRect(), rail=$('rail').offsetHeight;
+    const stage=Math.max(0,Math.min(box.height-rail,e.clientY-pull.grip-rail-box.top));       // the plan ends above the tools, and they above the handle
+    main.style.gridTemplateRows=`${stage}px auto minmax(0,1fr)`;
+    pull.share=stage/box.height;
+  };
+  const release=e=>{
+    if(pull?.id!==e.pointerId)return;
+    const {share}=pull;pull=null;
+    main.style.gridTemplateRows='';
+    if(share===null||e.type==='pointercancel')return;
+    pulled=performance.now();
+    if(share>.74){tall(false);foldDock(true);}
+    else tall(share<.43);
+  };
+  handle.onpointerup=handle.onpointercancel=release;
 }

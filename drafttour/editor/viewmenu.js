@@ -40,6 +40,7 @@ function viewRows(e){
   return {name:room?.name||(inside?'':outsideNames()[0]),rows:[...(inside?[finish]:[]),...own,...(own.length||inside?[null]:[]),['paste','Paste here',menuKey('V'),!copied||!inside],...move,plans]};
 }
 const canStrayFrom=()=>!floor&&!!all.outside;              // out of the house: only from the ground floor, into a garden
+const viewMenuOpens=e=>!!scene&&!(wallView||directTool||piece||libraryOpen||floorsOpen||walkMovie.shot())&&!!seenAt(e);   // is there a menu for this spot
 function viewMenu(e){
   if(!scene||wallView||directTool||drag||piece||libraryOpen||floorsOpen||walkMovie.shot()) return;
   const at=seenAt(e);
