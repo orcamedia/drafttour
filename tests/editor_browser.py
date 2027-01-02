@@ -570,11 +570,12 @@ class EditorBrowser(unittest.TestCase):
             page.fill('#ouHigh', '5000'); self.assertTrue(page.is_disabled('#ouSave')); page.fill('#ouHigh', '300'); page.press('#ouHigh', 'Tab')
             page.click('#ouDraw-light'); tap(2000, 2000); expect(page.locator('#ouWrong')).to_contain_text('A light stands in the building'); page.click('#ouUndo')
             page.select_option('#ouRoof', 'gable'); page.fill('#ouPitch', '30'); page.press('#ouPitch', 'Tab')
-            page.check('#ouWallsOn'); page.select_option('#ouWallsKind', 'wood')
+            page.check('#ouWallsOn'); page.select_option('#ouWallsKind', label='Coral stone')
             drag((2500, deep + 2700), (2500, deep + 3200))               # the pool as a whole
             page.click('#ouSave')
             o = page.evaluate('all.outside')
-            self.assertEqual(({k: o['roof'][k] for k in ('type', 'pitch')}, o['walls']['kind'], o['fence']['type'], len(o['fence']['gates'])), (dict(type='gable', pitch=30), 'wood', 'timber', 1))
+            self.assertEqual(({k: o['roof'][k] for k in ('type', 'pitch')}, o['walls']['kind'], o['fence']['type'], len(o['fence']['gates'])), (dict(type='gable', pitch=30), 'coral_stone', 'timber', 1))
+            self.assertIn('coral_stone', page.evaluate('(d=>Object.keys(photosOf(d.floors,d.outside)))(tourData())'))      # a tour made here brings its picture
             pool = o['pools'][0]
             self.assertEqual({k: pool[k] for k in ('name', 'form', 'depth', 'shallow')}, dict(name='Plunge pool', form='kidney', depth=1800, shallow=900))
             self.assertTrue(abs(pool['at'][1] - deep - 2000) <= 200 and abs(pool['at'][0] - 500) <= 200, pool)
@@ -1239,6 +1240,34 @@ class EditorBrowser(unittest.TestCase):
             browser.close()
         (dark, tint), (_, warm) = seen
         self.assertGreater(dark, 90); self.assertGreater(warm, tint + 30)
+
+    def test_coral_stone_in_calculated_light(self):
+        """The stones are lit from the side of the window, and a gable is as bright as the wall below it."""
+        def house(x):
+            return dict(name='House', ceiling=2700, outline=[[0, 0], [6000, 0], [6000, 4000], [0, 4000]], walls=[[0, 0, 6000, 200], [0, 200, 200, 3800], [5800, 200, 6000, 3800], [0, 3800, 6000, 4000]],
+                        windows=[dict(at=[x, 800, x + 200, 2800], sill=300, head=2500)], rooms=[dict(name='Room', rects=[[200, 200, 5800, 3800]])], wall_finishes=[dict(room='Room', line=[200, 200, 5800, 200], kind='coral_stone')],
+                        outside=dict(plot=[[-6000, -5000], [12000, -5000], [12000, 9000], [-6000, 9000]], roof=dict(type='gable', pitch=40), walls=dict(kind='coral_stone', color='#e9e2d3')))
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, browser, walls = Path(folder), launch(runtime, drawn=True), []
+            for x in (0, 5800):
+                m = model.parse(house(x), home / 'plan.yaml'); web.write(m, home / 'tour.html')
+                page = browser.new_page(viewport=dict(width=900, height=700)); errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None)
+                page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady')
+                web.write(m, home / 'baked.html', even_light(page))
+                page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+                page.click('#mWalk')
+                seen = lambda box: Image.open(io.BytesIO(page.screenshot(clip=dict(zip(('x', 'y', 'width', 'height'), box))))).convert('L')
+                page.evaluate('() => { __view.stand(3000, 1500); __view.face(3000, 200); }'); page.wait_for_timeout(1200)
+                walls.append(seen((250, 250, 400, 200)).tobytes())
+                if x:                                                                            # the side without a window, from the garden
+                    page.evaluate('() => { __view.stand(-4000, 2000); __view.face(0, 2000, .25); }'); page.wait_for_timeout(1200)
+                    sides = [sum(q) / len(q) for q in (seen((400, y, 100, 50)).tobytes() for y in (200, 400))]
+                    self.assertLess(abs(sides[0] / sides[1] - 1), .06, sides)
+                self.assertEqual(errors, [])
+            browser.close()
+        self.assertGreater(sum(abs(a - b) for a, b in zip(*walls)) / len(walls[0]), 4)          # the same stones in the same even light: only the window moved
 
     def test_shiny_things_reflect_their_room(self):
         """With calculated light: a red room shows red in a box as smooth as a mirror. An L-shaped room keeps its own outline, and an opened door is seen again."""

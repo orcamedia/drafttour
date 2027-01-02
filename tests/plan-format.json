@@ -1,5 +1,5 @@
 {
- "schema": 48,
+ "schema": 49,
  "known": {
   "arches": [
    "corners",
@@ -436,13 +436,22 @@
   ],
   "outside walls": [
    "concrete",
+   "coral_stone",
+   "green_marble",
+   "limewash",
    "marble",
+   "oak_planks",
    "paint",
+   "terrazzo",
    "tile",
-   "wood"
+   "walnut_veneer",
+   "white_marble",
+   "wood",
+   "zellige"
   ],
   "photo finishes": [
    "boucle",
+   "coral_stone",
    "green_marble",
    "herringbone",
    "limewash",
@@ -1142,6 +1151,7 @@
    "boucle",
    "checkerboard",
    "concrete",
+   "coral_stone",
    "fluted",
    "green_marble",
    "herringbone",

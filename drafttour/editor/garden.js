@@ -422,7 +422,7 @@ function setupOutside(){
   $('ouNew').onchange=()=>{$('ouNewName').value='';paint();};
   $('ouFrameAlong').replaceChildren(new Option('The short way',''),...Object.entries(rules.along).map(([k,name])=>new Option(name,k)));$('ouBeyond').replaceChildren(new Option('Open land',''),...Object.entries(rules.beyond).map(([k,name])=>new Option(name,k)));choices('ouRoof',rules.roofs);choices('ouCover',rules.covers);choices('ouGround',Object.fromEntries(Object.entries(rules.grounds).filter(([k])=>k!=='flowerbed')));choices('ouForm',rules.forms);choices('ouCorner',rules.corners);choices('ouStepsForm',rules.entries);$('ouSetUp').replaceChildren(new Option('Choose a type…',''),...Object.entries(POOL_TYPES).map(([k,[name]])=>new Option(name,k)));choices('ouTurned',rules.steps);choices('ouPlanting',rules.planting);
   $('ouFence').innerHTML='<option value="">None</option>'+Object.entries(rules.fences).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
-  $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${title(k)}</option>`).join('');
+  $('ouWallsKind').innerHTML=rules.walls.map(k=>`<option value="${k}">${DATA.photos[k]?escapeText(DATA.photos[k].name):title(k)}</option>`).join('');
   $('openOutside').onclick=()=>{
     levels=all.floors||[all];outline=levels[0].outline;
     $('ouFloor').replaceChildren(new Option('In the garden',''),...levels.map((l,i)=>new Option('On '+(l.name||'the floor'),i+1)));
