@@ -29,7 +29,8 @@ KINDS = dict(
     wicker=('Rattan', 'carpet', '#ab9070', .5, .6, 0, 1024, 58, TEXTURES + '2025/10/30/wood-wicker-012/', 'Katsukagi'),
     loop_rug=('Loop wool', 'carpet', '#a39c90', .4, 1, .4, 1024, 58, TEXTURES + '2019/08/22/rug-005/', 'Katsukagi'),
     zellige=('Zellige', 'tile', '#e6dfd0', 1, .1, 0, 1024, 72, 'tools/zellige.py', 'DraftTour'),
-    coral_stone=('Coral stone', 'concrete', '#e9e2d3', 1.6, .95, 0, 1024, 72, 'tools/coral.py', 'DraftTour'))
+    coral_stone=('Coral stone', 'concrete', '#e9e2d3', 2.4, .95, 0, 1536, 56, 'tools/coral.py', 'DraftTour'))
+DEEP = dict(coral_stone=coral.DEEP)                     # stand out so far, in mm, that they shade and hide each other: see reliefLight in viewer/finishes.js
 DRAWN = dict(zellige=zellige.draw, coral_stone=coral.draw)
 
 
@@ -42,8 +43,8 @@ def main(folder):
     OUT.mkdir(exist_ok=True)
     for kind, (name, like, color, size, rough, sheen, px, quality, source, author) in KINDS.items():
         if not folder and kind not in DRAWN: continue
-        for old in (OUT / f'{kind}.webp', OUT / f'{kind}-bumps.webp'): old.unlink(missing_ok=True)
-        if kind in DRAWN: c, bumps = DRAWN[kind](); bumps = bumps * 255
+        for old in (OUT / f'{kind}{part}.webp' for part in ('', '-bumps', '-height')): old.unlink(missing_ok=True)
+        if kind in DRAWN: c, bumps, *height = DRAWN[kind](); bumps = bumps * 255
         else:
             photo, bumps = (Image.open(next(Path(folder, kind).glob(n + '.*'))).convert('RGB') for n in ('colour', 'normal'))
             c = light(np.asarray(photo, float) / 255)
@@ -58,9 +59,12 @@ def main(folder):
         n = np.asarray(bumps, float) / 127.5 - 1
         files = [f'{kind}.webp']
         if n[..., :2].std() > .02:                         # a polished stone and planed wood are flat
-            Image.fromarray(((n + 1) * 127.5).round().clip(0, 255).astype('uint8')).resize((512, 512), Image.LANCZOS).save(OUT / f'{kind}-bumps.webp', quality=92 if kind in DRAWN else 86, method=6)          # in a glaze every flaw of the relief shows
+            Image.fromarray(((n + 1) * 127.5).round().clip(0, 255).astype('uint8')).resize((max(px // 2, 512),) * 2, Image.LANCZOS).save(OUT / f'{kind}-bumps.webp', quality={'zellige': 92, 'coral_stone': 62}.get(kind, 86), method=6)          # in a glaze every flaw of the relief shows
             files.append(f'{kind}-bumps.webp')
-        said[kind] = dict(name=name, like=like, color=color or '#%02x%02x%02x' % tuple((seen(mean) * 255).round().astype(int)), size=size, gain=round(gain, 3), rough=rough, sheen=sheen, source=source, by=author, licence='CC0')
+        if kind in DEEP:
+            Image.fromarray((height[0] * 255).round().astype('uint8')).resize((px // 2,) * 2, Image.LANCZOS).save(OUT / f'{kind}-height.webp', quality=45, method=6)
+            files.append(f'{kind}-height.webp')
+        said[kind] = dict(name=name, like=like, color=color or '#%02x%02x%02x' % tuple((seen(mean) * 255).round().astype(int)), size=size, gain=round(gain, 3), rough=rough, sheen=sheen, source=source, by=author, licence='CC0', **({'deep': DEEP[kind]} if kind in DEEP else {}))
         sizes = [(OUT / f).stat().st_size // 1024 for f in files]; OUT_KB += sum(sizes)
         print(kind, said[kind]['color'], *sizes, 'KB, gain', round(gain, 2))
     print(OUT_KB, 'KB')

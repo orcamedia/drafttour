@@ -1241,6 +1241,34 @@ class EditorBrowser(unittest.TestCase):
         (dark, tint), (_, warm) = seen
         self.assertGreater(dark, 90); self.assertGreater(warm, tint + 30)
 
+    def test_coral_stone_in_calculated_light(self):
+        """The stones are lit from the side of the window, and a gable is as bright as the wall below it."""
+        def house(x):
+            return dict(name='House', ceiling=2700, outline=[[0, 0], [6000, 0], [6000, 4000], [0, 4000]], walls=[[0, 0, 6000, 200], [0, 200, 200, 3800], [5800, 200, 6000, 3800], [0, 3800, 6000, 4000]],
+                        windows=[dict(at=[x, 800, x + 200, 2800], sill=300, head=2500)], rooms=[dict(name='Room', rects=[[200, 200, 5800, 3800]])], wall_finishes=[dict(room='Room', line=[200, 200, 5800, 200], kind='coral_stone')],
+                        outside=dict(plot=[[-6000, -5000], [12000, -5000], [12000, 9000], [-6000, 9000]], roof=dict(type='gable', pitch=40), walls=dict(kind='coral_stone', color='#e9e2d3')))
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            home, browser, walls = Path(folder), launch(runtime, drawn=True), []
+            for x in (0, 5800):
+                m = model.parse(house(x), home / 'plan.yaml'); web.write(m, home / 'tour.html')
+                page = browser.new_page(viewport=dict(width=900, height=700)); errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda said: errors.append(said.text) if said.type == 'error' else None)
+                page.goto((home / 'tour.html').as_uri()); page.evaluate('window.tourReady')
+                web.write(m, home / 'baked.html', even_light(page))
+                page.goto((home / 'baked.html').as_uri()); page.evaluate('window.tourReady')
+                page.click('#mWalk')
+                seen = lambda box: Image.open(io.BytesIO(page.screenshot(clip=dict(zip(('x', 'y', 'width', 'height'), box))))).convert('L')
+                page.evaluate('() => { __view.stand(3000, 1500); __view.face(3000, 200); }'); page.wait_for_timeout(1200)
+                walls.append(seen((250, 250, 400, 200)).tobytes())
+                if x:                                                                            # the side without a window, from the garden
+                    page.evaluate('() => { __view.stand(-4000, 2000); __view.face(0, 2000, .25); }'); page.wait_for_timeout(1200)
+                    sides = [sum(q) / len(q) for q in (seen((400, y, 100, 50)).tobytes() for y in (200, 400))]
+                    self.assertLess(abs(sides[0] / sides[1] - 1), .06, sides)
+                self.assertEqual(errors, [])
+            browser.close()
+        self.assertGreater(sum(abs(a - b) for a, b in zip(*walls)) / len(walls[0]), 4)          # the same stones in the same even light: only the window moved
+
     def test_shiny_things_reflect_their_room(self):
         """With calculated light: a red room shows red in a box as smooth as a mirror. An L-shaped room keeps its own outline, and an opened door is seen again."""
         room = dict(name='Rooms', ceiling=2700, outline=[[0, 0], [9000, 0], [9000, 6000], [0, 6000]], palette=dict(wall='#c81414', ceil='#c81414', floor='#c81414'),

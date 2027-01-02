@@ -39,7 +39,7 @@ def pictures(kinds=None):
     out = {}
     for kind, q in KINDS.items():
         if kinds is not None and kind not in kinds: continue
-        out[kind] = {k: q[k] for k in ('name', 'like', 'color', 'size', 'gain', 'rough')} | dict(map=_picture(f'{kind}.webp'))
+        out[kind] = {k: q[k] for k in ('name', 'like', 'color', 'size', 'gain', 'rough')} | dict(map=_picture(f'{kind}.webp')) | ({'deep': q['deep'], 'height': _picture(f'{kind}-height.webp')} if 'deep' in q else {})
         if bumps := _picture(f'{kind}-bumps.webp'): out[kind]['bumps'] = bumps
     return out | {kind: tilings.picture(kind) for kind in sorted(kinds or (), key=str) if tilings.family(kind)}
 

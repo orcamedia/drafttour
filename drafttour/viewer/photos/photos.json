@@ -159,12 +159,13 @@
   "name": "Coral stone",
   "like": "concrete",
   "color": "#e9e2d3",
-  "size": 1.6,
-  "gain": 1.502,
+  "size": 2.4,
+  "gain": 1.488,
   "rough": 0.95,
   "sheen": 0,
   "source": "tools/coral.py",
   "by": "DraftTour",
-  "licence": "CC0"
+  "licence": "CC0",
+  "deep": 50
  }
 }

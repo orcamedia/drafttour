@@ -2529,7 +2529,9 @@ They work where the finishes from photos do, but not on furniture, worktops or t
 **Wall finishes**, and then its **Second colour**. `scale` makes the tiles larger or smaller. All six are drawn for DraftTour by `tools/tilings.py`.
 See the [tiled café](examples/tiled-cafe.yaml).
 
-**Coral stone** is a wall of rough lumps about 100 mm wide, laid in uneven courses. Lime lies deep between them and leaves dark holes. Use it
+**Coral stone** is a wall of broken lumps about 100 mm wide, laid in courses on beds of lime, with dark gaps between neighbours. With
+[realistic light](#day-and-night-in-realistic-light) the stones are lit from the side of the window or the lamp, end in lime beside openings and at corners, and on a
+computer they also hide each other as you walk past. It adds about 0.7 MB to a tour. Use it
 inside as a [wall finish](#finish-one-room-one-wall-or-part-of-a-wall), or on the whole house with `outside: {walls: {kind: coral_stone, color: "#e9e2d3"}}`.
 See the [coral house](examples/coral-house.yaml).
 

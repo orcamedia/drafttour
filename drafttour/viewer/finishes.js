@@ -148,6 +148,91 @@ function finishOptions(T,s,redraw){
   return options;
 }
 
+// A rough wall, such as one of coral stone, where the light is calculated. That light says how bright a spot is, not where it comes from, so this weighs
+// the windows, or the lamps at night, as each spot sees them, and lets the relief turn towards them or away. Outside it is the sun, where the light is as
+// bright as that, and the sky. Beside an opening and at a corner the stones end in lime, and the foot of an outer wall is a little damp.
+// day and night: [{ at, way, power, room }] in metres, with way where it shines to and room as [x0, z0, x1, z1]. openings: [[x0, y0, z0, x1, y1, z1]], corners: [[x, z]],
+// ground: how high it is. photo, scale: what the stones look like. steps: how finely to look for the stone that hides another; 0 keeps the wall flat
+const RELIEF_MOST=12,RELIEF_HOLES=20,RELIEF_CORNERS=12;
+function reliefLight(T,{day=[],night=[],sun=null,openings=[],corners=[],ground=null,photo,scale=1,steps=0,redraw=()=>{}}){
+  const pad=(list,most,f,C=T.Vector4)=>Array.from({length:most},(_,i)=>new C(...(list[i]?f(list[i]):[0,0,0,0])));
+  const sets=[day,night].map(list=>({count:Math.min(list.length,RELIEF_MOST),at:pad(list,RELIEF_MOST,q=>[...q.at,q.power]),way:pad(list,RELIEF_MOST,q=>[...q.way,0]),room:pad(list,RELIEF_MOST,q=>q.room)}));
+  const uniforms={reliefCount:{value:0},reliefAt:{value:[]},reliefWay:{value:[]},reliefRoom:{value:[]},reliefSun:{value:new T.Vector4(0,1,0,0)},
+    holeCount:{value:Math.min(openings.length,RELIEF_HOLES)},holeLow:{value:pad(openings,RELIEF_HOLES,q=>q.slice(0,3),T.Vector3)},holeHigh:{value:pad(openings,RELIEF_HOLES,q=>q.slice(3),T.Vector3)},
+    cornerCount:{value:Math.min(corners.length,RELIEF_CORNERS)},corner:{value:pad(corners,RELIEF_CORNERS,q=>q,T.Vector2)},groundAt:{value:ground??-1e4},reliefHeight:{value:null}};
+  if(steps){
+    const t=new T.TextureLoader().load(photo.height,redraw);
+    t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;uniforms.reliefHeight.value=t;
+  }
+  const show=dark=>{
+    const q=sets[dark?1:0];
+    uniforms.reliefCount.value=q.count;uniforms.reliefAt.value=q.at;uniforms.reliefWay.value=q.way;uniforms.reliefRoom.value=q.room;
+    if(sun)uniforms.reliefSun.value.set(...sun,dark?0:1);
+  };
+  show(false);
+  const tell=s=>{
+    Object.assign(s.uniforms,uniforms);
+    s.vertexShader=`varying vec3 vReliefAt;varying vec3 vReliefEye;varying vec3 vReliefOut;
+`+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvReliefAt=position;vReliefOut=normal;vReliefEye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;');
+    const shifted=(chunk,uv)=>T.ShaderChunk[chunk].replace(/texture2D\( (\w+), \w+Uv \)/g,`textureGrad( $1, reliefUv, dFdx( ${uv} ), dFdy( ${uv} ) )`);
+    s.fragmentShader=`varying vec3 vReliefAt;varying vec3 vReliefEye;varying vec3 vReliefOut;
+uniform int reliefCount;uniform vec4 reliefAt[${RELIEF_MOST}];uniform vec4 reliefWay[${RELIEF_MOST}];uniform vec4 reliefRoom[${RELIEF_MOST}];uniform vec4 reliefSun;
+uniform int holeCount;uniform vec3 holeLow[${RELIEF_HOLES}];uniform vec3 holeHigh[${RELIEF_HOLES}];uniform int cornerCount;uniform vec2 corner[${RELIEF_CORNERS}];uniform float groundAt;uniform sampler2D reliefHeight;
+float relief(vec3 flat_,vec3 rough_,float bright){
+  float up=reliefSun.w>0.?.55:.3;
+  vec2 sum=.1*vec2(1.+up*flat_.y,1.+up*rough_.y);
+  for(int i=0;i<${RELIEF_MOST};i++){
+    if(i>=reliefCount)break;
+    vec3 d=reliefAt[i].xyz-vReliefAt;float far=dot(d,d);d/=sqrt(far);
+    vec4 r=reliefRoom[i];bool in_=vReliefAt.x>r.x-.3&&vReliefAt.x<r.z+.3&&vReliefAt.z>r.y-.3&&vReliefAt.z<r.w+.3;
+    sum+=reliefAt[i].w*max(0.,dot(-d,reliefWay[i].xyz))/(far+.25)*(in_?1.:.03)*max(vec2(0.),vec2(dot(flat_,d),dot(rough_,d)));
+  }
+  if(reliefSun.w>0.)sum+=.5*smoothstep(.3,.7,bright)*max(vec2(0.),vec2(dot(flat_,reliefSun.xyz),dot(rough_,reliefSun.xyz)));
+  return clamp(sum.y/sum.x,.3,1.9);
+}
+// how much lime there is instead of stone, and how far the wall turns around a corner
+vec2 limeAt(float ragged){
+  float hole=9.,turn=9.;
+  for(int i=0;i<${RELIEF_HOLES};i++){if(i>=holeCount)break;hole=min(hole,length(max(max(holeLow[i]-vReliefAt,vReliefAt-holeHigh[i]),vec3(0.))));}
+  for(int i=0;i<${RELIEF_CORNERS};i++){if(i>=cornerCount)break;turn=min(turn,distance(corner[i],vReliefAt.xz));}
+  float wide=.01+.03*ragged;
+  return vec2(1.-smoothstep(wide,wide+.012,min(hole,turn+.008)),1.-smoothstep(0.,.03,turn));
+}
+vec2 reliefUv;vec2 lime;
+`+s.fragmentShader.replace('#include <map_fragment>',`reliefUv=vMapUv;
+#if ${steps} > 0
+{
+  vec3 side=normalize(vec3(vReliefOut.z,0.,-vReliefOut.x)),eye=normalize(vReliefEye);
+  float away=length(vReliefEye),much=(1.-smoothstep(3.5,6.,away))*step(abs(vReliefOut.y),.5);
+  if(much>0.){
+    vec2 way=-vec2(dot(eye,side),eye.y)/max(dot(eye,normalize(vReliefOut)),.3)*${((photo?.deep||0)/1000/scale).toFixed(5)}*much,du=dFdx(vMapUv),dv=dFdy(vMapUv);
+    float last=0.,was=0.;
+    for(int i=0;i<=${steps};i++){
+      float down=float(i)/${steps.toFixed(1)},stone=1.-textureGrad(reliefHeight,vMapUv+way*down,du,dv).r,over=down-stone;
+      if(over>=0.){float back=i==0?0.:over/(over-was);reliefUv=vMapUv+way*mix(down,last,back);break;}
+      last=down;was=over;reliefUv=vMapUv+way*down;
+    }
+  }
+}
+#endif
+${shifted('map_fragment','vMapUv')}
+{
+  float ragged=texture2D(map,vMapUv*vec2(1.7,.61)+.37).r,fine=texture2D(map,vMapUv*3.3).r;
+  lime=limeAt(ragged);
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuse*(.62+.1*fine),lime.x);
+  diffuseColor.rgb*=1.-(1.-smoothstep(.02,.25+.5*ragged,vReliefAt.y-groundAt))*vec3(.2,.19,.24);
+}`).replace('#include <normal_fragment_maps>',`${shifted('normal_fragment_maps','vNormalMapUv')}
+normal=normalize(mix(normal,nonPerturbedNormal,lime.x*.75));`).replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+#ifdef USE_LIGHTMAP
+irradiance*=relief(inverseTransformDirection(nonPerturbedNormal,viewMatrix),inverseTransformDirection(normal,viewMatrix),dot(lightMapTexel.rgb,vec3(.3334)));
+#elif defined(USE_VLIGHT)
+irradiance=vLight*relief(inverseTransformDirection(nonPerturbedNormal,viewMatrix),inverseTransformDirection(normal,viewMatrix),dot(vLight,vec3(.3334))/vBright);
+#endif
+irradiance*=1.-.22*lime.y;`);
+  };
+  return {tell,show};
+}
+
 // Project world coordinates onto each face, keeping grain aligned across openings. On a curved wall the pattern runs along the curve.
 function finishUV(T,geo){
   const {position:p,normal:n,bent,flat}=geo.attributes,uv=[];           // flat: where a curved ceiling would be if it lay flat
