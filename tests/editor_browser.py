@@ -7743,6 +7743,87 @@ class EditorBrowser(unittest.TestCase):
             self.assertEqual(errors, [])
             browser.close()
 
+    def test_the_furniture_list_has_room(self):
+        """The furniture browser shows more models at a time. Beside the plan its list can be wide: three columns or more where it had two, which is kept for the next visit, and the plan
+        keeps its room. The search stays at the top while the list goes by. On a phone the panel is short, so the models come first: the search, Done, and one button that opens the shelves,
+        the two lists and the count. On the Decorate screen a window that is wider than high has the furniture in a column at the side, and an upright one has a row under the room."""
+        root = Path(__file__).resolve().parents[1]
+        look = """() => { const el = id => document.getElementById(id), box = e => e.getBoundingClientRect(), tiles = [...el('catalogList').children].filter(t => !t.hidden), first = box(tiles[0]);
+            const pane = getComputedStyle(el('dock')).display === 'contents' ? el('panel') : el('dock'), p = box(pane), top = Math.max(0, p.top), bottom = Math.min(innerHeight, p.bottom);
+            return { columns: tiles.filter(t => Math.abs(box(t).top - first.top) < 2).length, whole: tiles.filter(t => box(t).top >= top - 1 && box(t).bottom <= bottom + 1).length,
+                     card: Math.round(first.width), panel: Math.round(p.width), plan: Math.round(box(el('stage')).width), floor: Math.round(box(el('floor')).width), fits: document.documentElement.scrollWidth <= innerWidth,
+                     wide: document.documentElement.dataset.furniture || '', pressed: el('catalogWide').getAttribute('aria-pressed') }; }"""
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as runtime:
+            html = Path(folder) / 'editor.html'; editor.write(model.load(root / 'tests/projects/reef-house/plan.yaml'), html)
+            browser = launch(runtime, drawn=True); errors = []
+            def opened(width, height, touch=False):
+                context = browser.new_context(viewport=dict(width=width, height=height), **(dict(has_touch=True, is_mobile=True) if touch else {}))
+                page = context.new_page(); page.on('pageerror', lambda error: errors.append(str(error))); page.set_default_timeout(20000); page.goto(html.as_uri())
+                return page
+            # a wide window: two columns, then four, and the plan keeps 560 px
+            page = opened(1440, 900); page.click('#browseFurniture'); expect(page.locator('#catalogList .catalogTile').first).to_be_visible()
+            self.assertTrue(page.evaluate("(()=>{const h=document.getElementById('catalogHead');return document.getElementById('catalogSearch').parentElement===h&&getComputedStyle(h).position==='sticky'})()"))
+            expect(page.locator('#catalogMore')).to_be_hidden()
+            narrow = page.evaluate(look); self.assertEqual((narrow['columns'], narrow['wide'], narrow['pressed'], narrow['fits']), (2, '', 'false', True))
+            page.click('#catalogWide'); wide = page.evaluate(look)
+            self.assertEqual((wide['wide'], wide['pressed'], wide['fits']), ('wide', 'true', True)); self.assertGreaterEqual(wide['columns'], 4)
+            self.assertGreaterEqual(wide['whole'], 2 * narrow['whole']); self.assertGreaterEqual(wide['plan'], 559); self.assertGreaterEqual(wide['card'], 100)
+            self.assertGreaterEqual(wide['floor'], 110)                                            # the list of floors has a line with Undo and Redo, and can be read
+            page.evaluate("document.getElementById('panel').scrollTop=900"); page.wait_for_timeout(100)                        # the search stays while the list goes by
+            self.assertLess(page.evaluate("document.getElementById('catalogSearch').getBoundingClientRect().top-document.getElementById('panel').getBoundingClientRect().top"), 60)
+            page.click('#closeCatalog'); self.assertGreater(page.evaluate("document.getElementById('stage').getBoundingClientRect().width"), wide['plan'] + 200)    # the width is the list's alone
+            page.reload(); page.click('#browseFurniture'); expect(page.locator('#catalogList .catalogTile').first).to_be_visible()
+            self.assertEqual(page.evaluate(look), wide)                                            # kept
+            page.click('#catalogWide'); self.assertEqual(page.evaluate(look), narrow)
+            self.assertIsNone(page.evaluate("localStorage.getItem('drafttour.furniture.wide')"))
+            page.click('#catalogWide'); page.set_viewport_size(dict(width=1180, height=820)); page.wait_for_timeout(100); small = page.evaluate(look)
+            self.assertEqual((small['columns'], small['fits']), (3, True)); self.assertGreaterEqual(small['plan'], 460)      # a smaller window: three, and the plan keeps its room
+            page.context.close()
+            # a tablet held upright, where the list is in the column at the right
+            page = opened(820, 1180, touch=True); page.tap('#mobileFurniture') if page.locator('#mobileFurniture').is_visible() else page.tap('#browseFurniture')
+            expect(page.locator('#catalogList .catalogTile').first).to_be_visible(); before = page.evaluate(look)
+            page.tap('#catalogWide'); after = page.evaluate(look)
+            self.assertEqual((before['columns'], after['columns'], after['fits']), (2, 3, True)); self.assertGreaterEqual(after['plan'], 380)
+            self.assertGreaterEqual(page.locator('#catalogWide').bounding_box()['height'], 44)
+            page.context.close()
+            # a phone: the search, the button and Done in one line, then the models. The shelves and the lists are behind the button, which has a dot while one of them narrows the list
+            page = opened(390, 844, touch=True); page.tap('#mobileFurniture'); expect(page.locator('#catalogList .catalogTile').first).to_be_visible()
+            for hidden in ('#catalogTitle', '#catalogWide', '#catalogShelves', '#catalogMenus', '#catalogSummary', '#importModel'): expect(page.locator(hidden)).to_be_hidden()
+            line = page.evaluate("['catalogSearch','catalogMore','closeCatalog'].map(i=>{const r=document.getElementById(i).getBoundingClientRect();return [Math.round(r.top),Math.round(r.height),Math.round(r.width)]})")
+            self.assertEqual(len({top for top, _, _ in line}), 1, line); self.assertTrue(all(high >= 44 and wide >= 44 for _, high, wide in line), line)
+            first = page.evaluate(look); self.assertEqual((first['columns'], first['fits']), (3, True))
+            self.assertEqual(first['whole'], 3, first)                                              # a row of models is whole at once: there was none
+            more = page.locator('#catalogMore'); self.assertEqual(more.get_attribute('aria-expanded'), 'false')
+            more.tap(); self.assertEqual(more.get_attribute('aria-expanded'), 'true')
+            for shown in ('#catalogShelves', '#catalogMenus', '#catalogSummary', '#importModel'): expect(page.locator(shown)).to_be_visible()
+            page.select_option('#catalogFilters', 'Bedroom'); self.assertTrue(page.evaluate("document.getElementById('catalogMore').classList.contains('on')"))
+            more.tap(); expect(page.locator('#catalogMenus')).to_be_hidden()
+            self.assertEqual(page.evaluate("getComputedStyle(document.getElementById('catalogMore'),':after').content"), '""')    # the dot says that the list is narrowed
+            self.assertEqual(page.evaluate("[...document.getElementById('catalogList').children].filter(t=>!t.hidden).every(t=>DATA.catalog[t.children[0].dataset.model].group==='Bedroom')"), True)
+            more.tap(); page.tap('#catalogReset'); self.assertFalse(page.evaluate("document.getElementById('catalogMore').classList.contains('on')"))
+            page.context.close()
+            # the same phone on its side: still one line
+            page = opened(844, 390, touch=True); page.tap('#mobileFurniture'); expect(page.locator('#catalogList .catalogTile').first).to_be_visible()
+            line = page.evaluate("['catalogSearch','catalogMore','closeCatalog'].map(i=>Math.round(document.getElementById(i).getBoundingClientRect().top))")
+            self.assertEqual(len(set(line)), 1, line); self.assertTrue(page.evaluate(look)['fits']); self.assertEqual(page.evaluate(look)['whole'], 2)
+            page.context.close()
+            # Decorate: the furniture beside the room in a window that is wider than high, under it in one that is upright
+            placed = """() => { const el = id => document.getElementById(id), box = e => e.getBoundingClientRect(), tray = box(el('decorTray')), room = box(el('decorScene')), tiles = [...el('catalogList').children].filter(t => !t.hidden), first = box(tiles[0]);
+                return { beside: tray.left >= room.right - 1 && Math.abs(tray.height - room.height) < 2, under: tray.top >= room.bottom - 1 && Math.abs(tray.width - room.width) < 2,
+                         columns: tiles.filter(t => Math.abs(box(t).top - first.top) < 2 && box(t).left < innerWidth).length, rows: new Set(tiles.map(t => Math.round(box(t).top))).size,
+                         fits: el('decorDialog').scrollWidth <= innerWidth, room: [Math.round(room.width), Math.round(room.height)] }; }"""
+            page = opened(1440, 900); page.click('#decorate'); page.wait_for_function('scene&&renderer&&decorating&&canvas.clientHeight>180', timeout=30000)
+            side = page.evaluate(placed); self.assertEqual((side['beside'], side['under'], side['fits']), (True, False, True), side)
+            self.assertGreaterEqual(side['columns'], 2); self.assertGreater(side['rows'], 3); self.assertGreater(side['room'][1], 800)     # the room has the whole height
+            page.evaluate("document.getElementById('decorTray').scrollTop=400"); page.fill('#decorSearch', 'chair'); self.assertEqual(page.evaluate("document.getElementById('decorTray').scrollTop"), 0)      # a new list starts at its top
+            page.click('#decorEdit'); expect(page.locator('#insideDock')).to_be_visible()             # while the room is edited, it has the whole width, and the panel for it is under the room
+            self.assertTrue(page.evaluate("(()=>{const room=document.getElementById('decorScene').getBoundingClientRect();return room.width>innerWidth-2&&document.getElementById('insideDock').getBoundingClientRect().top>=room.bottom-1})()"))
+            page.context.close()
+            page = opened(820, 1180, touch=True); page.tap('#decorate'); page.wait_for_function('scene&&renderer&&decorating&&canvas.clientHeight>180', timeout=30000)
+            upright = page.evaluate(placed); self.assertEqual((upright['beside'], upright['under'], upright['rows'], upright['fits']), (False, True, 1, True), upright)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_right_click_colours(self):
         """Colour and material in the menu leads to the settings of a sofa, of two together, of a door and of a window."""
         root = Path(__file__).resolve().parents[1]; start = root / 'projects/_starter/plan.yaml'

@@ -119,7 +119,7 @@ function decorFilter(){
     tile.style.order=swap?String(swap.rank[name]??9999):name===state.slot?.item.model?'-1':'';
   }
   $('decorEmpty').hidden=!!count;
-  $('catalogList').scrollLeft=0;
+  $('catalogList').scrollLeft=0;$('decorTray').scrollTop=0;   // a row under the room, or a column beside it
 }
 function decorChoose(slot=null){
   if(swap)endSwap();

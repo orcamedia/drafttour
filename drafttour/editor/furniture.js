@@ -188,6 +188,7 @@ function filterFurniture(){
     shelf==='Favourites'&&!favourites.size?'Star a model to save it here.':
     shelf==='Recent'&&!recentPieces.length?'Models appear here after placement.':'No matches. Try clearing the filters.';
   for(const button of $('catalogShelves').children)button.setAttribute('aria-pressed',String(TALK.written(button)===shelf));
+  $('catalogMore').classList.toggle('on',shelf!=='All'||furnitureCategory!=='All'||!!style);   // on a phone these are behind the button
 }
 
 function buildCatalog(names=Object.keys(furnitureTypes)){
@@ -538,6 +539,26 @@ function setupFurniture(){
   $('catalogFilters').onchange=()=>{cancelPiece();furnitureCategory=$('catalogFilters').value;filterFurniture();};
   $('catalogStyle').onchange=()=>{cancelPiece();filterFurniture();};
   $('catalogReset').onclick=()=>{cancelPiece();resetCatalog();filterFurniture();};
+  // On a phone the shelves, the two lists and the count open under one button, so that the models come first
+  let filtersOpen=false;
+  $('catalogMore').onclick=()=>{
+    filtersOpen=!filtersOpen;
+    $('catalog').classList.toggle('more',filtersOpen);
+    $('catalogMore').setAttribute('aria-expanded',String(filtersOpen));
+  };
+  // Beside the plan the list can be wide, with three columns or more. The choice is kept for the next visit
+  let wideList=false;
+  const widen=on=>{
+    wideList=on;
+    if(document.documentElement){if(on)document.documentElement.dataset.furniture='wide';else delete document.documentElement.dataset.furniture;}
+    $('catalogWide').setAttribute('aria-pressed',String(on));
+  };
+  try{widen(localStorage.getItem('drafttour.furniture.wide')==='yes');}catch{}
+  $('catalogWide').onclick=()=>{
+    widen(!wideList);
+    try{if(wideList)localStorage.setItem('drafttour.furniture.wide','yes');else localStorage.removeItem('drafttour.furniture.wide');}catch{}
+    refresh();   // the plan has another width
+  };
   for(const button of $('catalogShelves').children||[]){
     button.onclick=()=>{cancelPiece();shelf=TALK.written(button);filterFurniture();};
   }
