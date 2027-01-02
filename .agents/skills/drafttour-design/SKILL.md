@@ -43,7 +43,7 @@ Built-in pieces, then the main piece, then what belongs to it, then light, then 
 - Write cabinets with the [cabinetry skill](../drafttour-cabinetry/SKILL.md) and its `fit.py`.
 - Place library furniture with the [layout skill](../drafttour-layout/SKILL.md) and its catalogue. Use real model sizes; never stretch a model to fill a gap.
 - Pendants, wall and table lamps, vases, pictures and mirrors: `layout.py --small` lists them with sizes. `docs/library.webp` and `docs/lighting-collection.png` show many.
-- What hangs on a wall has to hang in front of its finish. Slats stand 29 mm off the wall, a reeded panel 16, panelling 24, a board with round corners 30 and one with a glow 45, each with its own battens on top. Add that and half the depth of the picture to the face of the wall for `at`. `check.py` names each one that is inside its wall.
+- Put what hangs on a wall with its back on the face of the wall, also where the wall has slats, a reeded panel or panelling. The tour draws it in front of the finish by itself.
 - Work on a copy: DraftTour reads `plan.yaml` in a project folder, so copy the folder, or keep the first version as `original-plan.yaml` beside it. Offer a second design when there is a real choice, such as an island or a table.
 
 ## 4. Measure

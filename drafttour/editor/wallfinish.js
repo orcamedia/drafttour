@@ -200,6 +200,27 @@ function wallFinishRuns(cap=Infinity,list=plan.wall_finishes||[]){
 function wallFinishData(cap=Infinity){
   return [...wallFinishRuns(cap).filter(q=>q.runs.length).map(({f,runs,glows,boards})=>wallFinishLook(f,runs,glows,boards)),...nicheLinings(cap)];
 }
+// How far a piece that hangs on a wall is drawn into the room, to be in front of the finish there: as wall_finishes.in_front works it out.
+function inFront(item,finishes){
+  const a=(item.angle||0)*Math.PI/180, [x,y]=[[0,1],[1,0],[0,-1],[-1,0]][item.turn], hx=x*Math.cos(a)-y*Math.sin(a), hy=x*Math.sin(a)+y*Math.cos(a), foot=item.above_floor+(item.lift||0);
+  let most=0;
+  for(const f of finishes) for(const [x0,y0,x1,y1,low,high] of f.runs){
+    const out=f.deep+(WALL_FINISH.out[f.kind]||0), long=Math.hypot(x1-x0,y1-y0), tx=(x1-x0)/long, ty=(y1-y0)/long, px=item.x-x0, py=item.d-y0;
+    if(hy*tx-hx*ty<.99) continue;
+    const u=px*tx+py*ty, gap=py*tx-px*ty-item.l/2;
+    if(gap>-WALL_FINISH.near&&gap<out&&u+item.w/2>10&&u-item.w/2<long-10&&low<foot+WALL_FINISH.tall&&foot<high) most=Math.max(most,out-gap);
+  }
+  return most>(item.l>200?item.l/5:Math.min(15,item.l/5))?[most,hx,hy]:[0,hx,hy];
+}
+function hangInFront(items){
+  const hung=items.filter(i=>i.type==='wall_light'||typeof i.model==='string'&&typeof DATA.catalog[i.model]?.hangs==='number');
+  if(!hung.length||!plan.wall_finishes?.length&&!plan.niches?.length) return;
+  const finishes=wallFinishData(), u=uneven(), tenth=v=>Math.round(v*10)/10;
+  for(const i of hung){
+    const [far,x,y]=inFront({...i,lift:u?liftUnder(u,i):0},finishes);
+    if(far){i.x=tenth(i.x+x*far);i.d=tenth(i.d+y*far);}
+  }
+}
 function wallFinishLook(f,runs,glows=[],boards=[]){
     const kind=f.kind||'paint', [,colour,rough,repeat,deep]=wallFinishKind(f), color=String(f.color||colour).toLowerCase();
     const pattern=f.pattern??(kind==='wallpaper'&&!f.image?'stripes':undefined);

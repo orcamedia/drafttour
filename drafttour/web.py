@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import ImageDraw, ImageOps
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
-from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, niches, openings, outside, photofinish, pools, railings, shopfront, skirting, stairs, symbols, tilings, wall_finishes
+from . import brand, ceilings, curtains, curves, floorlevels, ids, languages, lifts, lightfiles, model, models, niches, openings, outside, photofinish, pools, railings, shopfront, skirting, stairs, symbols, tilings, wall_finishes, walllights
 from .model import LIGHT_DEFAULTS, ft_in, polys, shape_of
 from .symbols import svg
 
@@ -109,6 +109,13 @@ def data(m, floors=()):
         _, outline, detail = symbols.drawn(i)
         watts = models.entry(i.model).get('lampWatts')
         return dict(**({'lampWatts': watts} if watts else {}), type=i.type, x=i.x, d=i.d, w=i.w, l=i.l, turn=i.turn, angle=i.angle, added=i.added, svg=svg(outline), detail=svg(detail), **({'model': i.model} if i.model else {}), **{k: v for k, v in i.opts.items() if k != 'finishes'}, **({'cloth': photofinish.cloth(i.opts)} if 'finishes' in i.opts else {}), **raised(i))
+
+    def hung(i):                                           # a picture goes in front of the panels of its wall
+        q, foot = item(i), models.entry(i.model).get('hangs')
+        if i.type == 'wall_light' or isinstance(foot, (int, float)):
+            far, x, y = wall_finishes.in_front(dict(above_floor=foot or walllights.USUAL['above_floor']) | q, finished)
+            if far: q |= dict(x=round(i.x + x * far, 1), d=round(i.d + y * far, 1))
+        return q
     special = {}                                           # only in plans that have them, so that other plans keep their light
     if m.low_walls:
         special.update(fullWalls=polys(m.full_walls), lowWalls=[dict(height=h, polys=polys(g)) for g, h in m.low_walls])
@@ -138,7 +145,7 @@ def data(m, floors=()):
         windows=[window(w) for w in m.windows], hoods=[vars(h) for h in m.hoods],
         doors=[dict(pose=pose(d), hole=d.hole, v=d.v, frame=d.frame, leaves=d.leaves, double=d.double, at=d.at, fold=d.fold, **(dict(slide=d.slide, arrow=d.arrow, rail=d.rail) if d.slide else {}), **({'lift': d.lift.id} if d.lift else {}), **({'screen': 1} if d.screen else {}), **({'height': d.tall} if d.tall else {}), **({'look': d.look} if d.look else {}), **({'relief': d.relief} if getattr(d, 'relief', None) else {}), **({'parts': d.parts} if getattr(d, 'parts', None) else {}), **photofinish.door(d), **({'trim': d.trim} if d.trim else {}), **({'arch': d.arch} if d.arch else {}), **({'base': d.base} if d.base else {})) for d in m.doors],
         partitions=[dict(pose=pose(p), line=p.line, v=p.v, segs=p.segs, gaps=p.gaps, thick=p.thickness, **({'shown': p.shown} if p.doors else {}), **({'base': b} if m.uneven and (b := floorlevels.under(m, [p.pose.out(*p.line[:2]), p.pose.out(*p.line[2:])] if p.pose else [p.line[:2], p.line[2:]])) else {})) for p in m.partitions],
-        items=[item(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
+        items=[hung(i) for i in m.items], fittings=m.fittings, solid=m.walls + [w.at for w in m.windows if not w.pose] + [[x - w / 2, d - l / 2, x + w / 2, d + l / 2] for x, d, w, l in m.columns],
         dims=[([round(v, 1) for p in q.free for v in p] if q.free else [q.line, q.a, q.line, q.b] if q.v else [q.a, q.line, q.b, q.line]) + [f'{q.mm}{q.suffix}', ft_in(q.mm), int(q.tour_only)] for q in m.dims],
         palette=m.palette, finishes={k: tilings.laid(s) for k, s in m.finishes.items()}, sun=m.sun,
         rooms=[dict(name=r.name, rects=r.rects, poly=r.polys[0] if r.free_form else None, size=r.size, box=r.box, area=r.area, tile=r.tile, pin=r.pin, spot=r.stand, look=r.look, short=r.short, bright=r.brightness, **(dict(finish=tilings.laid(r.finish)) if r.finish else {}), **laid(r)) for r in m.rooms],

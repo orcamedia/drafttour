@@ -271,6 +271,43 @@ class WallFinishes(unittest.TestCase):
         self.assertEqual(got['tour'], 10)                        # a tour made in the editor has them too
         self.assertEqual(got['names'][5:7], ['WF6 · Wallpaper · Den · every wall', 'WF7 · Panelling · Den · every wall'])
 
+    def hung(self):
+        """A room with something on every wall, and how far a tour moves each piece: (the piece, its move across and down)."""
+        picture = lambda x, y, face='down', **more: dict(type='decor', model='wall_picture', at=[x, y], face=face, **more)
+        lamp = lambda *at, face='down', **more: dict(type='wall_light', at=list(at), face=face, **more)
+        return [(lamp(970, 150, 1030, 260), (0, 29)), (lamp(4740, 1970, 4850, 2030, face='left'), (-16, 0)), (lamp(970, 3740, 1030, 3850, face='up'), (0, -68)), (lamp(150, 1970, 260, 2030, face='right'), (24, 0)),
+                (lamp(2970, 150, 3030, 260), (0, 0)),          # beside the slats
+                (lamp(3970, 150, 4030, 260), (0, 0)),          # on tiles, which are thin
+                (lamp(970, 179, 1030, 289), (0, 0)),           # in front already
+                (lamp(1970, 900, 2030, 1010), (0, 0)),         # not at the wall
+                (lamp(150, 2970, 260, 3030, face='right', above_floor=1900), (0, 0)),         # above the panelling
+                (dict(type='chair', model='dining_chair', at=[1200, 150, 1700, 650], face='down'), (0, 0)),         # stands on the floor
+                (dict(type='box', model='cooker_hood', at=[1500, 150, 2100, 650], face='down'), (0, 0)),        # deep, and its back is hidden
+                (picture(1800, 165), (0, None)), (dict(picture(165, 1000, 'right')), (None, 0))]
+
+    def hanging(self, items):
+        return dict(name='Hung', ceiling=2700, outline=[[0, 0], [5000, 0], [5000, 4000], [0, 4000]], walls=[[0, 0, 5000, 150], [0, 3850, 5000, 4000], [0, 0, 150, 4000], [4850, 0, 5000, 4000]],
+                    rooms=[dict(name='Room', rects=[[150, 150, 4850, 3850]])], items=items,
+                    wall_finishes=[dict(room='Room', line=[300, 150, 2500, 150], kind='slats'), dict(room='Room', line=[3500, 150, 4500, 150], kind='tile'), dict(room='Room', line=[4850, 1000, 4850, 3000], kind='fluted'),
+                                   dict(room='Room', line=[300, 3850, 2500, 3850], kind='slats', glow=True), dict(room='Room', line=[150, 200, 150, 3800], kind='panels', to=1800)])
+
+    def test_what_hangs_on_a_wall_is_in_front_of_its_finish(self):
+        """The plan keeps a picture on its wall. The tour draws it in front of slats and panels, by as much as they stand out."""
+        pieces = self.hung(); m = model.parse(self.hanging([i for i, _ in pieces]), START); drawn = web.data(m, None)['items']
+        for (piece, want), i, q in zip(pieces, m.items, drawn):
+            got = q['x'] - i.x, q['d'] - i.d
+            for a, b in zip(got, want):
+                if b is None: self.assertGreater(a, 5, piece)
+                else: self.assertAlmostEqual(a, b, 1, str(piece))
+        front = drawn[11]['d'] - drawn[11]['l'] / 2; self.assertAlmostEqual(front, 150 + 29, 0)       # the back of the picture is where the slats end
+
+    @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')
+    def test_editor_hangs_them_in_front_as_the_build_does(self):
+        pieces = [i for i, _ in self.hung()]; raw = self.hanging(pieces)
+        m, got = self.in_editor(raw)
+        for a, q in zip(got['items'], web.data(m, None)['items']): self.assertLess(max(abs(a[0] - q['x']), abs(a[1] - q['d'])), .11, q['type'])
+        self.assertEqual(got['kept'], [i['at'] for i in pieces])
+
     @unittest.skipUnless(shutil.which('node'), 'Node needed for the editor')
     def test_editor_on_a_wall_at_an_angle(self):
         """The editor draws a wall at an angle half its thickness longer than the build does, so a finish on it is as much longer there."""
